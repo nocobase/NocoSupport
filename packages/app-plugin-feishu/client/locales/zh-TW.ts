@@ -11,6 +11,7 @@ const zhTW: FeishuResource = {
   },
   capabilities: {
     messaging: '接收群組裡 @機器人的訊息，並在話題裡回覆。',
+    notifications: '在機器人所在的群組裡發送通知卡片。',
   },
   setup: {
     create: '在開發者後台建立企業自建應用，並新增機器人能力：',

@@ -1,10 +1,10 @@
 // Channel notifications: the support business posting an event to a team chat channel, such as a new ticket to the
-// team's Discord channel. Where a notification goes belongs to the business, not to the connection: each rule in
+// team's Discord channel or Feishu group. Where a notification goes belongs to the business, not to the connection: each rule in
 // `channelNotificationRules` names an event and a target (a connection of the Connections plugin, and for a bot the
 // channel it posts in), and is managed on System settings › Business › Channel notifications.
 //
-// A rule is sent as a notification of the notification plugin on the application's `discord` channel (whose type the
-// Discord plugin registers), one send per rule with a stable idempotency key. Sending happens after the business
+// A rule is sent as a notification of the notification plugin on the application's `discord` or `feishu` channel (whose
+// types the Discord and Feishu plugins register), one send per rule with a stable idempotency key. Sending happens after the business
 // transaction commits and never fails or delays it: what goes wrong is logged. See .agents/rules/channel-notifications.md.
 
 import type { DatabaseConnection } from '@nocobase/db';
@@ -33,24 +33,32 @@ export type ChannelNotificationEvent =
 /** How long a `ticketUnassigned` rule waits after a ticket is created before it says nobody has taken it, in minutes. */
 export const UNASSIGNED_DELAY = { min: 5, max: 1440, default: 60 } as const;
 
-/** The notification channel the rules are sent on, configured in server/config/notification.ts. */
+/** The notification channels the rules are sent on, configured in server/config/notification.ts. */
 export const DISCORD_NOTIFICATION_CHANNEL = 'discord';
+export const FEISHU_NOTIFICATION_CHANNEL = 'feishu';
 /** A Discord bot connection: it posts in the channel a rule names, once its `notifications` capability is on. */
 export const DISCORD_BOT_PLATFORM = 'discord';
 /** A Discord channel webhook connection: it posts in its own channel, so a rule names none. */
 export const DISCORD_WEBHOOK_PLATFORM = 'discord-webhook';
+/** A Feishu connection: its bot posts in the group a rule names, once its `notifications` capability is on. */
+export const FEISHU_PLATFORM = 'feishu';
 /** The capability a bot connection must have switched on to post notifications. */
 export const NOTIFICATIONS_CAPABILITY = 'notifications';
 /** The connection platforms a rule can post through. */
 export const CHANNEL_NOTIFICATION_PLATFORMS = [
   DISCORD_BOT_PLATFORM,
   DISCORD_WEBHOOK_PLATFORM,
+  FEISHU_PLATFORM,
 ] as const;
 export type ChannelNotificationPlatform =
   (typeof CHANNEL_NOTIFICATION_PLATFORMS)[number];
 
 /** A Discord channel id (a snowflake). */
-export const CHANNEL_ID = /^\d{17,20}$/u;
+export const DISCORD_CHANNEL_ID = /^\d{17,20}$/u;
+/** A Feishu group's id. */
+export const FEISHU_CHAT_ID = /^oc_[\w-]{1,60}$/u;
+/** What a rule's `channelId` holds: a Discord channel's id, or a Feishu group's. */
+export const CHANNEL_ID = /^(?:\d{17,20}|oc_[\w-]{1,60})$/u;
 
 const TITLE_MAX = 256;
 /** How much of a new ticket's description a post shows; the rest is on the ticket's page. */
@@ -58,10 +66,14 @@ const DESCRIPTION_MAX = 100;
 /** A cap on a fact's content, which is a few short lines. */
 const CONTENT_MAX = 500;
 
-/** What the `discord` notification channel takes (the Discord plugin's `DiscordNotificationMessage`). */
+/**
+ * What a rule posts, whatever the platform: the target, the title, the content, the link and the event's mark. It is
+ * what the `discord` notification channel takes (the Discord plugin's `DiscordNotificationMessage`); `channelMessages()`
+ * turns it into a Feishu group's message.
+ */
 export interface DiscordNotificationMessage {
   readonly connectionId: string;
-  /** Required for a bot connection, refused for a webhook connection. */
+  /** A Discord bot's channel or a Feishu group; none for a Discord webhook connection. */
   readonly channelId?: string;
   readonly title: string;
   readonly content?: string;
@@ -72,11 +84,31 @@ export interface DiscordNotificationMessage {
   readonly color?: number;
 }
 
+/** What the `feishu` notification channel takes (the Feishu plugin's `FeishuNotificationMessage`). */
+export interface FeishuNotificationMessage {
+  readonly connectionId: string;
+  readonly chatId: string;
+  readonly title: string;
+  readonly content?: string;
+  readonly url?: string;
+  /** The card button's words. */
+  readonly linkText?: string;
+  /** A short line under the title naming the event. */
+  readonly label?: string;
+  /** The card header's color, as Feishu names it. */
+  readonly color?: 'blue' | 'red' | 'orange';
+}
+
+/** The message of one send, on the channel of the rule's platform. */
+export type ChannelNotificationMessages =
+  | { readonly discord: DiscordNotificationMessage }
+  | { readonly feishu: FeishuNotificationMessage };
+
 /** One send of the notification plugin, as the rules make it. */
 export interface ChannelNotificationSend {
   readonly idempotencyKey: string;
   readonly source: { readonly type: string; readonly referenceId?: string };
-  readonly messages: { readonly discord: DiscordNotificationMessage };
+  readonly messages: ChannelNotificationMessages;
 }
 
 /** What a send answered: its id and status, and each delivery's status and error. */
@@ -118,6 +150,15 @@ export const EVENT_COLORS: Readonly<Record<ChannelNotificationEvent, number>> =
     ticketUnassigned: 0xf76b15,
   };
 
+/** Each event's card header in Feishu, the nearest of its colors. */
+export const FEISHU_EVENT_COLORS: Readonly<
+  Record<ChannelNotificationEvent, FeishuNotificationMessage['color']>
+> = {
+  ticketCreated: 'blue',
+  ticketSlaBreached: 'red',
+  ticketUnassigned: 'orange',
+};
+
 /**
  * What marks a notice as one event's: the line above the title, the event's name and whom the ticket is for
  * (`New ticket · Acme · Ada`), and the event's color.
@@ -155,6 +196,28 @@ export function targetOf(
   return rule.channelId
     ? { connectionId: rule.connectionId, channelId: rule.channelId }
     : { connectionId: rule.connectionId };
+}
+
+/**
+ * The message of a notice on its target's channel: a Feishu group's id goes to the `feishu` channel as a card, with the
+ * event's header color and `linkText` on its button; anything else goes to the `discord` channel as it is.
+ */
+export function channelMessages(
+  notice: DiscordNotificationMessage,
+  event: ChannelNotificationEvent,
+  linkText: string,
+): ChannelNotificationMessages {
+  const { channelId, color: _color, ...rest } = notice;
+  if (channelId && FEISHU_CHAT_ID.test(channelId))
+    return {
+      [FEISHU_NOTIFICATION_CHANNEL]: {
+        ...rest,
+        chatId: channelId,
+        ...(notice.url ? { linkText } : {}),
+        color: FEISHU_EVENT_COLORS[event],
+      },
+    };
+  return { [DISCORD_NOTIFICATION_CHANNEL]: notice };
 }
 
 /** `value` cut to `max` characters with an ellipsis, never splitting a character. */
@@ -319,9 +382,10 @@ export async function postTicketCreated(
         : text(ticket.description),
   };
   const url = runtime.link(allTicketsPath(ticketId));
+  const language = await runtime.language();
   const mark = eventMark(
     'ticketCreated',
-    await runtime.language(),
+    language,
     whoLine(
       company ? text(company.name) : null,
       contact ? text(contact.name) : null,
@@ -337,14 +401,11 @@ export async function postTicketCreated(
       await runtime.send({
         idempotencyKey: ticketCreatedKey(ticketId, rule.id),
         source: { type: 'ticket', referenceId: ticketId },
-        messages: {
-          [DISCORD_NOTIFICATION_CHANNEL]: ticketCreatedMessage(
-            facts,
-            rule,
-            url,
-            mark,
-          ),
-        },
+        messages: channelMessages(
+          ticketCreatedMessage(facts, rule, url, mark),
+          'ticketCreated',
+          language.t('channelNotifications.open'),
+        ),
       });
     } catch (error) {
       runtime.warn('Posting a new ticket to a chat channel failed.', {

@@ -12,6 +12,7 @@ const jaJP: FeishuResource = {
   capabilities: {
     messaging:
       'グループでのボットへのメンションを受け取り、そのスレッドで返信します。',
+    notifications: 'ボットが参加しているグループに通知カードを投稿します。',
   },
   setup: {
     create:

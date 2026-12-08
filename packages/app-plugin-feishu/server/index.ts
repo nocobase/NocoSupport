@@ -23,6 +23,18 @@ export {
   type FeishuGroup,
   type FeishuMessageEvent,
 } from './gateway.js';
+export {
+  FEISHU_CARD_COLORS,
+  FeishuNotificationChannel,
+  feishuCard,
+  type FeishuCard,
+  type FeishuCardColor,
+  type FeishuChannelConfig,
+  type FeishuNotificationMessage,
+  type FeishuNotificationRecipient,
+  type FeishuPreparedNotification,
+} from './notifications.js';
+export { NOTIFICATIONS_CAPABILITY } from './constants.js';
 export { feishuSettingsSchema } from './services/feishu.js';
 export {
   feishuToken,

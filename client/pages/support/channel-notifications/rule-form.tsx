@@ -42,6 +42,8 @@ import type { ChannelNotificationsOutletContext } from './index.js';
 import {
   CHANNEL_NOTIFICATION_EVENTS,
   channelsPath,
+  channelText,
+  choosesChannel,
   connectionLabel,
   CONNECTIONS_PATH,
   RULES_PATH,
@@ -59,6 +61,7 @@ const CHANNEL_REASONS = new Set([
   'NOTIFICATIONS_OFF',
   'BOT_TOKEN_MISSING',
   'DISCORD_UNAVAILABLE',
+  'FEISHU_UNAVAILABLE',
   'CONNECTION_NOT_FOUND',
 ]);
 
@@ -147,7 +150,7 @@ function useServers(connection: ChannelNotificationConnection | undefined): {
     readonly servers?: readonly PostableServer[];
     readonly error?: unknown;
   }>();
-  const id = connection?.platform === 'discord' ? connection.id : undefined;
+  const id = choosesChannel(connection?.platform) ? connection?.id : undefined;
   useEffect(() => {
     if (!id) return;
     const controller = new AbortController();
@@ -235,7 +238,9 @@ export function RuleForm({
       </span>
     );
   };
-  const isBot = connection?.platform === 'discord';
+  const isBot = choosesChannel(connection?.platform);
+  // A Feishu bot posts in a group, a Discord bot in a channel.
+  const isGroup = connection?.platform === 'feishu';
   const { servers, error: serversError } = useServers(connection);
   const ready = request.data !== undefined && connections.length > 0;
   useEffect(() => onReadyChange(ready), [onReadyChange, ready]);
@@ -264,12 +269,15 @@ export function RuleForm({
   );
   const channelItems: Record<string, string> = Object.fromEntries(
     (servers ?? []).flatMap((server) =>
-      server.channels.map((channel) => [channel.id, `#${channel.name}`]),
+      server.channels.map((channel) => [
+        channel.id,
+        channelText(channel.id, channel.name),
+      ]),
     ),
   );
   // The rule's channel by its id until the bot's channels are read, or when the bot can no longer see it.
   if (channelId && !channelItems[channelId])
-    channelItems[channelId] = `#${channelId}`;
+    channelItems[channelId] = channelText(channelId, channelId);
 
   async function submit(again?: RuleInput): Promise<void> {
     const delayMinutes = delayOf(delay);
@@ -285,7 +293,13 @@ export function RuleForm({
         return;
       }
       if (isBot && !channelId) {
-        setErrors({ channel: t('channelNotifications.form.channelRequired') });
+        setErrors({
+          channel: t(
+            isGroup
+              ? 'channelNotifications.form.groupRequired'
+              : 'channelNotifications.form.channelRequired',
+          ),
+        });
         return;
       }
     }
@@ -401,7 +415,11 @@ export function RuleForm({
     : undefined;
   const privateHint = (
     <FieldDescription>
-      {t('channelNotifications.form.privateHint')}
+      {t(
+        isGroup
+          ? 'channelNotifications.form.groupPrivateHint'
+          : 'channelNotifications.form.privateHint',
+      )}
     </FieldDescription>
   );
 
@@ -563,13 +581,17 @@ export function RuleForm({
         {isBot ? (
           <Field data-invalid={Boolean(errors.channel || serversMessage)}>
             <FieldLabel htmlFor={`${formId}-channel`}>
-              {t('channelNotifications.form.channel')}
+              {t(
+                isGroup
+                  ? 'channelNotifications.form.group'
+                  : 'channelNotifications.form.channel',
+              )}
               <RequiredMark />
             </FieldLabel>
             <Select
               value={channelId}
               items={channelItems}
-              disabled={!servers?.length}
+              disabled={!servers?.some((server) => server.channels.length)}
               onValueChange={(value) => {
                 setChannelId(String(value ?? ''));
                 setErrors((current) => ({ ...current, channel: undefined }));
@@ -583,27 +605,41 @@ export function RuleForm({
                 <SelectValue
                   placeholder={
                     servers === undefined && !serversError
-                      ? t('channelNotifications.form.loadingChannels')
-                      : t('channelNotifications.form.chooseChannel')
+                      ? t(
+                          isGroup
+                            ? 'channelNotifications.form.loadingGroups'
+                            : 'channelNotifications.form.loadingChannels',
+                        )
+                      : t(
+                          isGroup
+                            ? 'channelNotifications.form.chooseGroup'
+                            : 'channelNotifications.form.chooseChannel',
+                        )
                   }
                 />
               </SelectTrigger>
               <SelectContent>
                 {(servers ?? []).map((server) => (
                   <SelectGroup key={server.serverId}>
-                    <SelectLabel>{server.serverName}</SelectLabel>
+                    {server.serverName ? (
+                      <SelectLabel>{server.serverName}</SelectLabel>
+                    ) : null}
                     {server.channels.map((channel) => (
                       <SelectItem key={channel.id} value={channel.id}>
-                        #{channel.name}
+                        {channelText(channel.id, channel.name)}
                       </SelectItem>
                     ))}
                   </SelectGroup>
                 ))}
               </SelectContent>
             </Select>
-            {servers && !servers.length ? (
+            {servers && !servers.some((server) => server.channels.length) ? (
               <FieldDescription>
-                {t('channelNotifications.form.noChannels')}
+                {t(
+                  isGroup
+                    ? 'channelNotifications.form.noGroups'
+                    : 'channelNotifications.form.noChannels',
+                )}
               </FieldDescription>
             ) : null}
             {privateHint}

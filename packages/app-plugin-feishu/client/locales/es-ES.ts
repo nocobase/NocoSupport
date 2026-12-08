@@ -13,6 +13,8 @@ const esES: FeishuResource = {
   capabilities: {
     messaging:
       'Recibir los mensajes de grupo que mencionan al bot y responder en su hilo.',
+    notifications:
+      'Publicar tarjetas de notificación en los grupos donde está el bot.',
   },
   setup: {
     create:

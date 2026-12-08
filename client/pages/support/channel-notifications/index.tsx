@@ -59,6 +59,8 @@ import { LoadError } from '../load-error.js';
 import { TableSkeleton } from '../skeletons.js';
 import {
   channelsPath,
+  channelText,
+  choosesChannel,
   connectionLabel,
   RULES_PATH,
   type ChannelNotificationRule,
@@ -98,7 +100,7 @@ function useChannelNames(
           (rules ?? [])
             .filter(
               (rule) =>
-                rule.channelId && rule.connection?.platform === 'discord',
+                rule.channelId && choosesChannel(rule.connection?.platform),
             )
             .map((rule) => rule.connectionId),
         ),
@@ -140,7 +142,7 @@ function useChannelNames(
 
 /**
  * Route `/settings/channel-notifications`: which team chat channels new tickets, SLA breaches and tickets nobody has
- * taken are posted to. Each rule is an event and a target, a Discord bot's channel or a Discord webhook's own; it is switched on and off in place, sends a test
+ * taken are posted to. Each rule is an event and a target, a Discord bot's channel, a Feishu bot's group or a Discord webhook's own; it is switched on and off in place, sends a test
  * from its menu, and is added (`new`) or moved to another target (`:ruleId/edit`) in a dialog over the list.
  */
 export default function ChannelNotificationsPage(): ReactElement {
@@ -187,7 +189,10 @@ export default function ChannelNotificationsPage(): ReactElement {
   const targetName = useCallback(
     (rule: ChannelNotificationRule): string =>
       rule.channelId
-        ? `#${channelNames.get(rule.channelId) ?? rule.channelId}`
+        ? channelText(
+            rule.channelId,
+            channelNames.get(rule.channelId) ?? rule.channelId,
+          )
         : rule.connection?.channelName
           ? `#${rule.connection.channelName}`
           : t('channelNotifications.webhookChannel'),
@@ -367,7 +372,7 @@ export default function ChannelNotificationsPage(): ReactElement {
         cell: ({ row }) =>
           row.original.channelId &&
           !channelNames.has(row.original.channelId) &&
-          row.original.connection?.platform === 'discord' &&
+          choosesChannel(row.original.connection?.platform) &&
           !namesSettled.has(row.original.connectionId) ? (
             <Skeleton className='h-4 w-24' />
           ) : row.original.channelId || row.original.connection?.channelName ? (

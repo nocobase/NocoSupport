@@ -3,27 +3,22 @@ import {
   connectionsToken,
 } from '@nocobase/app-plugin-connections/server';
 import { messagingToken } from '@nocobase/app-plugin-messaging/server';
+import { notificationExtensionRegistryToken } from '@nocobase/app-plugin-notification';
 import { i18nToken } from '@nocobase/app-server/i18n';
 import { loggingToken } from '@nocobase/app-server/logging';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { databaseManagerToken } from '@nocobase/db';
-import {
-  createServiceToken,
-  ServiceProvider,
-  type ServiceToken,
-} from '@nocobase/service-provider';
+import { ServiceProvider } from '@nocobase/service-provider';
 
 import { FEISHU_PLATFORM } from '../channel.js';
 import type { FeishuConfig } from '../config.js';
 import { FEISHU_NS } from '../constants.js';
+import { feishuInternalToken } from '../internal.js';
+import { FeishuNotificationChannel } from '../notifications.js';
 import { DefaultFeishuService } from '../services/feishu.js';
 import { feishuToken } from '../tokens.js';
 
-/** The implementation behind `feishuToken`, with what only this plugin's provider uses. */
-export const feishuInternalToken: ServiceToken<DefaultFeishuService> =
-  createServiceToken<DefaultFeishuService>(
-    '@nocobase/app-plugin-feishu/internal',
-  );
+export { feishuInternalToken } from '../internal.js';
 
 export class FeishuProvider extends ServiceProvider<AppPluginApplication> {
   public readonly name: string = '@nocobase/app-plugin-feishu';
@@ -58,9 +53,16 @@ export class FeishuProvider extends ServiceProvider<AppPluginApplication> {
   }
 
   public override boot(): Promise<void> {
-    this.app.container
+    const { container } = this.app;
+    container
       .resolve(connectionPlatformsToken)
-      .register(this.app.container.resolve(feishuInternalToken).platform());
+      .register(container.resolve(feishuInternalToken).platform());
+    // The notification channel type, for an application that configures a `feishu` channel. An application without
+    // the notification plugin still has its connections.
+    if (container.has(notificationExtensionRegistryToken))
+      container
+        .resolve(notificationExtensionRegistryToken)
+        .registerChannelType(FeishuNotificationChannel);
     return Promise.resolve();
   }
 

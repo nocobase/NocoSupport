@@ -69,10 +69,12 @@ describe('Feishu identity line', () => {
 
   it('leaves out a count Feishu would not give, and says nothing before a test', async () => {
     const en = await translator();
-    expect(describeFeishuIdentity(connection({ name: 'NocoSupport' }), en)).toBe(
-      'NocoSupport',
-    );
-    expect(describeFeishuIdentity(connection({ userId: 'ou_1' }), en)).toBeNull();
+    expect(
+      describeFeishuIdentity(connection({ name: 'NocoSupport' }), en),
+    ).toBe('NocoSupport');
+    expect(
+      describeFeishuIdentity(connection({ userId: 'ou_1' }), en),
+    ).toBeNull();
     expect(describeFeishuIdentity(connection(null), en)).toBeNull();
   });
 });

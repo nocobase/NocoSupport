@@ -12,6 +12,7 @@ const koKR: FeishuResource = {
   capabilities: {
     messaging:
       '그룹에서 봇을 멘션한 메시지를 받고, 해당 스레드에서 답장합니다.',
+    notifications: '봇이 참여한 그룹에 알림 카드를 게시합니다.',
   },
   setup: {
     create: '개발자 콘솔에서 사용자 지정 앱을 만들고 봇 기능을 추가합니다:',

@@ -10,6 +10,10 @@ import {
   type DiscordService,
 } from '@nocobase/app-plugin-discord/server';
 import {
+  FeishuApiError,
+  type FeishuService,
+} from '@nocobase/app-plugin-feishu/server';
+import {
   ApiError,
   apiErrorResponse,
   apiErrorResponses,
@@ -33,7 +37,10 @@ import {
   CHANNEL_NOTIFICATION_EVENTS,
   CHANNEL_NOTIFICATION_PLATFORMS,
   DISCORD_BOT_PLATFORM,
+  DISCORD_CHANNEL_ID,
   DISCORD_WEBHOOK_PLATFORM,
+  FEISHU_CHAT_ID,
+  FEISHU_PLATFORM,
   NOTIFICATIONS_CAPABILITY,
   removeRules,
   RULES_TABLE,
@@ -75,7 +82,9 @@ const Platform = z.enum(CHANNEL_NOTIFICATION_PLATFORMS);
 const ChannelId = z
   .string()
   .regex(CHANNEL_ID)
-  .meta({ description: 'A Discord channel id.' });
+  .meta({
+    description: 'A Discord channel’s id, or a Feishu group’s (`oc_…`).',
+  });
 
 const ConnectionView = z
   .object({
@@ -93,7 +102,7 @@ const ConnectionView = z
     enabled: z.boolean(),
     usable: z.boolean().meta({
       description:
-        'Whether it can post now: enabled and, for a bot, with `notifications` switched on.',
+        'Whether it can post now: enabled and, for a Discord bot or a Feishu connection, with `notifications` switched on.',
     }),
   })
   .meta({ ref: 'SupportChannelNotificationConnection' });
@@ -105,7 +114,7 @@ const RuleView = z
     connectionId: z.string(),
     channelId: z.string().nullable().meta({
       description:
-        'The channel a bot connection posts in; null for a webhook connection, which posts in its own.',
+        'The Discord channel or Feishu group a bot posts in; null for a Discord webhook connection, which posts in its own.',
     }),
     delayMinutes: DelayMinutes,
     enabled: z.boolean(),
@@ -223,7 +232,7 @@ const ruleExists = (field: 'channelId' | 'connectionId') =>
   fieldError(
     field,
     'CHANNEL_NOTIFICATION_RULE_EXISTS',
-    'This event is already posted to this channel.',
+    'This event is already posted there.',
     'ALREADY_EXISTS',
   );
 
@@ -263,7 +272,7 @@ function checkDelay(
 
 /**
  * The connection a rule posts through, checked for the channel the rule names: a Discord bot with `notifications`
- * switched on needs a channel, a Discord channel webhook takes none.
+ * switched on needs a channel, a Feishu connection with it on a group, a Discord channel webhook takes none.
  */
 async function checkTarget(
   connections: ConnectionsService,
@@ -285,11 +294,27 @@ async function checkTarget(
         'The connection has notifications switched off.',
         'FAILED_PRECONDITION',
       );
-    if (!channelId)
+    if (!channelId || !DISCORD_CHANNEL_ID.test(channelId))
       throw fieldError(
         'channelId',
         'CHANNEL_REQUIRED',
         'A Discord bot connection posts in the channel the rule names.',
+      );
+    return connection;
+  }
+  if (connection.platform === FEISHU_PLATFORM) {
+    if (!connection.capabilities.includes(NOTIFICATIONS_CAPABILITY))
+      throw fieldError(
+        'connectionId',
+        'NOTIFICATIONS_OFF',
+        'The connection has notifications switched off.',
+        'FAILED_PRECONDITION',
+      );
+    if (!channelId || !FEISHU_CHAT_ID.test(channelId))
+      throw fieldError(
+        'channelId',
+        'CHANNEL_REQUIRED',
+        'A Feishu connection posts in the group the rule names.',
       );
     return connection;
   }
@@ -305,7 +330,7 @@ async function checkTarget(
   throw fieldError(
     'connectionId',
     'CONNECTION_NOT_SUPPORTED',
-    'Channel notifications post through Discord bot or Discord webhook connections only.',
+    'Channel notifications post through Discord bot, Discord webhook or Feishu connections only.',
   );
 }
 
@@ -333,6 +358,7 @@ export interface ChannelNotificationRoutesOptions {
   readonly authorization: MiddlewareHandler;
   readonly connections: () => ConnectionsService;
   readonly discord: () => Pick<DiscordService, 'postableChannels'>;
+  readonly feishu: () => Pick<FeishuService, 'postableGroups'>;
   readonly notifications: () => SupportChannelNotifications;
 }
 
@@ -342,6 +368,7 @@ export function channelNotificationRoutes({
   authorization,
   connections,
   discord,
+  feishu,
   notifications,
 }: ChannelNotificationRoutesOptions): Hono<SupportEnv> {
   const routes = new Hono<SupportEnv>();
@@ -352,7 +379,7 @@ export function channelNotificationRoutes({
   const requires = (action: 'read' | 'update') =>
     `Requires the \`${CHANNEL_NOTIFICATIONS_SETTINGS}\` settings item's \`${action}\`.`;
 
-  /** The Discord connections, by id. */
+  /** The connections a rule can post through, by id. */
   const connectionsById = async (): Promise<Map<string, ConnectionRecord>> => {
     const all = await Promise.all(
       CHANNEL_NOTIFICATION_PLATFORMS.map((platform) =>
@@ -435,15 +462,15 @@ export function channelNotificationRoutes({
     read,
     describeRoute({
       tags,
-      summary: 'List the channels a Discord bot connection can post in',
+      summary: 'List the channels a bot connection can post in',
       operationId: 'listChannelNotificationChannels',
-      description: `${requires('read')} The channels of each server the bot is in where it may post, grouped by server, as Discord says now.`,
+      description: `${requires('read')} For a Discord bot, the channels of each server the bot is in where it may post, grouped by server, as Discord says now. For a Feishu connection, the groups its bot is in, as one entry without a server (\`serverId\` the connection's id, \`serverName\` empty).`,
       responses: {
         '200': listResponse(PostableServer),
         ...apiErrorResponses,
         '400': apiErrorResponse(
           400,
-          'The connection is not a Discord bot (`CONNECTION_NOT_SUPPORTED`), has notifications switched off (`NOTIFICATIONS_OFF`) or no bot token (`BOT_TOKEN_MISSING`).',
+          'The connection is not a Discord bot or a Feishu connection (`CONNECTION_NOT_SUPPORTED`), has notifications switched off (`NOTIFICATIONS_OFF`) or no bot token (`BOT_TOKEN_MISSING`).',
         ),
         '404': apiErrorResponse(
           404,
@@ -451,7 +478,7 @@ export function channelNotificationRoutes({
         ),
         '503': apiErrorResponse(
           503,
-          'Discord refused or could not be reached (`DISCORD_UNAVAILABLE`).',
+          'Discord or Feishu refused or could not be reached (`DISCORD_UNAVAILABLE`, `FEISHU_UNAVAILABLE`).',
         ),
       },
     }),
@@ -464,12 +491,49 @@ export function channelNotificationRoutes({
           'CONNECTION_NOT_FOUND',
           `Connection ${connectionId} was not found.`,
         );
+      if (connection.platform === FEISHU_PLATFORM)
+        try {
+          const groups = await feishu().postableGroups(connectionId);
+          const data = [
+            {
+              serverId: connectionId,
+              serverName: '',
+              channels: groups.map((group) => ({
+                id: group.id,
+                name: group.name,
+              })),
+            },
+          ];
+          return c.json({ data, meta: { total: data.length } });
+        } catch (error) {
+          if (!(error instanceof FeishuApiError)) throw error;
+          if (
+            error.code === 'CONNECTION_NOT_FOUND' ||
+            error.code === 'NOTIFICATIONS_OFF'
+          )
+            throw new ApiError({
+              status:
+                error.code === 'CONNECTION_NOT_FOUND'
+                  ? 'NOT_FOUND'
+                  : 'FAILED_PRECONDITION',
+              reason: error.code,
+              domain: SUPPORT_DOMAIN,
+              message: error.message,
+            });
+          throw new ApiError({
+            status: 'UNAVAILABLE',
+            reason: 'FEISHU_UNAVAILABLE',
+            domain: SUPPORT_DOMAIN,
+            message: `Feishu refused or could not be reached (${error.code}).`,
+          });
+        }
       if (connection.platform !== DISCORD_BOT_PLATFORM)
         throw new ApiError({
           status: 'FAILED_PRECONDITION',
           reason: 'CONNECTION_NOT_SUPPORTED',
           domain: SUPPORT_DOMAIN,
-          message: 'Only a Discord bot connection has channels to choose.',
+          message:
+            'Only a Discord bot or a Feishu connection has channels to choose.',
         });
       try {
         const data = await discord().postableChannels(connectionId);
@@ -534,13 +598,13 @@ export function channelNotificationRoutes({
       tags,
       summary: 'Add a channel notification rule',
       operationId: 'createChannelNotificationRule',
-      description: `${requires('update')} Posts \`event\` through \`connectionId\`: a Discord bot connection with \`notifications\` switched on and the \`channelId\` it posts in, or a Discord webhook connection without one. A \`ticketUnassigned\` rule names the \`delayMinutes\` it waits (${UNASSIGNED_DELAY.min} to ${UNASSIGNED_DELAY.max}); the other events take none.`,
+      description: `${requires('update')} Posts \`event\` through \`connectionId\`: a Discord bot connection with \`notifications\` switched on and the \`channelId\` it posts in, a Feishu connection with it on and the group (\`channelId\`, \`oc_…\`), or a Discord webhook connection without one. A \`ticketUnassigned\` rule names the \`delayMinutes\` it waits (${UNASSIGNED_DELAY.min} to ${UNASSIGNED_DELAY.max}); the other events take none.`,
       responses: {
         '201': dataResponse(RuleView, 'The added rule.'),
         ...apiErrorResponses,
         '400': apiErrorResponse(
           400,
-          'The connection does not exist (`CONNECTION_NOT_FOUND`) or is not a Discord one (`CONNECTION_NOT_SUPPORTED`), a bot connection has notifications off (`NOTIFICATIONS_OFF`) or no `channelId` (`CHANNEL_REQUIRED`), a webhook connection was given one (`CHANNEL_NOT_ALLOWED`), or `delayMinutes` is missing for `ticketUnassigned` (`DELAY_REQUIRED`), out of range (`DELAY_OUT_OF_RANGE`) or given for another event (`DELAY_NOT_ALLOWED`).',
+          'The connection does not exist (`CONNECTION_NOT_FOUND`) or is not a Discord or Feishu one (`CONNECTION_NOT_SUPPORTED`), a bot connection has notifications off (`NOTIFICATIONS_OFF`) or no `channelId` (`CHANNEL_REQUIRED`), a webhook connection was given one (`CHANNEL_NOT_ALLOWED`), or `delayMinutes` is missing for `ticketUnassigned` (`DELAY_REQUIRED`), out of range (`DELAY_OUT_OF_RANGE`) or given for another event (`DELAY_NOT_ALLOWED`).',
         ),
         '409': apiErrorResponse(
           409,
@@ -604,13 +668,13 @@ export function channelNotificationRoutes({
       tags,
       summary: 'Change a channel notification rule',
       operationId: 'updateChannelNotificationRule',
-      description: `${requires('update')} Turns the rule on or off, changes its event, or moves it to another target: \`connectionId\` and \`channelId\` are checked together as on create, each keeping the rule's own when left out. A Discord bot connection with \`notifications\` switched on needs a channel; a Discord webhook connection takes none (\`channelId: null\`). The resulting event and \`delayMinutes\` are checked as on create: a \`ticketUnassigned\` rule keeps its own minutes when left out, and a rule that changes to another event drops them. What a rule has already posted is not posted again.`,
+      description: `${requires('update')} Turns the rule on or off, changes its event, or moves it to another target: \`connectionId\` and \`channelId\` are checked together as on create, each keeping the rule's own when left out. A Discord bot connection with \`notifications\` switched on needs a channel, a Feishu connection a group; a Discord webhook connection takes none (\`channelId: null\`). The resulting event and \`delayMinutes\` are checked as on create: a \`ticketUnassigned\` rule keeps its own minutes when left out, and a rule that changes to another event drops them. What a rule has already posted is not posted again.`,
       responses: {
         '200': dataResponse(RuleView, 'The changed rule.'),
         ...apiErrorResponses,
         '400': apiErrorResponse(
           400,
-          'The connection does not exist (`CONNECTION_NOT_FOUND`) or is not a Discord one (`CONNECTION_NOT_SUPPORTED`), a bot connection has notifications off (`NOTIFICATIONS_OFF`) or no channel (`CHANNEL_REQUIRED`), a webhook connection was given one (`CHANNEL_NOT_ALLOWED`), or `delayMinutes` is missing for `ticketUnassigned` (`DELAY_REQUIRED`), out of range (`DELAY_OUT_OF_RANGE`) or given for another event (`DELAY_NOT_ALLOWED`).',
+          'The connection does not exist (`CONNECTION_NOT_FOUND`) or is not a Discord or Feishu one (`CONNECTION_NOT_SUPPORTED`), a bot connection has notifications off (`NOTIFICATIONS_OFF`) or no channel (`CHANNEL_REQUIRED`), a webhook connection was given one (`CHANNEL_NOT_ALLOWED`), or `delayMinutes` is missing for `ticketUnassigned` (`DELAY_REQUIRED`), out of range (`DELAY_OUT_OF_RANGE`) or given for another event (`DELAY_NOT_ALLOWED`).',
         ),
         '404': apiErrorResponse(
           404,

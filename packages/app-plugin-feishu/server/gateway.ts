@@ -310,6 +310,33 @@ export class FeishuGateway {
   }
 
   /**
+   * Posts an interactive card in a group, and answers the message's id. `uuid` keeps a repeated attempt to one message
+   * for an hour, so a retry after a lost answer does not post it twice.
+   */
+  async sendCard(input: {
+    readonly chatId: string;
+    readonly card: unknown;
+    readonly uuid: string;
+    readonly signal?: AbortSignal;
+  }): Promise<string> {
+    const body = await this.call(
+      'POST',
+      '/open-apis/im/v1/messages',
+      {
+        receive_id: input.chatId,
+        msg_type: 'interactive',
+        content: JSON.stringify(input.card),
+        uuid: input.uuid.slice(0, 50),
+      },
+      { receive_id_type: 'chat_id' },
+      input.signal ? { signal: input.signal } : undefined,
+    );
+    return typeof body.data?.message_id === 'string'
+      ? body.data.message_id
+      : '';
+  }
+
+  /**
    * Replies to a message, in its thread. `uuid` keeps a repeated attempt to one message for an hour, which is what
    * keeps a retry after a lost answer from saying it twice.
    */

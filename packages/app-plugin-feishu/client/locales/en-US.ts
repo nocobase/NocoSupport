@@ -12,6 +12,7 @@ const enUS = {
   capabilities: {
     messaging:
       'Receive group messages that mention the bot, and reply in their thread.',
+    notifications: 'Post notification cards in the groups the bot is in.',
   },
   setup: {
     create:

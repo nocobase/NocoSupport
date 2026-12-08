@@ -5405,11 +5405,12 @@ const zhCN: AppResource = {
     platforms: {
       discord: 'Discord 机器人',
       'discord-webhook': 'Discord Webhook',
+      feishu: '飞书机器人',
     },
     columns: {
       event: '事件',
       connection: '连接',
-      channel: '频道',
+      channel: '发到',
       enabled: '启用',
     },
     webhookChannel: 'Webhook 的频道',
@@ -5431,8 +5432,8 @@ const zhCN: AppResource = {
       sending: '正在向 {{name}} 发送测试…',
       accepted: '测试已发到 {{name}}',
       failed: '测试没有发到 {{name}}',
-      pending: '测试还在发往 {{name}} 的路上，稍后看看频道。',
-      unknown: '无法确定测试是否发到了 {{name}}，请查看频道。',
+      pending: '测试还在发往 {{name}} 的路上，稍后再去看看。',
+      unknown: '无法确定测试是否发到了 {{name}}，请去那里看看。',
     },
     delete: {
       title: '删除发到 {{name}} 的通知？',
@@ -5456,14 +5457,21 @@ const zhCN: AppResource = {
       loadingChannels: '正在加载频道…',
       noChannels:
         '机器人不能在任何频道发消息。请把它邀请进服务器，并允许它发送消息和嵌入链接。',
+      group: '群',
+      chooseGroup: '选择群',
+      groupRequired: '请选择群。',
+      loadingGroups: '正在加载群…',
+      noGroups: '机器人还不在任何群里。请在飞书群设置的“群机器人”里添加它。',
+      groupPrivateHint:
+        '请选只有团队成员的群，否则群里的客户也会看到这些通知。',
       webhookHint:
         'Webhook 只能发到创建它时选的频道；要换频道，请在 Discord 里另建一个 Webhook。',
       privateHint:
         '请选只有团队能看到的频道，否则频道里的客户也会看到这些通知。',
       noConnections:
-        '还没有能发通知的连接。请连接一个 Discord 机器人并开启它的通知，或者添加一个 Discord Webhook。',
+        '还没有能发通知的连接。请连接一个 Discord 或飞书机器人并开启它的通知，或者添加一个 Discord Webhook。',
       openConnections: '打开连接',
-      exists: '这个事件已经会发到这个频道。',
+      exists: '这个事件已经会发到这里。',
       created: '通知会发到 {{name}}',
       saved: '已保存发到 {{name}} 的通知',
       delay: '创建后多少分钟仍无人认领',
@@ -5474,9 +5482,10 @@ const zhCN: AppResource = {
       NOTIFICATIONS_OFF: '这个连接关闭了通知，请在它的设置里开启。',
       BOT_TOKEN_MISSING: '这个连接没有机器人令牌，请在它的设置里填写。',
       DISCORD_UNAVAILABLE: 'Discord 拒绝了请求或无法连接，请稍后再试。',
+      FEISHU_UNAVAILABLE: '飞书拒绝了请求或无法连接，请稍后再试。',
       CONNECTION_NOT_FOUND: '这个连接已不存在。',
-      failed: '频道加载失败。',
-      forbidden: '你不能查看这个连接的频道。',
+      failed: '列表加载失败。',
+      forbidden: '你不能查看这个连接能发到哪里。',
     },
   },
   assignmentRules: {

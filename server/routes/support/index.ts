@@ -159,6 +159,7 @@ export const supportRoutes: AppApiRouteContribution<Application> =
         authorization,
         connections: () => app.container.resolve(connectionsToken),
         discord: () => app.container.resolve(discordToken),
+        feishu: () => app.container.resolve(feishuToken),
         notifications: () =>
           app.container.resolve(supportChannelNotificationsToken),
       }),

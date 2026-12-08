@@ -12,6 +12,7 @@ const viVN: FeishuResource = {
   capabilities: {
     messaging:
       'Nhận tin nhắn nhóm nhắc đến bot và trả lời trong luồng của chúng.',
+    notifications: 'Đăng thẻ thông báo vào các nhóm có bot.',
   },
   setup: {
     create:

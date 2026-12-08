@@ -13,6 +13,8 @@ const ptBR: FeishuResource = {
   capabilities: {
     messaging:
       'Receber as mensagens de grupo que mencionam o bot e responder na thread delas.',
+    notifications:
+      'Publicar cartões de notificação nos grupos em que o bot está.',
   },
   setup: {
     create:

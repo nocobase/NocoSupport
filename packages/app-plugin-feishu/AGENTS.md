@@ -157,7 +157,7 @@ The application must explicitly provide required shared server peers in its prod
 
 Status: draft for review, incubated in NocoSupport. Change it here first, then in the code.
 
-Feishu (and Lark, its international edition) as a platform. It depends on `@nocobase/app-plugin-connections` and `@nocobase/app-plugin-messaging`, and writes only what is particular to Feishu.
+Feishu (and Lark, its international edition) as a platform. It depends on `@nocobase/app-plugin-connections`, `@nocobase/app-plugin-messaging` and `@nocobase/app-plugin-notification`, and writes only what is particular to Feishu.
 
 ### Connection
 
@@ -165,6 +165,7 @@ Feishu (and Lark, its international edition) as a platform. It depends on `@noco
 - `test`: obtains a tenant token with the app's credentials, reads the bot, and returns `{ userId, name, groups }` (the bot's open id and name, and the first 200 groups it is in as `{ id, name, avatar }`, left out when Feishu would not list them, such as without `im:chat:readonly`) as the connection's identity. A connection without a secret fails with `APP_SECRET_MISSING`.
 - `start` and `stop`: open and close the long connection (the official SDK's WebSocket client) for each enabled connection. Events need no public address: the SDK verifies and decrypts what arrives over it.
 - Capability `messaging` (on for a new connection): two-way chat. Switched off, `start` opens no long connection, and messaging drops what arrives and fails what is owed (`MESSAGING_OFF`).
+- Capability `notifications` (on for a new connection, and for one never switched, since nothing posts until a business names it as a target): the `feishu` notification channel type may post through the bot.
 - Configuration `feishu.longConnection` (`FEISHU_LONG_CONNECTION`, on by default; off on a process that should not receive events) and `feishu.baseUrl` (another API address, for tests).
 
 ### Messaging
@@ -174,9 +175,16 @@ Feishu (and Lark, its international edition) as a platform. It depends on `@noco
 - `send`: one rich-text reply in the thread with the words and the images written into them (`![name](attachment://<file id>)`) or after them, then each other file, and any image too large for rich text, as its own reply. Files Feishu refuses are counted and reported back so the business can say so. A reply into a topic closed in Feishu (code `230019`) is permanent.
 - `read`: text and rich text as words, mentions as names, the bot's own mention removed; images, files, videos and voice messages downloaded within the business's file policy, each refused one listed with why.
 
+### Notifications
+
+- Registers the notification channel type `feishu` (`FeishuNotificationChannel`) from the provider's `boot()`, when the notification plugin is registered. An application configures one channel, `feishu: { type: feishu }`; each message names its connection and group.
+- Message `{ connectionId, chatId, title, content?, url?, linkText?, label?, color? }`, one recipient, the group (`oc_…`). It posts one interactive card (card JSON 1.0): `title` (up to 256 characters) in the header, `label` as its subtitle, `color` as its template (one of Feishu's header colors); `content` (up to 4000) as plain text, so nothing in it mentions anyone; a button with `linkText` (`Open` without it) to `url`. The message's `uuid` comes from the delivery, so a retry within Feishu's hour posts nothing more.
+- Classifies Feishu's answer: accepted with the message id; rate limits retried on the same channel after a minute; refused credentials and a bot that cannot post in the group failed for good; other codes failed as content; not reached `submission_unknown`. A missing, disabled or non-Feishu connection, or one with `notifications` off, fails for good without asking Feishu.
+- `feishuToken.postableGroups(connectionId)`: the groups the bot is in (`im:chat:readonly`), read once a minute at most per saved connection; refused with `NOTIFICATIONS_OFF` while the capability is off.
+
 ### Client
 
-The connection settings form: App ID, App Secret (write-only), the edition, and the setup steps for the Feishu or Lark developer console. The connection's identity is labelled Bot, the form shows the groups the last save or test found the bot in, or that it is in none, and its page has no Runs card, since nothing is scheduled. It registers a line under the `messaging` switch (`capabilityDescriptions`). Its card's Bot line (`describeIdentity`) is the bot's name and how many groups the last test found it in, such as `NocoSupport · 4 groups`.
+The connection settings form: App ID, App Secret (write-only), the edition, and the setup steps for the Feishu or Lark developer console. The connection's identity is labelled Bot, the form shows the groups the last save or test found the bot in, or that it is in none, and its page has no Runs card, since nothing is scheduled. It registers a line under the `messaging` and `notifications` switches (`capabilityDescriptions`). Its card's Bot line (`describeIdentity`) is the bot's name and how many groups the last test found it in, such as `NocoSupport · 4 groups`.
 
 ### Not in this plugin
 

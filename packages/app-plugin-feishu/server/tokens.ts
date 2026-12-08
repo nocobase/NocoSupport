@@ -5,7 +5,7 @@ import {
 
 import type { FeishuChannel } from './channel.js';
 
-import type { FeishuDomain, FeishuGateway } from './gateway.js';
+import type { FeishuDomain, FeishuGateway, FeishuGroup } from './gateway.js';
 
 /** What a gateway is made for: a saved connection's, or credentials being checked before they are saved. */
 export interface FeishuGatewayInput {
@@ -105,6 +105,11 @@ export interface FeishuService {
     },
     options?: { readonly name?: string | null },
   ): Promise<FeishuBotIdentity>;
+  /**
+   * The groups a connection's bot is in, where the `feishu` notification channel type can post. Throws
+   * `FeishuApiError`: `CONNECTION_NOT_FOUND`, `NOTIFICATIONS_OFF` while the capability is off, or Feishu's own code.
+   */
+  postableGroups(connectionId: string): Promise<readonly FeishuGroup[]>;
   /** The gateway for credentials, as the business's `gateway` hook or Feishu's own. */
   gatewayFor(input: FeishuGatewayInput): FeishuGateway;
   /** Adds what the business supplies; a later call replaces the hooks it names. */

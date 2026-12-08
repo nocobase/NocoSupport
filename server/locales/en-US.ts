@@ -106,16 +106,18 @@ const enUS = {
       resolution: 'Resolution',
     },
     owner: 'Owner: {{name}}',
+    open: 'Open ticket',
     noOwner: 'No owner',
     unknownOwner: 'Unknown',
     test: {
+      open: 'Open settings',
       title: 'Test notification',
       content: {
-        ticketCreated: 'New tickets will be posted to this channel.',
+        ticketCreated: 'New tickets will be posted here.',
         ticketSlaBreached:
-          'Tickets that go past an SLA due time will be posted to this channel.',
+          'Tickets that go past an SLA due time will be posted here.',
         ticketUnassigned:
-          'Tickets nobody has taken {{minutes}} minutes after they were created will be posted to this channel.',
+          'Tickets nobody has taken {{minutes}} minutes after they were created will be posted here.',
       },
     },
   },

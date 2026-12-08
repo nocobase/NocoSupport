@@ -13,6 +13,8 @@ const frFR: FeishuResource = {
   capabilities: {
     messaging:
       'Recevoir les messages de groupe qui mentionnent le bot et répondre dans leur fil.',
+    notifications:
+      'Publier des cartes de notification dans les groupes où se trouve le bot.',
   },
   setup: {
     create:

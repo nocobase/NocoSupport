@@ -5718,11 +5718,15 @@ const enUS = {
       ticketUnassigned: 'Unassigned',
     },
     eventWithDelay: '{{event}} ({{minutes}} min)',
-    platforms: { discord: 'Discord bot', 'discord-webhook': 'Discord webhook' },
+    platforms: {
+      discord: 'Discord bot',
+      'discord-webhook': 'Discord webhook',
+      feishu: 'Feishu bot',
+    },
     columns: {
       event: 'Event',
       connection: 'Connection',
-      channel: 'Channel',
+      channel: 'Posts to',
       enabled: 'Enabled',
     },
     webhookChannel: "The webhook's channel",
@@ -5745,9 +5749,9 @@ const enUS = {
       accepted: 'Test sent to {{name}}',
       failed: 'The test did not reach {{name}}',
       pending:
-        'The test is still on its way to {{name}}. Check the channel in a moment.',
+        'The test is still on its way to {{name}}. Check there in a moment.',
       unknown:
-        'It is not known whether the test reached {{name}}. Check the channel.',
+        'It is not known whether the test reached {{name}}. Check there.',
     },
     delete: {
       title: 'Delete the notification to {{name}}?',
@@ -5771,14 +5775,22 @@ const enUS = {
       loadingChannels: 'Loading channels…',
       noChannels:
         'The bot cannot post in any channel. Invite it to a server and give it permission to send messages and embed links.',
+      group: 'Group',
+      chooseGroup: 'Choose a group',
+      groupRequired: 'Choose a group.',
+      loadingGroups: 'Loading groups…',
+      noGroups:
+        'The bot is not in any group yet. Add it in the Feishu group’s settings under Bots.',
+      groupPrivateHint:
+        'Use a group of your team only: customers in it would see these notices too.',
       webhookHint:
         'A webhook posts only in the channel it was created for; to post elsewhere, create another webhook in Discord.',
       privateHint:
         'Use a channel only your team can see: customers in it would see these notices too.',
       noConnections:
-        'No connection can post notifications yet. Connect a Discord bot and switch on its notifications, or add a Discord webhook.',
+        'No connection can post notifications yet. Connect a Discord or Feishu bot and switch on its notifications, or add a Discord webhook.',
       openConnections: 'Open connections',
-      exists: 'This event is already posted to this channel.',
+      exists: 'This event is already posted there.',
       created: 'Notifications will be posted to {{name}}',
       saved: 'Saved the notification to {{name}}',
       delay: 'Minutes after creation with no owner',
@@ -5792,9 +5804,11 @@ const enUS = {
         'This connection has no bot token. Enter one in its settings.',
       DISCORD_UNAVAILABLE:
         'Discord refused or could not be reached. Try again later.',
+      FEISHU_UNAVAILABLE:
+        'Feishu refused or could not be reached. Try again later.',
       CONNECTION_NOT_FOUND: 'This connection no longer exists.',
-      failed: 'The channels could not be loaded.',
-      forbidden: 'You cannot see this connection’s channels.',
+      failed: 'The list could not be loaded.',
+      forbidden: 'You cannot see where this connection can post.',
     },
   },
   assignmentRules: {

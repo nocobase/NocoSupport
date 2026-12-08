@@ -12,6 +12,7 @@ const idID: FeishuResource = {
   capabilities: {
     messaging:
       'Menerima pesan grup yang menyebut bot, dan membalas di utasnya.',
+    notifications: 'Mengirim kartu notifikasi ke grup tempat bot berada.',
   },
   setup: {
     create:

@@ -14,6 +14,7 @@ const ruRU: FeishuResource = {
   capabilities: {
     messaging:
       'Получать сообщения в группах с упоминанием бота и отвечать в их ветке.',
+    notifications: 'Публиковать карточки уведомлений в группах, где есть бот.',
   },
   setup: {
     create:

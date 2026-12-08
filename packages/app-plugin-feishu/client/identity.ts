@@ -1,6 +1,8 @@
 import type { ConnectionFormDefinition } from '@nocobase/app-plugin-connections/client';
 
-type DescribeIdentity = NonNullable<ConnectionFormDefinition['describeIdentity']>;
+type DescribeIdentity = NonNullable<
+  ConnectionFormDefinition['describeIdentity']
+>;
 
 /**
  * The identity line on a Feishu connection's card: the bot's name and how many groups the last test found it in,

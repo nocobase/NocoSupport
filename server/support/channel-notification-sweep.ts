@@ -17,7 +17,7 @@ import {
   channelNotificationKey,
   eventMark,
   whoLine,
-  DISCORD_NOTIFICATION_CHANNEL,
+  channelMessages,
   RULES_TABLE,
   SENDS_TABLE,
   ticketFactMessage,
@@ -405,15 +405,17 @@ export async function sweepChannelNotifications(
         const sent = await runtime.send({
           idempotencyKey: channelNotificationKey(rule.event, rule.id, fact.key),
           source: { type: 'ticket', referenceId: ticket.id },
-          messages: {
-            [DISCORD_NOTIFICATION_CHANNEL]: ticketFactMessage(
+          messages: channelMessages(
+            ticketFactMessage(
               ticket,
               lines,
               rule,
               runtime.link(allTicketsPath(ticket.id)),
               eventMark(rule.event, text, who),
             ),
-          },
+            rule.event,
+            text.t('channelNotifications.open'),
+          ),
         });
         notificationId = sent.notificationId;
         result.sent += 1;

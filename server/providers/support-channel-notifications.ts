@@ -16,7 +16,7 @@ import {
 } from '../support/channel-notification-sweep.js';
 import {
   channelNotificationRuntime,
-  DISCORD_NOTIFICATION_CHANNEL,
+  channelMessages,
   eventMark,
   removeRules,
   targetOf,
@@ -204,8 +204,8 @@ export default class SupportChannelNotificationsProvider extends ServiceProvider
       sent = await this.send({
         idempotencyKey: `support.channelNotificationTest:${rule.id}:${key}`,
         source: { type: 'channelNotificationRule', referenceId: rule.id },
-        messages: {
-          [DISCORD_NOTIFICATION_CHANNEL]: {
+        messages: channelMessages(
+          {
             ...targetOf(rule),
             title: text.t('channelNotifications.test.title'),
             content: text.t(`channelNotifications.test.content.${rule.event}`, {
@@ -214,7 +214,9 @@ export default class SupportChannelNotificationsProvider extends ServiceProvider
             ...(url ? { url } : {}),
             ...eventMark(rule.event, text),
           },
-        },
+          rule.event,
+          text.t('channelNotifications.test.open'),
+        ),
       });
     } catch (error) {
       // Refused before anything was queued: the channel is not configured, or the message is not one it takes.

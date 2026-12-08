@@ -375,7 +375,7 @@ test('the platform checks the secret, keeps the bot as identity, and validates s
   expect(platform).toMatchObject({
     id: 'feishu',
     secretFields: ['appSecret'],
-    capabilities: [{ id: 'messaging' }],
+    capabilities: [{ id: 'messaging' }, { id: 'notifications' }],
   });
   // The long connection opens only with chat switched on.
   const connect = vi

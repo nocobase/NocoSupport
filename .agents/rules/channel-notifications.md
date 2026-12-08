@@ -13,7 +13,10 @@ timer goes past its due time) and `ticketUnassigned` (an unfinished ticket still
 was created; 5 to 1440, required for this event and null for the others, `UNASSIGNED_DELAY`). The target is either
 
 - a Discord bot connection (platform `discord`) with its `notifications` capability switched on, and the `channelId` it
-  posts in, or
+  posts in (a snowflake, `DISCORD_CHANNEL_ID`),
+- a Feishu connection (platform `feishu`) with its `notifications` capability switched on, and the group it posts in as
+  `channelId` (`oc_…`, `FEISHU_CHAT_ID`; migration `202612070040_widen_support_channel_notification_channel` widened the
+  column to 64 for it), or
 - a Discord channel webhook connection (platform `discord-webhook`), which posts in its own channel: `channelId` is null.
   The list names that channel from the connection's `channelName` (its identity, as its last test read it through a bot
   in the same server; the connection views carry it), or says "the webhook's channel" without one.
@@ -37,14 +40,20 @@ The resulting event and minutes are checked as on create (`DELAY_REQUIRED`, `DEL
 event, the connection or the channel changes, the resulting target is checked exactly as create does, the duplicate
 check included.
 Beside them, `/channelNotificationConnections` lists the connections a rule can post through and
-`/channelNotificationConnections/:connectionId/channels` a bot's postable channels, read through `discordToken`, so
-the page needs no `connections` permission. The client reads that last address through `channelsPath()` only.
+`/channelNotificationConnections/:connectionId/channels` a bot's postable channels, read through `discordToken` (by
+server), or a Feishu bot's groups, read through `feishuToken.postableGroups` (one entry with the connection's id and an
+empty server name, which the dialog shows without a heading), so the page needs no `connections` permission. The client
+names a Discord channel `#name` and a Feishu group by its name (`channelText()`), and asks for a channel or a group by
+the connection's platform. The client reads that last address through `channelsPath()` only.
 
 ## Where it is sent from
 
 A new ticket is sent from `server/support/channel-notifications.ts`. `createTicket()` calls `announceTicketCreated()`, which registers an
 `afterCommit` callback that reads the enabled `ticketCreated` rules and sends one notification per rule on the
-application's `discord` notification channel (`server/config/notification.ts`; the Discord plugin registers its type):
+application's `discord` or `feishu` notification channel (`server/config/notification.ts`; the Discord and Feishu plugins
+register their types), chosen by `channelMessages()`: a rule whose `channelId` is a Feishu group's goes to `feishu` as a
+card (the event's header color from `FEISHU_EVENT_COLORS`, a button worded `channelNotifications.open`, or
+`channelNotifications.test.open` for a test), every other rule to `discord`;
 idempotency key `support.ticketCreated:<ticketId>:<ruleId>`, source `{ type: 'ticket', referenceId }`, title
 `#<number> <title>`, the description's first 100 characters as content, and the ticket's absolute address
 (`app.publicOrigin` plus the deployment base path; left out without a public origin). The callback starts the sends and
@@ -97,4 +106,5 @@ The sweep's messages are under `channelNotifications` in the same files.
   its color in `EVENT_COLORS`, and its label under `channelNotifications.events` in both client locales.
 - **A platform**: its plugin registers a notification channel type and its message; configure the channel in
   `server/config/notification.ts`, add the platform to `CHANNEL_NOTIFICATION_PLATFORMS`, check its target in
-  `checkTarget()`, send on its channel in the sender, and add its label under `channelNotifications.platforms`.
+  `checkTarget()`, turn a notice into its message in `channelMessages()`, list its targets in the channels route, and add
+  its label under `channelNotifications.platforms` (and `choosesChannel()` on the client when a rule picks the target).

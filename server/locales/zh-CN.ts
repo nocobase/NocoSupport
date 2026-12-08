@@ -101,15 +101,16 @@ const zhCN: AppServerResource = {
       resolution: '解决',
     },
     owner: '负责人：{{name}}',
+    open: '查看工单',
     noOwner: '无人负责',
     unknownOwner: '未知成员',
     test: {
+      open: '打开推送设置',
       title: '测试通知',
       content: {
-        ticketCreated: '新工单会发到这个频道。',
-        ticketSlaBreached: 'SLA 已超时的工单会发到这个频道。',
-        ticketUnassigned:
-          '创建 {{minutes}} 分钟后仍无人认领的工单会发到这个频道。',
+        ticketCreated: '新工单会发到这里。',
+        ticketSlaBreached: 'SLA 已超时的工单会发到这里。',
+        ticketUnassigned: '创建 {{minutes}} 分钟后仍无人认领的工单会发到这里。',
       },
     },
   },

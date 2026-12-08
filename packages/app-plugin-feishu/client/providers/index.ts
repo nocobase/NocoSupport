@@ -19,11 +19,12 @@ export class FeishuFormProvider extends ServiceProvider<ClientApplication> {
       description: { key: 'connection.description', ns: FEISHU_NS },
       Form: FeishuConnectionForm,
       icon: FeishuMark,
-      // What an application does with this connection: two-way chat, through messaging.
-      purposes: ['messaging'],
-      // What the one capability the server side declares lets the application do, under its switch.
+      // What an application does with this connection: two-way chat, through messaging, and posting notifications.
+      purposes: ['messaging', 'notifications'],
+      // What each capability the server side declares lets the application do, under its switch.
       capabilityDescriptions: {
         messaging: { key: 'capabilities.messaging', ns: FEISHU_NS },
+        notifications: { key: 'capabilities.notifications', ns: FEISHU_NS },
       },
       account: { key: 'connection.account', ns: FEISHU_NS },
       // The identity line on its card, from what the last test found.

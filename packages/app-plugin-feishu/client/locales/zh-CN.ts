@@ -11,6 +11,7 @@ const zhCN: FeishuResource = {
   },
   capabilities: {
     messaging: '接收群里 @机器人的消息，并在话题里回复。',
+    notifications: '在机器人所在的群里发送通知卡片。',
   },
   setup: {
     create: '在开发者后台创建企业自建应用，并添加机器人能力：',

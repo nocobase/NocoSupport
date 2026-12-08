@@ -12,6 +12,8 @@ const deDE: FeishuResource = {
   capabilities: {
     messaging:
       'Gruppennachrichten empfangen, die den Bot erwähnen, und in ihrem Thread antworten.',
+    notifications:
+      'Benachrichtigungskarten in den Gruppen posten, in denen der Bot ist.',
   },
   setup: {
     create:
