@@ -128,8 +128,19 @@ export class DefaultWhatsappService implements WhatsappService {
     this.hooks = { ...this.hooks, ...business };
   }
 
-  cloudApi(credentials: WhatsappCredentials): WhatsAppChannel {
-    return cloudApiChannel({ ...credentials, base: this.graphBase });
+  cloudApi(
+    credentials: WhatsappCredentials & {
+      readonly connectionId?: string | null;
+    },
+  ): WhatsAppChannel {
+    const { accessToken, appSecret } = credentials;
+    return (
+      this.hooks.gateway?.({
+        accessToken,
+        appSecret,
+        connectionId: credentials.connectionId ?? null,
+      }) ?? cloudApiChannel({ accessToken, appSecret, base: this.graphBase })
+    );
   }
 
   inspect(
@@ -361,10 +372,11 @@ export class DefaultWhatsappService implements WhatsappService {
         const phoneNumberId = str(connection.settings.phoneNumberId);
         let standing: NumberStanding;
         try {
-          standing = await this.inspect(
-            { accessToken, appSecret: appSecret ?? '' },
-            phoneNumberId,
-          );
+          standing = await this.cloudApi({
+            accessToken,
+            appSecret: appSecret ?? '',
+            connectionId: connection.id,
+          }).standing(phoneNumberId);
         } catch (error) {
           throw error instanceof ChannelError
             ? new Error(

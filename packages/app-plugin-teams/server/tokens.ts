@@ -7,7 +7,13 @@ import {
 import type { TeamsChannel } from './channel.js';
 import type { TeamsFileRef } from './files.js';
 import type { TeamsCredentials, TeamsGateway } from './gateway.js';
-import type { FileConsent } from './graph.js';
+import type { FileConsent, TeamsGraph } from './graph.js';
+
+/** What a client is made for: a saved connection's credentials, or credentials being checked before they are saved. */
+export interface TeamsGatewayInput extends TeamsCredentials {
+  /** The connection's id; null for credentials not saved yet. */
+  readonly connectionId: string | null;
+}
 
 /** A file to send with an outbound message, by the id the business knows it by (progress is kept per id). */
 export interface TeamsOutboundFile {
@@ -24,6 +30,17 @@ export interface TeamsOutboundFile {
 export interface TeamsBusiness {
   /** The locale a newly seen chat is kept with; `en-US` when not given. */
   chatLocale?(connectionId: string): string;
+  /**
+   * A Bot Framework client of the business's own for these credentials, used in place of Microsoft's for signing in,
+   * reading members and channels, and posting: for example one that answers locally and never reaches Microsoft. Answer
+   * `undefined` for Microsoft's own.
+   */
+  gateway?(input: TeamsGatewayInput): TeamsGateway | undefined;
+  /**
+   * The Graph client of the business's own for these credentials, used in place of Microsoft Graph for file consent and
+   * channel documents; answer `undefined` for Graph's own. Give it together with `gateway` so neither reaches Microsoft.
+   */
+  graph?(input: TeamsGatewayInput): TeamsGraph | undefined;
   /**
    * The files an outbound message carries, by the ids in `payload.fileIds`. An id it does not answer counts as a file
    * not sent.
@@ -66,8 +83,14 @@ export interface TeamsService {
   channels(): readonly TeamsChannel[];
   /** Signs the bot in with these credentials before they are saved. Throws `TeamsApiError`. */
   inspect(credentials: TeamsCredentials): Promise<void>;
-  /** The Bot Framework client for credentials. */
-  gatewayFor(credentials: TeamsCredentials): TeamsGateway;
+  /** The Bot Framework client for credentials: the business's `gateway` hook's, or Microsoft's own. */
+  gatewayFor(
+    credentials: TeamsCredentials & { readonly connectionId?: string | null },
+  ): TeamsGateway;
+  /** The Graph client for credentials, always through the bot's own tenant: the business's `graph` hook's, or Graph's own. */
+  graphFor(
+    credentials: TeamsCredentials & { readonly connectionId?: string | null },
+  ): TeamsGraph;
   /** Whether the tenant granted the bot `Sites.Selected`, which channel files need; `notGranted` without a connection. */
   fileConsent(connectionId: string): Promise<FileConsent>;
   /**

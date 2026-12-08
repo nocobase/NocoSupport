@@ -24,6 +24,7 @@ export { teamsSettingsSchema } from './services/teams.js';
 export {
   teamsToken,
   type TeamsBusiness,
+  type TeamsGatewayInput,
   type TeamsOutboundFile,
   type TeamsService,
 } from './tokens.js';

@@ -52,6 +52,12 @@ export interface WhatsappBusiness {
   /** The locale a newly seen conversation is kept with; `en-US` when not given. */
   chatLocale?(connectionId: string): string;
   /**
+   * A Cloud API client of the business's own for these credentials, used in place of Meta's for reading the number's
+   * standing, sending messages and fetching media: for example one that answers locally and never reaches Meta. Answer
+   * `undefined` for Meta's own. Templates are still copied from and sent through Meta's Graph API.
+   */
+  gateway?(input: WhatsappGatewayInput): WhatsAppChannel | undefined;
+  /**
    * The message a received message hangs off, which names the thread it is handled in: the conversation's current
    * thread, or the message itself to start a new one. Without it every message starts its own thread.
    */
@@ -101,6 +107,12 @@ export interface WhatsappCredentials {
   readonly appSecret: string;
 }
 
+/** What a Cloud API client is made for: a saved connection's credentials, or credentials being checked before they are saved. */
+export interface WhatsappGatewayInput extends WhatsappCredentials {
+  /** The connection's id; null for credentials not saved yet. */
+  readonly connectionId: string | null;
+}
+
 export interface WhatsappService {
   /** The messaging channel of a connection, added to the messaging service the first time it is asked for. */
   channel(connectionId: string): WhatsappChannel;
@@ -111,8 +123,14 @@ export interface WhatsappService {
     credentials: WhatsappCredentials,
     phoneNumberId: string,
   ): Promise<NumberStanding>;
-  /** The Cloud API client for credentials, at the configured Graph address. */
-  cloudApi(credentials: WhatsappCredentials): WhatsAppChannel;
+  /**
+   * The Cloud API client for credentials: the business's `gateway` hook's, or Meta's own at the configured Graph address.
+   */
+  cloudApi(
+    credentials: WhatsappCredentials & {
+      readonly connectionId?: string | null;
+    },
+  ): WhatsAppChannel;
   /** A new verify token for Meta's subscription check, to save as the connection's `verifyToken`. */
   newVerifyToken(): string;
   /**

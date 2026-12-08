@@ -4,7 +4,7 @@ Microsoft Teams as a messaging platform: the Bot Framework webhook, channel thre
 
 ## What it provides
 
-- Server (`./server`): the `teams` connection platform (capability `messaging`: switching it off stops receiving and sending), `TeamsChannel`, `teamsToken` (`channel(connectionId)`, `inspect(credentials)`, `verify(connectionId, request)`, `fileConsent(connectionId)`, `appPackage(input)`, `use(business)` for the business's hooks: reply files, refused-files notice, received-file policy, chat locale, activity notice), `TeamsGateway`, `TeamsGraph` and helpers. A migration for its `teamsChannels` table. No HTTP routes: Microsoft delivers to `POST /api/connections/{id}/webhook`.
+- Server (`./server`): the `teams` connection platform (capability `messaging`: switching it off stops receiving and sending), `TeamsChannel`, `teamsToken` (`channel(connectionId)`, `inspect(credentials)`, `verify(connectionId, request)`, `fileConsent(connectionId)`, `appPackage(input)`, `use(business)` for the business's hooks: reply files, refused-files notice, received-file policy, chat locale, activity notice, and `gateway` / `graph` for a Bot Framework and Graph client of the business's own, such as one that never reaches Microsoft), `TeamsGateway`, `TeamsGraph` and helpers. A migration for its `teamsChannels` table. No HTTP routes: Microsoft delivers to `POST /api/connections/{id}/webhook`.
 - Configuration (`./server/config`): `defineTeamsConfig()`, registered by the App as its `teams` section: `loginUrl`, `keysUrl`, `graphUrl` (tests).
 - Client (`./client`): the Teams form on System settings › Integrations › Connections, with the Azure setup steps.
 - Locales in the ten supported languages, and the Skill `skills/nocobase-app-plugin-teams`.

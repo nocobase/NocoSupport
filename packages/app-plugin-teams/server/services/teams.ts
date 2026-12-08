@@ -28,8 +28,12 @@ import {
   type TeamsCredentials,
   type TeamsEndpoints,
 } from '../gateway.js';
-import type { FileConsent } from '../graph.js';
-import type { TeamsBusiness, TeamsService } from '../tokens.js';
+import { TeamsGraph, type FileConsent } from '../graph.js';
+import type {
+  TeamsBusiness,
+  TeamsGatewayInput,
+  TeamsService,
+} from '../tokens.js';
 
 export interface TeamsServiceDeps {
   readonly database: DatabaseManager;
@@ -62,6 +66,23 @@ const credentialsOf = (connection: OpenConnection): TeamsCredentials => ({
   multiTenant: connection.settings.multiTenant === true,
 });
 
+const inputOf = (
+  credentials: TeamsCredentials & { readonly connectionId?: string | null },
+): TeamsGatewayInput => ({
+  appId: credentials.appId,
+  appSecret: credentials.appSecret,
+  tenantId: credentials.tenantId,
+  multiTenant: credentials.multiTenant,
+  connectionId: credentials.connectionId ?? null,
+});
+
+const credentialsOfInput = (input: TeamsGatewayInput): TeamsCredentials => ({
+  appId: input.appId,
+  appSecret: input.appSecret,
+  tenantId: input.tenantId,
+  multiTenant: input.multiTenant,
+});
+
 function parseActivity(body: string): TeamsActivity {
   try {
     const parsed = JSON.parse(body) as unknown;
@@ -90,12 +111,29 @@ export class DefaultTeamsService implements TeamsService {
     this.hooks = { ...this.hooks, ...business };
   }
 
-  gatewayFor(credentials: TeamsCredentials): TeamsGateway {
-    return new TeamsGateway(credentials, this.deps.endpoints);
+  gatewayFor(
+    credentials: TeamsCredentials & { readonly connectionId?: string | null },
+  ): TeamsGateway {
+    const input = inputOf(credentials);
+    return (
+      this.hooks.gateway?.(input) ??
+      new TeamsGateway(credentialsOfInput(input), this.deps.endpoints)
+    );
+  }
+
+  graphFor(
+    credentials: TeamsCredentials & { readonly connectionId?: string | null },
+  ): TeamsGraph {
+    // Graph signs in through the bot's own tenant, whatever the bot was made as.
+    const input = { ...inputOf(credentials), multiTenant: false };
+    return (
+      this.hooks.graph?.(input) ??
+      new TeamsGraph(credentialsOfInput(input), this.deps.endpoints)
+    );
   }
 
   async inspect(credentials: TeamsCredentials): Promise<void> {
-    await this.gatewayFor(credentials).signIn();
+    await this.gatewayFor({ ...credentials, connectionId: null }).signIn();
   }
 
   appPackage(input: {
@@ -115,6 +153,7 @@ export class DefaultTeamsService implements TeamsService {
         endpoints: this.deps.endpoints,
         business: () => this.hooks,
         gatewayFor: (credentials) => this.gatewayFor(credentials),
+        graphFor: (credentials) => this.graphFor(credentials),
         attachmentNote: this.deps.attachmentNote,
       });
       this.made.set(connectionId, channel);
@@ -192,7 +231,10 @@ export class DefaultTeamsService implements TeamsService {
         const credentials = credentialsOf(connection);
         if (!credentials.appSecret)
           throw new Error('APP_SECRET_MISSING: Enter the client secret.');
-        await this.inspect(credentials);
+        await this.gatewayFor({
+          ...credentials,
+          connectionId: connection.id,
+        }).signIn();
         return {
           identity: {
             appId: credentials.appId,

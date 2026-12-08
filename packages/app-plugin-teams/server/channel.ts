@@ -19,7 +19,7 @@ import {
   type TeamsGateway,
   type TeamsMember,
 } from './gateway.js';
-import { TeamsGraph, type FileConsent } from './graph.js';
+import type { FileConsent, TeamsGraph } from './graph.js';
 import { inlineImage } from './inline-image.js';
 import type { TeamsBusiness } from './tokens.js';
 
@@ -75,7 +75,13 @@ export interface TeamsChannelDeps {
   readonly logger: MessagingLogger;
   readonly endpoints: TeamsEndpoints;
   readonly business: () => TeamsBusiness;
-  readonly gatewayFor: (credentials: TeamsCredentials) => TeamsGateway;
+  readonly gatewayFor: (
+    credentials: TeamsCredentials & { readonly connectionId: string },
+  ) => TeamsGateway;
+  /** The Graph client, separate from the Bot Framework's and always through the bot's own tenant. */
+  readonly graphFor: (
+    credentials: TeamsCredentials & { readonly connectionId: string },
+  ) => TeamsGraph;
   /** What is said in place of files a message's words cannot carry, in a locale. */
   readonly attachmentNote: (locale: string) => Promise<string>;
 }
@@ -162,7 +168,10 @@ export class TeamsChannel extends MessagingChannel {
   async gatewayOf(app: MessagingRow): Promise<TeamsGateway> {
     const key = this.keyOf(app);
     if (this.gateway?.key === key) return this.gateway.value;
-    const value = this.deps.gatewayFor(await this.credentials(app));
+    const value = this.deps.gatewayFor({
+      ...(await this.credentials(app)),
+      connectionId: this.connectionId,
+    });
     this.gateway = { key, value };
     return value;
   }
@@ -171,10 +180,11 @@ export class TeamsChannel extends MessagingChannel {
   async graphOf(app: MessagingRow): Promise<TeamsGraph> {
     const key = this.keyOf(app);
     if (this.graph?.key === key) return this.graph.value;
-    const value = new TeamsGraph(
-      { ...(await this.credentials(app)), multiTenant: false },
-      this.deps.endpoints,
-    );
+    const value = this.deps.graphFor({
+      ...(await this.credentials(app)),
+      multiTenant: false,
+      connectionId: this.connectionId,
+    });
     this.graph = { key, value };
     return value;
   }

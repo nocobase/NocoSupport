@@ -53,7 +53,9 @@ export interface WhatsappChannelDeps {
   readonly logger: MessagingLogger;
   readonly graphBase: string;
   readonly business: () => WhatsappBusiness;
-  readonly cloudApi: (credentials: WhatsappCredentials) => WhatsAppChannel;
+  readonly cloudApi: (
+    credentials: WhatsappCredentials & { readonly connectionId: string },
+  ) => WhatsAppChannel;
 }
 
 /** What is kept of a received message, read back only by this channel. */
@@ -133,6 +135,7 @@ export class WhatsappChannel extends MessagingChannel {
     const value = this.deps.cloudApi({
       accessToken: secrets.accessToken,
       appSecret: secrets.appSecret,
+      connectionId: this.connectionId,
     });
     this.api = { key, value };
     return value;

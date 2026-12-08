@@ -35,6 +35,7 @@ export {
   type WhatsappBusiness,
   type WhatsappCredentials,
   type WhatsappFilledTemplate,
+  type WhatsappGatewayInput,
   type WhatsappOutboundFile,
   type WhatsappService,
   type WhatsappTemplate,

@@ -30,6 +30,12 @@ export interface WechatBusiness {
   /** The locale a newly seen chat is kept with; `en-US` when not given. */
   chatLocale?(connectionId: string): string | Promise<string>;
   /**
+   * A gateway of the business's own for these credentials, used in place of WeCom's for signing in, listing the
+   * accounts, fetching and sending: for example one that answers locally and never reaches WeCom. Answer `undefined` for
+   * WeCom's own.
+   */
+  gateway?(input: WechatGatewayInput): WechatGateway | undefined;
+  /**
    * Which record a customer's message continues, as the root message of its thread: there are no threads in WeChat. Answer
    * null for the plugin's default, the chat's latest thread, or the message's own id to start a new one.
    */
@@ -77,7 +83,7 @@ export interface WechatService {
   ): Promise<string | null>;
   /** Fetches what every enabled connection's accounts received, for callbacks that were lost. */
   syncAll(): Promise<void>;
-  /** The gateway for credentials. */
+  /** The gateway for credentials: the business's `gateway` hook's, or WeCom's own. */
   gatewayFor(input: WechatGatewayInput): WechatGateway;
   /** Adds what the business supplies; a later call replaces the hooks it names. */
   use(business: WechatBusiness): void;

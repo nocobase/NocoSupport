@@ -82,9 +82,12 @@ export class DefaultWechatService implements WechatService {
   }
 
   gatewayFor(input: WechatGatewayInput): WechatGateway {
-    return new WechatGateway(
-      { corpId: input.corpId, appSecret: input.appSecret },
-      this.deps.options.apiBase ?? WECHAT_API_BASE,
+    return (
+      this.hooks.gateway?.(input) ??
+      new WechatGateway(
+        { corpId: input.corpId, appSecret: input.appSecret },
+        this.deps.options.apiBase ?? WECHAT_API_BASE,
+      )
     );
   }
 
