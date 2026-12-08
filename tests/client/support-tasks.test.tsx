@@ -2244,11 +2244,7 @@ describe("ticket's 任务 card", () => {
     const github = await screen.findByRole('menuitem', { name: /GitHub/u });
     expect(github).toHaveAttribute('aria-disabled', 'true');
     expect(github).toHaveTextContent(enUS.tickets.tasks.notConnected);
-    for (const name of [
-      enUS.integrations.linear.name,
-      enUS.integrations.jira.name,
-      enUS.integrations.studio.name,
-    ])
+    for (const name of ['Linear', 'Jira', 'NocoStudio'])
       expect(
         screen.getByRole('menuitem', { name: new RegExp(name, 'u') }),
       ).toHaveAttribute('aria-disabled', 'true');

@@ -391,7 +391,7 @@ it('leads the breadcrumb level of a group with no page of its own (Connections) 
     overviewRoute(find(routes, 'supportChannelsOverview')),
   ).toBeUndefined();
   // A page, or a category, is not one of them.
-  expect(overviewRoute(find(routes, 'supportStudio'))).toBeUndefined();
+  expect(overviewRoute(find(routes, 'supportMailboxes'))).toBeUndefined();
   expect(
     overviewRoute(find(routes, 'systemSettings.settingsBusiness')),
   ).toBeUndefined();

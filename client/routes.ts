@@ -14,7 +14,6 @@ import {
   MessagesSquare,
   Megaphone,
   Shuffle,
-  Github,
   Slack,
   SquareCheckBig,
   Stamp,
@@ -42,11 +41,6 @@ import {
 import type { ReactElement } from 'react';
 
 import personalSettingsRoutes from './pages/me/routes.js';
-import {
-  JiraMark,
-  NocoStudioMark,
-  LinearMark,
-} from './pages/support/integrations/marks.js';
 import {
   DiscordGroupsMark,
   FeishuGroupsMark,
@@ -1664,56 +1658,6 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
             ],
           },
         ],
-      },
-      // The systems whose items tasks follow, of which GitHub is also what the agents read: each page under its own
-      // permission, at the address it had under Integrations.
-      {
-        // The GitHub connection tasks follow their issues through, not a channel: no ticket comes from it.
-        name: 'supportGithub',
-        path: '/integrations/github',
-        auth: 'required',
-        authz: {
-          resource: { type: 'settings', id: 'support.github' },
-          action: 'read',
-        },
-        navigation: { title: 'navigation.github', icon: Github },
-        componentLoader: () => import('./pages/support/github/index.js'),
-      },
-      {
-        // The Linear connection, as GitHub's: tasks follow Linear issues through it.
-        name: 'supportLinear',
-        path: '/integrations/linear',
-        auth: 'required',
-        authz: {
-          resource: { type: 'settings', id: 'support.linear' },
-          action: 'read',
-        },
-        navigation: { title: 'navigation.linear', icon: LinearMark },
-        componentLoader: () => import('./pages/support/linear/index.js'),
-      },
-      {
-        // The Jira connection, as GitHub's and Linear's: tasks follow Jira issues through it.
-        name: 'supportJira',
-        path: '/integrations/jira',
-        auth: 'required',
-        authz: {
-          resource: { type: 'settings', id: 'support.jira' },
-          action: 'read',
-        },
-        navigation: { title: 'navigation.jira', icon: JiraMark },
-        componentLoader: () => import('./pages/support/jira/index.js'),
-      },
-      {
-        // The NocoBase Studio connection, as Jira's: tasks follow Studio issues through it.
-        name: 'supportStudio',
-        path: '/integrations/studio',
-        auth: 'required',
-        authz: {
-          resource: { type: 'settings', id: 'support.studio' },
-          action: 'read',
-        },
-        navigation: { title: 'navigation.studio', icon: NocoStudioMark },
-        componentLoader: () => import('./pages/support/studio/index.js'),
       },
     ],
   },

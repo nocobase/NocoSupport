@@ -201,31 +201,6 @@ const enUS = {
       ip: 'A new self-built app must list this server’s public IP among its trusted IPs on the app’s page, or calls fail with 60020.',
       link: 'Get an account’s link below and put it where customers will find it.',
     },
-    github: {
-      token:
-        'In GitHub, under Settings → Developer settings → Personal access tokens → Fine-grained tokens{link}, choose Generate new token: set the Resource owner to the user or organization owning the repositories, and Repository access to only the repositories you use.',
-      permissions:
-        'Under Repository permissions, set Issues to Read and write; for tasks following pull requests, set Pull requests to Read-only; for the agent to read release notes, commits and code, set Contents to Read-only.',
-      organization:
-        'An organization’s repositories may need an organization owner to approve the token first.',
-      save: 'Enter the token below and save.',
-    },
-    linear: {
-      key: 'In Linear, under Settings → Security & access → Personal API keys{link}, create an API key with read and write access to the teams you use.',
-      save: 'Enter the API key below and save. Tasks open and follow issues in the teams the key can reach.',
-    },
-    jira: {
-      token:
-        'Under your Atlassian account’s Security → API tokens{link}, choose Create API token (not the one with scopes) and copy it.',
-      site: 'Have your Jira site’s address (such as acme.atlassian.net) and the email of the account that made the token at hand.',
-      save: 'Enter the site, the email and the API token below and save. Tasks open and follow work items in the projects that account can see.',
-    },
-    studio: {
-      key: 'In NocoStudio, under Settings → API keys, create an API key and copy it.',
-      server:
-        'Have NocoStudio’s address at hand, with the application path, such as studio.nocobase.com/main.',
-      save: 'Enter the address and the API key below and save. Tasks open and follow issues in the projects the key can see.',
-    },
   },
   feishu: {
     title: 'Lark / Feishu',
@@ -461,10 +436,6 @@ const enUS = {
     bind: 'Bind',
   },
   github: {
-    title: 'GitHub',
-    description:
-      'One connection, two purposes. A task can open a new issue on GitHub, or follow an existing issue or pull request: it says what the task is called, what it says and when it is done, and the people on its tickets hear when it closes. The ticket assistant and investigations also read issues, pull requests, release notes and code through it, in the repositories you choose.',
-    connection: 'Connection',
     purposes: {
       tasks: {
         title: 'Tasks',
@@ -475,13 +446,6 @@ const enUS = {
         hint: 'Read-only. The token needs Issues and Pull requests read-only; to read code and releases, add Contents read-only.',
       },
     },
-    token: 'Token',
-    tokenRequired: 'Enter the token.',
-    tokenSaved: 'Saved. Leave empty to keep it.',
-    refused: 'GitHub refused this token.',
-    unreachable: 'GitHub could not be reached from this server.',
-    secretsNotConfigured:
-      'This deployment has no master keys to keep the token with.',
     repoInvalid: 'Write the repository as owner/repository.',
     repoNotFound:
       'GitHub has no such repository, or the token cannot reach it. Check the spelling and the token’s repository access.',
@@ -502,144 +466,8 @@ const enUS = {
     agentRepoNoContents: 'Can’t read contents',
     agentRepoNoContentsHint:
       'The token cannot read this repository’s contents, so its releases, commits and code are out of reach; issues and pull requests still are. For a fine-grained token, add the Contents read-only permission.',
-    disconnect: 'Disconnect',
-    disconnectTitle: 'Disconnect GitHub?',
-    disconnectDescription:
-      'The saved token and the webhook’s secret are deleted. Tasks following an issue or a pull request keep what they last read and stop updating until GitHub is connected again; a webhook on a repository then needs the new secret.',
-    disconnected: 'GitHub disconnected',
-    save: 'Save and connect',
     saved: 'GitHub saved',
     notConnected: 'GitHub is not connected yet. Save a token first.',
-    account: 'as {{name}}',
-    demo: 'Demo',
-    demoHint:
-      'This is the demo data’s connection, which never reaches GitHub: a new issue is numbered in the made-up repository nocobase-demo/nocobase. Save a token of your own to make it a real connection.',
-    lastSync: 'Last read {{time}}',
-    lastError: 'The last read stopped: {{code}}',
-    state: { off: 'Off', connected: 'Connected', error: 'Failing' },
-    webhook: 'Webhook (optional)',
-    webhookHint:
-      'Tasks are read again every few minutes anyway. A webhook on the repository, sending Issues, Pull requests and Issue comments as JSON, brings changes and comments at once.',
-    webhookUrl: 'Payload URL',
-    webhookSecret: 'Secret',
-    lastWebhook: 'Last delivery {{time}}',
-    noWebhook: 'No delivery yet',
-  },
-  linear: {
-    title: 'Linear',
-    description:
-      'A task can open a new issue on Linear, or follow an existing one: it says what the task is called, what it says and when it is done, and the people on its tickets hear when it is completed or canceled.',
-    connection: 'Connection',
-    token: 'API key',
-    tokenRequired: 'Enter the API key.',
-    tokenSaved: 'Saved. Leave empty to keep it.',
-    refused: 'Linear refused this API key.',
-    unreachable: 'This server cannot reach Linear.',
-    secretsNotConfigured:
-      'This deployment has no master keys, so the API key cannot be saved.',
-    disconnect: 'Disconnect',
-    disconnectTitle: 'Disconnect Linear?',
-    disconnectDescription:
-      'The saved API key and the webhook’s signing secret are deleted. Tasks following an issue keep what they last read and stop updating until Linear is connected again.',
-    disconnected: 'Linear disconnected',
-    save: 'Save and connect',
-    saved: 'Linear saved',
-    account: 'as {{name}}',
-    demo: 'Demo',
-    demoHint:
-      'This is the demo data’s connection, which never reaches Linear: a new issue is numbered in the made-up team DEMO. Save an API key of your own to make it a real connection.',
-    lastSync: 'Last read {{time}}',
-    lastError: 'The last read stopped: {{code}}',
-    state: { off: 'Off', connected: 'Connected', error: 'Error' },
-    webhook: 'Webhook (optional)',
-    webhookHint:
-      'Tasks are read again every few minutes anyway. Add a webhook in Linear → Settings → API → Webhooks with the URL below and Issues as the data type, then paste the signing secret Linear shows here, and changes arrive at once.',
-    webhookUrl: 'URL',
-    webhookSecret: 'Signing secret',
-    webhookSecretPlaceholder: 'Paste the signing secret Linear shows',
-    webhookSecretSaved: 'Signing secret saved',
-    webhookUnsigned:
-      'No signing secret yet: until it is saved, Linear’s deliveries are refused.',
-    lastWebhook: 'Last delivery {{time}}',
-    noWebhook: 'No delivery yet',
-  },
-  jira: {
-    title: 'Jira',
-    description:
-      'A task can open a new work item on Jira, or follow an existing one: it says what the task is called, what it says and when it is done, and the people on its tickets hear when it reaches a status in the Done category.',
-    connection: 'Connection',
-    site: 'Site',
-    sitePlaceholder: 'acme.atlassian.net',
-    siteRequired: 'Enter the site.',
-    email: 'Account email',
-    emailRequired: 'Enter the account’s email.',
-    token: 'API token',
-    tokenRequired: 'Enter the API token.',
-    tokenSaved: 'Saved. Leave empty to keep it.',
-    refused: 'Jira refused this site, email and API token.',
-    unreachable: 'This server cannot reach Jira.',
-    secretsNotConfigured:
-      'This deployment has no master keys, so the API token cannot be saved.',
-    disconnect: 'Disconnect',
-    disconnectTitle: 'Disconnect Jira?',
-    disconnectDescription:
-      'The saved API token and the webhook’s secret are deleted. Tasks following a work item keep what they last read and stop updating until Jira is connected again; a webhook on Jira then needs the new secret.',
-    disconnected: 'Jira disconnected',
-    save: 'Save and connect',
-    saved: 'Jira saved',
-    account: 'as {{name}}',
-    demo: 'Demo',
-    demoHint:
-      'This is the demo data’s connection, which never reaches Jira: a new work item is numbered in the made-up project SUP. Save a site, an email and an API token of your own to make it a real connection.',
-    lastSync: 'Last read {{time}}',
-    lastError: 'The last read stopped: {{code}}',
-    state: { off: 'Off', connected: 'Connected', error: 'Error' },
-    webhook: 'Webhook (optional)',
-    webhookHint:
-      'Tasks are read again every few minutes anyway. Add a webhook in Jira settings → System → WebHooks with the URL and secret below, for work items updated and deleted, and changes arrive at once.',
-    webhookUrl: 'URL',
-    webhookSecret: 'Secret',
-    lastWebhook: 'Last delivery {{time}}',
-    noWebhook: 'No delivery yet',
-  },
-  studio: {
-    title: 'NocoStudio',
-    description:
-      'A task can open a new issue on NocoStudio, or follow an existing one: its title, description and status come from there, and the owners of its linked tickets are told when it is done or cancelled.',
-    connection: 'Connection',
-    server: 'Server address',
-    serverPlaceholder: 'studio.example.com/main',
-    serverRequired: 'Enter the server’s address.',
-    serverInvalid: 'Enter a valid address, such as studio.example.com/main.',
-    key: 'API key',
-    keyRequired: 'Enter an API key.',
-    keySaved: 'Saved; leave empty to keep it.',
-    refused: 'NocoStudio refused this API key.',
-    unreachable: 'This server cannot reach NocoStudio. Check the address.',
-    secretsNotConfigured:
-      'This deployment has no master keys configured, so the API key cannot be saved.',
-    defaultOwner: 'Default owner of new issues',
-    defaultOwnerHint:
-      'Gets the issue when the task owner has no NocoStudio account with the same email. Left unset, the key’s owner gets it; an organization key needs one set.',
-    defaultOwnerNone: 'Nobody',
-    ownerNotFound: 'NocoStudio has no such person.',
-    disconnect: 'Disconnect',
-    disconnectTitle: 'Disconnect NocoStudio?',
-    disconnectDescription:
-      'The saved API key is deleted. Tasks following an issue keep what they last read and stop updating until NocoStudio is connected again.',
-    disconnected: 'NocoStudio disconnected',
-    save: 'Save and connect',
-    saved: 'NocoStudio saved',
-    account: 'Account {{name}}',
-    serviceAccount: 'Service account',
-    demo: 'Demo',
-    demoHint:
-      'This is the demo data’s connection and never reaches NocoStudio: new issues get made-up numbers in the made-up project NocoBase. Enter your own server address and API key and save to replace it with a real connection.',
-    syncHint:
-      'NocoStudio does not push changes: tasks are checked every minute and catch up within a few minutes, and a task is read again as it is opened.',
-    lastSync: 'Last read {{time}}.',
-    lastError: 'The last read stopped: {{code}}',
-    state: { off: 'Off', connected: 'Connected', error: 'Error' },
   },
   slack: {
     title: 'Slack',
@@ -2804,29 +2632,6 @@ const enUS = {
     manage: 'Manage',
     view: 'View',
     failed: 'Could not load',
-    studio: {
-      name: 'NocoStudio',
-      description:
-        'A task can open or follow a NocoStudio issue, and is done when it is done or cancelled.',
-      summary: 'Account {{name}}.',
-    },
-    linear: {
-      name: 'Linear',
-      description:
-        'A task can open or follow a Linear issue, and is done when it is completed.',
-      summary: 'Signed in as {{name}}.',
-    },
-    jira: {
-      name: 'Jira',
-      description:
-        'A task can open or follow a Jira work item, and is done when it is done there.',
-      summary: 'Signed in as {{name}}.',
-    },
-    github: {
-      description:
-        'A task can open a GitHub issue, or follow an issue or pull request, and is done when it closes.',
-      summary: 'Signed in as {{name}}.',
-    },
   },
   connectionNotifications: {
     title: 'Notifications',
@@ -2972,6 +2777,8 @@ const enUS = {
   },
   navigation: {
     ...systemEnUS.navigation,
+    // The platform's name where tasks name GitHub (`tasks/platform-copy.ts`).
+    github: 'GitHub',
     changePassword: 'Change password',
     channels: 'Channels',
     connections: 'Connections',
@@ -2996,10 +2803,6 @@ const enUS = {
     apiClients: 'API access',
     feishu: 'Lark / Feishu',
     slack: 'Slack',
-    github: 'GitHub',
-    linear: 'Linear',
-    jira: 'Jira',
-    studio: 'NocoStudio',
     whatsapp: 'WhatsApp',
     discord: 'Discord',
     teams: 'Microsoft Teams',

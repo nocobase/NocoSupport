@@ -280,36 +280,3 @@ export function wechatSteps(t: Translate): SetupStep[] {
   ]);
 }
 
-export function githubSteps(t: Translate): SetupStep[] {
-  return steps(t, 'github', [
-    {
-      key: 'token',
-      link: 'https://github.com/settings/personal-access-tokens/new',
-    },
-    'permissions',
-    'organization',
-    'save',
-  ]);
-}
-
-export function linearSteps(t: Translate): SetupStep[] {
-  return steps(t, 'linear', [
-    { key: 'key', link: 'https://linear.app/settings/account/security' },
-    'save',
-  ]);
-}
-
-export function jiraSteps(t: Translate): SetupStep[] {
-  return steps(t, 'jira', [
-    {
-      key: 'token',
-      link: 'https://id.atlassian.com/manage-profile/security/api-tokens',
-    },
-    'site',
-    'save',
-  ]);
-}
-
-export function studioSteps(t: Translate): SetupStep[] {
-  return steps(t, 'studio', ['key', 'server', 'save']);
-}

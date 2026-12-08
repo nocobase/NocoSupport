@@ -271,11 +271,6 @@ describe('app client routes', () => {
         'supportMailboxEdit',
         'supportMailboxServerEdit',
       ].map((name) => ({ name, authorizedAs: 'settings:support.mailboxes' })),
-      // Connections → the systems tasks follow, GitHub being also what the agents read: each under its own grant.
-      { name: 'supportGithub', authorizedAs: 'settings:support.github' },
-      { name: 'supportLinear', authorizedAs: 'settings:support.linear' },
-      { name: 'supportJira', authorizedAs: 'settings:support.jira' },
-      { name: 'supportStudio', authorizedAs: 'settings:support.studio' },
       // Ticket push: read opens it, update the dialogs that add and edit a rule.
       ...[
         'channelNotifications',

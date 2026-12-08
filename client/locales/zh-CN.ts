@@ -182,30 +182,6 @@ const zhCN: AppResource = {
       ip: '新建的自建应用必须在应用详情里配置“企业可信 IP”，填这台服务器的公网 IP，否则调用会报 60020。',
       link: '在下方为客服账号获取链接，放到客户能看到的地方。',
     },
-    github: {
-      token:
-        '在 GitHub 的 Settings → Developer settings → Personal access tokens → Fine-grained tokens{link}里点“Generate new token”：Resource owner 选仓库所属的用户或组织，Repository access 选“Only select repositories”并选好仓库。',
-      permissions:
-        '在 Repository permissions 里把 Issues 设为 Read and write；任务要跟随 PR 的话，再把 Pull requests 设为 Read-only；要让 Agent 读发布说明、提交和代码，再把 Contents 设为 Read-only。',
-      organization: '组织的仓库可能要等组织管理员批准这个令牌后才能用。',
-      save: '把令牌填到下面，保存。',
-    },
-    linear: {
-      key: '在 Linear 的 Settings → Security & access → Personal API keys{link}里新建 API Key，权限选读写，团队选要用的那些。',
-      save: '把 API Key 填到下面保存。任务按这个 API Key 能访问的团队新建和跟随 Issue。',
-    },
-    jira: {
-      token:
-        '在 Atlassian 账号设置 → 安全 → API 令牌{link}里点“创建 API 令牌”（不要选带范围的那个），复制它。',
-      site: '准备好 Jira 站点地址（如 acme.atlassian.net）和创建令牌的这个账号的邮箱。',
-      save: '把站点地址、邮箱和 API Token 填到下面保存。任务能在这个账号看得到的项目里新建和跟随工作项。',
-    },
-    studio: {
-      key: '在 NocoStudio 的“设置 → API 密钥”里新建一个 API 密钥，复制它。',
-      server:
-        '准备好 NocoStudio 的地址，要包含应用路径，如 studio.nocobase.com/main。',
-      save: '把地址和 API 密钥填到下面保存。任务能在这个密钥看得到的项目里新建和跟随 Issue。',
-    },
   },
   feishu: {
     title: '飞书 / Lark',
@@ -426,10 +402,6 @@ const zhCN: AppResource = {
     bind: '绑定',
   },
   github: {
-    title: 'GitHub',
-    description:
-      '一个连接，两个用途。任务可以在 GitHub 上新建 Issue，或跟随已有的 Issue 或 PR：标题、描述和状态以它为准，它关闭后会通知关联工单的负责人。工单助手和自动调查也通过它读选定仓库里的 Issue、PR、发布说明和代码。',
-    connection: '连接',
     purposes: {
       tasks: {
         title: '任务',
@@ -440,12 +412,6 @@ const zhCN: AppResource = {
         hint: '只读。令牌需要 Issues 和 Pull requests 只读；要读代码和发布说明，再加 Contents 只读。',
       },
     },
-    token: '令牌',
-    tokenRequired: '请输入令牌。',
-    tokenSaved: '已保存，留空则不变。',
-    refused: 'GitHub 拒绝了这个令牌。',
-    unreachable: '这台服务器连不上 GitHub。',
-    secretsNotConfigured: '当前部署没有配置主密钥，无法保存令牌。',
     repoInvalid: '仓库请写成 owner/repository。',
     repoNotFound:
       'GitHub 上找不到这个仓库，或令牌访问不到它。请检查拼写和令牌的仓库权限。',
@@ -465,140 +431,8 @@ const zhCN: AppResource = {
     agentRepoNoContents: '读不了内容',
     agentRepoNoContentsHint:
       '令牌读不了这个仓库的内容：发布、提交和代码都查不到，Issue 和 PR 仍可以查。细粒度令牌请加 Contents 只读权限。',
-    disconnect: '断开连接',
-    disconnectTitle: '断开 GitHub 连接？',
-    disconnectDescription:
-      '将删除已保存的令牌和 Webhook 密钥。跟随 Issue 或 PR 的任务保留最后读到的内容，重新连接前不再更新；重新连接后，仓库上的 Webhook 要换成新的密钥。',
-    disconnected: '已断开 GitHub 连接',
-    save: '保存并连接',
     saved: 'GitHub 已保存',
     notConnected: 'GitHub 还没有连接，请先保存令牌。',
-    account: '账号 {{name}}',
-    demo: '演示',
-    demoHint:
-      '这是演示数据的连接，不会访问 GitHub：新建 Issue 会在虚构仓库 nocobase-demo/nocobase 里模拟编号。填入自己的令牌并保存，就会换成真实连接。',
-    lastSync: '上次读取 {{time}}',
-    lastError: '上次读取中断：{{code}}',
-    state: { off: '未开启', connected: '已连接', error: '异常' },
-    webhook: 'Webhook（可选）',
-    webhookHint:
-      '任务每隔几分钟都会重新读取一次。在仓库上配置 Webhook（JSON 格式，勾选 Issues、Pull requests 和 Issue comments），变化和评论会立即同步。',
-    webhookUrl: 'Payload URL',
-    webhookSecret: 'Secret',
-    lastWebhook: '上次收到 {{time}}',
-    noWebhook: '还没有收到过',
-  },
-  linear: {
-    title: 'Linear',
-    description:
-      '任务可以在 Linear 上新建 Issue，或跟随已有的 Issue：标题、描述和状态以它为准，它完成或取消后会通知关联工单的负责人。',
-    connection: '连接',
-    token: 'API Key',
-    tokenRequired: '请输入 API Key。',
-    tokenSaved: '已保存，留空则不变。',
-    refused: 'Linear 拒绝了这个 API Key。',
-    unreachable: '这台服务器连不上 Linear。',
-    secretsNotConfigured: '当前部署没有配置主密钥，无法保存 API Key。',
-    disconnect: '断开连接',
-    disconnectTitle: '断开 Linear 连接？',
-    disconnectDescription:
-      '将删除已保存的 API Key 和 Webhook 签名密钥。跟随 Issue 的任务保留最后读到的内容，重新连接前不再更新。',
-    disconnected: '已断开 Linear 连接',
-    save: '保存并连接',
-    saved: 'Linear 已保存',
-    account: '账号 {{name}}',
-    demo: '演示',
-    demoHint:
-      '这是演示数据的连接，不会访问 Linear：新建 Issue 会在虚构团队 DEMO 里模拟编号。填入自己的 API Key 并保存，就会换成真实连接。',
-    lastSync: '上次读取 {{time}}',
-    lastError: '上次读取中断：{{code}}',
-    state: { off: '未开启', connected: '已连接', error: '异常' },
-    webhook: 'Webhook（可选）',
-    webhookHint:
-      '任务每隔几分钟都会重新读取一次。在 Linear → Settings → API → Webhooks 新建 Webhook，URL 填下面的地址，数据类型勾选 Issues，再把 Linear 显示的签名密钥粘贴到这里，变化会立即同步。',
-    webhookUrl: 'URL',
-    webhookSecret: '签名密钥',
-    webhookSecretPlaceholder: '粘贴 Linear 显示的签名密钥',
-    webhookSecretSaved: '签名密钥已保存',
-    webhookUnsigned: '还没有保存签名密钥：保存之前，Linear 的推送都会被拒绝。',
-    lastWebhook: '上次收到 {{time}}',
-    noWebhook: '还没有收到过',
-  },
-  jira: {
-    title: 'Jira',
-    description:
-      '任务可以在 Jira 上新建工作项，或跟随已有的工作项：标题、描述和状态以它为准，它进入“完成”类的状态后会通知关联工单的负责人。',
-    connection: '连接',
-    site: '站点地址',
-    sitePlaceholder: 'acme.atlassian.net',
-    siteRequired: '请输入站点地址。',
-    email: '账号邮箱',
-    emailRequired: '请输入账号邮箱。',
-    token: 'API Token',
-    tokenRequired: '请输入 API Token。',
-    tokenSaved: '已保存，留空则不变。',
-    refused: 'Jira 拒绝了这个站点、邮箱和 API Token。',
-    unreachable: '这台服务器连不上 Jira。',
-    secretsNotConfigured: '当前部署没有配置主密钥，无法保存 API Token。',
-    disconnect: '断开连接',
-    disconnectTitle: '断开 Jira 连接？',
-    disconnectDescription:
-      '将删除已保存的 API Token 和 Webhook 密钥。跟随工作项的任务保留最后读到的内容，重新连接前不再更新；重新连接后，Jira 上的 Webhook 要换成新的密钥。',
-    disconnected: '已断开 Jira 连接',
-    save: '保存并连接',
-    saved: 'Jira 已保存',
-    account: '账号 {{name}}',
-    demo: '演示',
-    demoHint:
-      '这是演示数据的连接，不会访问 Jira：新建工作项会在虚构项目 SUP 里模拟编号。填入自己的站点、邮箱和 API Token 并保存，就会换成真实连接。',
-    lastSync: '上次读取 {{time}}',
-    lastError: '上次读取中断：{{code}}',
-    state: { off: '未开启', connected: '已连接', error: '异常' },
-    webhook: 'Webhook（可选）',
-    webhookHint:
-      '任务每隔几分钟都会重新读取一次。在 Jira 设置 → 系统 → WebHooks 新建 Webhook，URL 填下面的地址，Secret 填下面的密钥，事件勾选“工作项”的更新和删除，变化会立即同步。',
-    webhookUrl: 'URL',
-    webhookSecret: 'Secret',
-    lastWebhook: '上次收到 {{time}}',
-    noWebhook: '还没有收到过',
-  },
-  studio: {
-    title: 'NocoStudio',
-    description:
-      '任务可以在 NocoStudio 上新建 Issue，或跟随已有的 Issue：标题、描述和状态以它为准，它完成或取消后会通知关联工单的负责人。',
-    connection: '连接',
-    server: '服务器地址',
-    serverPlaceholder: 'studio.example.com/main',
-    serverRequired: '请输入服务器地址。',
-    serverInvalid: '请输入有效的地址，如 studio.example.com/main。',
-    key: 'API 密钥',
-    keyRequired: '请输入 API 密钥。',
-    keySaved: '已保存，留空则不变。',
-    refused: 'NocoStudio 拒绝了这个 API 密钥。',
-    unreachable: '这台服务器连不上 NocoStudio，请检查地址。',
-    secretsNotConfigured: '当前部署没有配置主密钥，无法保存 API 密钥。',
-    defaultOwner: '新 Issue 的默认负责人',
-    defaultOwnerHint:
-      '任务负责人在 NocoStudio 没有同邮箱账号时，Issue 交给这个人。不设置的话，Issue 交给密钥的主人；用组织密钥时必须设置。',
-    defaultOwnerNone: '不指定',
-    ownerNotFound: 'NocoStudio 上找不到这个人。',
-    disconnect: '断开连接',
-    disconnectTitle: '断开 NocoStudio 连接？',
-    disconnectDescription:
-      '将删除已保存的 API 密钥。跟随 Issue 的任务保留最后读到的内容，重新连接前不再更新。',
-    disconnected: '已断开 NocoStudio 连接',
-    save: '保存并连接',
-    saved: 'NocoStudio 已保存',
-    account: '账号 {{name}}',
-    serviceAccount: '服务账号',
-    demo: '演示',
-    demoHint:
-      '这是演示数据的连接，不会访问 NocoStudio：新建 Issue 会在虚构项目 NocoBase 里模拟编号。填入自己的服务器地址和 API 密钥并保存，就会换成真实连接。',
-    syncHint:
-      'NocoStudio 不推送变更：任务每分钟检查一次，几分钟内同步；打开任务时会立即读取。',
-    lastSync: '上次读取 {{time}}。',
-    lastError: '上次读取中断：{{code}}',
-    state: { off: '未开启', connected: '已连接', error: '异常' },
   },
   slack: {
     title: 'Slack',
@@ -2637,27 +2471,6 @@ const zhCN: AppResource = {
     manage: '管理',
     view: '查看',
     failed: '加载失败',
-    studio: {
-      name: 'NocoStudio',
-      description:
-        '任务可以在 NocoStudio 上新建或跟随 Issue，它完成或取消后任务即完成。',
-      summary: '账号 {{name}}。',
-    },
-    linear: {
-      name: 'Linear',
-      description: '任务可以在 Linear 上新建或跟随 Issue，它完成后任务即完成。',
-      summary: '账号 {{name}}。',
-    },
-    jira: {
-      name: 'Jira',
-      description: '任务可以在 Jira 上新建或跟随工作项，它完成后任务即完成。',
-      summary: '账号 {{name}}。',
-    },
-    github: {
-      description:
-        '任务可以在 GitHub 上新建 Issue，或跟随 Issue 或 PR，它关闭后任务即完成。',
-      summary: '账号 {{name}}。',
-    },
   },
   connectionNotifications: {
     title: '通知',
@@ -2790,6 +2603,7 @@ const zhCN: AppResource = {
   },
   navigation: {
     ...systemZhCN.navigation,
+    github: 'GitHub',
     changePassword: '修改密码',
     channels: '渠道',
     connections: '连接',
@@ -2814,10 +2628,6 @@ const zhCN: AppResource = {
     apiClients: 'API 接入',
     feishu: '飞书 / Lark',
     slack: 'Slack',
-    github: 'GitHub',
-    linear: 'Linear',
-    jira: 'Jira',
-    studio: 'NocoStudio',
     whatsapp: 'WhatsApp',
     discord: 'Discord',
     teams: 'Microsoft Teams',

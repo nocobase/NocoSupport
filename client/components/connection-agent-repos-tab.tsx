@@ -1,11 +1,10 @@
 // The Agent reading tab on the GitHub connection's page (System settings › Connections › a connection): the repositories
-// the ticket assistant and bug investigations may read through the connection's token. The Connections page's cards
-// open the connection's page rather than Support's GitHub page (`/settings/integrations/github`), so without this tab
-// the list could only be reached by typing that address.
+// the ticket assistant and bug investigations may read through the connection's token. This is the only place the
+// list is edited.
 //
 // Support follows one GitHub connection, its own (`supportGithubConnections`, whose id is the connection's), so the tab
-// shows only on that connection's page. Reading and saving follow the `support.github` settings item, as on Support's
-// page; saving here sends only the list (`PUT /supportGithub/agentRepos`), leaving the token and default repository.
+// shows only on that connection's page. Reading and saving follow the `support.github` settings item; saving sends only
+// the list (`PUT /supportGithub/agentRepos`), leaving the connection as it is.
 
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
