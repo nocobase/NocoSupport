@@ -1,7 +1,7 @@
 <h1 align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="public/assets/logo-dark.png">
-    <img src="public/assets/logo.png" width="240" alt="NocoSupport">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/nocosupport-logo-dark.svg">
+    <img src="docs/images/nocosupport-logo.svg" width="240" alt="NocoSupport">
   </picture>
 </h1>
 
