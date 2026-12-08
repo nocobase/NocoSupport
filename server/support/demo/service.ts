@@ -85,6 +85,12 @@ export interface SupportDemoDependencies {
   readonly inApp: () => InAppStore | undefined;
   /** Sends the inbox notifications recorded so far, so the import can read the older ones (`readOlderNotices`). */
   readonly flushInbox?: () => Promise<unknown>;
+  /**
+   * Sends the reminders due now (SLA warnings and breaches, tasks due, services ending), each once, as the five-minute
+   * reminders job does: the story's timers are due the moment it is imported, so they are sent and read down with the
+   * rest rather than arriving unread just after.
+   */
+  readonly remind?: () => Promise<unknown>;
   /** Where the dataset's help and internal articles go. */
   readonly knowledge: () => Knowledge;
   /** Starts a document source's sync in the background, for the sources the dataset adds. */
@@ -561,13 +567,15 @@ export class SupportDemo {
   }
 
   /**
-   * The story happened over weeks, and its people read what they were told then: once the import's notifications are
-   * in their inboxes, each person keeps unread only the few about what moved last (the customer agent's handovers
-   * first, then the records whose customer wrote or which came in most recently), and the rest are read.
+   * The story happened over weeks, and its people read what they were told then: once the import's notifications, and
+   * the reminders its timers are due for, are in their inboxes, each person keeps unread only the few about what moved
+   * last (the customer agent's handovers first, then the records whose customer wrote or which came in most recently),
+   * and the rest are read.
    */
   private async readOlderNotices(since: Date): Promise<void> {
     const inApp = this.deps.inApp();
     if (!inApp || !this.deps.flushInbox) return;
+    await this.deps.remind?.();
     await this.deps.flushInbox();
     const query = () => this.connection().query;
     const notices = async () =>

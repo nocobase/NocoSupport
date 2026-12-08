@@ -232,6 +232,7 @@ export default class DemoProvider extends ServiceProvider<Application> {
             await feishu.channel().connect();
         },
         flushInbox: () => container.resolve(supportInboxToken).flush(),
+        remind: () => container.resolve(supportInboxToken).remind(),
         inApp: () =>
           container.has(inAppNotificationStoreToken)
             ? container.resolve(inAppNotificationStoreToken)

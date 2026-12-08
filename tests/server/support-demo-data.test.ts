@@ -16,6 +16,7 @@ import { afterAll, beforeAll, expect, vi } from 'vitest';
 import { knowledgeToken } from '@nocobase/app-plugin-knowledge/server/tokens';
 
 import { supportDemoToken } from '../../server/providers/demo.js';
+import { supportInboxToken } from '../../server/providers/inbox.js';
 import { supportFeishuToken } from '../../server/providers/support-feishu.js';
 import { supportMailToken } from '../../server/providers/support-mail.js';
 import { knowledgeSourcesRuntime } from '../../server/providers/support-knowledge-sources.js';
@@ -1573,6 +1574,11 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
       );
   expect(unreadBy.size).toBeGreaterThan(0);
   expect(Math.max(...unreadBy.values())).toBeLessThanOrEqual(5);
+  // The reminders the story's timers were due for went out with the import: the next reminders run sends none of them.
+  const reminded = await app.container.resolve(supportInboxToken).remind();
+  // Their facts are found again, but each was recorded once, so nothing new goes out.
+  expect(reminded.slaBreaches).toBeGreaterThan(0);
+  expect(reminded).toMatchObject({ sent: 0 });
   // Earlier evaluations on the Evaluations page: three of each set, the latest two under the versions an evaluation
   // started now would record; three sets had the first under an earlier edit of their skill, below the gate.
   const evalSets = await send(admin, 'GET', '/supportEvalSets');
