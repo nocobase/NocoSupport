@@ -189,7 +189,7 @@ Discord as a platform. It depends on `@nocobase/app-plugin-connections`, `@nocob
 
 ### Client
 
-The connection settings form: bot token (write-only), staff role ids, and the setup steps for the Discord developer portal, which follow the switches. It registers a line under the `messaging` and `notifications` switches (`capabilityDescriptions`). The Discord Webhook form: the webhook address (write-only, required) and where Discord gives it; its card's Webhook line is the webhook's name. Its card's Bot line (`describeIdentity`) is the bot's name and how many servers the last test found it in, such as `NocoSupport · 3 servers`.
+The connection settings form: bot token (write-only), staff role ids, and the setup steps for the Discord developer portal, which follow the switches. It registers a line under the `messaging` and `notifications` switches (`capabilityDescriptions`). The Discord Webhook form: the webhook address (write-only, required) and where Discord gives it; its card's Webhook line is the webhook's name. Its card's Bot line (`describeIdentity`) is the bot's name and how many servers the last test found it in, such as `NocoSupport · 3 servers`. Both forms name the `discord` family (titled Discord), so while neither is connected the Connections page shows one Discord card whose Connect asks for a bot or a webhook, and once one is connected the other has no card; a Discord connection's card and page are titled Discord, the description under the title saying bot or webhook.
 
 ### Not in this plugin
 

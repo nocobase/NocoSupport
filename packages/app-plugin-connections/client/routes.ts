@@ -42,7 +42,7 @@ const connectionsChildRoutes: readonly AppClientRouteDefinition[] = [
 ];
 
 /**
- * System settings › Integrations › Connections at `/settings/platform-connections`. Integrations is a category of this
+ * System settings › Integrations › Connections at `/settings/connections`. Integrations is a category of this
  * plugin's own, which platform plugins join with `parent: 'integrations'`; an application renames, reorders or hides it
  * with `defineSettingsCategories()`, or leaves both out with `routes: false` and routes `ConnectionsPage` itself. The page checks the `connections` settings item's `read`, as its endpoints do.
  */
@@ -61,7 +61,7 @@ export default function routes(
       {
         parent: 'integrations',
         name: 'connectionsSettings',
-        path: '/platform-connections',
+        path: '/connections',
         auth: 'required',
         authz: {
           resource: { type: 'settings', id: CONNECTIONS_SETTINGS },

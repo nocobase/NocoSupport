@@ -778,6 +778,88 @@ describe('Connections settings page', () => {
     expect(screen.queryByRole('button', { name: /^Connect/ })).toBeNull();
   });
 
+  // Two ways of connecting one service, a bot and a hook, with the connections the server answers.
+  async function renderFamily(data: ConnectionView[]): Promise<void> {
+    grants.manage = true;
+    const family = {
+      id: 'chat-service',
+      title: { key: 'navigation.integrations', ns: CONNECTIONS_NS },
+    };
+    await renderWithApp(pages, {
+      route: '/connections',
+      namespace: CONNECTIONS_NS,
+      plugins: [
+        connections({
+          forms: [
+            {
+              id: 'bot',
+              title: { key: 'navigation.connections', ns: CONNECTIONS_NS },
+              purposes: ['messaging', 'notifications'],
+              Form: FakeForm,
+              family,
+            },
+            {
+              id: 'hook',
+              title: { key: 'navigation.connectPlatform', ns: CONNECTIONS_NS },
+              purposes: ['notifications'],
+              Form: FakeForm,
+              family,
+            },
+          ],
+        }),
+      ],
+      fetch: answerApi((call) =>
+        call.path === 'connections'
+          ? { data, meta: { total: data.length } }
+          : call.path === 'connections/platforms'
+            ? {
+                data: ['bot', 'hook'].map((id) => ({
+                  id,
+                  secretFields: ['token'],
+                  webhook: false,
+                  longLived: false,
+                })),
+                meta: { total: 2 },
+              }
+            : new Response(null, { status: 404 }),
+      ),
+    });
+  }
+
+  it('shows a family’s platforms not yet connected as one card, whose Connect asks which way', async () => {
+    await renderFamily([]);
+    const list = await cards();
+    // One card, named for the service, with every purpose its ways serve.
+    const items = await list.findAllByRole('listitem');
+    expect(items).toHaveLength(1);
+    expect(items[0].textContent).toMatch(/^IIntegrationsChatNotifications/u);
+    fireEvent.click(list.getByRole('button', { name: 'Connect Integrations' }));
+    // Each way says what it is for.
+    const ways = await screen.findAllByRole('menuitem');
+    expect(ways.map((way) => way.textContent)).toEqual([
+      'ConnectionsChat · Notifications',
+      'Connect a platformNotifications',
+    ]);
+    fireEvent.click(ways[1]);
+    // The way's connect page, named for the service as its card is.
+    const page = await childPage();
+    expect(
+      await page.findByRole('heading', { name: 'Integrations' }),
+    ).toBeTruthy();
+  });
+
+  it('names a family’s connection for the service, and offers no card for its other ways once one is connected', async () => {
+    await renderFamily([{ ...saved, platform: 'bot' }]);
+    const list = await cards();
+    // The bot's connection alone, named for the service: it is connected, so the hook is not offered beside it.
+    const items = await list.findAllByRole('listitem');
+    expect(items).toHaveLength(1);
+    expect(items[0].textContent).toMatch(/^IIntegrations/u);
+    expect(
+      list.getAllByRole('button').map((button) => button.textContent),
+    ).toEqual(['Manage']);
+  });
+
   it('places cards under the groups an application registers, with its own cards and the rest under Other', async () => {
     grants.manage = true;
     // An application registering its groups and a card, as it would from its client ServiceProvider.

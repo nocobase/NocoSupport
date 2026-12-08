@@ -4,6 +4,9 @@ const zhCN: DiscordResource = {
   messaging: {
     thread: '子区',
   },
+  family: {
+    title: 'Discord',
+  },
   connection: {
     title: 'Discord 机器人',
     account: '机器人',

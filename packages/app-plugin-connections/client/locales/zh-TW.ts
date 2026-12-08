@@ -17,6 +17,7 @@ const zhTW: ConnectionsResource = {
     empty:
       '尚無可連線的平台。平台外掛（如 Slack、GitHub）在應用中註冊後，會出現在這裡。',
     otherGroup: '其他',
+    purposeSeparator: '、',
     platformMissing: '平台外掛未註冊',
   },
   actions: {

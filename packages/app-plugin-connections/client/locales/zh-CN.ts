@@ -17,6 +17,7 @@ const zhCN: ConnectionsResource = {
     empty:
       '还没有可连接的平台。平台插件（如 Slack、GitHub）在应用中注册后，会出现在这里。',
     otherGroup: '其他',
+    purposeSeparator: '、',
     platformMissing: '平台插件未注册',
   },
   actions: {

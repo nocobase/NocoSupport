@@ -4,6 +4,9 @@ const koKR: DiscordResource = {
   messaging: {
     thread: '스레드',
   },
+  family: {
+    title: 'Discord',
+  },
   connection: {
     title: 'Discord 봇',
     account: '봇',

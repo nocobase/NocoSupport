@@ -42,6 +42,18 @@ export interface ConnectionFormProps {
   readonly disabled: boolean;
 }
 
+/**
+ * Several platforms that are one service connected in different ways, such as a Discord bot and a Discord channel's
+ * webhook. Their platforms not yet connected share one card on the Connections page, named for the service, whose
+ * Connect asks which way.
+ */
+export interface ConnectionFamily {
+  /** Shared by the family's forms, such as `discord`. */
+  readonly id: string;
+  /** The service's name, such as Discord. */
+  readonly title: ConnectionFormTitle;
+}
+
 /** What a platform plugin registers so its connections can be created and edited on the Connections page. */
 export interface ConnectionFormDefinition {
   /** The platform id its server side registers, such as `discord`. */
@@ -97,6 +109,12 @@ export interface ConnectionFormDefinition {
    * reader, who sees no form, still sees it.
    */
   readonly webhookInForm?: boolean;
+  /**
+   * The service this platform is one way of connecting, with the other platforms that name the same family id. Those
+   * not yet connected show as one card, its Connect a choice between them; one alone shows as its own card. The first
+   * form registered gives the card its icon.
+   */
+  readonly family?: ConnectionFamily;
 }
 
 export interface ConnectionFormRegistry {

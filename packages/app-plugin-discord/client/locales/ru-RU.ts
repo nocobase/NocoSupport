@@ -4,6 +4,9 @@ const ruRU: DiscordResource = {
   messaging: {
     thread: 'Ветки',
   },
+  family: {
+    title: 'Discord',
+  },
   connection: {
     title: 'Бот Discord',
     account: 'Бот',

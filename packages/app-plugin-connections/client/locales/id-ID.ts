@@ -19,6 +19,7 @@ const idID: ConnectionsResource = {
     empty:
       'Belum ada platform untuk dihubungkan. Setelah plugin platform seperti Slack atau GitHub didaftarkan di aplikasi, platform itu muncul di sini.',
     otherGroup: 'Lainnya',
+    purposeSeparator: ' · ',
     platformMissing: 'Plugin platform belum terdaftar',
   },
   actions: {

@@ -9,6 +9,7 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
 import {
+  ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   CircleCheckIcon,
@@ -50,6 +51,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../components/ui/dialog.js';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../components/ui/dropdown-menu.js';
 import { FieldError, FieldGroup } from '../components/ui/field.js';
 import { Label } from '../components/ui/label.js';
 import { Switch } from '../components/ui/switch.js';
@@ -147,6 +154,15 @@ function accountLabel(
     : t('columns.account');
 }
 
+/**
+ * The name the page gives a platform's cards and pages: its family's, the service, when it has one, since the way it is
+ * connected shows in the page's description and the card's account line; else its own.
+ */
+function nameOf(form: ConnectionFormDefinition, t: T): string {
+  const title = form.family?.title ?? form.title;
+  return t(title.key, { ns: title.ns });
+}
+
 /** How the page names a connection: its platform, and the account it signs in as once a check has read it. */
 function labelOf(
   connection: ConnectionView,
@@ -226,7 +242,7 @@ function announceSubmit(
   );
 }
 
-/** Route `/settings/platform-connections`: every connection to an external platform, its state, runs and test. */
+/** Route `/settings/connections`: every connection to an external platform, its state, runs and test. */
 export default function ConnectionsPage(): ReactElement {
   const { t } = useTranslation(CONNECTIONS_NS);
   const api = useApiClient();
@@ -278,6 +294,30 @@ export default function ConnectionsPage(): ReactElement {
       ),
     [creatable, connections.data],
   );
+  // A family's platforms not yet connected share one card when more than one of them waits; the rest have their own.
+  // Once one way of a family is connected the service is, so its other ways offer no card of their own.
+  const waiting = useMemo(() => {
+    const connected = new Set(
+      (connections.data?.data ?? []).flatMap((connection) => {
+        const family = forms.get(connection.platform)?.family?.id;
+        return family === undefined ? [] : [family];
+      }),
+    );
+    const cards: ConnectionFormDefinition[][] = [];
+    const families = new Map<string, ConnectionFormDefinition[]>();
+    for (const form of unconnected) {
+      const family = form.family?.id;
+      if (family !== undefined && connected.has(family)) continue;
+      const members = family === undefined ? undefined : families.get(family);
+      if (members) members.push(form);
+      else {
+        const card = [form];
+        if (family !== undefined) families.set(family, card);
+        cards.push(card);
+      }
+    }
+    return cards;
+  }, [connections.data, forms, unconnected]);
   const orderOf = (platform: string): number => {
     const index = creatable.findIndex((form) => form.id === platform);
     return index === -1 ? creatable.length : index;
@@ -286,6 +326,13 @@ export default function ConnectionsPage(): ReactElement {
     (platform: string) => {
       const form = forms.get(platform);
       return form ? t(form.title.key, { ns: form.title.ns }) : platform;
+    },
+    [forms, t],
+  );
+  const nameOfPlatform = useCallback(
+    (platform: string) => {
+      const form = forms.get(platform);
+      return form ? nameOf(form, t) : platform;
     },
     [forms, t],
   );
@@ -340,27 +387,50 @@ export default function ConnectionsPage(): ReactElement {
                     connection={connection}
                     form={form}
                     declared={declared}
-                    platformTitle={titleOf(connection.platform)}
+                    platformTitle={nameOfPlatform(connection.platform)}
                     editable={manage.can}
                     to={encodeURIComponent(connection.id)}
                   />
                 ),
               };
             }),
-            ...unconnected.map((form) => ({
-              key: `platform:${form.id}`,
-              platform: form.id,
-              purposes: form.purposes ?? [],
-              render: () => (
-                <PlatformCard
-                  key={`platform:${form.id}`}
-                  form={form}
-                  platformTitle={titleOf(form.id)}
-                  editable={manage.can}
-                  to={`connect/${encodeURIComponent(form.id)}`}
-                />
-              ),
-            })),
+            ...waiting.map(([form, ...others]) =>
+              others.length === 0 || !form.family
+                ? {
+                    key: `platform:${form.id}`,
+                    platform: form.id,
+                    purposes: form.purposes ?? [],
+                    render: () => (
+                      <PlatformCard
+                        key={`platform:${form.id}`}
+                        form={form}
+                        platformTitle={nameOfPlatform(form.id)}
+                        editable={manage.can}
+                        to={`connect/${encodeURIComponent(form.id)}`}
+                      />
+                    ),
+                  }
+                : {
+                    key: `family:${form.family.id}`,
+                    platform: form.id,
+                    // In every group one of its ways serves, as each way's own card would be.
+                    purposes: [
+                      ...new Set(
+                        [form, ...others].flatMap(
+                          (item) => item.purposes ?? [],
+                        ),
+                      ),
+                    ],
+                    render: () => (
+                      <FamilyCard
+                        key={`family:${form.family?.id ?? form.id}`}
+                        forms={[form, ...others]}
+                        titleOf={titleOf}
+                        editable={manage.can}
+                      />
+                    ),
+                  },
+            ),
           ]
             // In the order the platforms' plugins are registered, a platform's
             // connections together; a platform with no form here goes last. The sort is stable, so a
@@ -852,6 +922,81 @@ function PlatformCard({
   );
 }
 
+/**
+ * The platforms of one family not yet connected, such as a Discord bot and a Discord channel's webhook: one card named
+ * for the service, with every purpose its ways serve, whose Connect asks which way before opening that platform's
+ * connect page. Each way in the menu says what it is for, so the choice reads without knowing the platforms.
+ */
+function FamilyCard({
+  forms,
+  titleOf,
+  editable,
+}: {
+  /** Two or more, the first giving the card its icon. */
+  readonly forms: readonly ConnectionFormDefinition[];
+  readonly titleOf: (platform: string) => string;
+  readonly editable: boolean;
+}): ReactElement {
+  const { t } = useTranslation(CONNECTIONS_NS);
+  const navigate = useNavigate();
+  const [first] = forms;
+  const family = first.family;
+  const title = family ? t(family.title.key, { ns: family.title.ns }) : '';
+  const purposes = [...new Set(forms.flatMap((form) => form.purposes ?? []))];
+  return (
+    <ConnectionsPageCard
+      dashed
+      icon={markOf(first, title)}
+      title={title}
+      aside={<PurposeTags purposes={purposes} form={first} />}
+    >
+      <dl className='grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm'>
+        <dt className='flex h-6 items-center text-muted-foreground'>
+          {t('columns.state')}
+        </dt>
+        <dd>
+          <StatusTag tone='none'>{t('state.notConnected')}</StatusTag>
+        </dd>
+      </dl>
+      <p className='text-sm text-muted-foreground'>{t('page.connectHint')}</p>
+      {editable ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                variant='outline'
+                className='mt-auto w-full'
+                aria-label={`${t('actions.connect')} ${title}`}
+              />
+            }
+          >
+            {t('actions.connect')}
+            <ChevronDownIcon data-icon='inline-end' />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent>
+            {forms.map((form) => (
+              <DropdownMenuItem
+                key={form.id}
+                className='flex-col items-start gap-0.5 py-1.5'
+                onClick={() =>
+                  void navigate(`connect/${encodeURIComponent(form.id)}`)
+                }
+              >
+                <span className='font-medium'>{titleOf(form.id)}</span>
+                <span className='text-xs text-muted-foreground'>
+                  {(form.purposes ?? [])
+                    .map((purpose) => purposeLabel(t, purpose, form))
+                    .join(t('page.purposeSeparator'))}
+                </span>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
+    </ConnectionsPageCard>
+  );
+}
+
 /** What the connections page hands the pages that cover it. */
 interface ConnectionsOutlet {
   /** Reads the connections again, after a page changed one. */
@@ -862,7 +1007,7 @@ interface ConnectionsOutlet {
 // 1440px in the template's theme), with the list's padding.
 const PAGE = 'mx-auto flex w-full max-w-page flex-col gap-6 p-4 md:p-6';
 
-/** Route `/settings/platform-connections/connect/:platform`: connecting a platform through its form. */
+/** Route `/settings/connections/connect/:platform`: connecting a platform through its form. */
 export function ConnectionConnectPage(): ReactElement {
   const { t } = useTranslation(CONNECTIONS_NS);
   const { platform = '' } = useParams();
@@ -909,7 +1054,7 @@ export function ConnectionConnectPage(): ReactElement {
       ? [{ id: RUNS_TAB, title: t('detail.runs') }]
       : []),
   ];
-  const platformTitle = form ? t(form.title.key, { ns: form.title.ns }) : null;
+  const platformTitle = form ? nameOf(form, t) : null;
   usePlatformCrumb(
     useResolvedPath('../..', { relative: 'path' }).pathname,
     platformTitle,
@@ -1001,7 +1146,7 @@ export function ConnectionConnectPage(): ReactElement {
   );
 }
 
-/** Route `/settings/platform-connections/:connectionId`: one connection, how it stands, its form and its runs. */
+/** Route `/settings/connections/:connectionId`: one connection, how it stands, its form and its runs. */
 export function ConnectionDetailPage(): ReactElement {
   const { t } = useTranslation(CONNECTIONS_NS);
   const { connectionId = '' } = useParams();
@@ -1049,7 +1194,7 @@ export function ConnectionDetailPage(): ReactElement {
   const declared = platformView?.capabilities;
   const platformTitle = connection
     ? form
-      ? t(form.title.key, { ns: form.title.ns })
+      ? nameOf(form, t)
       : connection.platform
     : null;
   usePlatformCrumb(

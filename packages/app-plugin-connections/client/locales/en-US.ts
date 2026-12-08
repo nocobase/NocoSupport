@@ -19,6 +19,7 @@ const enUS = {
     empty:
       'No platforms to connect yet. Once a platform plugin such as Slack or GitHub is registered in the application, it appears here.',
     otherGroup: 'Other',
+    purposeSeparator: ' · ',
     platformMissing: 'Platform plugin not registered',
   },
   actions: {

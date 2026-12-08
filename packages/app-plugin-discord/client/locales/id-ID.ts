@@ -4,6 +4,9 @@ const idID: DiscordResource = {
   messaging: {
     thread: 'Thread',
   },
+  family: {
+    title: 'Discord',
+  },
   connection: {
     title: 'Bot Discord',
     account: 'Bot',

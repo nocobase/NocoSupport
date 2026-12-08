@@ -4,6 +4,9 @@ const enUS = {
   messaging: {
     thread: 'Threads',
   },
+  family: {
+    title: 'Discord',
+  },
   connection: {
     title: 'Discord Bot',
     account: 'Bot',

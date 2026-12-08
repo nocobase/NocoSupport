@@ -4,6 +4,9 @@ const ptBR: DiscordResource = {
   messaging: {
     thread: 'Tópicos',
   },
+  family: {
+    title: 'Discord',
+  },
   connection: {
     title: 'Bot do Discord',
     account: 'Bot',

@@ -4,6 +4,9 @@ const zhTW: DiscordResource = {
   messaging: {
     thread: '討論串',
   },
+  family: {
+    title: 'Discord',
+  },
   connection: {
     title: 'Discord 機器人',
     account: '機器人',

@@ -19,6 +19,7 @@ const ptBR: ConnectionsResource = {
     empty:
       'Ainda não há plataformas para conectar. Quando um plugin de plataforma, como Slack ou GitHub, for registrado na aplicação, ele aparecerá aqui.',
     otherGroup: 'Outras',
+    purposeSeparator: ' · ',
     platformMissing: 'Plugin da plataforma não registrado',
   },
   actions: {

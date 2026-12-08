@@ -19,6 +19,7 @@ const deDE: ConnectionsResource = {
     empty:
       'Noch keine Plattformen zum Verbinden. Sobald ein Plattform-Plugin wie Slack oder GitHub in der Anwendung registriert ist, erscheint es hier.',
     otherGroup: 'Weitere',
+    purposeSeparator: ' · ',
     platformMissing: 'Plattform-Plugin nicht registriert',
   },
   actions: {

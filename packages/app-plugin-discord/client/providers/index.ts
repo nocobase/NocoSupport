@@ -17,6 +17,12 @@ import {
   describeDiscordWebhookIdentity,
 } from '../identity.js';
 
+/** The bot and a channel's webhook are two ways of connecting Discord: not yet connected, they are one Discord card. */
+const DISCORD_FAMILY = {
+  id: 'discord',
+  title: { key: 'family.title', ns: DISCORD_NS },
+} as const;
+
 /**
  * Adds the Discord bot and Discord webhook connection forms to the Connections page, and tells messaging what Discord
  * calls a thread.
@@ -44,6 +50,7 @@ export class DiscordFormProvider extends ServiceProvider<ClientApplication> {
       // Messages are pushed over the Gateway; nothing is scheduled, so there are no runs to show but tests.
       runs: false,
       defaultSettings: { staffRoleIds: [] },
+      family: DISCORD_FAMILY,
     });
     this.app.container.resolve(connectionFormsToken).register({
       id: DISCORD_WEBHOOK_PLATFORM,
@@ -57,6 +64,7 @@ export class DiscordFormProvider extends ServiceProvider<ClientApplication> {
         notifications: { key: 'webhook.capability', ns: DISCORD_NS },
       },
       account: { key: 'webhook.account', ns: DISCORD_NS },
+      family: DISCORD_FAMILY,
       describeIdentity: describeDiscordWebhookIdentity,
       // Nothing is scheduled: its only runs would be tests.
       runs: false,

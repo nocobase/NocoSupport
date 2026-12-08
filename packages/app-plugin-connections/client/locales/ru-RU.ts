@@ -19,6 +19,7 @@ const ruRU: ConnectionsResource = {
     empty:
       'Пока нет платформ для подключения. Когда в приложении зарегистрируют плагин платформы, например Slack или GitHub, он появится здесь.',
     otherGroup: 'Другие',
+    purposeSeparator: ' · ',
     platformMissing: 'Плагин платформы не зарегистрирован',
   },
   actions: {

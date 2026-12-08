@@ -19,6 +19,7 @@ const esES: ConnectionsResource = {
     empty:
       'Todavía no hay plataformas que conectar. Cuando se registre en la aplicación un plugin de plataforma, como Slack o GitHub, aparecerá aquí.',
     otherGroup: 'Otras',
+    purposeSeparator: ' · ',
     platformMissing: 'Plugin de la plataforma no registrado',
   },
   actions: {

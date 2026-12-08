@@ -4,6 +4,9 @@ const esES: DiscordResource = {
   messaging: {
     thread: 'Hilos',
   },
+  family: {
+    title: 'Discord',
+  },
   connection: {
     title: 'Bot de Discord',
     account: 'Bot',

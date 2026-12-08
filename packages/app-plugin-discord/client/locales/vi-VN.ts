@@ -4,6 +4,9 @@ const viVN: DiscordResource = {
   messaging: {
     thread: 'Chủ đề',
   },
+  family: {
+    title: 'Discord',
+  },
   connection: {
     title: 'Bot Discord',
     account: 'Bot',

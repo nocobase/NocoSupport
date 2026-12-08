@@ -31,6 +31,7 @@ export {
   type ConnectionFormDefinition,
   type ConnectionFormProps,
   type ConnectionFormRegistry,
+  type ConnectionFamily,
   type ConnectionFormTitle,
   type ConnectionSecretsDraft,
 } from './registry.js';

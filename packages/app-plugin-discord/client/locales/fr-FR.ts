@@ -4,6 +4,9 @@ const frFR: DiscordResource = {
   messaging: {
     thread: 'Fils',
   },
+  family: {
+    title: 'Discord',
+  },
   connection: {
     title: 'Bot Discord',
     account: 'Bot',

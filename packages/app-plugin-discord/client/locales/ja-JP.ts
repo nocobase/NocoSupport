@@ -4,6 +4,9 @@ const jaJP: DiscordResource = {
   messaging: {
     thread: 'スレッド',
   },
+  family: {
+    title: 'Discord',
+  },
   connection: {
     title: 'Discord ボット',
     account: 'ボット',

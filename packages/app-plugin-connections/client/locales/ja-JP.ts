@@ -19,6 +19,7 @@ const jaJP: ConnectionsResource = {
     empty:
       '接続できるプラットフォームがまだありません。Slack や GitHub などのプラットフォームプラグインをアプリケーションに登録すると、ここに表示されます。',
     otherGroup: 'その他',
+    purposeSeparator: '・',
     platformMissing: 'プラットフォームのプラグインが未登録',
   },
   actions: {
