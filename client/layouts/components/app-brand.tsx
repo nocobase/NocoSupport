@@ -13,6 +13,8 @@ export interface AppBrandProps {
   readonly compact?: boolean;
   /** Application addition: where the brand leads; the customer portal's home rather than `/`. */
   readonly to?: string;
+  /** Application addition: draws smaller where it has less width than it needs, as in a narrow phone's header. */
+  readonly shrinkable?: boolean;
 }
 
 // Application change: the template's NocoBase logo images are replaced by the NocoSupport lockup
@@ -20,7 +22,7 @@ export interface AppBrandProps {
 // with the text colour, so one drawing serves light and dark. Collapsed, only the official mark shows.
 export function AppBrand(inputProps: AppBrandProps): ReactElement {
   const { t } = useTranslation();
-  const { compact = false, to = '/' } = inputProps;
+  const { compact = false, to = '/', shrinkable = false } = inputProps;
 
   return (
     <Link
@@ -45,7 +47,14 @@ export function AppBrand(inputProps: AppBrandProps): ReactElement {
         // The small version at 18px, the guideline's height for the sidebar (application change: the logo script's
         // 1.38rem, which keeps "Noco" the size it is in other Solutions above the descender of "Support", read too
         // large beside the search's icon). Not below 16px, where the light word blurs.
-        <NocoSupportLogo aria-hidden='true' className='h-[1.125rem] w-auto' />
+        <NocoSupportLogo
+          aria-hidden='true'
+          className={
+            shrinkable
+              ? 'h-[1.125rem] w-auto max-w-full min-w-0'
+              : 'h-[1.125rem] w-auto'
+          }
+        />
       )}
     </Link>
   );

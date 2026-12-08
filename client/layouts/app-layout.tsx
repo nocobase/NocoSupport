@@ -165,15 +165,17 @@ export function AppLayout({
               </AppSidebar>
               <div className='group/shell flex min-w-0 flex-1 flex-col'>
                 {/* Application change: a little lower on a phone, where every row of height counts (13 rather than 16). */}
-                <LayoutHeader className='sticky top-0 z-40 justify-between max-md:h-13'>
+                <LayoutHeader className='sticky top-0 z-40 justify-between gap-2 max-md:h-13'>
                   <div className='flex min-w-0 items-center gap-3'>
                     <AppSidebarToggle />
                     {/* Application change: on a phone, where the sidebar and its brand are folded away, the logo close
                         after the toggle, leading home as the sidebar's brand does and as the portal's header shows it,
                         at the sidebar's 18px, the height the logo guideline gives a signed-in page's corner, below which
-                        the small version's light word blurs. */}
-                    <span className='-ml-2 flex shrink-0 md:hidden'>
-                      <AppBrand />
+                        the small version's light word blurs. Where the header has less width than that, as beside the
+                        Demo Mode entry on a narrow phone, the logo draws smaller rather than running under the actions,
+                        as NocoCRM's does (`shrinkable`, app-brand.tsx). */}
+                    <span className='-ml-2 flex min-w-0 md:hidden'>
+                      <AppBrand shrinkable />
                     </span>
                     <div className='hidden h-5 w-px shrink-0 bg-border md:block' />
                     {/* The current page's trail: the route tree's, or the one the page declares (`usePageBreadcrumb`).
