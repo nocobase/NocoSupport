@@ -336,7 +336,7 @@ test('reads a Jira link or SUP-12, with the site a link names, and writes descri
   ).toBe('See [the log](https://x.test)\n\n- a');
 });
 
-test('settings check the site, the email, the token and the project, and only supervisors reach them', async ({
+test('settings check the site, the email and the token, and only supervisors reach them', async ({
   testApp,
 }) => {
   const { lead, agent } = await world(testApp);
@@ -346,49 +346,30 @@ test('settings check the site, the email, the token and the project, and only su
         site: SITE,
         email: EMAIL,
         token: 'wrong',
-        defaultRepo: null,
       })
     ).body.error.reason,
   ).toBe('JIRA_CREDENTIALS_REFUSED');
-  expect(
-    (
-      await send(lead, 'PUT', '/supportJira', {
-        site: SITE,
-        email: EMAIL,
-        token: TOKEN,
-        defaultRepo: 'NOPE',
-      })
-    ).body.error.reason,
-  ).toBe('JIRA_PROJECT_NOT_FOUND');
   const saved = await send(lead, 'PUT', '/supportJira', {
     site: `${SITE}/`,
     email: EMAIL,
     token: TOKEN,
-    defaultRepo: 'sup',
   });
   expect(saved.status).toBe(200);
   expect(saved.body.data).toMatchObject({
     configured: true,
     site: SITE,
     login: EMAIL,
-    defaultRepo: 'SUP',
     demo: false,
   });
   expect(JSON.stringify(saved.body)).not.toContain(TOKEN);
   // Saving again without the token keeps it.
-  expect(
-    (await send(lead, 'PUT', '/supportJira', { defaultRepo: 'OPS' })).body.data,
-  ).toMatchObject({ defaultRepo: 'OPS' });
-  expect(
-    (await send(lead, 'POST', '/supportJira/repositories', {})).body.data,
-  ).toEqual([
-    { fullName: 'SUP', name: 'Support', private: false },
-    { fullName: 'OPS', name: 'Operations', private: true },
-  ]);
+  expect((await send(lead, 'PUT', '/supportJira', {})).body.data).toMatchObject(
+    { configured: true, login: EMAIL },
+  );
   expect((await send(agent, 'GET', '/supportJira')).status).toBe(403);
   expect(
     (await send(agent, 'GET', '/taskExternalPlatforms')).body.data,
-  ).toContainEqual({ platform: 'jira', defaultRepo: 'OPS' });
+  ).toContainEqual({ platform: 'jira' });
 });
 
 test('a task follows a Jira issue, opens one, and follows it as it is done, moved or deleted', async ({
@@ -400,7 +381,6 @@ test('a task follows a Jira issue, opens one, and follows it as it is done, move
     site: SITE,
     email: EMAIL,
     token: TOKEN,
-    defaultRepo: 'SUP',
   });
   const followed = issue('SUP-12', { summary: 'Export times out' });
   const made = await send(lead, 'POST', '/tasks', {
@@ -515,7 +495,6 @@ test('a new Jira issue can be given to one of the project’s assignable people,
     site: SITE,
     email: EMAIL,
     token: TOKEN,
-    defaultRepo: 'SUP',
   });
   const listed = await send(
     lead,
@@ -550,7 +529,6 @@ test("the demo's Jira connection plays Jira with its made-up project", async ({
   expect((await send(lead, 'GET', '/supportJira')).body.data).toMatchObject({
     demo: true,
     site: 'https://nocobase-demo.atlassian.net',
-    defaultRepo: 'SUP',
   });
   expect(
     (await send(agent, 'GET', '/taskExternalContainers?platform=jira')).body
@@ -569,9 +547,9 @@ test("the demo's Jira connection plays Jira with its made-up project", async ({
     key: 'SUP-311',
   });
   // Saving the demo's connection again keeps it the demo's.
-  expect(
-    (await send(lead, 'PUT', '/supportJira', { defaultRepo: 'SUP' })).body.data,
-  ).toMatchObject({ demo: true });
+  expect((await send(lead, 'PUT', '/supportJira', {})).body.data).toMatchObject(
+    { demo: true },
+  );
 });
 
 const PNG = new Uint8Array([
@@ -586,7 +564,6 @@ test('a new Jira issue takes the task’s files: attached once it exists, its de
     site: SITE,
     email: EMAIL,
     token: TOKEN,
-    defaultRepo: 'SUP',
   });
   const upload = async (name: string) => {
     const form = new FormData();
@@ -636,7 +613,6 @@ test('opening a task reads its Jira issue again at once, unless it was just read
     site: SITE,
     email: EMAIL,
     token: TOKEN,
-    defaultRepo: 'SUP',
   });
   const followed = issue('SUP-40', { summary: 'Before' });
   const made = await send(lead, 'POST', '/tasks', {

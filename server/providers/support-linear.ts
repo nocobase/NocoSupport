@@ -65,7 +65,7 @@ export class SupportLinear extends SupportTracker {
         },
         legacyPurpose: 'support-linear-credentials',
         legacyAad: ['linear'],
-        rowDefaults: { defaultRepo: null, lastWebhookAt: null },
+        rowDefaults: { lastWebhookAt: null },
       },
       issueTracking,
     );
@@ -79,7 +79,7 @@ export class SupportLinear extends SupportTracker {
     return {
       settings: {},
       secrets: { token: DEMO_LINEAR_TOKEN },
-      row: { defaultRepo: DEMO_LINEAR_TEAM },
+      row: {},
     };
   }
 

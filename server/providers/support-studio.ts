@@ -33,7 +33,6 @@ import {
 import type { ImLogger } from './support-im/values.js';
 import {
   DEMO_STUDIO_PREFIX,
-  DEMO_STUDIO_PROJECT,
   DEMO_STUDIO_SERVER,
   DEMO_STUDIO_TOKEN,
   DemoStudioGateway,
@@ -80,7 +79,6 @@ export class SupportStudio extends SupportTracker {
           if (opened.credential) secrets.token = opened.credential;
           return { secrets };
         },
-        rowDefaults: { defaultRepo: null },
       },
       issueTracking,
     );
@@ -94,7 +92,7 @@ export class SupportStudio extends SupportTracker {
     return {
       settings: { server: DEMO_STUDIO_SERVER, defaultOwner: null },
       secrets: { token: DEMO_STUDIO_TOKEN },
-      row: { defaultRepo: DEMO_STUDIO_PROJECT },
+      row: {},
     };
   }
 

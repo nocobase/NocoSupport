@@ -38,7 +38,6 @@ export interface TaskExternal {
 /** A connected platform a new task can follow an issue on. */
 export interface TaskExternalPlatform {
   readonly platform: string;
-  readonly defaultRepo: string | null;
 }
 
 export interface TaskSummary {

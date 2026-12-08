@@ -593,7 +593,6 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   expect((await send(lead, 'GET', '/supportJira')).body.data).toMatchObject({
     configured: true,
     demo: true,
-    defaultRepo: 'SUP',
   });
   // And on NocoBase Studio, in a made-up project: one lost, one done, one followed.
   expect(
@@ -638,19 +637,16 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   expect((await send(lead, 'GET', '/supportStudio')).body.data).toMatchObject({
     configured: true,
     demo: true,
-    defaultRepo: '100000000000001',
   });
   expect((await send(lead, 'GET', '/supportLinear')).body.data).toMatchObject({
     configured: true,
     demo: true,
-    defaultRepo: 'DEMO',
   });
   // With no connection of its own, the installation gets the demo's, which plays GitHub.
   expect((await send(lead, 'GET', '/supportGithub')).body.data).toMatchObject({
     configured: true,
     demo: true,
     login: 'nocobase-demo',
-    defaultRepo: 'nocobase-demo/nocobase',
   });
   // And a Feishu connection that plays Feishu, with a customer's topic group and its tickets.
   expect((await send(admin, 'GET', '/supportFeishu')).body.data).toMatchObject({

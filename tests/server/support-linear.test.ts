@@ -325,7 +325,7 @@ test('reads a pasted Linear link or ENG-123, and only from Linear', () => {
   expect(parseLinearRef('noco/app#12', WEB)).toBe(null);
 });
 
-test('settings check the key and the team, keep the team as Linear writes it, and only supervisors reach them', async ({
+test('settings check the key, and only supervisors reach them', async ({
   testApp,
 }) => {
   const { lead, agent } = await world(testApp);
@@ -333,42 +333,25 @@ test('settings check the key and the team, keep the team as Linear writes it, an
     (
       await send(lead, 'PUT', '/supportLinear', {
         token: 'lin_api_bad',
-        defaultRepo: null,
       })
     ).body.error.reason,
   ).toBe('LINEAR_CREDENTIALS_REFUSED');
-  expect(
-    (
-      await send(lead, 'PUT', '/supportLinear', {
-        token: GOOD_KEY,
-        defaultRepo: 'NOPE',
-      })
-    ).body.error.reason,
-  ).toBe('LINEAR_TEAM_NOT_FOUND');
   const saved = await send(lead, 'PUT', '/supportLinear', {
     token: GOOD_KEY,
-    defaultRepo: 'eng',
   });
   expect(saved.status).toBe(200);
   expect(saved.body.data).toMatchObject({
     configured: true,
     login: 'bot@noco.test',
-    defaultRepo: 'ENG',
     webhookSigned: false,
     demo: false,
   });
   expect(JSON.stringify(saved.body)).not.toContain(GOOD_KEY);
-  expect(
-    (await send(lead, 'POST', '/supportLinear/repositories', {})).body.data,
-  ).toEqual([
-    { fullName: 'ENG', name: 'Engineering', private: false },
-    { fullName: 'OPS', name: 'Operations', private: true },
-  ]);
   expect((await send(agent, 'GET', '/supportLinear')).status).toBe(403);
   // Tasks see Linear among the platforms, and its teams as where a new issue goes.
   expect(
     (await send(agent, 'GET', '/taskExternalPlatforms')).body.data,
-  ).toContainEqual({ platform: 'linear', defaultRepo: 'ENG' });
+  ).toContainEqual({ platform: 'linear' });
   expect(
     (await send(agent, 'GET', '/taskExternalContainers?platform=linear')).body
       .data,
@@ -382,7 +365,6 @@ test('a task follows a Linear issue, opens one, and follows it as it is done, mo
   const { lead } = await world(testApp);
   await send(lead, 'PUT', '/supportLinear', {
     token: GOOD_KEY,
-    defaultRepo: 'ENG',
     webhookSecret: 'linear-signing-secret',
   });
   const followed = issue('ENG-12', { title: 'Export times out' });
@@ -500,7 +482,6 @@ test('a new Linear issue can be given to one of the team’s members, who need n
   const { lead } = await world(testApp);
   await send(lead, 'PUT', '/supportLinear', {
     token: GOOD_KEY,
-    defaultRepo: 'ENG',
   });
   const listed = await send(
     lead,
@@ -579,7 +560,6 @@ test("the demo's Linear connection plays Linear with its made-up team, and reads
   expect((await send(lead, 'GET', '/supportLinear')).body.data).toMatchObject({
     demo: true,
     login: 'demo@nocobase.demo.example',
-    defaultRepo: 'DEMO',
   });
   expect(
     (await send(agent, 'GET', '/taskExternalContainers?platform=linear')).body
@@ -620,7 +600,6 @@ test('a new Linear issue takes the task’s files: uploaded to Linear and linked
   const { lead } = await world(testApp);
   await send(lead, 'PUT', '/supportLinear', {
     token: GOOD_KEY,
-    defaultRepo: 'ENG',
   });
   const form = new FormData();
   form.append('file', new File([PNG], 'shot.png', { type: 'image/png' }));

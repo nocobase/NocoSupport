@@ -21,7 +21,6 @@ import { Input } from '#components/ui/input';
 import { Spinner } from '#components/ui/spinner';
 import { useRouteOverlay } from '#components/use-route-overlay';
 import { FIELD_GRID } from '#components/form-grid';
-import { useListData } from '#hooks/use-list-data';
 
 import { AttachFilesField } from '../attachments/attach-files-field.js';
 import { DescriptionEditor } from '../attachments/description-editor.js';
@@ -75,7 +74,6 @@ import {
 import { DuePicker } from './due-input.js';
 import type {
   TaskDetail,
-  TaskExternalPlatform,
   TaskSummary,
   TasksOutletContext,
   TicketOption,
@@ -251,21 +249,12 @@ function NewTaskForm({
   const { mode, platform } = useExternal();
   const following = mode === 'follow';
   const [issueUrl, setIssueUrl] = useState('');
-  // Opened to open a new issue: the task's words go to GitHub, in this repository, the default one unless changed.
+  // Opened to open a new issue: the task's words go to GitHub, in the repository chosen here.
   const opening = mode === 'open';
   // GitHub's API takes no files with a new issue; Linear's does, uploaded there.
   const noFiles = opening && !platformTakesFiles(platform);
-  const platforms = useListData<{ data: readonly TaskExternalPlatform[] }>(
-    'taskExternalPlatforms',
-    { active: opening || following },
-  );
-  const defaultRepo =
-    platforms.data?.data.find((entry) => entry.platform === platform)
-      ?.defaultRepo ?? null;
-  // Its words, with an example of an issue's ID in the default team.
-  const copy = usePlatformCopy(platform, defaultRepo);
-  const [repoTyped, setRepoTyped] = useState<string>();
-  const repo = repoTyped ?? defaultRepo ?? '';
+  const copy = usePlatformCopy(platform);
+  const [repo, setRepo] = useState('');
   // Who the new issue is given to on the platform, among the container's people; another container starts it over.
   const [assignee, setAssignee] = useState<ExternalAssignee | null>(null);
   // The task that already follows the pasted issue: named, and from a ticket offered to link instead.
@@ -315,7 +304,7 @@ function NewTaskForm({
 
   onDirtyChange(
     issueUrl.trim() !== '' ||
-      repoTyped !== undefined ||
+      repo !== '' ||
       assignee !== null ||
       title.trim() !== '' ||
       description.trim() !== '' ||
@@ -844,6 +833,7 @@ function NewTaskForm({
                   <RequiredMark />
                 </FieldLabel>
                 <RepoField
+                  pickOnly
                   platform={platform}
                   id={`${FORM_ID}-repo`}
                   value={repo}
@@ -851,7 +841,7 @@ function NewTaskForm({
                   invalid={Boolean(errors.repo)}
                   placeholder={copy.createPlaceholder}
                   onChange={(value) => {
-                    setRepoTyped(value);
+                    setRepo(value);
                     if (value.trim() !== repo.trim()) setAssignee(null);
                     recheck({ repo: value });
                   }}

@@ -481,7 +481,6 @@ async function world(app: any, testApp: TestApp) {
   const nobody = await person(testApp, admin, `ganobody${n}`, []);
   const saved = await send(lead, 'PUT', '/supportGithub', {
     token: TOKEN,
-    defaultRepo: 'noco/app',
     agentRepos: ['noco/app', 'noco/docs'],
   });
   expect(saved.status).toBe(200);
@@ -626,19 +625,16 @@ test('settings: the agents’ repositories are checked, kept as GitHub spells th
   ]);
   // Left out, the list stays; given, it replaces the saved one, once each.
   expect(
-    (await send(lead, 'PUT', '/supportGithub', { defaultRepo: 'noco/app' }))
-      .body.data.agentRepos,
+    (await send(lead, 'PUT', '/supportGithub', {})).body.data.agentRepos,
   ).toHaveLength(2);
   expect(
     (
       await send(lead, 'PUT', '/supportGithub', {
-        defaultRepo: 'noco/app',
         agentRepos: ['NOCO/APP', 'noco/app'],
       })
     ).body.data.agentRepos,
   ).toEqual([{ fullName: 'noco/app', contents: true }]);
   const missing = await send(lead, 'PUT', '/supportGithub', {
-    defaultRepo: 'noco/app',
     agentRepos: ['noco/app', 'noco/missing'],
   });
   expect(missing.status).toBe(400);
@@ -649,7 +645,6 @@ test('settings: the agents’ repositories are checked, kept as GitHub spells th
   expect(missing.body.error.fieldViolations[0].field).toBe('agentRepos');
   // A refusal says so, with GitHub's words, rather than that the repository is not there.
   const strict = await send(lead, 'PUT', '/supportGithub', {
-    defaultRepo: 'noco/app',
     agentRepos: ['strict/app'],
   });
   expect(strict.status).toBe(400);
@@ -661,14 +656,6 @@ test('settings: the agents’ repositories are checked, kept as GitHub spells th
         'The strict organization forbids access via a fine-grained personal access token.',
     },
   });
-  const strictDefault = await send(lead, 'PUT', '/supportGithub', {
-    defaultRepo: 'strict/app',
-  });
-  expect(strictDefault.body.error).toMatchObject({
-    reason: 'GITHUB_REPO_FORBIDDEN',
-    metadata: { repo: 'strict/app' },
-  });
-  expect(strictDefault.body.error.fieldViolations[0].field).toBe('defaultRepo');
   // A refused save keeps what was there.
   expect(
     (await send(lead, 'GET', '/supportGithub')).body.data.agentRepos,
@@ -676,7 +663,6 @@ test('settings: the agents’ repositories are checked, kept as GitHub spells th
   expect(
     (
       await send(lead, 'PUT', '/supportGithub', {
-        defaultRepo: 'noco/app',
         agentRepos: Array.from({ length: 11 }, (_, i) => `noco/r${i}`),
       })
     ).status,
@@ -685,11 +671,68 @@ test('settings: the agents’ repositories are checked, kept as GitHub spells th
   expect(
     (
       await send(agent, 'PUT', '/supportGithub', {
-        defaultRepo: 'noco/app',
         agentRepos: [],
       })
     ).status,
   ).toBe(403);
+});
+
+test('settings: the connection page saves only the agents’ repositories, through the saved token', async ({
+  app,
+  testApp,
+  request,
+}) => {
+  const { lead, agent } = await world(app, testApp);
+  const before = (await send(lead, 'GET', '/supportGithub')).body.data;
+  expect(before.connectionId).toEqual(expect.any(String));
+  const saved = await send(lead, 'PUT', '/supportGithub/agentRepos', {
+    agentRepos: ['NOCO/APP', 'noco/app', 'noco/docs'],
+  });
+  expect(saved.status).toBe(200);
+  expect(saved.body.data).toEqual([
+    { fullName: 'noco/app', contents: true },
+    { fullName: 'Noco/Docs', contents: false },
+  ]);
+  // The token and the connection are left as they were.
+  const after = (await send(lead, 'GET', '/supportGithub')).body.data;
+  expect(after).toMatchObject({
+    connectionId: before.connectionId,
+    configured: before.configured,
+    enabled: before.enabled,
+  });
+  const missing = await send(lead, 'PUT', '/supportGithub/agentRepos', {
+    agentRepos: ['noco/missing'],
+  });
+  expect(missing.status).toBe(400);
+  expect(missing.body.error).toMatchObject({
+    reason: 'GITHUB_AGENT_REPO_NOT_FOUND',
+    metadata: { repo: 'noco/missing' },
+  });
+  expect(
+    (
+      await send(lead, 'PUT', '/supportGithub/agentRepos', {
+        agentRepos: Array.from({ length: 11 }, (_, i) => `noco/r${i}`),
+      })
+    ).status,
+  ).toBe(400);
+  expect(
+    (await send(agent, 'PUT', '/supportGithub/agentRepos', { agentRepos: [] }))
+      .status,
+  ).toBe(403);
+  expect(
+    (
+      await request('/supportGithub/agentRepos', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ agentRepos: [] }),
+      })
+    ).status,
+  ).toBe(401);
+  // Emptied, the agents read nothing.
+  expect(
+    (await send(lead, 'PUT', '/supportGithub/agentRepos', { agentRepos: [] }))
+      .body.data,
+  ).toEqual([]);
 });
 
 test('reading is refused outside the agents’ repositories, and to whoever may not view the ticket or tasks', async ({
@@ -758,7 +801,6 @@ test('reading is refused outside the agents’ repositories, and to whoever may 
 
   // No repositories for the agents is no GitHub for them.
   await send(lead, 'PUT', '/supportGithub', {
-    defaultRepo: 'noco/app',
     agentRepos: [],
   });
   asked.length = 0;
@@ -1151,7 +1193,6 @@ test('an investigation asks GitHub nothing for a ticket that is not a bug, nor w
   expect(asked).toEqual([]);
 
   await send(lead, 'PUT', '/supportGithub', {
-    defaultRepo: 'noco/app',
     agentRepos: [],
   });
   const bug = await fromCustomer('导出报错', 'E701');

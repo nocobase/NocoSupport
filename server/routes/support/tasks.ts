@@ -650,7 +650,7 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
       summary: 'Where a new task can follow an issue',
       operationId: 'listTaskExternalPlatforms',
       description:
-        'The connected platforms a task can follow from its creation, with where a new issue would go. Empty when none is connected. Requires `support.tasks` `create`.',
+        'The connected platforms a task can follow from its creation. Empty when none is connected. Requires `support.tasks` `create`.',
       responses: {
         '200': dataResponse(
           TaskExternalPlatform.array(),

@@ -34,7 +34,7 @@ export interface SupportTrackerSpec extends SupportChannelSpec {
 export interface DemoTrackerConnection {
   readonly settings: Readonly<Record<string, unknown>>;
   readonly secrets: Readonly<Record<string, string>>;
-  /** Support's own columns, such as the default container. */
+  /** Support's own columns, such as the repositories the agents may read. */
   readonly row: Readonly<Record<string, unknown>>;
 }
 
@@ -103,14 +103,6 @@ export abstract class SupportTracker extends SupportChannelConnection {
   /** Whether a task may follow an issue on the platform now. */
   async connected(): Promise<boolean> {
     return Boolean((await this.record())?.enabled);
-  }
-
-  /** Where a new issue goes unless the person says otherwise. */
-  async defaultRepo(): Promise<string | null> {
-    const row = await this.row();
-    return typeof row?.defaultRepo === 'string' && row.defaultRepo
-      ? row.defaultRepo
-      : null;
   }
 
   /** When the platform last reached the webhook with a signed delivery. */

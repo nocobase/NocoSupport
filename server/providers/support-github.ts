@@ -84,11 +84,7 @@ export class SupportGithub extends SupportTracker implements GithubAgentSource {
         },
         legacyPurpose: GITHUB_LEGACY_PURPOSE,
         legacyAad: ['github'],
-        rowDefaults: {
-          defaultRepo: null,
-          agentRepos: null,
-          lastWebhookAt: null,
-        },
+        rowDefaults: { agentRepos: null, lastWebhookAt: null },
       },
       issueTracking,
     );
@@ -109,7 +105,6 @@ export class SupportGithub extends SupportTracker implements GithubAgentSource {
       secrets: { token: DEMO_GITHUB_TOKEN, webhookSecret: newWebhookSecret() },
       // The agents may read the made-up repository, which the demo's gateway answers.
       row: {
-        defaultRepo: DEMO_GITHUB_REPO,
         agentRepos: JSON.stringify([
           { fullName: DEMO_GITHUB_REPO, contents: true },
         ]),

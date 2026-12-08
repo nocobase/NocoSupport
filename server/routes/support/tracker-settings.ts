@@ -33,7 +33,6 @@ export interface TrackerView {
   readonly configured: boolean;
   readonly enabled: boolean;
   readonly login: string | null;
-  readonly defaultRepo: string | null;
   readonly lastWebhookAt: string | null;
   /** When the connection last read its issues, or was checked. */
   readonly lastSyncAt: string | null;
@@ -51,7 +50,6 @@ export async function trackerView(
     configured: Boolean(record),
     enabled: Boolean(record?.enabled),
     login: typeof login === 'string' && login ? login : null,
-    defaultRepo: record ? await tracker.defaultRepo() : null,
     lastWebhookAt: record ? await tracker.lastWebhookAt() : null,
     lastSyncAt: record?.checkedAt?.toISOString() ?? null,
     lastError: record?.state === 'error' ? errorCodeOf(record.lastError) : null,

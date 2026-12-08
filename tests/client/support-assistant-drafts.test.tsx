@@ -50,7 +50,7 @@ function apiFor(drafts: unknown[]) {
         data: { enabled: true, running: false, messages: [message(drafts)] },
       };
     if (call.path === 'taskExternalPlatforms')
-      return { data: [{ platform: 'github', defaultRepo: 'noco/app' }] };
+      return { data: [{ platform: 'github' }] };
     return { data: [] };
   });
 }
@@ -115,7 +115,7 @@ it('opens a drafted task in New task with its words, says the assistant wrote th
   expect(writes(api)).toEqual([]);
 });
 
-it('opens a drafted GitHub issue in New GitHub issue, with the default repository', async () => {
+it('opens a drafted GitHub issue in New GitHub issue, its repository left to choose', async () => {
   const api = apiFor([issueDraft]);
   await render(api);
   await userEvent.click(
@@ -137,13 +137,12 @@ it('opens a drafted GitHub issue in New GitHub issue, with the default repositor
       name: enUS.tasks.fields.description,
     }),
   ).toHaveTextContent('Support ticket: #63');
-  await waitFor(() =>
-    expect(
-      within(dialog).getByRole('combobox', {
-        name: enUS.tasks.external.createLabel,
-      }),
-    ).toHaveValue('noco/app'),
-  );
+  // No repository is chosen for the person: they pick it each time.
+  expect(
+    within(dialog).getByRole('combobox', {
+      name: enUS.tasks.external.createLabel,
+    }),
+  ).toHaveValue('');
   expect(within(dialog).getByText(enUS.tasks.form.drafted)).toBeInTheDocument();
   expect(writes(api)).toEqual([]);
 });

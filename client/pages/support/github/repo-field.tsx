@@ -1,7 +1,7 @@
 import { Autocomplete } from '@base-ui/react';
 import { useTranslation } from '@nocobase/i18n/client';
 import { BookIcon, CheckIcon, ChevronDownIcon, LockIcon } from 'lucide-react';
-import { type ReactElement, useState } from 'react';
+import { type ReactElement, useEffect, useRef, useState } from 'react';
 
 import { ComboboxContent, ComboboxList } from '#components/ui/combobox';
 import {
@@ -41,6 +41,7 @@ export function RepoField({
   options,
   platform = 'github',
   unlistedHint,
+  pickOnly,
 }: {
   readonly id: string;
   readonly value: string;
@@ -58,6 +59,8 @@ export function RepoField({
   readonly platform?: string;
   /** What to say under a name typed that is not listed; null says nothing. Left out, that a new issue may be refused. */
   readonly unlistedHint?: string | null;
+  /** Fill an empty field with the list's one entry, when the list holds only one: there is nothing else to choose. */
+  readonly pickOnly?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const source =
@@ -69,6 +72,14 @@ export function RepoField({
   });
   const fetched = useRememberedRepositories(source, repos.data?.data);
   const listed = options ?? fetched;
+  // Once only: a field the person empties afterwards stays empty.
+  const pickedRef = useRef(false);
+  const only = pickOnly && listed.length === 1 ? listed[0].fullName : null;
+  useEffect(() => {
+    if (!only || pickedRef.current) return;
+    pickedRef.current = true;
+    if (!value.trim()) onChange(only);
+  }, [only, value, onChange]);
   // A NocoBase Studio project is known by a long id that means nothing to read: the field shows and takes its name,
   // and the value it hands on is the id behind the name picked.
   const byName = platform === 'studio';

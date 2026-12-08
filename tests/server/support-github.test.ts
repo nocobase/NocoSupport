@@ -237,7 +237,6 @@ async function world(testApp: TestApp) {
   const agent = await person(testApp, admin, `ghagent${n}`, ['support-agent']);
   const saved = await send(lead, 'PUT', '/supportGithub', {
     token: GOOD_TOKEN,
-    defaultRepo: 'noco/app',
     enabled: true,
   });
   expect(saved.status).toBe(200);
@@ -338,29 +337,6 @@ test('reads a pasted link or owner/repo#12, and only from GitHub', () => {
   expect(parseGithubRef('../../user#1')).toBeNull();
 });
 
-test('settings: the default repository must be one the token reaches and that takes issues, kept as GitHub spells it', async ({
-  testApp,
-}) => {
-  const { lead } = await world(testApp);
-  const put = (defaultRepo: string) =>
-    send(lead, 'PUT', '/supportGithub', { defaultRepo, enabled: true });
-
-  const missing = await put('noco/NocuSupport');
-  expect(missing.status).toBe(400);
-  expect(missing.body.error.reason).toBe('GITHUB_REPO_NOT_FOUND');
-  expect(missing.body.error.fieldViolations[0].field).toBe('defaultRepo');
-  const off = await put('noco/wiki');
-  expect(off.body.error.reason).toBe('GITHUB_REPO_NO_ISSUES');
-  // Neither was saved.
-  expect(
-    (await send(lead, 'GET', '/supportGithub')).body.data.defaultRepo,
-  ).toBe('noco/app');
-
-  const spelled = await put('noco/docs');
-  expect(spelled.status).toBe(200);
-  expect(spelled.body.data.defaultRepo).toBe('Noco/Docs');
-});
-
 test('a new issue is offered the repositories the token reaches that take issues', async ({
   testApp,
 }) => {
@@ -372,7 +348,6 @@ test('a new issue is offered the repositories the token reaches that take issues
     { fullName: 'Noco/Docs', private: false },
   ]);
   await send(lead, 'PUT', '/supportGithub', {
-    defaultRepo: null,
     enabled: false,
   });
   expect(
@@ -418,7 +393,6 @@ test('settings: checks the token, never answers it, and only supervisors reach i
   const { lead, agent } = await world(testApp);
   const refused = await send(lead, 'PUT', '/supportGithub', {
     token: 'github_pat_bad',
-    defaultRepo: null,
     enabled: true,
   });
   expect(refused.status).toBe(400);
@@ -430,7 +404,6 @@ test('settings: checks the token, never answers it, and only supervisors reach i
     configured: true,
     enabled: true,
     login: 'noco-bot',
-    defaultRepo: 'noco/app',
   });
   expect(JSON.stringify(read.body)).not.toContain(GOOD_TOKEN);
   const row = await app.container
@@ -451,7 +424,6 @@ test('settings: checks the token, never answers it, and only supervisors reach i
     (
       await send(agent, 'PUT', '/supportGithub', {
         token: GOOD_TOKEN,
-        defaultRepo: null,
         enabled: true,
       })
     ).status,
@@ -960,9 +932,7 @@ test('a task can follow an issue from its creation, or is not created at all', a
   // Whoever may create a task learns where it can follow one.
   const platforms = await send(agent, 'GET', '/taskExternalPlatforms');
   expect(platforms.status).toBe(200);
-  expect(platforms.body.data).toEqual([
-    { platform: 'github', defaultRepo: 'noco/app' },
-  ]);
+  expect(platforms.body.data).toEqual([{ platform: 'github' }]);
 
   const open = issue(repo, 60, { title: 'Export fails', body: 'Steps' });
   const made = await create({ externalUrl: open.html_url });
@@ -1016,7 +986,6 @@ test('a task can follow an issue from its creation, or is not created at all', a
   // With the connection off there is nowhere to follow, and asking says so.
   await task();
   await send(lead, 'PUT', '/supportGithub', {
-    defaultRepo: null,
     enabled: false,
   });
   expect(
@@ -1032,7 +1001,6 @@ test('with the connection off, the webhook is refused', async ({
 }) => {
   const { lead } = await world(testApp);
   await send(lead, 'PUT', '/supportGithub', {
-    defaultRepo: null,
     enabled: false,
   });
   expect((await webhook(app, 'x', 'issues', {})).status).toBe(401);
@@ -1061,14 +1029,11 @@ test('disconnecting forgets the token and the secret, while followed tasks keep 
   expect(kept.body.data.title).toBe('Export fails on large files');
 
   // Connecting again is the first time over: the token is asked for, and the webhook gets a new secret.
-  expect(
-    (await send(lead, 'PUT', '/supportGithub', { defaultRepo: null })).status,
-  ).toBe(400);
+  expect((await send(lead, 'PUT', '/supportGithub', {})).status).toBe(400);
   expect(
     (
       await send(lead, 'PUT', '/supportGithub', {
         token: GOOD_TOKEN,
-        defaultRepo: null,
       })
     ).body.data,
   ).toMatchObject({ configured: true, enabled: true });
@@ -1145,7 +1110,6 @@ test("the demo's connection plays GitHub with its made-up repository, and reads 
     enabled: true,
     demo: true,
     login: 'nocobase-demo',
-    defaultRepo: 'nocobase-demo/nocobase',
   });
   expect(
     (await send(agent, 'GET', '/taskGithubRepositories')).body.data,
@@ -1189,17 +1153,12 @@ test("the demo's connection plays GitHub with its made-up repository, and reads 
 
   // Saving keeps it the demo's; a real token makes it real.
   expect(
-    (
-      await send(lead, 'PUT', '/supportGithub', {
-        defaultRepo: 'nocobase-demo/nocobase',
-      })
-    ).body.data,
+    (await send(lead, 'PUT', '/supportGithub', {})).body.data,
   ).toMatchObject({ demo: true });
   expect(
     (
       await send(lead, 'PUT', '/supportGithub', {
         token: GOOD_TOKEN,
-        defaultRepo: null,
       })
     ).body.data,
   ).toMatchObject({ demo: false });

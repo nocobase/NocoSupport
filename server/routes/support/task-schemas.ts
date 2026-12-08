@@ -230,7 +230,7 @@ export const GithubRepository = z
   .meta({ ref: 'SupportGithubRepository' });
 
 export const TaskExternalPlatform = z
-  .object({ platform: z.string(), defaultRepo: z.string().nullable() })
+  .object({ platform: z.string() })
   .meta({ ref: 'SupportTaskExternalPlatform' });
 
 export const UpdateTaskInput = z

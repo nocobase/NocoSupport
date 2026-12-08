@@ -208,7 +208,7 @@ const enUS = {
         'Under Repository permissions, set Issues to Read and write; for tasks following pull requests, set Pull requests to Read-only; for the agent to read release notes, commits and code, set Contents to Read-only.',
       organization:
         'An organization’s repositories may need an organization owner to approve the token first.',
-      save: 'Enter the token below, save, and choose the default repository for new issues.',
+      save: 'Enter the token below and save.',
     },
     linear: {
       key: 'In Linear, under Settings → Security & access → Personal API keys{link}, create an API key with read and write access to the teams you use.',
@@ -485,14 +485,11 @@ const enUS = {
     repoInvalid: 'Write the repository as owner/repository.',
     repoNotFound:
       'GitHub has no such repository, or the token cannot reach it. Check the spelling and the token’s repository access.',
-    repoNoIssues: 'This repository has issues turned off on GitHub.',
-    repoForbidden: 'GitHub does not let this token reach this repository.',
     githubSaid: 'GitHub says: {{detail}}',
     rateLimited: 'GitHub is limiting requests for now. Save again later.',
     pickRepo: 'Choose a repository',
     repoUnlisted:
       'Not among the repositories the token was given: its issues may be followed, but a new one may be refused.',
-    defaultRepo: 'Default repository for new issues',
     agentRepos: 'Repositories the agent may read',
     agentReposHint:
       'The ticket assistant and bug investigation read only these repositories. Up to 10.',
@@ -512,6 +509,7 @@ const enUS = {
     disconnected: 'GitHub disconnected',
     save: 'Save and connect',
     saved: 'GitHub saved',
+    notConnected: 'GitHub is not connected yet. Save a token first.',
     account: 'as {{name}}',
     demo: 'Demo',
     demoHint:
@@ -539,10 +537,6 @@ const enUS = {
     unreachable: 'This server cannot reach Linear.',
     secretsNotConfigured:
       'This deployment has no master keys, so the API key cannot be saved.',
-    repoInvalid: 'Write the team’s key, such as ENG.',
-    repoNotFound: 'Linear has no such team, or the API key cannot reach it.',
-    defaultRepo: 'Default team for new issues',
-    defaultRepoPlaceholder: 'Team key, such as ENG',
     disconnect: 'Disconnect',
     disconnectTitle: 'Disconnect Linear?',
     disconnectDescription:
@@ -586,10 +580,6 @@ const enUS = {
     unreachable: 'This server cannot reach Jira.',
     secretsNotConfigured:
       'This deployment has no master keys, so the API token cannot be saved.',
-    repoInvalid: 'Write the project’s key, such as SUP.',
-    repoNotFound: 'Jira has no such project, or the account cannot see it.',
-    defaultRepo: 'Default project for new work items',
-    defaultRepoPlaceholder: 'Project key, such as SUP',
     disconnect: 'Disconnect',
     disconnectTitle: 'Disconnect Jira?',
     disconnectDescription:
@@ -628,9 +618,6 @@ const enUS = {
     unreachable: 'This server cannot reach NocoStudio. Check the address.',
     secretsNotConfigured:
       'This deployment has no master keys configured, so the API key cannot be saved.',
-    repoNotFound: 'NocoStudio has no such project, or the key cannot see it.',
-    defaultRepo: 'Default project for new issues',
-    defaultRepoPlaceholder: 'Pick a project',
     defaultOwner: 'Default owner of new issues',
     defaultOwnerHint:
       'Gets the issue when the task owner has no NocoStudio account with the same email. Left unset, the key’s owner gets it; an organization key needs one set.',

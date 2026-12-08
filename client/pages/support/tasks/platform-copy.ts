@@ -60,14 +60,8 @@ const GITHUB_KEYS: Readonly<Record<keyof PlatformCopy, string>> = {
 
 const COPY_FIELDS = Object.keys(GITHUB_KEYS) as (keyof PlatformCopy)[];
 
-/**
- * A platform's words, in the reader's language; an unknown platform reads as GitHub's. `defaultContainer`, the
- * connection's default team, makes Linear's example of an issue's ID one of that team's.
- */
-export function usePlatformCopy(
-  platform: string | undefined,
-  defaultContainer?: string | null,
-): PlatformCopy {
+/** A platform's words, in the reader's language; an unknown platform reads as GitHub's. */
+export function usePlatformCopy(platform: string | undefined): PlatformCopy {
   const { t } = useTranslation();
   const known = isTaskPlatform(platform) ? platform : 'github';
   return Object.fromEntries(
@@ -76,7 +70,7 @@ export function usePlatformCopy(
       known === 'github'
         ? t(GITHUB_KEYS[field])
         : t(`tasks.platforms.${known}.${field}`, {
-            example: `${defaultContainer || 'ENG'}-123`,
+            example: 'ENG-123',
           }),
     ]),
   ) as unknown as PlatformCopy;

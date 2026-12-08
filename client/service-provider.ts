@@ -7,6 +7,7 @@ import {
 import { ServiceProvider } from '@nocobase/service-provider';
 import { lazy } from 'react';
 
+import { ConnectionAgentReposTab } from './components/connection-agent-repos-tab.js';
 import { ConnectionAutoRepliesTab } from './components/connection-auto-replies-tab.js';
 import { ConnectionNotificationsTab } from './components/connection-notifications-tab.js';
 import { createToaster } from './lib/toaster.js';
@@ -118,6 +119,14 @@ export class DefaultClientServiceProvider extends ServiceProvider<ClientApplicat
       title: { key: 'imChannel.autoReplies.title', ns: 'nocosupport' },
       purposes: ['messaging'],
       Component: ConnectionAutoRepliesTab,
+    });
+    // The repositories the agents read through Support's GitHub connection, on that connection's page (see the
+    // component).
+    this.app.container.resolve(connectionTabsToken).register({
+      id: 'nocosupport.agentRepos',
+      title: { key: 'github.purposes.agentRead.title', ns: 'nocosupport' },
+      purposes: ['code', 'issues', 'pullRequests'],
+      Component: ConnectionAgentReposTab,
     });
     registerConnectionGroups(this.app);
     return Promise.resolve();

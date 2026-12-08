@@ -82,7 +82,8 @@ export function AssigneeField({
       />
       {/* As wide as the longest name and its email, within the screen. */}
       <ComboboxContent className='w-max max-w-(--available-width) min-w-(--anchor-width)'>
-        <ComboboxEmpty>
+        {/* The list is as wide as its text, so the note keeps its own inset from the edges. */}
+        <ComboboxEmpty className='px-3'>
           {loading
             ? t('status.loading')
             : ready

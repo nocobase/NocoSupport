@@ -253,7 +253,6 @@ const connect = (lead: Session) =>
   send(lead, 'PUT', '/supportStudio', {
     server: SERVER,
     key: KEY,
-    defaultRepo: PROJECTS[0]!.id,
   });
 
 test('reads a Studio issue’s page under any of its routes, or PM-12, with the server it is on', () => {
@@ -282,7 +281,7 @@ test('reads a Studio issue’s page under any of its routes, or PM-12, with the 
   expect(parseStudioRef('noco/app#12')).toBe(null);
 });
 
-test('settings check the key and the project with Studio, and only supervisors reach them', async ({
+test('settings check the key with Studio, and only supervisors reach them', async ({
   testApp,
 }) => {
   const { lead, agent } = await world(testApp);
@@ -291,59 +290,35 @@ test('settings check the key and the project with Studio, and only supervisors r
       await send(lead, 'PUT', '/supportStudio', {
         server: SERVER,
         key: 'wrong',
-        defaultRepo: null,
       })
     ).body.error.reason,
   ).toBe('STUDIO_CREDENTIALS_REFUSED');
-  expect(
-    (
-      await send(lead, 'PUT', '/supportStudio', {
-        server: SERVER,
-        key: KEY,
-        defaultRepo: '1',
-      })
-    ).body.error.reason,
-  ).toBe('STUDIO_PROJECT_NOT_FOUND');
   const saved = await send(lead, 'PUT', '/supportStudio', {
     server: `${SERVER}/`,
     key: KEY,
-    defaultRepo: PROJECTS[1]!.id,
   });
   expect(saved.status).toBe(200);
   expect(saved.body.data).toMatchObject({
     configured: true,
     server: SERVER,
     login: OWNER,
-    defaultRepo: PROJECTS[1]!.id,
     demo: false,
   });
   expect(JSON.stringify(saved.body)).not.toContain(KEY);
   // Saving again without the key keeps it.
   expect(
-    (
-      await send(lead, 'PUT', '/supportStudio', {
-        defaultRepo: PROJECTS[0]!.id,
-      })
-    ).body.data,
-  ).toMatchObject({ defaultRepo: PROJECTS[0]!.id });
-  // The projects by name, the id what is kept.
-  expect(
-    (await send(lead, 'POST', '/supportStudio/repositories', {})).body.data,
-  ).toEqual([
-    { fullName: PROJECTS[0]!.id, name: 'NocoBase 3', private: false },
-    { fullName: PROJECTS[1]!.id, name: 'NocoCRM', private: true },
-  ]);
+    (await send(lead, 'PUT', '/supportStudio', {})).body.data,
+  ).toMatchObject({ configured: true, server: SERVER });
   expect((await send(agent, 'GET', '/supportStudio')).status).toBe(403);
   expect(
     (await send(agent, 'GET', '/taskExternalPlatforms')).body.data,
-  ).toContainEqual({ platform: 'studio', defaultRepo: PROJECTS[0]!.id });
+  ).toContainEqual({ platform: 'studio' });
   // A service account's key is named by the account, its made-up address being no one's (its projects are not
   // played here, so none is asked for).
   expect(
     (
       await send(lead, 'PUT', '/supportStudio', {
         key: SERVICE_KEY,
-        defaultRepo: null,
       })
     ).body.data,
   ).toMatchObject({ login: 'NocoSupport bot' });
@@ -476,7 +451,6 @@ test('a new issue made with a service account’s key is owned by the task owner
   const saved = await send(lead, 'PUT', '/supportStudio', {
     server: SERVER,
     key: SERVICE_KEY,
-    defaultRepo: null,
   });
   expect(saved.body.data).toMatchObject({ defaultOwner: null });
   expect(
@@ -505,7 +479,6 @@ test('a new issue made with a service account’s key is owned by the task owner
   expect(
     (
       await send(lead, 'PUT', '/supportStudio', {
-        defaultRepo: null,
         defaultOwner: 'u-nobody',
       })
     ).body.error.reason,
@@ -513,7 +486,6 @@ test('a new issue made with a service account’s key is owned by the task owner
   expect(
     (
       await send(lead, 'PUT', '/supportStudio', {
-        defaultRepo: null,
         defaultOwner: 'u-ann',
       })
     ).body.data,

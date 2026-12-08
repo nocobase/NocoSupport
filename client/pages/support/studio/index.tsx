@@ -28,8 +28,6 @@ import { useListData } from '#hooks/use-list-data';
 
 import { DeleteDialog } from '../delete-dialog.js';
 import { reasonOf, statusOf, violatedFields } from '../errors.js';
-import type { GithubRepository } from '../github/remembered-repositories.js';
-import { RepoField } from '../github/repo-field.js';
 import { NocoStudioMark } from '../integrations/marks.js';
 import { IntegrationTile } from '../integrations/integration-tile.js';
 import { SetupGuide } from '../setup-guide.js';
@@ -51,7 +49,6 @@ interface StudioApp {
   readonly enabled: boolean;
   readonly server: string | null;
   readonly login: string | null;
-  readonly defaultRepo: string | null;
   readonly defaultOwner: string | null;
   readonly lastSyncAt: string | null;
   readonly lastError: string | null;
@@ -117,17 +114,11 @@ function AppForm({
   // The demo's server is no one's to sign in to: a real connection starts from an empty one.
   const [server, setServer] = useState(app.demo ? '' : (app.server ?? ''));
   const [key, setKey] = useState('');
-  const [defaultRepo, setDefaultRepo] = useState(app.defaultRepo ?? '');
   const [defaultOwner, setDefaultOwner] = useState(app.defaultOwner ?? '');
   const [disconnecting, setDisconnecting] = useState(false);
   const typedCredential = key.trim()
     ? { server: server.trim(), key: key.trim() }
     : null;
-  const repoOptions = useStudioList<GithubRepository>(
-    'supportStudio/repositories',
-    typedCredential,
-    editable && app.configured,
-  );
   const people = useStudioList<StudioPerson>(
     'supportStudio/members',
     typedCredential,
@@ -136,7 +127,6 @@ function AppForm({
   const [errors, setErrors] = useState<{
     server?: string;
     key?: string;
-    repo?: string;
     owner?: string;
     root?: string;
   }>({});
@@ -179,12 +169,10 @@ function AppForm({
         json: {
           ...(server.trim() ? { server: server.trim() } : {}),
           ...(key ? { key } : {}),
-          defaultRepo: defaultRepo.trim() || null,
           defaultOwner: defaultOwner || null,
         },
       });
       setKey('');
-      setDefaultRepo(saved.data.defaultRepo ?? '');
       setDefaultOwner(saved.data.defaultOwner ?? '');
       toaster.show({ type: 'success', title: t('studio.saved') });
       onSaved();
@@ -192,12 +180,6 @@ function AppForm({
       const reason = reasonOf(failure);
       if (reason === 'STUDIO_CREDENTIALS_REFUSED')
         setErrors({ key: t('studio.refused') });
-      // What is wrong with the default project, under it.
-      else if (
-        reason === 'STUDIO_PROJECT_NOT_FOUND' ||
-        violatedFields(failure).includes('defaultRepo')
-      )
-        setErrors({ repo: t('studio.repoNotFound') });
       else if (
         reason === 'STUDIO_OWNER_NOT_FOUND' ||
         violatedFields(failure).includes('defaultOwner')
@@ -307,28 +289,6 @@ function AppForm({
               errors={[errors.key ? { message: errors.key } : undefined]}
             />
           </Field>
-          <Field data-invalid={Boolean(errors.repo)}>
-            <FieldLabel htmlFor={`${FORM_ID}-repo`}>
-              {t('studio.defaultRepo')}
-            </FieldLabel>
-            <RepoField
-              id={`${FORM_ID}-repo`}
-              platform='studio'
-              disabled={!editable}
-              value={defaultRepo}
-              placeholder={t('studio.defaultRepoPlaceholder')}
-              invalid={Boolean(errors.repo)}
-              options={repoOptions}
-              onChange={(value) => {
-                setDefaultRepo(value);
-                if (errors.repo) setErrors({});
-              }}
-            />
-            {/* What it is for is in its label: only a refusal goes under it. */}
-            {errors.repo ? (
-              <FieldError errors={[{ message: errors.repo }]} />
-            ) : null}
-          </Field>
           <Field data-invalid={Boolean(errors.owner)}>
             <FieldLabel htmlFor={`${FORM_ID}-owner`}>
               {t('studio.defaultOwner')}
@@ -437,7 +397,7 @@ interface StudioPerson {
 }
 
 /**
- * A list to pick a default from (Studio's projects, or its people): those the key being typed sees, once typing pauses,
+ * Studio's people, to pick the default owner from: those the key being typed sees, once typing pauses,
  * or the saved key's. Settings read them themselves, as what tasks use knows only the saved key, and only once it is
  * saved.
  */

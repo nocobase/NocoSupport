@@ -1,5 +1,4 @@
 import {
-  isJiraProjectKey,
   JIRA_UNREACHABLE,
   JiraApiError,
   type JiraCredential,
@@ -36,8 +35,7 @@ import {
 
 // Jira in settings, and its webhook. The connection is support's row of `connections` (`@nocobase/app-plugin-jira`): the
 // site and an account's email are its settings, the API token and the webhook's secret its secrets. Only someone who may
-// change the connection reads the webhook's secret back, as Jira needs it pasted once. The default project stays
-// support's.
+// change the connection reads the webhook's secret back, as Jira needs it pasted once.
 
 const tags = ['Jira tasks'];
 const WEBHOOK_PATH = '/webhooks/jira';
@@ -66,10 +64,6 @@ const Site = z
     { message: 'Write the site, such as acme.atlassian.net.' },
   );
 
-const Project = z.string().trim().max(32).refine(isJiraProjectKey, {
-  message: 'Write the project’s key, such as SUP.',
-});
-
 const AppInput = z.strictObject({
   site: Site.optional().meta({
     description:
@@ -83,10 +77,6 @@ const AppInput = z.strictObject({
     description:
       'The API token. Required the first time; left out, the saved one stays.',
   }),
-  defaultRepo: Project.nullable().meta({
-    description:
-      'The key of the project a new issue goes to unless the person says otherwise.',
-  }),
 });
 
 const AppView = z
@@ -95,7 +85,6 @@ const AppView = z
     enabled: z.boolean(),
     site: z.string().nullable(),
     login: z.string().nullable(),
-    defaultRepo: z.string().nullable(),
     lastWebhookAt: z.string().nullable(),
     lastSyncAt: z.string().nullable(),
     lastError: z.string().nullable(),
@@ -105,23 +94,6 @@ const AppView = z
     }),
   })
   .meta({ ref: 'SupportJiraApp' });
-
-const RepositoriesInput = z.strictObject({
-  site: Site.optional(),
-  email: z.string().trim().min(3).max(255).optional(),
-  token: z.string().trim().min(1).max(1024).optional().meta({
-    description:
-      'A token not saved yet, with the site and email it goes with (the saved ones where left out); left out, the saved credential.',
-  }),
-});
-
-const ProjectView = z
-  .strictObject({
-    fullName: z.string(),
-    name: z.string().optional(),
-    private: z.boolean(),
-  })
-  .meta({ ref: 'SupportJiraProject' });
 
 const WebhookSetup = z
   .strictObject({
@@ -212,15 +184,6 @@ export function jiraRoutes(deps: JiraRouteDeps): Hono<SupportEnv> {
     },
   );
 
-  const projectRefusal = (message: string): ApiError =>
-    new ApiError({
-      status: 'INVALID_ARGUMENT',
-      reason: 'JIRA_PROJECT_NOT_FOUND',
-      domain: SUPPORT_DOMAIN,
-      message,
-      fieldViolations: [{ field: 'defaultRepo', description: message }],
-    });
-
   routes.put(
     '/supportJira',
     authenticate,
@@ -231,13 +194,13 @@ export function jiraRoutes(deps: JiraRouteDeps): Hono<SupportEnv> {
       summary: 'Connect Jira',
       operationId: 'setSupportJira',
       description:
-        'Checks the credential and the default project with Jira before saving them; the project is kept as Jira writes its key. Requires `support.jira` `update`.',
+        'Checks the credential with Jira before saving it. Requires `support.jira` `update`.',
       responses: {
         '200': dataResponse(AppView),
         ...apiErrorResponses,
         '400': apiErrorResponse(
           400,
-          'Jira refused the credential (`JIRA_CREDENTIALS_REFUSED`), has no such project the account can see (`JIRA_PROJECT_NOT_FOUND`), the application has no master keys (`JIRA_SECRETS_NOT_CONFIGURED`), or Jira could not be reached (`JIRA_UNREACHABLE`).',
+          'Jira refused the credential (`JIRA_CREDENTIALS_REFUSED`), the application has no master keys (`JIRA_SECRETS_NOT_CONFIGURED`), or Jira could not be reached (`JIRA_UNREACHABLE`).',
         ),
       },
     }),
@@ -288,22 +251,7 @@ export function jiraRoutes(deps: JiraRouteDeps): Hono<SupportEnv> {
           });
         throw externalApiError(error);
       }
-      // The default project has to be one the account can see; it is kept as Jira writes its key.
-      let defaultRepo = input.defaultRepo ?? null;
-      if (defaultRepo) {
-        try {
-          defaultRepo = (await gateway(credential).repository(defaultRepo))
-            .fullName;
-        } catch (error) {
-          if (error instanceof JiraApiError && error.code !== JIRA_UNREACHABLE)
-            throw projectRefusal(
-              'Jira has no such project that this account can see.',
-            );
-          throw externalApiError(error);
-        }
-      }
       const webhookSecret = (await service.open())?.secrets.webhookSecret;
-      await service.updateRow({ defaultRepo });
       await saveTrackerConnection(service, {
         settings: { site: credential.site, email: credential.email },
         secrets: {
@@ -313,49 +261,6 @@ export function jiraRoutes(deps: JiraRouteDeps): Hono<SupportEnv> {
         },
       });
       return c.json({ data: await appView(service) });
-    },
-  );
-
-  // A POST so that a token not saved yet goes in the body, never in a URL.
-  routes.post(
-    '/supportJira/repositories',
-    authenticate,
-    authorization,
-    requireSettings(JIRA_SETTINGS, 'update'),
-    describeRoute({
-      tags,
-      summary: 'List the projects a credential can see',
-      operationId: 'listSupportJiraProjects',
-      description:
-        'To pick the default project from while the connection is set up: with the token typed, before it is saved, or the saved one. Empty when there is neither, or Jira refuses it. Requires `support.jira` `update`.',
-      responses: {
-        '200': dataResponse(ProjectView.array(), 'The projects, by name.'),
-        ...apiErrorResponses,
-      },
-    }),
-    apiValidator('json', RepositoriesInput),
-    async (c) => {
-      const input = c.req.valid('json');
-      const saved = await savedCredential(jira());
-      let credential: JiraCredential | null = null;
-      if (input.token) {
-        const site = input.site ?? saved?.site;
-        const email = input.email ?? saved?.email;
-        if (site && email)
-          credential = {
-            site: normalizeSite(site),
-            email,
-            token: input.token,
-          };
-      } else credential = saved;
-      if (!credential) return c.json({ data: [] });
-      try {
-        return c.json({ data: await gateway(credential).repositories() });
-      } catch (error) {
-        // A credential Jira refuses is told on saving; here it only offers nothing.
-        if (error instanceof JiraApiError) return c.json({ data: [] });
-        throw error;
-      }
     },
   );
 

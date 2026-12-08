@@ -171,18 +171,11 @@ export class SupportTaskTracking {
     return this.trackers().find((tracker) => tracker.platform === platform);
   }
 
-  /** The connected platforms, in order, with where a new issue would go on each. */
-  async connected(): Promise<
-    { platform: string; defaultRepo: string | null }[]
-  > {
+  /** The connected platforms, in order. */
+  async connected(): Promise<{ platform: string }[]> {
     const found = await Promise.all(
       this.trackers().map(async (tracker) =>
-        (await tracker.connected())
-          ? {
-              platform: tracker.platform,
-              defaultRepo: await tracker.defaultRepo(),
-            }
-          : null,
+        (await tracker.connected()) ? { platform: tracker.platform } : null,
       ),
     );
     return found.filter((entry) => entry !== null);

@@ -1,7 +1,7 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { type ReactElement, useEffect, useState } from 'react';
+import { type ReactElement, useState } from 'react';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
@@ -20,12 +20,7 @@ import { useListData } from '#hooks/use-list-data';
 
 import { SecretField } from '../api-clients/secret-field.js';
 import { DeleteDialog } from '../delete-dialog.js';
-import { reasonOf, statusOf, violatedFields } from '../errors.js';
-import {
-  type GithubRepository,
-  useRememberedRepositories,
-} from '../github/remembered-repositories.js';
-import { RepoField } from '../github/repo-field.js';
+import { reasonOf, statusOf } from '../errors.js';
 import { LinearMark } from '../integrations/marks.js';
 import { IntegrationTile } from '../integrations/integration-tile.js';
 import { SetupGuide } from '../setup-guide.js';
@@ -46,7 +41,6 @@ interface LinearApp {
   readonly configured: boolean;
   readonly enabled: boolean;
   readonly login: string | null;
-  readonly defaultRepo: string | null;
   readonly lastWebhookAt: string | null;
   readonly lastSyncAt: string | null;
   readonly lastError: string | null;
@@ -114,12 +108,9 @@ function AppForm({
   const toaster = useToaster();
   const format = useTicketFormat();
   const [token, setToken] = useState('');
-  const [defaultRepo, setDefaultRepo] = useState(app.defaultRepo ?? '');
   const [disconnecting, setDisconnecting] = useState(false);
-  const repoOptions = useRepoOptions(token.trim(), editable && app.configured);
   const [errors, setErrors] = useState<{
     token?: string;
-    repo?: string;
     root?: string;
   }>({});
   const [busy, setBusy] = useState(false);
@@ -132,28 +123,18 @@ function AppForm({
     setErrors({});
     setBusy(true);
     try {
-      const saved = await api.request<{ data: LinearApp }>({
+      await api.request({
         path: 'supportLinear',
         method: 'PUT',
-        json: {
-          ...(token ? { token } : {}),
-          defaultRepo: defaultRepo.trim() || null,
-        },
+        json: token ? { token } : {},
       });
       setToken('');
-      // As Linear writes the team's key, which may differ from what was typed.
-      setDefaultRepo(saved.data.defaultRepo ?? '');
       toaster.show({ type: 'success', title: t('linear.saved') });
       onSaved();
     } catch (failure: unknown) {
       const reason = reasonOf(failure);
       if (reason === 'LINEAR_CREDENTIALS_REFUSED')
         setErrors({ token: t('linear.refused') });
-      // What is wrong with the default repository, under it.
-      else if (reason === 'LINEAR_TEAM_NOT_FOUND')
-        setErrors({ repo: t('linear.repoNotFound') });
-      else if (violatedFields(failure).includes('defaultRepo'))
-        setErrors({ repo: t('linear.repoInvalid') });
       else
         setErrors({
           root:
@@ -235,28 +216,6 @@ function AppForm({
               errors={[errors.token ? { message: errors.token } : undefined]}
             />
           </Field>
-          <Field data-invalid={Boolean(errors.repo)}>
-            <FieldLabel htmlFor={`${FORM_ID}-repo`}>
-              {t('linear.defaultRepo')}
-            </FieldLabel>
-            <RepoField
-              id={`${FORM_ID}-repo`}
-              platform='linear'
-              disabled={!editable}
-              value={defaultRepo}
-              placeholder={t('linear.defaultRepoPlaceholder')}
-              invalid={Boolean(errors.repo)}
-              options={repoOptions}
-              onChange={(value) => {
-                setDefaultRepo(value);
-                if (errors.repo) setErrors({});
-              }}
-            />
-            {/* What it is for is in its label: only a refusal goes under it. */}
-            {errors.repo ? (
-              <FieldError errors={[{ message: errors.repo }]} />
-            ) : null}
-          </Field>
           {errors.root ? (
             <FieldError errors={[{ message: errors.root }]} />
           ) : null}
@@ -320,58 +279,6 @@ function AppForm({
 }
 
 /**
- * The teams to offer as the default: those of the key being typed, once typing pauses, or of the saved one.
- * Settings read them themselves, as the list tasks use knows only the saved token, and only once it is saved.
- */
-function useRepoOptions(
-  typed: string,
-  saved: boolean,
-): readonly GithubRepository[] {
-  const api = useApiClient();
-  // Each answer with the token it is for: '' for the saved one.
-  const [answer, setAnswer] = useState<{
-    readonly token: string;
-    readonly list: readonly GithubRepository[];
-  }>();
-  useEffect(() => {
-    if (!typed && !saved) return;
-    let current = true;
-    const timer = window.setTimeout(
-      () => {
-        api
-          .request<{ data: readonly GithubRepository[] }>({
-            path: 'supportLinear/repositories',
-            method: 'POST',
-            json: typed ? { token: typed } : {},
-          })
-          .then(
-            (answered) => {
-              if (current) setAnswer({ token: typed, list: answered.data });
-            },
-            // Only suggestions: the field still takes a name typed.
-            () => {
-              if (current) setAnswer({ token: typed, list: [] });
-            },
-          );
-      },
-      typed ? 400 : 0,
-    );
-    return () => {
-      current = false;
-      window.clearTimeout(timer);
-    };
-  }, [api, typed, saved]);
-  const mine = answer?.token === typed ? answer.list : undefined;
-  // The saved token's list is remembered across visits; a token being typed is another's, until it is saved.
-  const savedList = useRememberedRepositories(
-    'supportLinear/repositories',
-    !typed && saved ? mine : undefined,
-  );
-  if (typed) return mine ?? [];
-  return saved ? savedList : [];
-}
-
-/**
  * Where Linear's webhook goes, and the signing secret Linear shows once the webhook is added there, pasted back here:
  * until it is, no delivery is taken, and tasks wait for the schedule.
  */
@@ -403,7 +310,7 @@ function WebhookSetup({
       await api.request({
         path: 'supportLinear',
         method: 'PUT',
-        json: { defaultRepo: app.defaultRepo, webhookSecret: secret.trim() },
+        json: { webhookSecret: secret.trim() },
       });
       setSecret('');
       toaster.show({ type: 'success', title: t('linear.webhookSecretSaved') });

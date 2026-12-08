@@ -1,7 +1,7 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { type ReactElement, useEffect, useState } from 'react';
+import { type ReactElement, useState } from 'react';
 
 import { Github } from 'lucide-react';
 
@@ -29,11 +29,7 @@ import {
   statusOf,
   violatedFields,
 } from '../errors.js';
-import {
-  type GithubRepository,
-  useRememberedRepositories,
-} from './remembered-repositories.js';
-import { RepoField } from './repo-field.js';
+import { useRepoOptions } from './repo-options.js';
 import { AgentReposField } from './agent-repos-field.js';
 import { type AgentRepo, withTyped } from './agent-repos.js';
 import { useScrollToHash } from '../connections/use-scroll-to-hash.js';
@@ -54,9 +50,10 @@ const FORM_ID = 'github-app-form';
 
 interface GithubApp {
   readonly configured: boolean;
+  /** The id of the GitHub connection Support follows. */
+  readonly connectionId?: string;
   readonly enabled: boolean;
   readonly login: string | null;
-  readonly defaultRepo: string | null;
   readonly lastWebhookAt: string | null;
   readonly lastSyncAt: string | null;
   readonly lastError: string | null;
@@ -130,7 +127,6 @@ function AppForm({
   const toaster = useToaster();
   const format = useTicketFormat();
   const [token, setToken] = useState('');
-  const [defaultRepo, setDefaultRepo] = useState(app.defaultRepo ?? '');
   const [agentRepos, setAgentRepos] = useState<readonly AgentRepo[]>(
     app.agentRepos ?? [],
   );
@@ -139,7 +135,6 @@ function AppForm({
   const repoOptions = useRepoOptions(token.trim(), editable && app.configured);
   const [errors, setErrors] = useState<{
     token?: string;
-    repo?: string;
     agentRepos?: string;
     root?: string;
   }>({});
@@ -165,15 +160,13 @@ function AppForm({
         method: 'PUT',
         json: {
           ...(token ? { token } : {}),
-          defaultRepo: defaultRepo.trim() || null,
           agentRepos: withTyped(agentRepos, addingRepo).map(
             (repo) => repo.fullName,
           ),
         },
       });
       setToken('');
-      // As GitHub spells it, which may differ from what was typed.
-      setDefaultRepo(saved.data.defaultRepo ?? '');
+      // As GitHub spells them, which may differ from what was typed.
       setAgentRepos(saved.data.agentRepos ?? []);
       setAddingRepo('');
       toaster.show({ type: 'success', title: t('github.saved') });
@@ -183,14 +176,6 @@ function AppForm({
       if (reason === 'GITHUB_CREDENTIALS_REFUSED')
         setErrors({ token: t('github.refused') });
       // What is wrong with the default repository, under it.
-      else if (reason === 'GITHUB_REPO_NOT_FOUND')
-        setErrors({ repo: t('github.repoNotFound') });
-      else if (reason === 'GITHUB_REPO_FORBIDDEN')
-        setErrors({
-          repo: withGithubWords(t('github.repoForbidden'), failure),
-        });
-      else if (reason === 'GITHUB_REPO_NO_ISSUES')
-        setErrors({ repo: t('github.repoNoIssues') });
       else if (reason === 'GITHUB_AGENT_REPO_NOT_FOUND')
         setErrors({
           agentRepos: t('github.agentRepoNotFound', {
@@ -209,8 +194,6 @@ function AppForm({
         setErrors({ root: t('github.rateLimited') });
       else if (violatedFields(failure).includes('agentRepos'))
         setErrors({ agentRepos: t('github.repoInvalid') });
-      else if (violatedFields(failure).includes('defaultRepo'))
-        setErrors({ repo: t('github.repoInvalid') });
       else
         setErrors({
           root:
@@ -294,27 +277,6 @@ function AppForm({
           </Field>
           {/* What the connection is for, each purpose under its own heading with the permissions it needs of the token. */}
           <PurposeHeading id='tasks' purpose='tasks' />
-          <Field data-invalid={Boolean(errors.repo)}>
-            <FieldLabel htmlFor={`${FORM_ID}-repo`}>
-              {t('github.defaultRepo')}
-            </FieldLabel>
-            <RepoField
-              id={`${FORM_ID}-repo`}
-              disabled={!editable}
-              value={defaultRepo}
-              placeholder='owner/repository'
-              invalid={Boolean(errors.repo)}
-              options={repoOptions}
-              onChange={(value) => {
-                setDefaultRepo(value);
-                if (errors.repo) setErrors({});
-              }}
-            />
-            {/* What it is for is in its label: only a refusal goes under it. */}
-            {errors.repo ? (
-              <FieldError errors={[{ message: errors.repo }]} />
-            ) : null}
-          </Field>
           <PurposeHeading id='agent-read' purpose='agentRead' />
           {/* The whole row, so its hint runs as wide as the purpose's hint above it; the list itself keeps a column's
               width (half the row less half the grid's gap), as the fields above have. */}
@@ -408,58 +370,6 @@ function AppForm({
       />
     </section>
   );
-}
-
-/**
- * The repositories to offer as the default: those of the token being typed, once typing pauses, or of the saved one.
- * Settings read them themselves, as the list tasks use knows only the saved token, and only once it is saved.
- */
-function useRepoOptions(
-  typed: string,
-  saved: boolean,
-): readonly GithubRepository[] {
-  const api = useApiClient();
-  // Each answer with the token it is for: '' for the saved one.
-  const [answer, setAnswer] = useState<{
-    readonly token: string;
-    readonly list: readonly GithubRepository[];
-  }>();
-  useEffect(() => {
-    if (!typed && !saved) return;
-    let current = true;
-    const timer = window.setTimeout(
-      () => {
-        api
-          .request<{ data: readonly GithubRepository[] }>({
-            path: 'supportGithub/repositories',
-            method: 'POST',
-            json: typed ? { token: typed } : {},
-          })
-          .then(
-            (answered) => {
-              if (current) setAnswer({ token: typed, list: answered.data });
-            },
-            // Only suggestions: the field still takes a name typed.
-            () => {
-              if (current) setAnswer({ token: typed, list: [] });
-            },
-          );
-      },
-      typed ? 400 : 0,
-    );
-    return () => {
-      current = false;
-      window.clearTimeout(timer);
-    };
-  }, [api, typed, saved]);
-  const mine = answer?.token === typed ? answer.list : undefined;
-  // The saved token's list is remembered across visits; a token being typed is another's, until it is saved.
-  const savedList = useRememberedRepositories(
-    'supportGithub/repositories',
-    !typed && saved ? mine : undefined,
-  );
-  if (typed) return mine ?? [];
-  return saved ? savedList : [];
 }
 
 /**

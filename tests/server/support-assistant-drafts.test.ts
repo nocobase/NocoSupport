@@ -476,7 +476,6 @@ test('a drafted GitHub issue names its ticket and is refused while it says who t
     (
       await send(lead, 'PUT', '/supportGithub', {
         token: TOKEN,
-        defaultRepo: 'noco/app',
         enabled: true,
       })
     ).status,
@@ -599,7 +598,6 @@ test('an issue whose body, with its ticket line, would not fit the dialog is sen
     (
       await send(lead, 'PUT', '/supportGithub', {
         token: TOKEN,
-        defaultRepo: 'noco/app',
         enabled: true,
       })
     ).status,
@@ -659,7 +657,6 @@ test('a one-character Chinese name with a title is caught in the title and in th
     (
       await send(lead, 'PUT', '/supportGithub', {
         token: TOKEN,
-        defaultRepo: 'noco/app',
         enabled: true,
       })
     ).status,
@@ -710,7 +707,6 @@ test('a lowercase signature, a surname with a sure title in the middle of a sent
     (
       await send(lead, 'PUT', '/supportGithub', {
         token: TOKEN,
-        defaultRepo: 'noco/app',
         enabled: true,
       })
     ).status,
@@ -759,7 +755,6 @@ test('a surname with a title in the middle of a sentence is sent back with the w
     (
       await send(lead, 'PUT', '/supportGithub', {
         token: TOKEN,
-        defaultRepo: 'noco/app',
         enabled: true,
       })
     ).status,

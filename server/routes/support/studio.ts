@@ -1,5 +1,4 @@
 import {
-  isStudioProjectId,
   normalizeServer,
   STUDIO_UNREACHABLE,
   StudioApiError,
@@ -29,8 +28,7 @@ import {
 
 // NocoBase Studio in settings. The connection is support's row of `connections` (`@nocobase/app-plugin-nocobase-studio`):
 // the server's address and the default owner are its settings, the API key its secret. Studio sends no webhooks, so
-// there is no webhook to set up: what changes there is read on the schedule and as a task is opened. The default
-// project stays support's.
+// there is no webhook to set up: what changes there is read on the schedule and as a task is opened.
 
 const tags = ['NocoBase Studio tasks'];
 
@@ -50,10 +48,6 @@ const Server = z
     { message: 'Write the server’s address, such as studio.example.com/main.' },
   );
 
-const Project = z.string().trim().max(64).refine(isStudioProjectId, {
-  message: 'Pick a project.',
-});
-
 const AppInput = z.strictObject({
   server: Server.optional().meta({
     description:
@@ -62,10 +56,6 @@ const AppInput = z.strictObject({
   key: z.string().trim().min(1).max(1024).optional().meta({
     description:
       'An API key made in Studio (Settings › API keys). Required the first time; left out, the saved one stays.',
-  }),
-  defaultRepo: Project.nullable().meta({
-    description:
-      'The id of the project a new issue goes to unless the person says otherwise.',
   }),
   defaultOwner: z.string().trim().min(1).max(64).nullable().optional().meta({
     description:
@@ -79,7 +69,6 @@ const AppView = z
     enabled: z.boolean(),
     server: z.string().nullable(),
     login: z.string().nullable(),
-    defaultRepo: z.string().nullable(),
     defaultOwner: z.string().nullable(),
     lastSyncAt: z.string().nullable(),
     lastError: z.string().nullable(),
@@ -90,21 +79,13 @@ const AppView = z
   })
   .meta({ ref: 'SupportStudioApp' });
 
-const RepositoriesInput = z.strictObject({
+const CredentialInput = z.strictObject({
   server: Server.optional(),
   key: z.string().trim().min(1).max(1024).optional().meta({
     description:
       'A key not saved yet, with the server it goes with (the saved one where left out); left out, the saved credential.',
   }),
 });
-
-const ProjectView = z
-  .strictObject({
-    fullName: z.string().meta({ description: 'The project’s id.' }),
-    name: z.string().optional(),
-    private: z.boolean(),
-  })
-  .meta({ ref: 'SupportStudioProject' });
 
 const MemberView = z
   .strictObject({
@@ -185,15 +166,6 @@ export function studioRoutes(deps: StudioRouteDeps): Hono<SupportEnv> {
     async (c) => c.json({ data: await appView(studio()) }),
   );
 
-  const projectRefusal = (message: string): ApiError =>
-    new ApiError({
-      status: 'INVALID_ARGUMENT',
-      reason: 'STUDIO_PROJECT_NOT_FOUND',
-      domain: SUPPORT_DOMAIN,
-      message,
-      fieldViolations: [{ field: 'defaultRepo', description: message }],
-    });
-
   routes.put(
     '/supportStudio',
     authenticate,
@@ -204,13 +176,13 @@ export function studioRoutes(deps: StudioRouteDeps): Hono<SupportEnv> {
       summary: 'Connect NocoBase Studio',
       operationId: 'setSupportStudio',
       description:
-        'Checks the key and the default project with the Studio server before saving them. Requires `support.studio` `update`.',
+        'Checks the key with the Studio server before saving it. Requires `support.studio` `update`.',
       responses: {
         '200': dataResponse(AppView),
         ...apiErrorResponses,
         '400': apiErrorResponse(
           400,
-          'Studio refused the key (`STUDIO_CREDENTIALS_REFUSED`), has no such project the key can see (`STUDIO_PROJECT_NOT_FOUND`), the application has no master keys (`STUDIO_SECRETS_NOT_CONFIGURED`), or the server could not be reached (`STUDIO_UNREACHABLE`).',
+          'Studio refused the key (`STUDIO_CREDENTIALS_REFUSED`), the application has no master keys (`STUDIO_SECRETS_NOT_CONFIGURED`), or the server could not be reached (`STUDIO_UNREACHABLE`).',
         ),
       },
     }),
@@ -265,23 +237,6 @@ export function studioRoutes(deps: StudioRouteDeps): Hono<SupportEnv> {
           });
         throw externalApiError(error);
       }
-      // The default project has to be one the key can see.
-      let defaultRepo = input.defaultRepo ?? null;
-      if (defaultRepo) {
-        try {
-          defaultRepo = (await gateway(credential).repository(defaultRepo))
-            .fullName;
-        } catch (error) {
-          if (
-            error instanceof StudioApiError &&
-            error.code !== STUDIO_UNREACHABLE
-          )
-            throw projectRefusal(
-              'Studio has no such project that this key can see.',
-            );
-          throw externalApiError(error);
-        }
-      }
       // The default owner has to be one of Studio's people; left out, the saved one stays.
       const record = await service.record();
       const savedOwner = record?.settings.defaultOwner;
@@ -312,43 +267,11 @@ export function studioRoutes(deps: StudioRouteDeps): Hono<SupportEnv> {
           throw externalApiError(error);
         }
       } else if (input.defaultOwner === null) defaultOwner = null;
-      await service.updateRow({ defaultRepo });
       await saveTrackerConnection(service, {
         settings: { server: credential.server, defaultOwner },
         secrets: { token: credential.token },
       });
       return c.json({ data: await appView(service) });
-    },
-  );
-
-  // A POST so that a key not saved yet goes in the body, never in a URL.
-  routes.post(
-    '/supportStudio/repositories',
-    authenticate,
-    authorization,
-    requireSettings(STUDIO_SETTINGS, 'update'),
-    describeRoute({
-      tags,
-      summary: 'List the projects a key can see',
-      operationId: 'listSupportStudioProjects',
-      description:
-        'To pick the default project from while the connection is set up: with the key typed, before it is saved, or the saved one. Empty when there is neither, or Studio refuses it. Requires `support.studio` `update`.',
-      responses: {
-        '200': dataResponse(ProjectView.array(), 'The projects, by name.'),
-        ...apiErrorResponses,
-      },
-    }),
-    apiValidator('json', RepositoriesInput),
-    async (c) => {
-      const credential = await credentialOf(c.req.valid('json'));
-      if (!credential) return c.json({ data: [] });
-      try {
-        return c.json({ data: await gateway(credential).repositories() });
-      } catch (error) {
-        // A key Studio refuses is told on saving; here it only offers nothing.
-        if (error instanceof StudioApiError) return c.json({ data: [] });
-        throw error;
-      }
     },
   );
 
@@ -369,7 +292,7 @@ export function studioRoutes(deps: StudioRouteDeps): Hono<SupportEnv> {
         ...apiErrorResponses,
       },
     }),
-    apiValidator('json', RepositoriesInput),
+    apiValidator('json', CredentialInput),
     async (c) => {
       const credential = await credentialOf(c.req.valid('json'));
       if (!credential) return c.json({ data: [] });

@@ -188,7 +188,7 @@ const zhCN: AppResource = {
       permissions:
         '在 Repository permissions 里把 Issues 设为 Read and write；任务要跟随 PR 的话，再把 Pull requests 设为 Read-only；要让 Agent 读发布说明、提交和代码，再把 Contents 设为 Read-only。',
       organization: '组织的仓库可能要等组织管理员批准这个令牌后才能用。',
-      save: '把令牌填到下面，保存，再选新建 Issue 的默认仓库。',
+      save: '把令牌填到下面，保存。',
     },
     linear: {
       key: '在 Linear 的 Settings → Security & access → Personal API keys{link}里新建 API Key，权限选读写，团队选要用的那些。',
@@ -449,14 +449,11 @@ const zhCN: AppResource = {
     repoInvalid: '仓库请写成 owner/repository。',
     repoNotFound:
       'GitHub 上找不到这个仓库，或令牌访问不到它。请检查拼写和令牌的仓库权限。',
-    repoNoIssues: '这个仓库在 GitHub 上关闭了 Issue 功能。',
-    repoForbidden: 'GitHub 不让这个令牌访问这个仓库。',
     githubSaid: 'GitHub 的原话：{{detail}}',
     rateLimited: 'GitHub 暂时限制了请求，请稍后再保存。',
     pickRepo: '选择仓库',
     repoUnlisted:
       '不在令牌授权的仓库里：可以跟随它的 Issue，但新建 Issue 可能会被拒绝。',
-    defaultRepo: '新建 Issue 的默认仓库',
     agentRepos: 'Agent 可读的仓库',
     agentReposHint: '工单助手和 bug 调查只读这些仓库，最多 10 个。',
     agentReposFull: '最多 {{count}} 个仓库。',
@@ -475,6 +472,7 @@ const zhCN: AppResource = {
     disconnected: '已断开 GitHub 连接',
     save: '保存并连接',
     saved: 'GitHub 已保存',
+    notConnected: 'GitHub 还没有连接，请先保存令牌。',
     account: '账号 {{name}}',
     demo: '演示',
     demoHint:
@@ -501,10 +499,6 @@ const zhCN: AppResource = {
     refused: 'Linear 拒绝了这个 API Key。',
     unreachable: '这台服务器连不上 Linear。',
     secretsNotConfigured: '当前部署没有配置主密钥，无法保存 API Key。',
-    repoInvalid: '团队请写团队标识，如 ENG。',
-    repoNotFound: 'Linear 上找不到这个团队，或 API Key 访问不到它。',
-    defaultRepo: '新建 Issue 的默认团队',
-    defaultRepoPlaceholder: '团队标识，如 ENG',
     disconnect: '断开连接',
     disconnectTitle: '断开 Linear 连接？',
     disconnectDescription:
@@ -546,10 +540,6 @@ const zhCN: AppResource = {
     refused: 'Jira 拒绝了这个站点、邮箱和 API Token。',
     unreachable: '这台服务器连不上 Jira。',
     secretsNotConfigured: '当前部署没有配置主密钥，无法保存 API Token。',
-    repoInvalid: '项目请写项目标识，如 SUP。',
-    repoNotFound: 'Jira 上找不到这个项目，或账号看不到它。',
-    defaultRepo: '新建工作项的默认项目',
-    defaultRepoPlaceholder: '项目标识，如 SUP',
     disconnect: '断开连接',
     disconnectTitle: '断开 Jira 连接？',
     disconnectDescription:
@@ -587,9 +577,6 @@ const zhCN: AppResource = {
     refused: 'NocoStudio 拒绝了这个 API 密钥。',
     unreachable: '这台服务器连不上 NocoStudio，请检查地址。',
     secretsNotConfigured: '当前部署没有配置主密钥，无法保存 API 密钥。',
-    repoNotFound: 'NocoStudio 上找不到这个项目，或密钥看不到它。',
-    defaultRepo: '新建 Issue 的默认项目',
-    defaultRepoPlaceholder: '选择项目',
     defaultOwner: '新 Issue 的默认负责人',
     defaultOwnerHint:
       '任务负责人在 NocoStudio 没有同邮箱账号时，Issue 交给这个人。不设置的话，Issue 交给密钥的主人；用组织密钥时必须设置。',

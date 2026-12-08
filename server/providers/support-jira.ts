@@ -100,7 +100,7 @@ export class SupportJira extends SupportTracker {
               : {}),
           };
         },
-        rowDefaults: { defaultRepo: null, lastWebhookAt: null },
+        rowDefaults: { lastWebhookAt: null },
       },
       issueTracking,
     );
@@ -114,7 +114,7 @@ export class SupportJira extends SupportTracker {
     return {
       settings: { site: DEMO_JIRA_SITE, email: DEMO_JIRA_LOGIN },
       secrets: { token: DEMO_JIRA_TOKEN, webhookSecret: newWebhookSecret() },
-      row: { defaultRepo: DEMO_JIRA_PROJECT },
+      row: {},
     };
   }
 

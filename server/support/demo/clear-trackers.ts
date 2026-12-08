@@ -52,12 +52,12 @@ export async function removeDemoTracker(
     .deleteFrom('connections')
     .where('id', '=', id)
     .execute();
-  const columns = {
-    github: ['defaultRepo', 'agentRepos', 'lastWebhookAt'],
-    linear: ['defaultRepo', 'lastWebhookAt'],
-    jira: ['defaultRepo', 'lastWebhookAt'],
-    studio: ['defaultRepo'],
-  }[platform] ?? ['defaultRepo'];
+  const columns =
+    {
+      github: ['agentRepos', 'lastWebhookAt'],
+      linear: ['lastWebhookAt'],
+      jira: ['lastWebhookAt'],
+    }[platform] ?? [];
   await connection.query
     .updateTable(table)
     .set({

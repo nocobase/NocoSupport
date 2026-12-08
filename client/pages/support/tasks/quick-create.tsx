@@ -13,7 +13,6 @@ import {
 
 import { Button } from '#components/ui/button';
 import { Spinner } from '#components/ui/spinner';
-import { useListData } from '#hooks/use-list-data';
 
 import { NameCounter } from '../name-input.js';
 import {
@@ -44,7 +43,7 @@ import { type DueErrors, type DueValue, readDue } from './due.js';
 import { DuePicker } from './due-input.js';
 import { TaskMark } from './task-mark.js';
 import { ticketOption } from './ticket-option.js';
-import type { TaskExternalPlatform, TicketOption } from './types.js';
+import type { TicketOption } from './types.js';
 import { RepoField } from '../github/repo-field.js';
 import { type ExternalMode, FromIntegrationMenu } from './add-task-menu.js';
 import { AssigneeField, type ExternalAssignee } from './assignee-field.js';
@@ -159,18 +158,9 @@ function QuickCreateForm({
   );
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  // The repository a new issue goes to: the default one unless changed.
-  const platforms = useListData<{ data: readonly TaskExternalPlatform[] }>(
-    'taskExternalPlatforms',
-    { active: opening || following },
-  );
-  const defaultRepo =
-    platforms.data?.data.find((entry) => entry.platform === platform)
-      ?.defaultRepo ?? null;
-  // Its words, with an example of an issue's ID in the default team.
-  const copy = usePlatformCopy(platform, defaultRepo);
-  const [repoTyped, setRepoTyped] = useState<string>();
-  const repo = repoTyped ?? defaultRepo ?? '';
+  const copy = usePlatformCopy(platform);
+  // The repository a new issue goes to, chosen each time.
+  const [repo, setRepo] = useState('');
   // Who the new issue is given to on its platform; a changed container lists other people.
   const [assignee, setAssignee] = useState<ExternalAssignee | null>(null);
   // Everyone starts as the owner of what they create (design §3.3), until they pick another.
@@ -459,12 +449,13 @@ function QuickCreateForm({
               </label>
               <RepoField
                 id={`${FORM_ID}-repo`}
+                pickOnly
                 platform={platform}
                 value={repo}
                 className='bg-background'
                 placeholder={copy.createPlaceholder}
                 onChange={(value) => {
-                  setRepoTyped(value);
+                  setRepo(value);
                   if (value.trim() !== repo.trim()) setAssignee(null);
                 }}
               />

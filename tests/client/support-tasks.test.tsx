@@ -154,6 +154,8 @@ let refreshAnswer: (() => unknown) | undefined;
 let createTask: (call: ApiCall) => unknown;
 /** The platforms a new task can follow an issue on; none unless a test connects one. */
 let externalPlatforms: unknown[] = [];
+/** Where a new issue can go on a platform other than GitHub, by platform. */
+let externalContainers: Record<string, unknown[]> = {};
 let fire: (call: ApiCall) => unknown;
 let ticketTasks: (call?: ApiCall) => unknown;
 /** Linking a task to t-1 from its card or its new-task dialog. */
@@ -165,6 +167,8 @@ const api = vi.fn((call: ApiCall) => {
   if (call.method === 'POST' && call.path === 'tasks') return createTask(call);
   if (call.method === 'GET' && call.path === 'taskExternalPlatforms')
     return { data: externalPlatforms };
+  if (call.method === 'GET' && call.path === 'taskExternalContainers')
+    return { data: externalContainers[String(call.query?.platform)] ?? [] };
   if (call.method === 'GET' && call.path === 'tasks/k-1') return detailAnswer();
   // Opening a task on another platform reads its issue again; as it was, unless a test says otherwise.
   if (call.method === 'POST' && call.path === 'tasks/k-1/externalRefresh')
@@ -328,8 +332,7 @@ function Pages() {
               }}
             />
           }
-        >
-        </Route>
+        ></Route>
       </Routes>
     </RouteTreeProvider>
   );
@@ -390,6 +393,7 @@ beforeEach(() => {
   refreshAnswer = undefined;
   createTask = () => apiError(500);
   externalPlatforms = [];
+  externalContainers = {};
   fire = () => apiError(500);
   ticketTasks = () => ({ data: [{ ...summary, canUnlink: true }] });
 });
@@ -710,7 +714,7 @@ describe('tasks list', () => {
   });
 
   it('adds a task from an integration in place, as New task: a GitHub link, Enter to create', async () => {
-    externalPlatforms = [{ platform: 'github', defaultRepo: 'noco/app' }];
+    externalPlatforms = [{ platform: 'github' }];
     const sent: unknown[] = [];
     createTask = (call) => {
       sent.push(call.json);
@@ -760,8 +764,8 @@ describe('tasks list', () => {
     );
   });
 
-  it('opens a new Linear issue in place with its files, in the default team', async () => {
-    externalPlatforms = [{ platform: 'linear', defaultRepo: 'ENG' }];
+  it('opens a new Linear issue in place with its files, in the team chosen', async () => {
+    externalPlatforms = [{ platform: 'linear' }];
     const sent: unknown[] = [];
     createTask = (call) => {
       sent.push(call.json);
@@ -786,12 +790,14 @@ describe('tasks list', () => {
     const line = await screen.findByRole('group', {
       name: enUS.tasks.platforms.linear.openTitle,
     });
-    await waitFor(() =>
-      expect(
-        within(line).getByRole('combobox', {
-          name: enUS.tasks.platforms.linear.createLabel,
-        }),
-      ).toHaveValue('ENG'),
+    // No team is chosen for the person: they pick it each time.
+    const team = within(line).getByRole('combobox', {
+      name: enUS.tasks.platforms.linear.createLabel,
+    });
+    expect(team).toHaveValue('');
+    await userEvent.type(team, 'ENG');
+    await userEvent.click(
+      within(line).getByRole('textbox', { name: enUS.tasks.fields.title }),
     );
     // Linear takes files: the description offers them.
     expect(
@@ -814,8 +820,39 @@ describe('tasks list', () => {
     );
   });
 
-  it('opens a new GitHub issue in place from the list: a title, Enter to create, in the default repository', async () => {
-    externalPlatforms = [{ platform: 'github', defaultRepo: 'noco/app' }];
+  it('chooses the team by itself when the platform offers only one', async () => {
+    externalPlatforms = [{ platform: 'linear' }];
+    externalContainers = {
+      linear: [{ fullName: 'DEMO', name: 'NocoBase Demo', private: false }],
+    };
+    await render('/tasks/mine');
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: enUS.tickets.tasks.fromIntegration,
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: /Linear/u }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', {
+        name: enUS.tasks.platforms.linear.openItem,
+      }),
+    );
+    const line = await screen.findByRole('group', {
+      name: enUS.tasks.platforms.linear.openTitle,
+    });
+    await waitFor(() =>
+      expect(
+        within(line).getByRole('combobox', {
+          name: enUS.tasks.platforms.linear.createLabel,
+        }),
+      ).toHaveValue('DEMO'),
+    );
+  });
+
+  it('opens a new GitHub issue in place from the list: a title, Enter to create, in the repository chosen', async () => {
+    externalPlatforms = [{ platform: 'github' }];
     const sent: unknown[] = [];
     createTask = (call) => {
       sent.push(call.json);
@@ -840,17 +877,17 @@ describe('tasks list', () => {
     const line = await screen.findByRole('group', {
       name: enUS.tasks.form.openTitle,
     });
-    await waitFor(() =>
-      expect(
-        within(line).getByRole('combobox', {
-          name: enUS.tasks.external.createLabel,
-        }),
-      ).toHaveValue('noco/app'),
-    );
     const title = within(line).getByRole('textbox', {
       name: enUS.tasks.fields.title,
     });
     expect(title).toHaveFocus();
+    // No repository is chosen for the person: they pick it each time.
+    const repo = within(line).getByRole('combobox', {
+      name: enUS.tasks.external.createLabel,
+    });
+    expect(repo).toHaveValue('');
+    await userEvent.type(repo, 'noco/app');
+    await userEvent.click(title);
     // GitHub takes no files through its API: the description offers none.
     expect(
       within(line).queryByRole('button', {
@@ -1456,7 +1493,7 @@ describe('returning from a task', () => {
 
 describe('new task', () => {
   it('writes the task here: a title and a description, and no issue to follow', async () => {
-    externalPlatforms = [{ platform: 'github', defaultRepo: 'noco/app' }];
+    externalPlatforms = [{ platform: 'github' }];
     await render('/tasks/mine/new');
     const dialog = await screen.findByRole('dialog', {
       name: enUS.tasks.form.newTitle,
@@ -2218,7 +2255,7 @@ describe("ticket's 任务 card", () => {
   });
 
   it('follows a GitHub issue in a dialog of its own, chosen from Add task: only the link, and GitHub’s refusal under it', async () => {
-    externalPlatforms = [{ platform: 'github', defaultRepo: 'noco/app' }];
+    externalPlatforms = [{ platform: 'github' }];
     const sent: unknown[] = [];
     createTask = (call) => {
       sent.push(call.json);
@@ -2292,7 +2329,7 @@ describe("ticket's 任务 card", () => {
   });
 
   it('names the task that already follows the issue, and links it to the ticket instead', async () => {
-    externalPlatforms = [{ platform: 'github', defaultRepo: 'noco/app' }];
+    externalPlatforms = [{ platform: 'github' }];
     createTask = () =>
       apiError(400, 'EXTERNAL_ALREADY_LINKED', {
         metadata: { taskId: 'k-9', number: 28 },
@@ -2344,7 +2381,7 @@ describe("ticket's 任务 card", () => {
   });
 
   it('says so, without a link to offer, when the task that follows the issue is on the ticket already', async () => {
-    externalPlatforms = [{ platform: 'github', defaultRepo: 'noco/app' }];
+    externalPlatforms = [{ platform: 'github' }];
     ticketTasks = () => ({
       data: [{ ...summary, id: 'k-9', canUnlink: true }],
     });
@@ -2391,8 +2428,8 @@ describe("ticket's 任务 card", () => {
     ).toBeNull();
   });
 
-  it('opens a new GitHub issue from Add task in a dialog of its own: a title, a description and the default repository', async () => {
-    externalPlatforms = [{ platform: 'github', defaultRepo: 'noco/app' }];
+  it('opens a new GitHub issue from Add task in a dialog of its own: a title, a description and a repository', async () => {
+    externalPlatforms = [{ platform: 'github' }];
     const sent: unknown[] = [];
     createTask = (call) => {
       sent.push(call.json);
@@ -2423,11 +2460,14 @@ describe("ticket's 任务 card", () => {
     const repo = within(dialog).getByLabelText(
       new RegExp(enUS.tasks.external.createLabel, 'u'),
     );
-    await waitFor(() => expect(repo).toHaveValue('noco/app'));
+    // No repository is chosen for the person: they pick it each time.
+    expect(repo).toHaveValue('');
     await userEvent.type(
       within(dialog).getByLabelText(/Title/u),
       'Export fails',
     );
+    await userEvent.type(repo, 'noco/app');
+    await userEvent.click(within(dialog).getByLabelText(/Title/u));
     const create = within(dialog).getByRole('button', {
       name: enUS.actions.create,
     });
