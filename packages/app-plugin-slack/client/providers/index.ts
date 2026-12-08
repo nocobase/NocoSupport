@@ -20,11 +20,12 @@ export class SlackFormProvider extends ServiceProvider<ClientApplication> {
       description: { key: 'connection.description', ns: SLACK_NS },
       Form: SlackConnectionForm,
       icon: SlackMark,
-      // What an application does with this connection: two-way chat, through messaging.
-      purposes: ['messaging'],
-      // What the one capability the server side declares lets the application do, under its switch.
+      // What an application does with this connection: two-way chat, through messaging, and posting notifications.
+      purposes: ['messaging', 'notifications'],
+      // What each capability the server side declares lets the application do, under its switch.
       capabilityDescriptions: {
         messaging: { key: 'capabilities.messaging', ns: SLACK_NS },
+        notifications: { key: 'capabilities.notifications', ns: SLACK_NS },
       },
       account: { key: 'connection.account', ns: SLACK_NS },
       // The identity line on its card, from what the last test found.

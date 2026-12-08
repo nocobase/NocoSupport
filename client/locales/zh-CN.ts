@@ -2719,6 +2719,9 @@ const zhCN: AppResource = {
       feishu: {
         description: '通过机器人发到它所在的飞书群。',
       },
+      slack: {
+        description: '通过机器人发到它所在的 Slack 频道。',
+      },
       rules_one: '{{count}} 条推送',
       rules_other: '{{count}} 条推送',
       none: '未设置',

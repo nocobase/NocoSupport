@@ -13,6 +13,8 @@ const esES: SlackResource = {
   capabilities: {
     messaging:
       'Recibir los mensajes que mencionan al bot y responder en su hilo.',
+    notifications:
+      'Publicar notificaciones en los canales de los que el bot es miembro.',
   },
   setup: {
     create: 'Crea una app desde un manifiesto, pegando este:',
@@ -22,7 +24,8 @@ const esES: SlackResource = {
     install:
       'Instala la app en tu espacio de trabajo y copia el Bot User OAuth Token (empieza por xoxb-).',
     save: 'Introduce ambos tokens aquí y guarda; al guardar se comprueban con Slack.',
-    invite: 'Invita al bot a cada canal donde deba trabajar.',
+    invite:
+      'Invita al bot a cada canal donde deba trabajar escribiendo /invite y su nombre.',
   },
   form: {
     botToken: 'Token del bot',
@@ -30,8 +33,6 @@ const esES: SlackResource = {
     channels: 'Canales',
     channelsNone:
       'Todavía no está en ningún canal. Invita al bot escribiendo /invite y su nombre en un canal, y guarda o prueba la conexión.',
-    channelsHint:
-      'Se actualiza al guardar o probar la conexión. Invita al bot a un canal escribiendo /invite y su nombre.',
   },
 };
 

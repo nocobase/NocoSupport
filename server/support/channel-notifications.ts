@@ -1,10 +1,10 @@
 // Channel notifications: the support business posting an event to a team chat channel, such as a new ticket to the
-// team's Discord channel or Feishu group. Where a notification goes belongs to the business, not to the connection: each rule in
+// team's Discord or Slack channel or Feishu group. Where a notification goes belongs to the business, not to the connection: each rule in
 // `channelNotificationRules` names an event and a target (a connection of the Connections plugin, and for a bot the
 // channel it posts in), and is managed on System settings › Business › Channel notifications.
 //
-// A rule is sent as a notification of the notification plugin on the application's `discord` or `feishu` channel (whose
-// types the Discord and Feishu plugins register), one send per rule with a stable idempotency key. Sending happens after the business
+// A rule is sent as a notification of the notification plugin on the application's `discord`, `feishu` or `slack` channel
+// (whose types the Discord, Feishu and Slack plugins register), one send per rule with a stable idempotency key. Sending happens after the business
 // transaction commits and never fails or delays it: what goes wrong is logged. See .agents/rules/channel-notifications.md.
 
 import type { DatabaseConnection } from '@nocobase/db';
@@ -36,12 +36,15 @@ export const UNASSIGNED_DELAY = { min: 5, max: 1440, default: 60 } as const;
 /** The notification channels the rules are sent on, configured in server/config/notification.ts. */
 export const DISCORD_NOTIFICATION_CHANNEL = 'discord';
 export const FEISHU_NOTIFICATION_CHANNEL = 'feishu';
+export const SLACK_NOTIFICATION_CHANNEL = 'slack';
 /** A Discord bot connection: it posts in the channel a rule names, once its `notifications` capability is on. */
 export const DISCORD_BOT_PLATFORM = 'discord';
 /** A Discord channel webhook connection: it posts in its own channel, so a rule names none. */
 export const DISCORD_WEBHOOK_PLATFORM = 'discord-webhook';
 /** A Feishu connection: its bot posts in the group a rule names, once its `notifications` capability is on. */
 export const FEISHU_PLATFORM = 'feishu';
+/** A Slack connection: its bot posts in the channel a rule names, once its `notifications` capability is on. */
+export const SLACK_PLATFORM = 'slack';
 /** The capability a bot connection must have switched on to post notifications. */
 export const NOTIFICATIONS_CAPABILITY = 'notifications';
 /** The connection platforms a rule can post through. */
@@ -49,6 +52,7 @@ export const CHANNEL_NOTIFICATION_PLATFORMS = [
   DISCORD_BOT_PLATFORM,
   DISCORD_WEBHOOK_PLATFORM,
   FEISHU_PLATFORM,
+  SLACK_PLATFORM,
 ] as const;
 export type ChannelNotificationPlatform =
   (typeof CHANNEL_NOTIFICATION_PLATFORMS)[number];
@@ -57,8 +61,10 @@ export type ChannelNotificationPlatform =
 export const DISCORD_CHANNEL_ID = /^\d{17,20}$/u;
 /** A Feishu group's id. */
 export const FEISHU_CHAT_ID = /^oc_[\w-]{1,60}$/u;
-/** What a rule's `channelId` holds: a Discord channel's id, or a Feishu group's. */
-export const CHANNEL_ID = /^(?:\d{17,20}|oc_[\w-]{1,60})$/u;
+/** A Slack channel's id (`C…`, or `G…` for an older private channel). */
+export const SLACK_CHANNEL_ID = /^[CG][A-Z0-9]{8,20}$/u;
+/** What a rule's `channelId` holds: a Discord channel's id, a Feishu group's or a Slack channel's. */
+export const CHANNEL_ID = /^(?:\d{17,20}|oc_[\w-]{1,60}|[CG][A-Z0-9]{8,20})$/u;
 
 const TITLE_MAX = 256;
 /** How much of a new ticket's description a post shows; the rest is on the ticket's page. */
@@ -69,11 +75,11 @@ const CONTENT_MAX = 500;
 /**
  * What a rule posts, whatever the platform: the target, the title, the content, the link and the event's mark. It is
  * what the `discord` notification channel takes (the Discord plugin's `DiscordNotificationMessage`); `channelMessages()`
- * turns it into a Feishu group's message.
+ * turns it into a Feishu group's or a Slack channel's message.
  */
 export interface DiscordNotificationMessage {
   readonly connectionId: string;
-  /** A Discord bot's channel or a Feishu group; none for a Discord webhook connection. */
+  /** A Discord or Slack bot's channel or a Feishu group; none for a Discord webhook connection. */
   readonly channelId?: string;
   readonly title: string;
   readonly content?: string;
@@ -99,10 +105,26 @@ export interface FeishuNotificationMessage {
   readonly color?: 'blue' | 'red' | 'orange';
 }
 
+/** What the `slack` notification channel takes (the Slack plugin's `SlackNotificationMessage`). */
+export interface SlackNotificationMessage {
+  readonly connectionId: string;
+  readonly channelId: string;
+  readonly title: string;
+  readonly content?: string;
+  readonly url?: string;
+  /** The button's words. */
+  readonly linkText?: string;
+  /** A short line above the title naming the event. */
+  readonly label?: string;
+  /** The bar beside the message, `#rrggbb`. */
+  readonly color?: string;
+}
+
 /** The message of one send, on the channel of the rule's platform. */
 export type ChannelNotificationMessages =
   | { readonly discord: DiscordNotificationMessage }
-  | { readonly feishu: FeishuNotificationMessage };
+  | { readonly feishu: FeishuNotificationMessage }
+  | { readonly slack: SlackNotificationMessage };
 
 /** One send of the notification plugin, as the rules make it. */
 export interface ChannelNotificationSend {
@@ -200,7 +222,8 @@ export function targetOf(
 
 /**
  * The message of a notice on its target's channel: a Feishu group's id goes to the `feishu` channel as a card, with the
- * event's header color and `linkText` on its button; anything else goes to the `discord` channel as it is.
+ * event's header color and `linkText` on its button; a Slack channel's id to the `slack` channel, with the event's color
+ * as `#rrggbb` and `linkText` on its button; anything else goes to the `discord` channel as it is.
  */
 export function channelMessages(
   notice: DiscordNotificationMessage,
@@ -215,6 +238,15 @@ export function channelMessages(
         chatId: channelId,
         ...(notice.url ? { linkText } : {}),
         color: FEISHU_EVENT_COLORS[event],
+      },
+    };
+  if (channelId && SLACK_CHANNEL_ID.test(channelId))
+    return {
+      [SLACK_NOTIFICATION_CHANNEL]: {
+        ...rest,
+        channelId,
+        ...(notice.url ? { linkText } : {}),
+        color: `#${EVENT_COLORS[event].toString(16).padStart(6, '0')}`,
       },
     };
   return { [DISCORD_NOTIFICATION_CHANNEL]: notice };

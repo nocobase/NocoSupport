@@ -16,7 +16,9 @@ was created; 5 to 1440, required for this event and null for the others, `UNASSI
   posts in (a snowflake, `DISCORD_CHANNEL_ID`),
 - a Feishu connection (platform `feishu`) with its `notifications` capability switched on, and the group it posts in as
   `channelId` (`oc_…`, `FEISHU_CHAT_ID`; migration `202612070040_widen_support_channel_notification_channel` widened the
-  column to 64 for it), or
+  column to 64 for it),
+- a Slack connection (platform `slack`) with its `notifications` capability switched on, and the channel it posts in as
+  `channelId` (`C…` or `G…`, `SLACK_CHANNEL_ID`), or
 - a Discord channel webhook connection (platform `discord-webhook`), which posts in its own channel: `channelId` is null.
   The list names that channel from the connection's `channelName` (its identity, as its last test read it through a bot
   in the same server; the connection views carry it), or says "the webhook's channel" without one.
@@ -41,19 +43,21 @@ event, the connection or the channel changes, the resulting target is checked ex
 check included.
 Beside them, `/channelNotificationConnections` lists the connections a rule can post through and
 `/channelNotificationConnections/:connectionId/channels` a bot's postable channels, read through `discordToken` (by
-server), or a Feishu bot's groups, read through `feishuToken.postableGroups` (one entry with the connection's id and an
-empty server name, which the dialog shows without a heading), so the page needs no `connections` permission. The client
-names a Discord channel `#name` and a Feishu group by its name (`channelText()`), and asks for a channel or a group by
+server), or a Feishu bot's groups, read through `feishuToken.postableGroups`, or a Slack bot's channels, read through
+`slackToken.postableChannels` (each of the last two as one entry with the connection's id and an empty server name,
+which the dialog shows without a heading), so the page needs no `connections` permission. The client
+names a Discord or Slack channel `#name` and a Feishu group by its name (`channelText()`), and asks for a channel or a group by
 the connection's platform. The client reads that last address through `channelsPath()` only.
 
 ## Where it is sent from
 
 A new ticket is sent from `server/support/channel-notifications.ts`. `createTicket()` calls `announceTicketCreated()`, which registers an
 `afterCommit` callback that reads the enabled `ticketCreated` rules and sends one notification per rule on the
-application's `discord` or `feishu` notification channel (`server/config/notification.ts`; the Discord and Feishu plugins
-register their types), chosen by `channelMessages()`: a rule whose `channelId` is a Feishu group's goes to `feishu` as a
-card (the event's header color from `FEISHU_EVENT_COLORS`, a button worded `channelNotifications.open`, or
-`channelNotifications.test.open` for a test), every other rule to `discord`;
+application's `discord`, `feishu` or `slack` notification channel (`server/config/notification.ts`; the Discord, Feishu
+and Slack plugins register their types), chosen by `channelMessages()` from the form of `channelId`: a Feishu group's
+goes to `feishu` as a card (the event's header color from `FEISHU_EVENT_COLORS`), a Slack channel's to `slack` (the
+event's color from `EVENT_COLORS` as `#rrggbb`, the bar beside the message), each with a button worded
+`channelNotifications.open` (`channelNotifications.test.open` for a test); every other rule goes to `discord`;
 idempotency key `support.ticketCreated:<ticketId>:<ruleId>`, source `{ type: 'ticket', referenceId }`, title
 `#<number> <title>`, the description's first 100 characters as content, and the ticket's absolute address
 (`app.publicOrigin` plus the deployment base path; left out without a public origin). The callback starts the sends and
@@ -105,7 +109,7 @@ A connection's own page (System settings › Connections › All connections) ha
 whose form names the `notifications` purpose: `client/components/connection-notifications-tab.tsx`, registered on
 `connectionTabsToken` in `client/service-provider.ts`, since neither the Connections plugin nor the notification plugin
 offers one. It lists the targets the connection posted to, read from the platform (`targetsOf()`: a Feishu bot's groups
-from its last test, a Discord bot's channels, a Discord webhook's own channel), counts each target's deliveries through
+and a Slack bot's channels from its last test, a Discord bot's channels, a Discord webhook's own channel), counts each target's deliveries through
 the notification log API by its `recipientKey`, retries the failed ones and links to the log; it needs the
 `notification` settings item, `read` to show and `manage` to retry. A new platform adds its targets to `targetsOf()`.
 

@@ -2,7 +2,7 @@
 // channel uses it; it does rule out listing in the Slack Marketplace, which a self-hosted app does not need.
 
 import { LogLevel, SocketModeClient } from '@slack/socket-mode';
-import { WebClient } from '@slack/web-api';
+import { type KnownBlock, WebClient } from '@slack/web-api';
 
 export const SLACK_UNREACHABLE = 'UNREACHABLE';
 /** Slack limits `markdown_text` to this many characters. */
@@ -315,6 +315,45 @@ export class SlackGateway {
           input.text.length > MARKDOWN_LIMIT
             ? `${input.text.slice(0, MARKDOWN_LIMIT - 1)}…`
             : input.text,
+      }),
+    );
+    return answer.ts ?? '';
+  }
+
+  /**
+   * Posts a notification in a channel the bot is a member of: blocks inside an attachment when it has a color, so the
+   * bar beside it shows, and `text` for what a notification says. Answers the message's `ts`.
+   */
+  async notify(input: {
+    readonly channel: string;
+    readonly text: string;
+    readonly blocks: readonly object[];
+    readonly color?: string;
+  }): Promise<string> {
+    // The notification channel builds Block Kit blocks itself; Slack checks them.
+    const blocks = [...input.blocks] as KnownBlock[];
+    // With a color the header stays above the bar as the message's own blocks, the rest goes in the bar. A message
+    // with only an attachment would show `text` above the bar as well, repeating the title.
+    const header = blocks.filter((block) => block.type === 'header');
+    const answer = await this.call(() =>
+      this.client.chat.postMessage({
+        channel: input.channel,
+        text: input.text,
+        unfurl_links: false,
+        unfurl_media: false,
+        ...(input.color && header.length > 0
+          ? {
+              blocks: header,
+              attachments: [
+                {
+                  color: input.color,
+                  blocks: blocks.filter((block) => block.type !== 'header'),
+                },
+              ],
+            }
+          : input.color
+            ? { attachments: [{ color: input.color, blocks }] }
+            : { blocks }),
       }),
     );
     return answer.ts ?? '';

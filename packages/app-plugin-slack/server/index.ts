@@ -16,6 +16,16 @@ export {
   type SlackConnectionCallbacks,
   type SlackMessageEvent,
 } from './gateway.js';
+export {
+  SlackNotificationChannel,
+  slackBlocks,
+  type SlackBlock,
+  type SlackChannelConfig,
+  type SlackNotificationMessage,
+  type SlackNotificationRecipient,
+  type SlackPreparedNotification,
+} from './notifications.js';
+export { NOTIFICATIONS_CAPABILITY } from './constants.js';
 export { slackSettingsSchema } from './services/slack.js';
 export {
   slackToken,

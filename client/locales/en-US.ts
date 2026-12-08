@@ -2891,6 +2891,9 @@ const enUS = {
       feishu: {
         description: 'Posts to the Feishu groups the bot is in.',
       },
+      slack: {
+        description: 'Posts to the Slack channels the bot is a member of.',
+      },
       rules_one: '{{count}} rule',
       rules_other: '{{count}} rules',
       none: 'Not set up',

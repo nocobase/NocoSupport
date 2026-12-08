@@ -13,10 +13,12 @@ import type { DatabaseManager } from '@nocobase/db';
 import { z } from 'zod';
 
 import { SLACK_PLATFORM, SlackChannel } from '../channel.js';
+import { NOTIFICATIONS_CAPABILITY } from '../constants.js';
 import {
   SlackApiError,
   SlackGateway,
   type SlackBotIdentity,
+  type SlackChannelSummary,
 } from '../gateway.js';
 import type {
   SlackBusiness,
@@ -43,6 +45,9 @@ export interface SlackServiceDeps {
 /** The non-secret settings of a Slack connection: none, everything else is found by its test. */
 export const slackSettingsSchema: z.ZodType<Record<string, unknown>> =
   z.strictObject({});
+
+/** How long the channels a bot may post in are kept. */
+const POSTABLE_TTL_MS = 60_000;
 
 export class DefaultSlackService implements SlackService {
   private readonly made = new Map<string, SlackChannel>();
@@ -137,6 +142,64 @@ export class DefaultSlackService implements SlackService {
     });
   }
 
+  /**
+   * The channels a connection's bot is a member of, where its notifications can go. Read once a minute at most for a
+   * connection as it is saved, since a settings page and its dialog ask together. Throws `SlackApiError`:
+   * `CONNECTION_NOT_FOUND`, `NOTIFICATIONS_OFF`, `BOT_TOKEN_MISSING`, or Slack's own code.
+   */
+  async postableChannels(
+    connectionId: string,
+  ): Promise<readonly SlackChannelSummary[]> {
+    const connection = await this.deps.connections().open(connectionId);
+    if (connection?.platform !== SLACK_PLATFORM)
+      throw new SlackApiError(
+        'CONNECTION_NOT_FOUND',
+        `No Slack connection ${connectionId}.`,
+      );
+    if (!hasCapability(connection, NOTIFICATIONS_CAPABILITY))
+      throw new SlackApiError(
+        'NOTIFICATIONS_OFF',
+        'Switch on notifications for this Slack connection first.',
+      );
+    const { botToken, appToken } = connection.secrets;
+    if (!botToken || !appToken)
+      throw new SlackApiError(
+        'BOT_TOKEN_MISSING',
+        `Slack connection ${connectionId} has no tokens.`,
+      );
+    const key = `${connectionId}:${String(connection.updatedAt)}`;
+    const kept = this.postable.get(connectionId);
+    if (kept?.key === key && kept.until > Date.now()) return kept.channels;
+    const pending = this.gatewayFor({
+      connectionId,
+      botToken,
+      appToken,
+      name: null,
+      teamName: null,
+    }).channels();
+    this.postable.set(connectionId, {
+      key,
+      until: Date.now() + POSTABLE_TTL_MS,
+      channels: pending,
+    });
+    // A failed read is not kept.
+    pending.catch(() => {
+      if (this.postable.get(connectionId)?.channels === pending)
+        this.postable.delete(connectionId);
+    });
+    return pending;
+  }
+
+  /** Each connection's postable channels as last read, while they are fresh. */
+  private readonly postable = new Map<
+    string,
+    {
+      readonly key: string;
+      readonly until: number;
+      readonly channels: Promise<readonly SlackChannelSummary[]>;
+    }
+  >();
+
   /** Every channel's Socket Mode connection closed, as on shutdown. */
   disconnectAll(): void {
     for (const channel of this.made.values()) channel.disconnect();
@@ -146,8 +209,12 @@ export class DefaultSlackService implements SlackService {
   platform(): ConnectionPlatform {
     return {
       id: SLACK_PLATFORM,
-      // Two-way chat is the one thing a connection does; switched off, nothing is received or sent.
-      capabilities: [{ id: MESSAGING_CAPABILITY }],
+      // Two-way chat, and posting notifications in the channels the bot is a member of. Both are on for a new
+      // connection: nothing posts until a business names the connection as a target.
+      capabilities: [
+        { id: MESSAGING_CAPABILITY },
+        { id: NOTIFICATIONS_CAPABILITY },
+      ],
       secretFields: ['botToken', 'appToken'],
       settingsSchema: slackSettingsSchema,
       test: async (connection: OpenConnection) => {

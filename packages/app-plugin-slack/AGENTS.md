@@ -157,7 +157,7 @@ The application must explicitly provide required shared server peers in its prod
 
 Status: draft for review, incubated in NocoSupport. Change it here first, then in the code.
 
-Slack as a platform. It depends on `@nocobase/app-plugin-connections` and `@nocobase/app-plugin-messaging`, and writes only what is particular to Slack.
+Slack as a platform. It depends on `@nocobase/app-plugin-connections`, `@nocobase/app-plugin-messaging` and `@nocobase/app-plugin-notification`, and writes only what is particular to Slack.
 
 ### Connection
 
@@ -165,7 +165,15 @@ Slack as a platform. It depends on `@nocobase/app-plugin-connections` and `@noco
 - `test`: reads the bot with the bot token (`auth.test`), checks the app-level token can open a Socket Mode connection, and returns `{ userId, name, teamId, teamName, channels }` as the connection's identity (`channels`: the first 200 channels the bot is a member of, `{ id, name, private }`, archived ones left out, absent when Slack would not list them).
 - `start` and `stop`: open and close the Socket Mode connection for each enabled connection. Channel events keep known chats' names current and remove chats the bot left or that were archived or deleted.
 - Capability `messaging` (on for a new connection): two-way chat. Switched off, `start` opens no Socket Mode connection, and messaging drops what arrives and fails what is owed (`MESSAGING_OFF`).
+- Capability `notifications` (on for a new connection, since nothing posts until a business names it as a target): the `slack` notification channel type may post through the bot. It needs no Socket Mode connection.
 - Configuration `slack.apiUrl` (another API address, for tests) and `slack.socketMode` (`SLACK_SOCKET_MODE`; off on a process that should not receive events).
+
+### Notifications
+
+- Registers the notification channel type `slack` (`SlackNotificationChannel`) from the provider's `boot()`, when the notification plugin is registered. An application configures one channel, `slack: { type: slack }`; each message names its connection and channel.
+- Message `{ connectionId, channelId, title, content?, url?, linkText?, label?, color? }`, one recipient, the channel (`C…`, or `G…`). It posts one message (`chat.postMessage`, `chat:write`): `label` (up to 300 characters) as a context line, `title` (up to 150) as a header, `content` (up to 3000) as a plain-text section, so nothing in it mentions anyone, and a button with `linkText` (`Open` without it) to `url`. With `color` (`#rrggbb`) the header stays above as the message's own block and the rest goes inside an attachment of that color, which shows as the bar beside it; a message with only an attachment would also show its `text` above the bar, repeating the title. Its `text`, what a notification says, is the title escaped. Slack has no idempotency key: an unanswered send is `submission_unknown` and is not posted again.
+- Classifies Slack's answer: accepted with the message's `ts`; `ratelimited` retried on the same channel after a minute; refused tokens and a bot that cannot post in the channel (not a member, archived, missing scope) failed for good; other codes failed as content; not reached `submission_unknown`. A missing, disabled or non-Slack connection, or one with `notifications` off, fails for good without asking Slack.
+- `slackToken.postableChannels(connectionId)`: the channels the bot is a member of (`channels:read`, `groups:read`), read once a minute at most per saved connection; refused with `NOTIFICATIONS_OFF` while the capability is off.
 
 ### Messaging
 
@@ -176,7 +184,7 @@ Slack as a platform. It depends on `@nocobase/app-plugin-connections` and `@noco
 
 ### Client
 
-The connection settings form: both tokens (write-only), the Slack app manifest to paste, and the setup steps. The identity is labelled Bot, the form shows the channels the last save or test found the bot in, or that it is in none, the page has no Runs card, and messaging's Chats card uses Slack's word for a thread. It registers a line under the `messaging` switch (`capabilityDescriptions`). Its card's Bot line (`describeIdentity`) is the bot's name and its workspace, such as `NocoSupport · Acme`.
+The connection settings form: both tokens (write-only), the Slack app manifest to paste, and the setup steps. The identity is labelled Bot, the form shows the channels the last save or test found the bot in, or that it is in none, the page has no Runs card, and messaging's Chats card uses Slack's word for a thread. It registers a line under the `messaging` and `notifications` switches (`capabilityDescriptions`). Its card's Bot line (`describeIdentity`) is the bot's name and its workspace, such as `NocoSupport · Acme`.
 
 ### Not in this plugin
 

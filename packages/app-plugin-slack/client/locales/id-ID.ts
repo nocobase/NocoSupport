@@ -12,6 +12,7 @@ const idID: SlackResource = {
   },
   capabilities: {
     messaging: 'Menerima pesan yang menyebut bot, dan membalas di utasnya.',
+    notifications: 'Mengirim notifikasi ke kanal tempat bot menjadi anggota.',
   },
   setup: {
     create: 'Buat aplikasi dari manifest, tempelkan yang ini:',
@@ -21,7 +22,8 @@ const idID: SlackResource = {
     install:
       'Pasang aplikasi ke workspace dan salin Bot User OAuth Token (diawali xoxb-).',
     save: 'Masukkan kedua token di sini dan simpan; saat disimpan, keduanya diperiksa ke Slack.',
-    invite: 'Undang bot ke setiap kanal tempat bot harus bekerja.',
+    invite:
+      'Undang bot ke setiap kanal tempat bot harus bekerja dengan mengetik /invite dan namanya.',
   },
   form: {
     botToken: 'Token bot',
@@ -29,8 +31,6 @@ const idID: SlackResource = {
     channels: 'Kanal',
     channelsNone:
       'Belum ada di kanal mana pun. Undang bot dengan mengetik /invite dan namanya di kanal, lalu simpan atau uji koneksi.',
-    channelsHint:
-      'Diperbarui saat koneksi disimpan atau diuji. Undang bot ke kanal dengan mengetik /invite dan namanya.',
   },
 };
 

@@ -7,7 +7,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { HashIcon, LockIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 
-import { Field, FieldDescription, FieldGroup, FieldLabel } from './ui/field.js';
+import { Field, FieldGroup, FieldLabel } from './ui/field.js';
 
 import { SLACK_APPS_PAGE, SLACK_MANIFEST, SLACK_NS } from '../constants.js';
 
@@ -110,10 +110,11 @@ export function SlackConnectionForm({
               })}
             </ul>
           ) : null}
-          {/* With no list, one line says both what to do and when it updates. */}
-          <FieldDescription>
-            {t(channels.length > 0 ? 'form.channelsHint' : 'form.channelsNone')}
-          </FieldDescription>
+          {channels.length === 0 ? (
+            <p className='text-sm text-muted-foreground'>
+              {t('form.channelsNone')}
+            </p>
+          ) : null}
         </Field>
       ) : null}
     </FieldGroup>

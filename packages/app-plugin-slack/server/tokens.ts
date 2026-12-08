@@ -5,7 +5,11 @@ import {
 } from '@nocobase/service-provider';
 
 import type { SlackChannel } from './channel.js';
-import type { SlackBotIdentity, SlackGateway } from './gateway.js';
+import type {
+  SlackBotIdentity,
+  SlackChannelSummary,
+  SlackGateway,
+} from './gateway.js';
 
 /** What a gateway is made for: a saved connection's, or tokens being checked before they are saved. */
 export interface SlackGatewayInput {
@@ -96,6 +100,14 @@ export interface SlackService {
       readonly teamName?: string | null;
     },
   ): Promise<SlackBotIdentity>;
+  /**
+   * The channels a connection's bot is a member of, where the `slack` notification channel type can post. Throws
+   * `SlackApiError`: `CONNECTION_NOT_FOUND`, `NOTIFICATIONS_OFF` while the capability is off, `BOT_TOKEN_MISSING`, or
+   * Slack's own code.
+   */
+  postableChannels(
+    connectionId: string,
+  ): Promise<readonly SlackChannelSummary[]>;
   /** The gateway for tokens, as the business's `gateway` hook or Slack's own. */
   gatewayFor(input: SlackGatewayInput): SlackGateway;
   /** Adds what the business supplies; a later call replaces the hooks it names. */

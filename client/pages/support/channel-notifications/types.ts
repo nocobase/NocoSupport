@@ -1,15 +1,15 @@
 // The channel notification rules as server/routes/support/channel-notifications.ts answers them.
 
 export type ChannelNotificationPlatform =
-  'discord' | 'discord-webhook' | 'feishu';
+  'discord' | 'discord-webhook' | 'feishu' | 'slack';
 
-/** Whether a connection posts where the rule chooses: a Discord bot's channel, or a Feishu bot's group. */
+/** Whether a connection posts where the rule chooses: a Discord or Slack bot's channel, or a Feishu bot's group. */
 export const choosesChannel = (
   platform: ChannelNotificationPlatform | undefined,
-): platform is 'discord' | 'feishu' =>
-  platform === 'discord' || platform === 'feishu';
+): platform is 'discord' | 'feishu' | 'slack' =>
+  platform === 'discord' || platform === 'feishu' || platform === 'slack';
 
-/** A channel or group as a rule names it: a Discord channel as `#name`, a Feishu group (`oc_…`) by its name. */
+/** A channel or group as a rule names it: a Discord or Slack channel as `#name`, a Feishu group (`oc_…`) by its name. */
 export const channelText = (channelId: string, name: string): string =>
   channelId.startsWith('oc_') ? name : `#${name}`;
 /** The events a rule posts, in the order the dialog offers them. */
@@ -41,7 +41,7 @@ export interface ChannelNotificationRule {
   readonly id: string;
   readonly event: ChannelNotificationEvent;
   readonly connectionId: string;
-  /** The Discord channel or Feishu group a bot posts in; null for a Discord webhook, which posts in its own. */
+  /** The Discord or Slack channel or Feishu group a bot posts in; null for a Discord webhook, which posts in its own. */
   readonly channelId: string | null;
   /** For `ticketUnassigned`: how many minutes after a ticket is created it is posted without an owner; else null. */
   readonly delayMinutes: number | null;
@@ -71,8 +71,8 @@ export const RULES_PATH = 'channelNotificationRules';
 export const CONNECTIONS_PATH = 'channelNotificationConnections';
 
 /**
- * Where a bot connection's postable channels (a Discord bot's, by server) or groups (a Feishu bot's, as one entry
- * without a server name) are read. The application's own route, under the channel notifications' settings item, which
+ * Where a bot connection's postable channels (a Discord bot's, by server; a Slack bot's, as one entry without a server
+ * name) or groups (a Feishu bot's, as one entry without a server name) are read. The application's own route, under the channel notifications' settings item, which
  * asks the platform's plugin; the one place this address is written.
  */
 export const channelsPath = (connectionId: string): string =>

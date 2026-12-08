@@ -1365,6 +1365,9 @@ importers:
       '@nocobase/app-plugin-messaging':
         specifier: workspace:*
         version: link:../app-plugin-messaging
+      '@nocobase/app-plugin-notification':
+        specifier: 2.0.0-beta.10
+        version: 2.0.0-beta.10(f7efd5f8ee597064dbe8d5a605180df2)
       '@nocobase/app-server':
         specifier: 5.0.0-beta.11
         version: 5.0.0-beta.11(3ac0b13ebcfea72efcbd8ab0037edde9)

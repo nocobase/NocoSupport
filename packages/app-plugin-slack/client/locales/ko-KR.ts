@@ -12,6 +12,7 @@ const koKR: SlackResource = {
   },
   capabilities: {
     messaging: '봇을 멘션한 메시지를 받고, 해당 스레드에서 답장합니다.',
+    notifications: '봇이 참여한 채널에 알림을 게시합니다.',
   },
   setup: {
     create: '매니페스트로 앱을 만들고 다음 내용을 붙여 넣습니다:',
@@ -21,7 +22,7 @@ const koKR: SlackResource = {
     install:
       '앱을 워크스페이스에 설치하고 Bot User OAuth Token(xoxb-로 시작)을 복사합니다.',
     save: '여기에 두 토큰을 입력하고 저장하세요. 저장할 때 Slack에서 자동으로 확인합니다.',
-    invite: '봇을 사용할 각 채널에 봇을 초대합니다.',
+    invite: '봇을 사용할 각 채널에서 /invite와 봇 이름을 입력해 초대합니다.',
   },
   form: {
     botToken: '봇 토큰',
@@ -29,8 +30,6 @@ const koKR: SlackResource = {
     channels: '참여 중인 채널',
     channelsNone:
       '아직 참여한 채널이 없습니다. 채널에서 /invite와 봇 이름을 입력해 초대한 뒤 연결을 저장하거나 테스트하세요.',
-    channelsHint:
-      '연결을 저장하거나 테스트할 때 업데이트됩니다. 채널에서 /invite와 봇 이름을 입력해 초대하세요.',
   },
 };
 

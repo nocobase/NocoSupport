@@ -7,23 +7,18 @@ import { i18nToken } from '@nocobase/app-server/i18n';
 import { loggingToken } from '@nocobase/app-server/logging';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { databaseManagerToken } from '@nocobase/db';
-import {
-  createServiceToken,
-  ServiceProvider,
-  type ServiceToken,
-} from '@nocobase/service-provider';
+import { notificationExtensionRegistryToken } from '@nocobase/app-plugin-notification';
+import { ServiceProvider } from '@nocobase/service-provider';
 
 import { SLACK_PLATFORM } from '../channel.js';
 import type { SlackConfig } from '../config.js';
 import { SLACK_NS } from '../constants.js';
+import { slackInternalToken } from '../internal.js';
+import { SlackNotificationChannel } from '../notifications.js';
 import { DefaultSlackService } from '../services/slack.js';
 import { slackToken } from '../tokens.js';
 
-/** The implementation behind `slackToken`, with what only this plugin's provider uses. */
-export const slackInternalToken: ServiceToken<DefaultSlackService> =
-  createServiceToken<DefaultSlackService>(
-    '@nocobase/app-plugin-slack/internal',
-  );
+export { slackInternalToken } from '../internal.js';
 
 export class SlackProvider extends ServiceProvider<AppPluginApplication> {
   public readonly name: string = '@nocobase/app-plugin-slack';
@@ -54,9 +49,16 @@ export class SlackProvider extends ServiceProvider<AppPluginApplication> {
   }
 
   public override boot(): Promise<void> {
-    this.app.container
+    const { container } = this.app;
+    container
       .resolve(connectionPlatformsToken)
-      .register(this.app.container.resolve(slackInternalToken).platform());
+      .register(container.resolve(slackInternalToken).platform());
+    // The notification channel type, for an application that configures a `slack` channel. An application without
+    // the notification plugin still has its connections.
+    if (container.has(notificationExtensionRegistryToken))
+      container
+        .resolve(notificationExtensionRegistryToken)
+        .registerChannelType(SlackNotificationChannel);
     return Promise.resolve();
   }
 

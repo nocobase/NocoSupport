@@ -21,6 +21,7 @@ import {
 const PLATFORMS = {
   discord: ['discord', 'discord-webhook'],
   feishu: ['feishu'],
+  slack: ['slack'],
 } as const satisfies Record<string, readonly ChannelNotificationPlatform[]>;
 
 type NotificationPlatform = keyof typeof PLATFORMS;
@@ -96,7 +97,7 @@ function PlatformCard({
           variant='outline'
           className='mt-auto w-full'
           nativeButton={false}
-          // Discord and Feishu have a card among the ticket channels too: the purpose tells them apart to a screen reader.
+          // Discord, Feishu and Slack have a card among the ticket channels too: the purpose tells them apart to a screen reader.
           aria-label={`${action} ${name}: ${t('connections.groups.notifications.title')}`}
           render={<Link to='/settings/channel-notifications' />}
         >
@@ -109,7 +110,7 @@ function PlatformCard({
 
 /**
  * The notifications group of the Connections page: the team chats ticket events are posted to, one card per platform,
- * each opening the push settings. Discord and Feishu also take tickets, so they have a card among the ticket channels
+ * each opening the push settings. Discord, Feishu and Slack also take tickets, so they have a card among the ticket channels
  * as well.
  */
 export function NotificationsSection({

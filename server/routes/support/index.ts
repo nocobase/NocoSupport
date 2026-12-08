@@ -160,6 +160,7 @@ export const supportRoutes: AppApiRouteContribution<Application> =
         connections: () => app.container.resolve(connectionsToken),
         discord: () => app.container.resolve(discordToken),
         feishu: () => app.container.resolve(feishuToken),
+        slack: () => app.container.resolve(slackToken),
         notifications: () =>
           app.container.resolve(supportChannelNotificationsToken),
       }),

@@ -214,6 +214,11 @@ it('shows where ticket events are posted in a group of its own, a card per platf
     await within(posts).findByText(enUS.tickets.source.feishu)
   ).closest('li') as HTMLElement;
   expect(within(feishu).getByText(notifications.off)).toBeInTheDocument();
+  // Slack has no rule yet.
+  const slack = (
+    await within(posts).findByText(enUS.tickets.source.slack)
+  ).closest('li') as HTMLElement;
+  expect(within(slack).getByText(notifications.none)).toBeInTheDocument();
   await userEvent.click(
     within(feishu).getByRole('button', {
       name: `${copy.manage} ${enUS.tickets.source.feishu}: ${groups.notifications.title}`,
@@ -231,7 +236,7 @@ it('shows where ticket events are posted in a group of its own, a card per platf
     await within(readOnly).findAllByRole('button', {
       name: new RegExp(`^${copy.view} `, 'u'),
     }),
-  ).toHaveLength(2);
+  ).toHaveLength(3);
   expect(screen.queryByRole('region', { name: groups.tasks.title })).toBeNull();
 });
 

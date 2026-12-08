@@ -12,6 +12,7 @@ const zhTW: SlackResource = {
   },
   capabilities: {
     messaging: '接收 @機器人的訊息，並在討論串裡回覆。',
+    notifications: '在機器人所在的頻道發送通知。',
   },
   setup: {
     create: '用清單建立應用，貼上下面這段：',
@@ -20,7 +21,8 @@ const zhTW: SlackResource = {
       '在 Basic Information 裡產生帶 connections:write 權限的 App-Level Token（以 xapp- 開頭）。',
     install: '把應用安裝到工作區，複製 Bot User OAuth Token（以 xoxb- 開頭）。',
     save: '把兩個 Token 填到這裡並儲存，儲存時會自動向 Slack 核對。',
-    invite: '把機器人邀請到要使用它的每個頻道。',
+    invite:
+      '在要使用機器人的每個頻道裡輸入 /invite 加機器人名稱，把它邀請進來。',
   },
   form: {
     botToken: 'Bot Token',
@@ -28,8 +30,6 @@ const zhTW: SlackResource = {
     channels: '所在頻道',
     channelsNone:
       '還沒有加入任何頻道。在頻道裡輸入 /invite 加機器人名稱邀請它，儲存或測試連線後更新。',
-    channelsHint:
-      '儲存或測試連線時更新。在頻道裡輸入 /invite 加機器人名稱，把機器人邀請進來。',
   },
 };
 

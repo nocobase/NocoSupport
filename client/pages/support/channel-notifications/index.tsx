@@ -142,7 +142,7 @@ function useChannelNames(
 
 /**
  * Route `/settings/channel-notifications`: which team chat channels new tickets, SLA breaches and tickets nobody has
- * taken are posted to. Each rule is an event and a target, a Discord bot's channel, a Feishu bot's group or a Discord webhook's own; it is switched on and off in place, sends a test
+ * taken are posted to. Each rule is an event and a target, a Discord or Slack bot's channel, a Feishu bot's group or a Discord webhook's own; it is switched on and off in place, sends a test
  * from its menu, and is added (`new`) or moved to another target (`:ruleId/edit`) in a dialog over the list.
  */
 export default function ChannelNotificationsPage(): ReactElement {

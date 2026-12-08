@@ -325,7 +325,7 @@ test('the platform checks both tokens and keeps the bot and workspace as identit
   expect(platform).toMatchObject({
     id: 'slack',
     secretFields: ['botToken', 'appToken'],
-    capabilities: [{ id: 'messaging' }],
+    capabilities: [{ id: 'messaging' }, { id: 'notifications' }],
   });
   // Socket Mode opens only with chat switched on.
   const connect = vi

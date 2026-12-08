@@ -12,6 +12,7 @@ const jaJP: SlackResource = {
   },
   capabilities: {
     messaging: 'ボットへのメンションを受け取り、そのスレッドで返信します。',
+    notifications: 'ボットが参加しているチャンネルに通知を投稿します。',
   },
   setup: {
     create: 'マニフェストからアプリを作成し、次の内容を貼り付けます：',
@@ -21,7 +22,8 @@ const jaJP: SlackResource = {
     install:
       'アプリをワークスペースにインストールし、Bot User OAuth Token（xoxb- で始まる）をコピーします。',
     save: '両方のトークンを入力して保存します。保存時に Slack に自動で確認します。',
-    invite: 'ボットを使う各チャンネルに招待します。',
+    invite:
+      'ボットを使う各チャンネルで /invite とボット名を入力して招待します。',
   },
   form: {
     botToken: 'ボットトークン',
@@ -29,8 +31,6 @@ const jaJP: SlackResource = {
     channels: '参加中のチャンネル',
     channelsNone:
       'まだどのチャンネルにも参加していません。チャンネルで /invite とボット名を入力して招待し、接続を保存またはテストしてください。',
-    channelsHint:
-      '接続の保存時またはテスト時に更新されます。チャンネルで /invite とボット名を入力して招待します。',
   },
 };
 

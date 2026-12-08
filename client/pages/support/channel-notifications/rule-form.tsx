@@ -62,6 +62,7 @@ const CHANNEL_REASONS = new Set([
   'BOT_TOKEN_MISSING',
   'DISCORD_UNAVAILABLE',
   'FEISHU_UNAVAILABLE',
+  'SLACK_UNAVAILABLE',
   'CONNECTION_NOT_FOUND',
 ]);
 
@@ -239,7 +240,7 @@ export function RuleForm({
     );
   };
   const isBot = choosesChannel(connection?.platform);
-  // A Feishu bot posts in a group, a Discord bot in a channel.
+  // A Feishu bot posts in a group, a Discord or Slack bot in a channel.
   const isGroup = connection?.platform === 'feishu';
   const { servers, error: serversError } = useServers(connection);
   const ready = request.data !== undefined && connections.length > 0;

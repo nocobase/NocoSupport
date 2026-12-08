@@ -7,7 +7,7 @@
 // (`client/service-provider.ts`) for every platform whose form names the `notifications` purpose. It reads only the
 // notification plugin's delivery log API: a delivery files its notification under the target's id (its
 // `recipientKey`), which is what each row asks for. Which targets a connection has is read from the platform: a Feishu
-// bot's groups from its last test, a Discord bot's channels from the Discord plugin, a Discord webhook's own channel.
+// bot's groups and a Slack bot's channels from its last test, a Discord bot's channels from the Discord plugin, a Discord webhook's own channel.
 
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
@@ -67,6 +67,14 @@ async function targetsOf(
     return (groups as Record<string, unknown>[]).flatMap((group) => {
       const id = text(group.id);
       return id ? [{ key: id, name: text(group.name) ?? id }] : [];
+    });
+  }
+  if (connection.platform === 'slack') {
+    // The channels the bot was a member of at its last test.
+    const channels = Array.isArray(identity.channels) ? identity.channels : [];
+    return (channels as Record<string, unknown>[]).flatMap((channel) => {
+      const id = text(channel.id);
+      return id ? [{ key: id, name: `#${text(channel.name) ?? id}` }] : [];
     });
   }
   if (connection.platform === 'discord-webhook') {

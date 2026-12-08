@@ -16,6 +16,7 @@ import {
   FeishuApiError,
   feishuToken,
 } from '@nocobase/app-plugin-feishu/server';
+import { SlackApiError, slackToken } from '@nocobase/app-plugin-slack/server';
 import { notificationServiceToken } from '@nocobase/app-plugin-notification/server';
 import { findUndeclaredApiRoutes } from '@nocobase/app-server/router';
 import { createAppTest } from '@nocobase/app-testing/server';
@@ -59,6 +60,7 @@ type App = { container: { resolve<T>(token: unknown): T } };
 const BOT_CHANNEL = '100000000000000001';
 const OTHER_CHANNEL = '100000000000000002';
 const FEISHU_GROUP = 'oc_0123456789abcdef0123456789abcdef';
+const SLACK_CHANNEL = 'C0123456789';
 
 const operationKey = () => `${Date.now()}.${randomUUID()}`;
 
@@ -121,7 +123,9 @@ function connection(
     settings: {},
     identity: { name: `${id} bot` },
     capabilities:
-      platform === 'discord' || platform === 'feishu' ? ['notifications'] : [],
+      platform === 'discord' || platform === 'feishu' || platform === 'slack'
+        ? ['notifications']
+        : [],
     capabilityChecks: null,
     state: 'ok',
     lastError: null,
@@ -142,6 +146,7 @@ const CONNECTIONS = [
   }),
   connection('feishu', 'feishu'),
   connection('slack', 'slack'),
+  connection('teams', 'teams'),
 ];
 
 /** Connections, Discord and the notification service as fakes; `sent` records each notification sent. */
@@ -176,6 +181,14 @@ function fakes(app: unknown) {
       throw new FeishuApiError('CONNECTION_NOT_FOUND', 'No such connection.');
     return [{ id: FEISHU_GROUP, name: '支持团队', avatar: null }];
   });
+  const slack = resolve<Body>(app, slackToken);
+  vi.spyOn(slack, 'postableChannels').mockImplementation(
+    async (id: unknown) => {
+      if (id !== 'slack')
+        throw new SlackApiError('CONNECTION_NOT_FOUND', 'No such connection.');
+      return [{ id: SLACK_CHANNEL, name: 'support', private: false }];
+    },
+  );
   const notifications = resolve<Body>(app, notificationServiceToken);
   const sent = vi
     .spyOn(notifications, 'send')
@@ -344,6 +357,7 @@ test('the rules are a supervisor’s settings: listed, added, checked, changed, 
     ['quiet-bot', false],
     ['hook', true],
     ['feishu', true],
+    ['slack', true],
   ]);
   const channels = await send(
     lead,
@@ -366,6 +380,17 @@ test('the rules are a supervisor’s settings: listed, added, checked, changed, 
       serverId: 'feishu',
       serverName: '',
       channels: [{ id: FEISHU_GROUP, name: '支持团队' }],
+    },
+  ]);
+  // A Slack bot's channels, as one entry without a server.
+  expect(
+    (await send(lead, 'GET', '/channelNotificationConnections/slack/channels'))
+      .body.data,
+  ).toEqual([
+    {
+      serverId: 'slack',
+      serverName: '',
+      channels: [{ id: SLACK_CHANNEL, name: 'support' }],
     },
   ]);
   const quiet = await send(
@@ -391,7 +416,7 @@ test('the rules are a supervisor’s settings: listed, added, checked, changed, 
       400,
       'CONNECTION_NOT_FOUND',
     ],
-    [{ connectionId: 'slack' }, 400, 'CONNECTION_NOT_SUPPORTED'],
+    [{ connectionId: 'teams' }, 400, 'CONNECTION_NOT_SUPPORTED'],
     // A Feishu bot posts in a group, a Discord bot in a channel: neither takes the other's.
     [{ connectionId: 'feishu' }, 400, 'CHANNEL_REQUIRED'],
     [
@@ -400,6 +425,18 @@ test('the rules are a supervisor’s settings: listed, added, checked, changed, 
       'CHANNEL_REQUIRED',
     ],
     [{ connectionId: 'bot', channelId: FEISHU_GROUP }, 400, 'CHANNEL_REQUIRED'],
+    // A Slack bot posts in a Slack channel only.
+    [{ connectionId: 'slack' }, 400, 'CHANNEL_REQUIRED'],
+    [
+      { connectionId: 'slack', channelId: BOT_CHANNEL },
+      400,
+      'CHANNEL_REQUIRED',
+    ],
+    [
+      { connectionId: 'bot', channelId: SLACK_CHANNEL },
+      400,
+      'CHANNEL_REQUIRED',
+    ],
     [
       { connectionId: 'quiet-bot', channelId: BOT_CHANNEL },
       400,
@@ -569,7 +606,7 @@ test('a rule moves to another connection or channel, checked as on create', asyn
   for (const [body, status, reason] of [
     [{ connectionId: 'gone' }, 400, 'CONNECTION_NOT_FOUND'],
     [
-      { connectionId: 'slack', channelId: null },
+      { connectionId: 'teams', channelId: null },
       400,
       'CONNECTION_NOT_SUPPORTED',
     ],
@@ -673,6 +710,12 @@ test('a new ticket is posted once per enabled rule after it commits, and never f
       channelId: FEISHU_GROUP,
     })
   ).body.data;
+  const toSlack = (
+    await send(lead, 'POST', '/channelNotificationRules', {
+      connectionId: 'slack',
+      channelId: SLACK_CHANNEL,
+    })
+  ).body.data;
   await send(lead, 'POST', '/channelNotificationRules', {
     connectionId: 'bot',
     channelId: OTHER_CHANNEL,
@@ -682,15 +725,29 @@ test('a new ticket is posted once per enabled rule after it commits, and never f
   const created = await newTicket(lead, w);
   expect(created.status).toBe(201);
   const ticket = created.body.data;
-  await vi.waitFor(() => expect(sent).toHaveBeenCalledTimes(3));
+  await vi.waitFor(() => expect(sent).toHaveBeenCalledTimes(4));
   const calls = sent.mock.calls.map(([input]: any[]) => input);
   expect(calls.map((input: Body) => input.idempotencyKey).sort()).toEqual(
     [
       `support.ticketCreated:${ticket.id}:${bot.id}`,
       `support.ticketCreated:${ticket.id}:${hook.id}`,
       `support.ticketCreated:${ticket.id}:${group.id}`,
+      `support.ticketCreated:${ticket.id}:${toSlack.id}`,
     ].sort(),
   );
+  // A Slack channel's rule is sent on the `slack` channel, with the event's color as its bar and a button.
+  expect(calls.find((input: Body) => input.messages.slack).messages).toEqual({
+    slack: {
+      connectionId: 'slack',
+      channelId: SLACK_CHANNEL,
+      title: `#${ticket.number} 登录页打不开`,
+      content: '从今天早上开始，所有人都打不开登录页。',
+      url: expect.stringMatching(/\/tickets\/everything\//u),
+      linkText: '查看工单',
+      label: `新工单 · ${w.company.name} · 韩梅梅`,
+      color: '#3e63dd',
+    },
+  });
   // A Feishu group's rule is sent on the `feishu` channel, as a card with the event's color and a button.
   const toGroup = calls.find((input: Body) => input.messages.feishu);
   expect(toGroup.messages).toEqual({
@@ -730,7 +787,7 @@ test('a new ticket is posted once per enabled rule after it commits, and never f
   );
   const despite = await newTicket(lead, w, { title: '又一个' });
   expect(despite.status).toBe(201);
-  await vi.waitFor(() => expect(sent).toHaveBeenCalledTimes(3));
+  await vi.waitFor(() => expect(sent).toHaveBeenCalledTimes(4));
 
   // Nothing for a ticket created with the flag the demo dataset passes.
   sent.mockClear();
@@ -765,7 +822,7 @@ test('a new ticket is posted once per enabled rule after it commits, and never f
   expect(sent).not.toHaveBeenCalled();
 
   // Nothing either once every rule is off.
-  for (const rule of [bot, hook, group])
+  for (const rule of [bot, hook, group, toSlack])
     await send(lead, 'PATCH', `/channelNotificationRules/${rule.id}`, {
       enabled: false,
     });
