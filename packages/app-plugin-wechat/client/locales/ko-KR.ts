@@ -25,10 +25,9 @@ const koKR: WechatResource = {
   form: {
     corpId: 'Corp ID',
     appSecret: '앱 Secret',
-    secretHint: '암호화되어 저장되며 다시 표시되지 않습니다.',
     callbackToken: '콜백 Token',
     encodingAesKey: 'EncodingAESKey',
-    callbackHint: '앱의 API 수신 설정과 동일한 값이며, 암호화되어 저장됩니다.',
+    callbackHint: '앱의 API 수신 설정과 동일한 값입니다.',
     callbackUrl: '콜백 URL',
     callbackUrlHint:
       '저장하면 WeCom이 /api/connections/{연결 ID}/webhook으로 POST 요청을 보냅니다. WeCom은 GET 요청으로도 주소를 확인하지만 이 페이지의 주소는 이에 응답하지 않습니다. WeCom을 연결하는 애플리케이션은 이 확인에 응답하는 자체 주소를 WeCom에 제공합니다.',

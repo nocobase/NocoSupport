@@ -142,6 +142,8 @@ const ruRU: ConnectionsResource = {
     signedInAs: '{{label}}: {{account}}',
     connection: 'Подключение',
     failures: 'Сбоев подряд',
+    tabFailures_one: '{{count}} сбой',
+    tabFailures_other: '{{count}} сбоев',
     pausedUntil: 'Приостановлено до',
     runs: 'Запуски',
     notFound: 'Этого подключения больше нет.',

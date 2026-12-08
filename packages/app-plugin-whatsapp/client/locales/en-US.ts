@@ -30,14 +30,12 @@ const enUS = {
     wabaIdHint:
       'The account the message templates are read from; without it no templates are copied.',
     accessToken: 'Access token',
-    accessTokenHint:
-      'A system user’s permanent token. Kept sealed; it is never shown again.',
+    accessTokenHint: 'A system user’s permanent token.',
     appSecret: 'App secret',
-    appSecretHint:
-      'Checks the signature of every webhook delivery. Kept sealed; it is never shown again.',
+    appSecretHint: 'Checks the signature of every webhook delivery.',
     verifyToken: 'Verify token',
     verifyTokenHint:
-      'What Meta must present when it checks the webhook address. Kept sealed.',
+      'What Meta must present when it checks the webhook address.',
     number: 'Number',
     numberHint: 'As Meta named it at the last test.',
   },

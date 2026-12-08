@@ -30,14 +30,11 @@ const viVN: WhatsappResource = {
     wabaIdHint:
       'Tài khoản dùng để đọc mẫu tin nhắn; không có thì không sao chép mẫu nào.',
     accessToken: 'Mã truy cập',
-    accessTokenHint:
-      'Mã vĩnh viễn của người dùng hệ thống. Được lưu mã hóa và không hiển thị lại.',
+    accessTokenHint: 'Mã vĩnh viễn của người dùng hệ thống.',
     appSecret: 'Khóa bí mật ứng dụng',
-    appSecretHint:
-      'Kiểm tra chữ ký của mỗi lần gửi webhook. Được lưu mã hóa và không hiển thị lại.',
+    appSecretHint: 'Kiểm tra chữ ký của mỗi lần gửi webhook.',
     verifyToken: 'Mã xác minh',
-    verifyTokenHint:
-      'Thứ Meta phải xuất trình khi kiểm tra địa chỉ webhook. Được lưu mã hóa.',
+    verifyTokenHint: 'Thứ Meta phải xuất trình khi kiểm tra địa chỉ webhook.',
     number: 'Số',
     numberHint: 'Như Meta đặt tên ở lần kiểm tra gần nhất.',
   },

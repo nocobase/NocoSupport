@@ -31,7 +31,6 @@ const zhTW: FeishuResource = {
     },
     appId: 'App ID',
     appSecret: 'App Secret',
-    appSecretHint: '加密儲存，儲存後不再顯示。',
     longConnectionHint: '事件透過本伺服器建立的長連線接收，不需要公開位址。',
     groups: '所在群組',
     groupsNone:

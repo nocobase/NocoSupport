@@ -86,7 +86,6 @@ export function WechatConnectionForm({
         field='appSecret'
         required
         label={t('form.appSecret')}
-        description={t('form.secretHint')}
         secrets={secrets}
         secretsSet={secretsSet}
         onSecretsChange={onSecretsChange}

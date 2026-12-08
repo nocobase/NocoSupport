@@ -2673,6 +2673,24 @@ const zhCN: AppResource = {
       summary: '账号 {{name}}。',
     },
   },
+  connectionNotifications: {
+    title: '通知',
+    description:
+      '这个连接发过通知的群和频道。发送失败的通知可以重试，结果未知的不会重发。',
+    sent: '已发送',
+    pending: '发送中',
+    failed: '失败',
+    unknown: '结果未知',
+    retry: '重试',
+    retried_one: '已重试 {{count}} 条通知。',
+    retried_other: '已重试 {{count}} 条通知。',
+    retryFailed: '重试失败，请稍后再试。',
+    retryReason: '从连接页面重试',
+    log: '查看记录',
+    empty: '这个连接还没有发过通知。',
+    loadFailed: '发送情况加载失败。',
+    noAccess: '需要查看通知日志的权限才能看到发送情况。',
+  },
   connections: {
     description: '支持系统和外部系统之间的所有连接，按用途分组。',
     groups: {
@@ -2685,10 +2703,26 @@ const zhCN: AppResource = {
         description:
           '任务在这些系统里新建或跟随事项：那边完成了，任务也随之完成。',
       },
+      notifications: {
+        title: '通知',
+        description: '新工单、SLA 超时和无人认领的工单会推送到这些团队群里。',
+      },
       agentRead: {
         title: 'Agent 读取',
         description: '工单助手和自动调查可以从这些地方读资料。只读，不会写入。',
       },
+    },
+    notifications: {
+      discord: {
+        description: '通过机器人或 Webhook 发到 Discord 频道。',
+      },
+      feishu: {
+        description: '通过机器人发到它所在的飞书群。',
+      },
+      rules_one: '{{count}} 条推送',
+      rules_other: '{{count}} 条推送',
+      none: '未设置',
+      off: '已停用',
     },
     agentRead: {
       github: {

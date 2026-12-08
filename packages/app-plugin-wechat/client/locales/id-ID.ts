@@ -26,11 +26,9 @@ const idID: WechatResource = {
   form: {
     corpId: 'Corp ID',
     appSecret: 'Secret aplikasi',
-    secretHint: 'Disimpan terenkripsi; tidak pernah ditampilkan lagi.',
     callbackToken: 'Token callback',
     encodingAesKey: 'EncodingAESKey',
-    callbackHint:
-      'Sama seperti pengaturan penerimaan API aplikasi; disimpan terenkripsi.',
+    callbackHint: 'Sama seperti pengaturan penerimaan API aplikasi.',
     callbackUrl: 'URL callback',
     callbackUrlHint:
       'Setelah disimpan, WeCom mengirim POST ke /api/connections/{ID koneksi}/webhook. WeCom juga memeriksa alamat dengan permintaan GET yang tidak dijawab alamat ini: aplikasi yang menghubungkan WeCom memberi WeCom alamat sendiri yang menjawabnya.',

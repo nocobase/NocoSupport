@@ -38,6 +38,7 @@ function formatTime(value: string | null, locale: string): string {
 export function MessagingChatsTab({
   connection,
   editable,
+  onAlerts,
 }: ConnectionTabProps): ReactElement {
   const { t, i18n } = useTranslation(MESSAGING_NS);
   // What the connection's platform calls a thread, such as Thread on Discord; messaging's own word otherwise.
@@ -74,6 +75,15 @@ export function MessagingChatsTab({
       active = false;
     };
   }, [api, connection.id, version]);
+
+  // What failed, for the tab's trigger to count: messages that could not be handled and replies that could not be sent.
+  const failures = state.chats?.reduce(
+    (sum, chat) => sum + chat.failed + chat.failedReplies,
+    0,
+  );
+  useEffect(() => {
+    if (failures !== undefined) onAlerts?.(failures);
+  }, [failures, onAlerts]);
 
   const retry = async (chat: ChatView) => {
     setRetrying(chat.id);

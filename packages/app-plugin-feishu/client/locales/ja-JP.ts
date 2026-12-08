@@ -34,7 +34,6 @@ const jaJP: FeishuResource = {
     },
     appId: 'App ID',
     appSecret: 'App Secret',
-    appSecretHint: '暗号化して保存され、二度と表示されません。',
     longConnectionHint:
       'イベントはこのサーバーが開くロングコネクションで届くため、公開アドレスは不要です。',
     groups: '参加中のグループ',

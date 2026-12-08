@@ -31,14 +31,11 @@ const deDE: WhatsappResource = {
     wabaIdHint:
       'Das Konto, aus dem die Nachrichtenvorlagen gelesen werden; ohne sie werden keine Vorlagen kopiert.',
     accessToken: 'Zugriffstoken',
-    accessTokenHint:
-      'Das dauerhafte Token eines Systembenutzers. Verschlüsselt gespeichert und nie wieder angezeigt.',
+    accessTokenHint: 'Das dauerhafte Token eines Systembenutzers.',
     appSecret: 'App-Geheimnis',
-    appSecretHint:
-      'Prüft die Signatur jeder Webhook-Zustellung. Verschlüsselt gespeichert und nie wieder angezeigt.',
+    appSecretHint: 'Prüft die Signatur jeder Webhook-Zustellung.',
     verifyToken: 'Verifizierungstoken',
-    verifyTokenHint:
-      'Was Meta beim Prüfen der Webhook-Adresse vorlegen muss. Verschlüsselt gespeichert.',
+    verifyTokenHint: 'Was Meta beim Prüfen der Webhook-Adresse vorlegen muss.',
     number: 'Nummer',
     numberHint: 'Wie Meta sie beim letzten Test benannt hat.',
   },

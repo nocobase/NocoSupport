@@ -27,11 +27,9 @@ const deDE: WechatResource = {
   form: {
     corpId: 'Corp ID',
     appSecret: 'App-Secret',
-    secretHint: 'Verschlüsselt gespeichert; es wird nie wieder angezeigt.',
     callbackToken: 'Callback-Token',
     encodingAesKey: 'EncodingAESKey',
-    callbackHint:
-      'Wie in den API-Empfangseinstellungen der App; verschlüsselt gespeichert.',
+    callbackHint: 'Wie in den API-Empfangseinstellungen der App.',
     callbackUrl: 'Callback-URL',
     callbackUrlHint:
       'Nach dem Speichern sendet WeCom per POST an /api/connections/{Verbindungs-ID}/webhook. WeCom prüft die Adresse auch mit einer GET-Anfrage, die diese Adresse nicht beantwortet: Die Anwendung, die WeCom anbindet, gibt WeCom eine eigene Adresse, die sie beantwortet.',

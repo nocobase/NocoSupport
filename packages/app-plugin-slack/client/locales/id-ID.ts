@@ -25,11 +25,9 @@ const idID: SlackResource = {
   },
   form: {
     botToken: 'Token bot',
-    botTokenHint:
-      'Bot User OAuth Token, xoxb-. Disimpan terenkripsi; tidak ditampilkan lagi.',
+    botTokenHint: 'Bot User OAuth Token, xoxb-.',
     appToken: 'Token tingkat aplikasi',
-    appTokenHint:
-      'Dengan connections:write, xapp-. Disimpan terenkripsi; tidak ditampilkan lagi.',
+    appTokenHint: 'Dengan connections:write, xapp-.',
     channels: 'Kanal',
     channelsNone:
       'Belum ada di kanal mana pun. Undang bot dengan mengetik /invite dan namanya di kanal, lalu simpan atau uji koneksi.',

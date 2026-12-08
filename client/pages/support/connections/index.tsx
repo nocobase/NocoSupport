@@ -11,6 +11,7 @@ import { Button } from '#components/ui/button';
 import { useSettingsHomeCrumb } from '../../settings/settings-crumb.js';
 import { settingsPage } from '../settings-layout.js';
 import { ChannelsSection } from '../channels/index.js';
+import { NotificationsSection } from '../channel-notifications/section.js';
 import {
   AgentSourcesSection,
   TaskIntegrationsSection,
@@ -18,6 +19,7 @@ import {
 import {
   useAgentSourceAccess,
   useChannelAccess,
+  useNotificationAccess,
   useTaskIntegrationAccess,
 } from './access.js';
 import { useScrollToHash } from './use-scroll-to-hash.js';
@@ -54,8 +56,8 @@ function Group({
 
 /**
  * Route `/settings/connections`: everything that joins the support system to another one, on one page, grouped by what
- * the connection is for: where tickets come from, the systems whose items tasks follow, and what the agents may read.
- * A connection with two purposes, as GitHub has, has a card in each group, each saying how that purpose stands and
+ * the connection is for: where tickets come from, the team chats ticket events are posted to, the systems whose items
+ * tasks follow, and what the agents may read. A connection with two purposes, as GitHub or Discord has, has a card in each group, each saying how that purpose stands and
  * opening the same page.
  *
  * It holds no setting of its own. Each card opens its page under that page's own permission, so the route asks for
@@ -70,17 +72,28 @@ export default function ConnectionsPage(): ReactElement {
   const channels = useChannelAccess();
   const tasks = useTaskIntegrationAccess();
   const agentRead = useAgentSourceAccess();
+  const notifications = useNotificationAccess();
   // Every connection in one list, whatever it is for (`connectionsSettings`), under its own settings item.
   const all = useCan({
     resource: { type: 'settings', id: 'connections' },
     action: 'read',
   });
   const pending =
-    channels.pending || tasks.pending || agentRead.pending || all.isPending;
+    channels.pending ||
+    tasks.pending ||
+    agentRead.pending ||
+    notifications.pending ||
+    all.isPending;
   // An old overview's address lands on its group (`legacy.tsx`), and a card elsewhere may name one.
   useScrollToHash(!pending);
   if (pending) return <PageContainer />;
-  if (!channels.any && !tasks.any && !agentRead.any && !all.can)
+  if (
+    !channels.any &&
+    !tasks.any &&
+    !agentRead.any &&
+    !notifications.any &&
+    !all.can
+  )
     return (
       <section className='grid min-h-[calc(100svh-4rem)] place-items-center px-6'>
         <section className='w-full max-w-lg space-y-3 text-center'>
@@ -116,6 +129,15 @@ export default function ConnectionsPage(): ReactElement {
             description={t('connections.groups.channels.description')}
           >
             <ChannelsSection access={channels} />
+          </Group>
+        ) : null}
+        {notifications.any ? (
+          <Group
+            id='notifications'
+            title={t('connections.groups.notifications.title')}
+            description={t('connections.groups.notifications.description')}
+          >
+            <NotificationsSection access={notifications} />
           </Group>
         ) : null}
         {tasks.any ? (

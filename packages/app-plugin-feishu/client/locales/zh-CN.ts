@@ -31,7 +31,6 @@ const zhCN: FeishuResource = {
     },
     appId: 'App ID',
     appSecret: 'App Secret',
-    appSecretHint: '加密保存，保存后不再显示。',
     longConnectionHint: '事件通过本服务器建立的长连接接收，不需要公网地址。',
     groups: '所在群',
     groupsNone:

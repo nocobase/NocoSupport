@@ -51,8 +51,11 @@ export class DiscordFormProvider extends ServiceProvider<ClientApplication> {
       description: { key: 'webhook.description', ns: DISCORD_NS },
       Form: DiscordWebhookConnectionForm,
       icon: DiscordMark,
-      // A channel webhook can only post; it declares no capabilities to switch.
+      // A channel webhook can only post; it declares no capabilities to switch, so the page shows this one as always on.
       purposes: ['notifications'],
+      capabilityDescriptions: {
+        notifications: { key: 'webhook.capability', ns: DISCORD_NS },
+      },
       account: { key: 'webhook.account', ns: DISCORD_NS },
       describeIdentity: describeDiscordWebhookIdentity,
       // Nothing is scheduled: its only runs would be tests.

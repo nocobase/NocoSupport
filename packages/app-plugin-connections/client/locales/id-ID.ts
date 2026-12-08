@@ -142,6 +142,8 @@ const idID: ConnectionsResource = {
     signedInAs: '{{label}}: {{account}}',
     connection: 'Koneksi',
     failures: 'Gagal berturut-turut',
+    tabFailures_one: '{{count}} gagal',
+    tabFailures_other: '{{count}} gagal',
     pausedUntil: 'Dijeda hingga',
     runs: 'Proses',
     notFound: 'Koneksi ini sudah tidak ada.',

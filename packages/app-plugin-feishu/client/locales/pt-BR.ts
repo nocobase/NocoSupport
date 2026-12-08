@@ -36,7 +36,6 @@ const ptBR: FeishuResource = {
     },
     appId: 'App ID',
     appSecret: 'App Secret',
-    appSecretHint: 'Guardado criptografado; nunca é mostrado de novo.',
     longConnectionHint:
       'Os eventos chegam por uma conexão persistente aberta por este servidor, então não é preciso um endereço público.',
     groups: 'Grupos',

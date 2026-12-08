@@ -34,7 +34,6 @@ const viVN: FeishuResource = {
     },
     appId: 'App ID',
     appSecret: 'App Secret',
-    appSecretHint: 'Được lưu mã hóa; sẽ không hiển thị lại.',
     longConnectionHint:
       'Sự kiện đến qua kết nối dài do máy chủ này mở, nên không cần địa chỉ công khai.',
     groups: 'Nhóm',

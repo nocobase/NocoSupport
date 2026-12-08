@@ -29,7 +29,6 @@ const zhTW: TeamsResource = {
       '你的 Microsoft Entra 租用戶：機器人在這裡登入，其中非來賓成員算作自己人。',
     guidInvalid: '這裡填 GUID，例如 00000000-0000-0000-0000-000000000000',
     appSecret: '用戶端密碼',
-    appSecretHint: '加密儲存，儲存後不再顯示。',
     multiTenant: '這個機器人建立時是多租用戶的',
     multiTenantHint:
       'Azure 已不再為新機器人提供多租用戶。只有 2025 年 8 月前建立的機器人才需要開啟。',

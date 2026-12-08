@@ -141,6 +141,8 @@ const jaJP: ConnectionsResource = {
     signedInAs: '{{label}}：{{account}}',
     connection: '接続',
     failures: '連続失敗回数',
+    tabFailures_one: '{{count}} 件失敗',
+    tabFailures_other: '{{count}} 件失敗',
     pausedUntil: '一時停止の終了',
     runs: '実行履歴',
     notFound: 'この接続は存在しません。切断された可能性があります。',

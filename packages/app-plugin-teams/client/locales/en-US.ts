@@ -31,7 +31,6 @@ const enUS = {
       'Your Microsoft Entra tenant: where the bot signs in, and whose members who are not guests count as your own people.',
     guidInvalid: 'This is a GUID, such as 00000000-0000-0000-0000-000000000000',
     appSecret: 'Client secret',
-    appSecretHint: 'Kept sealed; it is never shown again.',
     multiTenant: 'This bot was created as multi-tenant',
     multiTenantHint:
       'Azure no longer offers this for new bots. Turn it on only for one made before August 2025.',

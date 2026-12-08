@@ -134,6 +134,8 @@ const zhTW: ConnectionsResource = {
     signedInAs: '{{label}}：{{account}}',
     connection: '連線',
     failures: '連續失敗次數',
+    tabFailures_one: '{{count}} 個失敗',
+    tabFailures_other: '{{count}} 個失敗',
     pausedUntil: '暫停至',
     runs: '執行記錄',
     notFound: '這個連接不存在，可能已經斷開。',

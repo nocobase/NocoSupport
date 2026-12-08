@@ -31,14 +31,12 @@ const idID: WhatsappResource = {
     wabaIdHint:
       'Akun tempat templat pesan dibaca; tanpanya tidak ada templat yang disalin.',
     accessToken: 'Token akses',
-    accessTokenHint:
-      'Token permanen pengguna sistem. Disimpan terenkripsi dan tidak ditampilkan lagi.',
+    accessTokenHint: 'Token permanen pengguna sistem.',
     appSecret: 'Rahasia aplikasi',
-    appSecretHint:
-      'Memeriksa tanda tangan setiap kiriman webhook. Disimpan terenkripsi dan tidak ditampilkan lagi.',
+    appSecretHint: 'Memeriksa tanda tangan setiap kiriman webhook.',
     verifyToken: 'Token verifikasi',
     verifyTokenHint:
-      'Yang harus ditunjukkan Meta saat memeriksa alamat webhook. Disimpan terenkripsi.',
+      'Yang harus ditunjukkan Meta saat memeriksa alamat webhook.',
     number: 'Nomor',
     numberHint: 'Seperti yang dinamai Meta pada pengujian terakhir.',
   },

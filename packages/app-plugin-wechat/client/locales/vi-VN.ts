@@ -27,10 +27,9 @@ const viVN: WechatResource = {
   form: {
     corpId: 'Corp ID',
     appSecret: 'Secret của ứng dụng',
-    secretHint: 'Được lưu mã hóa; sẽ không hiển thị lại.',
     callbackToken: 'Token callback',
     encodingAesKey: 'EncodingAESKey',
-    callbackHint: 'Giống thiết lập nhận qua API của ứng dụng; được lưu mã hóa.',
+    callbackHint: 'Giống thiết lập nhận qua API của ứng dụng.',
     callbackUrl: 'URL callback',
     callbackUrlHint:
       'Sau khi lưu, WeCom gửi POST đến /api/connections/{ID kết nối}/webhook. WeCom cũng kiểm tra địa chỉ bằng yêu cầu GET mà địa chỉ này không trả lời: ứng dụng kết nối WeCom cung cấp cho WeCom một địa chỉ riêng trả lời được.',

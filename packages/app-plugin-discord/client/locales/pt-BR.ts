@@ -23,6 +23,7 @@ const ptBR: DiscordResource = {
     account: 'Webhook',
     description:
       'O webhook de um canal do Discord: as notificações são publicadas nesse canal.',
+    capability: 'Publicar notificações no canal do webhook.',
     url: 'URL do webhook',
     setup: {
       open: 'No Discord, abra Editar canal › Integrações › Webhooks do canal.',
@@ -31,18 +32,21 @@ const ptBR: DiscordResource = {
     },
   },
   setup: {
-    create: "Crie um aplicativo no portal de desenvolvedores do Discord; na página Bot, escolha Reset Token e copie o token.",
-    portal: "portal de desenvolvedores do Discord",
-    intent: "Na mesma página, ative Message Content Intent; sem isso, o bot não consegue ler as mensagens.",
-    save: "Informe o token abaixo e salve; ao salvar, ele é verificado com o Discord.",
-    invite: "Adicione o bot a um servidor com o link de convite abaixo.",
-    notifications: "Se o bot já estiver no servidor, permita que ele envie mensagens e insira links nos canais em que publica as notificações.",
+    create:
+      'Crie um aplicativo no portal de desenvolvedores do Discord; na página Bot, escolha Reset Token e copie o token.',
+    portal: 'portal de desenvolvedores do Discord',
+    intent:
+      'Na mesma página, ative Message Content Intent; sem isso, o bot não consegue ler as mensagens.',
+    roles:
+      'Opcional: ative o Modo Desenvolvedor nas configurações do Discord, clique com o botão direito em um cargo para copiar o ID e informe-o abaixo, separados por vírgulas; quem tiver um desses cargos conta como membro interno.',
+    save: 'Informe o token abaixo e salve; ao salvar, ele é verificado com o Discord.',
+    invite: 'Adicione o bot a um servidor com o link de convite abaixo.',
+    notifications:
+      'Se o bot já estiver no servidor, permita que ele envie mensagens e insira links nos canais em que publica as notificações.',
   },
   form: {
     botToken: 'Token do bot',
-    botTokenHint: 'Guardado criptografado; não é exibido novamente.',
-    staffRoles: 'Cargos de membros internos',
-    staffRolesHint: "IDs de cargos, separados por vírgulas. Quem tiver um desses cargos conta como membro interno; se ficar vazio, todos contam como externos. Para copiar o ID de um cargo, ative o Modo Desenvolvedor nas configurações do Discord e clique com o botão direito no cargo.",
+    staffRoles: 'IDs de cargos de membros internos',
     staffRolesInvalid: 'Um ID de cargo tem de 17 a 20 dígitos',
     servers: 'Servidores',
     serversNone:

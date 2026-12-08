@@ -33,7 +33,6 @@ const idID: FeishuResource = {
     },
     appId: 'App ID',
     appSecret: 'App Secret',
-    appSecretHint: 'Disimpan terenkripsi; tidak akan ditampilkan lagi.',
     longConnectionHint:
       'Peristiwa datang melalui koneksi panjang yang dibuka server ini, jadi tidak perlu alamat publik.',
     groups: 'Grup',

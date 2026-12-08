@@ -21,6 +21,32 @@ const connected = {
   lastError: null,
 };
 
+/** The push rules the notifications group counts: two enabled on Discord (a bot and a webhook), one off on Feishu. */
+const pushRule = (platform: string, enabled: boolean) => ({
+  id: `${platform}-${String(enabled)}`,
+  event: 'ticketCreated',
+  connectionId: platform,
+  channelId: null,
+  delayMinutes: null,
+  enabled,
+  connection: {
+    id: platform,
+    platform,
+    name: platform,
+    account: null,
+    channelName: null,
+    enabled: true,
+    usable: true,
+  },
+  createdAt: '2026-12-01T00:00:00.000Z',
+  updatedAt: '2026-12-01T00:00:00.000Z',
+});
+const pushRules = [
+  pushRule('discord', true),
+  pushRule('discord-webhook', true),
+  pushRule('feishu', false),
+];
+
 async function setup(grants: Grants, app: () => unknown = () => connected) {
   const api = vi.fn((call: ApiCall) => {
     if (call.method === 'GET' && call.path === 'supportGithub')
@@ -29,6 +55,8 @@ async function setup(grants: Grants, app: () => unknown = () => connected) {
       return { data: { ...connected, login: 'pm@nocobase.example' } };
     if (call.method === 'GET' && call.path === 'knowledgeSources')
       return { data: [{ enabled: true }, { enabled: false }] };
+    if (call.method === 'GET' && call.path === 'channelNotificationRules')
+      return { data: pushRules };
     return new Response(null, { status: 404 });
   });
   await renderSupport(
@@ -167,6 +195,44 @@ it('shows what the agents read in a group of its own: GitHub again, by its repos
   expect(
     screen.queryByRole('region', { name: groups.channels.title }),
   ).toBeNull();
+});
+
+it('shows where ticket events are posted in a group of its own, a card per platform counting its enabled push rules', async () => {
+  const notifications = enUS.connections.notifications;
+  await setup({ 'settings:support.channelNotifications': ['read', 'update'] });
+  const posts = await group(groups.notifications.title);
+  const discord = (await within(posts).findByText('Discord')).closest(
+    'li',
+  ) as HTMLElement;
+  expect(
+    await within(discord).findByText(
+      notifications.rules_other.replace('{{count}}', '2'),
+    ),
+  ).toBeInTheDocument();
+  // Feishu's only rule is off: it is set up, and says nothing posts.
+  const feishu = (
+    await within(posts).findByText(enUS.tickets.source.feishu)
+  ).closest('li') as HTMLElement;
+  expect(within(feishu).getByText(notifications.off)).toBeInTheDocument();
+  await userEvent.click(
+    within(feishu).getByRole('button', {
+      name: `${copy.manage} ${enUS.tickets.source.feishu}: ${groups.notifications.title}`,
+    }),
+  );
+  expect(screen.getByTestId('location')).toHaveTextContent(
+    '/settings/channel-notifications',
+  );
+  cleanup();
+
+  // One who may only read the push settings looks; nothing else on the page shows to them.
+  await setup({ 'settings:support.channelNotifications': ['read'] });
+  const readOnly = await group(groups.notifications.title);
+  expect(
+    await within(readOnly).findAllByRole('button', {
+      name: new RegExp(`^${copy.view} `, 'u'),
+    }),
+  ).toHaveLength(2);
+  expect(screen.queryByRole('region', { name: groups.tasks.title })).toBeNull();
 });
 
 it('refuses someone who may read no integration, and asks nothing', async () => {

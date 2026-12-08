@@ -23,6 +23,7 @@ const frFR: DiscordResource = {
     account: 'Webhook',
     description:
       "Le webhook d'un salon Discord : les notifications sont publiées dans ce salon.",
+    capability: 'Publier des notifications dans le salon du webhook.',
     url: 'URL du webhook',
     setup: {
       open: 'Dans Discord, ouvrez Modifier le salon › Intégrations › Webhooks.',
@@ -31,18 +32,21 @@ const frFR: DiscordResource = {
     },
   },
   setup: {
-    create: "Créez une application dans le portail développeur de Discord ; sur sa page Bot, choisissez Reset Token et copiez le jeton.",
-    portal: "portail développeur de Discord",
-    intent: "Sur la même page, activez Message Content Intent ; sinon, le bot ne peut pas lire les messages.",
+    create:
+      'Créez une application dans le portail développeur de Discord ; sur sa page Bot, choisissez Reset Token et copiez le jeton.',
+    portal: 'portail développeur de Discord',
+    intent:
+      'Sur la même page, activez Message Content Intent ; sinon, le bot ne peut pas lire les messages.',
+    roles:
+      "Facultatif : activez le mode développeur dans les paramètres de Discord, faites un clic droit sur un rôle pour copier son ID et saisissez-le ci-dessous, séparés par des virgules ; une personne ayant l'un de ces rôles compte comme membre interne.",
     save: "Saisissez le jeton ci-dessous et enregistrez ; l'enregistrement le vérifie auprès de Discord.",
     invite: "Ajoutez le bot à un serveur avec le lien d'invitation ci-dessous.",
-    notifications: "Si le bot est déjà sur le serveur, autorisez-le à envoyer des messages et à intégrer des liens dans les salons où il publie les notifications.",
+    notifications:
+      'Si le bot est déjà sur le serveur, autorisez-le à envoyer des messages et à intégrer des liens dans les salons où il publie les notifications.',
   },
   form: {
     botToken: 'Jeton du bot',
-    botTokenHint: 'Conservé chiffré ; il n’est plus jamais affiché.',
-    staffRoles: 'Rôles des membres internes',
-    staffRolesHint: "ID de rôles, séparés par des virgules. Une personne ayant l'un de ces rôles compte comme membre interne ; laissé vide, tout le monde compte comme externe. Pour copier l'ID d'un rôle, activez le mode développeur dans les paramètres de Discord, puis faites un clic droit sur le rôle.",
+    staffRoles: 'ID des rôles des membres internes',
     staffRolesInvalid: 'Un identifiant de rôle compte 17 à 20 chiffres',
     servers: 'Serveurs',
     serversNone:

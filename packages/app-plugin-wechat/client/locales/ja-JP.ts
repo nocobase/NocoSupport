@@ -26,10 +26,9 @@ const jaJP: WechatResource = {
   form: {
     corpId: 'Corp ID',
     appSecret: 'アプリの Secret',
-    secretHint: '暗号化して保存され、再表示されません。',
     callbackToken: 'コールバック Token',
     encodingAesKey: 'EncodingAESKey',
-    callbackHint: 'アプリの API 受信設定と同じ値。暗号化して保存されます。',
+    callbackHint: 'アプリの API 受信設定と同じ値。',
     callbackUrl: 'コールバック URL',
     callbackUrlHint:
       '保存後、WeCom は /api/connections/{接続 ID}/webhook に POST します。WeCom は GET リクエストでもアドレスを確認しますが、このアドレスは応答しません。WeCom を接続するアプリケーションは、確認に応答する独自のアドレスを WeCom に設定します。',

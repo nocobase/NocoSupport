@@ -97,6 +97,18 @@ The test send (`POST /channelNotificationRules/:ruleId/test`) sends a sample mes
 (`server/locales`, `channelNotifications.test.content.<event>`) and waits up to ten seconds for the delivery's outcome.
 The sweep's messages are under `channelNotifications` in the same files.
 
+The Connections page (`/settings/connections`) has a Notifications group, shown to whoever may read the push settings
+(`useNotificationAccess()` in `client/pages/support/connections/access.ts`): one card per platform with how many of its
+rules are on (or that they are all off, or that it has none), opening the push settings.
+
+A connection's own page (System settings › Connections › All connections) has a Notifications card for every platform
+whose form names the `notifications` purpose: `client/components/connection-notifications-tab.tsx`, registered on
+`connectionTabsToken` in `client/service-provider.ts`, since neither the Connections plugin nor the notification plugin
+offers one. It lists the targets the connection posted to, read from the platform (`targetsOf()`: a Feishu bot's groups
+from its last test, a Discord bot's channels, a Discord webhook's own channel), counts each target's deliveries through
+the notification log API by its `recipientKey`, retries the failed ones and links to the log; it needs the
+`notification` settings item, `read` to show and `manage` to retry. A new platform adds its targets to `targetsOf()`.
+
 ## Adding an event or a platform
 
 - **An event**: add it to `CHANNEL_NOTIFICATION_EVENTS` (server and client `types.ts`). An event the business makes
@@ -107,4 +119,6 @@ The sweep's messages are under `channelNotifications` in the same files.
 - **A platform**: its plugin registers a notification channel type and its message; configure the channel in
   `server/config/notification.ts`, add the platform to `CHANNEL_NOTIFICATION_PLATFORMS`, check its target in
   `checkTarget()`, turn a notice into its message in `channelMessages()`, list its targets in the channels route, and add
-  its label under `channelNotifications.platforms` (and `choosesChannel()` on the client when a rule picks the target).
+  its label under `channelNotifications.platforms` (and `choosesChannel()` on the client when a rule picks the target). Give it a card in the Notifications group of the Connections page: its entry in `PLATFORMS`
+  (`client/pages/support/channel-notifications/section.tsx`, the connection platforms whose enabled rules it counts) and
+  its description under `connections.notifications` in both client locales.

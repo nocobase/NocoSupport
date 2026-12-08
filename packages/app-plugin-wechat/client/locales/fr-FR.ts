@@ -28,11 +28,9 @@ const frFR: WechatResource = {
   form: {
     corpId: 'Corp ID',
     appSecret: 'Secret de l’application',
-    secretHint: 'Conservé chiffré ; il n’est plus jamais affiché.',
     callbackToken: 'Token de rappel',
     encodingAesKey: 'EncodingAESKey',
-    callbackHint:
-      'Comme dans la réception par API de l’application ; conservé chiffré.',
+    callbackHint: 'Comme dans la réception par API de l’application.',
     callbackUrl: 'URL de rappel',
     callbackUrlHint:
       'Une fois enregistrée, WeCom envoie en POST à /api/connections/{ID de la connexion}/webhook. WeCom vérifie aussi l’adresse par une requête GET, à laquelle cette adresse ne répond pas : l’application qui connecte WeCom lui donne une adresse à elle qui y répond.',

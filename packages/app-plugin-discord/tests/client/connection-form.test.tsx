@@ -101,7 +101,7 @@ describe('Discord connection form', () => {
       'href',
       'https://discord.com/developers/applications',
     );
-    const roles = screen.getByLabelText('Internal member roles');
+    const roles = screen.getByLabelText('Internal member role IDs');
     expect(roles).toHaveValue('100000000000000005');
     fireEvent.change(roles, { target: { value: '100000000000000005, staff' } });
     expect(onSettingsChange).toHaveBeenLastCalledWith({

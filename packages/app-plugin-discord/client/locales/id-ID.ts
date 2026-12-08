@@ -20,6 +20,7 @@ const idID: DiscordResource = {
     title: 'Discord Webhook',
     account: 'Webhook',
     description: 'Webhook kanal Discord: notifikasi diposting di kanal itu.',
+    capability: 'Mengirim notifikasi ke kanal webhook.',
     url: 'URL webhook',
     setup: {
       open: 'Di Discord, buka Edit Kanal › Integrasi › Webhook pada kanal itu.',
@@ -28,18 +29,21 @@ const idID: DiscordResource = {
     },
   },
   setup: {
-    create: "Buat aplikasi di portal pengembang Discord; di halaman Bot-nya, pilih Reset Token lalu salin token.",
-    portal: "portal pengembang Discord",
-    intent: "Di halaman yang sama, aktifkan Message Content Intent; tanpanya bot tidak bisa membaca pesan.",
-    save: "Masukkan token di bawah lalu simpan; saat disimpan, token diperiksa ke Discord.",
-    invite: "Tambahkan bot ke server dengan tautan undangan di bawah.",
-    notifications: "Jika bot sudah ada di server, izinkan bot Mengirim Pesan dan Menyematkan Tautan di kanal tempat ia memposting notifikasi.",
+    create:
+      'Buat aplikasi di portal pengembang Discord; di halaman Bot-nya, pilih Reset Token lalu salin token.',
+    portal: 'portal pengembang Discord',
+    intent:
+      'Di halaman yang sama, aktifkan Message Content Intent; tanpanya bot tidak bisa membaca pesan.',
+    roles:
+      'Opsional: aktifkan Mode Pengembang di pengaturan Discord, klik kanan peran untuk menyalin ID-nya lalu isi di bawah, dipisahkan koma; orang dengan salah satu peran ini dihitung sebagai anggota internal.',
+    save: 'Masukkan token di bawah lalu simpan; saat disimpan, token diperiksa ke Discord.',
+    invite: 'Tambahkan bot ke server dengan tautan undangan di bawah.',
+    notifications:
+      'Jika bot sudah ada di server, izinkan bot Mengirim Pesan dan Menyematkan Tautan di kanal tempat ia memposting notifikasi.',
   },
   form: {
     botToken: 'Token bot',
-    botTokenHint: 'Disimpan terenkripsi dan tidak ditampilkan lagi.',
-    staffRoles: 'Peran anggota internal',
-    staffRolesHint: "ID peran, dipisahkan koma. Orang dengan salah satu peran ini dihitung sebagai anggota internal; jika kosong, semua orang dihitung sebagai pihak luar. Untuk menyalin ID peran, aktifkan Mode Pengembang di pengaturan Discord, lalu klik kanan perannya.",
+    staffRoles: 'ID peran anggota internal',
     staffRolesInvalid: 'ID peran terdiri dari 17 hingga 20 digit',
     servers: 'Server',
     serversNone:

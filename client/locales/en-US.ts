@@ -2842,6 +2842,24 @@ const enUS = {
       summary: 'Signed in as {{name}}.',
     },
   },
+  connectionNotifications: {
+    title: 'Notifications',
+    description:
+      'The groups and channels this connection has posted notifications to. Failed ones can be retried; one whose outcome is unknown is not sent again.',
+    sent: 'Sent',
+    pending: 'Sending',
+    failed: 'Failed',
+    unknown: 'Unknown',
+    retry: 'Retry',
+    retried_one: 'Retried {{count}} notification.',
+    retried_other: 'Retried {{count}} notifications.',
+    retryFailed: 'The retry failed. Try again later.',
+    retryReason: 'Retried from the connection page',
+    log: 'View log',
+    empty: 'This connection has not posted any notifications yet.',
+    loadFailed: 'Could not load what was sent.',
+    noAccess: 'Seeing what was sent needs access to the notification log.',
+  },
   connections: {
     description:
       'Everything that joins the support system to another one, grouped by what it is for.',
@@ -2855,11 +2873,28 @@ const enUS = {
         description:
           'Tasks open or follow an item in these systems: when it is done there, the task is done too.',
       },
+      notifications: {
+        title: 'Notifications',
+        description:
+          'New tickets, SLA breaches and tickets nobody has taken are posted to these team chats.',
+      },
       agentRead: {
         title: 'Agent reading',
         description:
           'Where the ticket assistant and investigations may read from. Reading only; nothing is written there.',
       },
+    },
+    notifications: {
+      discord: {
+        description: 'Posts to Discord channels through a bot or a webhook.',
+      },
+      feishu: {
+        description: 'Posts to the Feishu groups the bot is in.',
+      },
+      rules_one: '{{count}} rule',
+      rules_other: '{{count}} rules',
+      none: 'Not set up',
+      off: 'Off',
     },
     agentRead: {
       github: {

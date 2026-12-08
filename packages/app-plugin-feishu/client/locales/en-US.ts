@@ -34,7 +34,6 @@ const enUS = {
     },
     appId: 'App ID',
     appSecret: 'App Secret',
-    appSecretHint: 'Kept sealed; it is never shown again.',
     longConnectionHint:
       'Events arrive over a long connection this server opens, so no public address is needed.',
     groups: 'Groups',

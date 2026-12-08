@@ -22,6 +22,7 @@ const enUS = {
     account: 'Webhook',
     description:
       "A Discord channel's webhook: notifications are posted in that channel.",
+    capability: "Post notifications to the webhook's channel.",
     url: 'Webhook URL',
     setup: {
       open: "In Discord, open the channel's Edit Channel › Integrations › Webhooks.",
@@ -30,18 +31,21 @@ const enUS = {
     },
   },
   setup: {
-    create: "In the Discord developer portal, create an application; on its Bot page, choose Reset Token and copy the token.",
-    portal: "Discord developer portal",
-    intent: "On the same page, turn on Message Content Intent, or the bot cannot read messages.",
-    save: "Enter the token below and save; saving checks it with Discord.",
-    invite: "Add the bot to a server with the invite link below.",
-    notifications: "If the bot is already in the server, allow it to Send Messages and Embed Links in the channels it posts notifications in.",
+    create:
+      'In the Discord developer portal, create an application; on its Bot page, choose Reset Token and copy the token.',
+    portal: 'Discord developer portal',
+    intent:
+      'On the same page, turn on Message Content Intent, or the bot cannot read messages.',
+    roles:
+      "Optional: turn on Developer Mode in Discord's settings, right-click a role to copy its ID and enter it below, separated by commas; people with these roles count as internal members.",
+    save: 'Enter the token below and save; saving checks it with Discord.',
+    invite: 'Add the bot to a server with the invite link below.',
+    notifications:
+      'If the bot is already in the server, allow it to Send Messages and Embed Links in the channels it posts notifications in.',
   },
   form: {
     botToken: 'Bot token',
-    botTokenHint: 'Kept sealed; it is never shown again.',
-    staffRoles: 'Internal member roles',
-    staffRolesHint: "Role IDs, separated by commas. Someone with one of these roles counts as an internal member; left empty, everyone counts as outside. To copy a role's ID, turn on Developer Mode in Discord's settings and right-click the role.",
+    staffRoles: 'Internal member role IDs',
     staffRolesInvalid: 'A role ID is 17 to 20 digits',
     servers: 'Servers',
     serversNone:

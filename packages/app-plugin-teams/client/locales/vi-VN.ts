@@ -32,7 +32,6 @@ const viVN: TeamsResource = {
       'Đối tượng thuê Microsoft Entra của bạn: nơi bot đăng nhập, và các thành viên không phải khách được tính là người của bạn.',
     guidInvalid: 'Đây là một GUID, ví dụ 00000000-0000-0000-0000-000000000000',
     appSecret: 'Client secret',
-    appSecretHint: 'Được lưu mã hóa; sẽ không hiển thị lại.',
     multiTenant: 'Bot này được tạo ở chế độ nhiều đối tượng thuê',
     multiTenantHint:
       'Azure không còn cung cấp chế độ này cho bot mới. Chỉ bật cho bot tạo trước tháng 8 năm 2025.',

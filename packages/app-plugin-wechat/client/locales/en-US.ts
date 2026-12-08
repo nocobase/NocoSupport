@@ -26,10 +26,9 @@ const enUS = {
   form: {
     corpId: 'Corp ID',
     appSecret: 'App secret',
-    secretHint: 'Kept sealed; it is never shown again.',
     callbackToken: 'Callback token',
     encodingAesKey: 'EncodingAESKey',
-    callbackHint: 'As set in the app’s API receiving settings; kept sealed.',
+    callbackHint: 'As set in the app’s API receiving settings.',
     callbackUrl: 'Callback URL',
     callbackUrlHint:
       'Once saved, WeCom posts to /api/connections/{connection ID}/webhook. WeCom also checks the address with a GET request, which this page’s address does not answer: an application that connects WeCom gives WeCom an address of its own that answers it.',

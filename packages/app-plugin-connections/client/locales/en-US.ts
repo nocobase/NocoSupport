@@ -141,6 +141,8 @@ const enUS = {
     signedInAs: '{{label}}: {{account}}',
     connection: 'Connection',
     failures: 'Failures in a row',
+    tabFailures_one: '{{count}} failed',
+    tabFailures_other: '{{count}} failed',
     pausedUntil: 'Paused until',
     runs: 'Runs',
     notFound: 'This connection no longer exists.',

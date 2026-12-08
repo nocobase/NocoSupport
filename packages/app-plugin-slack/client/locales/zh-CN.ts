@@ -24,11 +24,9 @@ const zhCN: SlackResource = {
   },
   form: {
     botToken: 'Bot Token',
-    botTokenHint:
-      'Bot User OAuth Token，以 xoxb- 开头。加密保存，保存后不再显示。',
+    botTokenHint: 'Bot User OAuth Token，以 xoxb- 开头。',
     appToken: 'App-Level Token',
-    appTokenHint:
-      '需要 connections:write 权限，以 xapp- 开头。加密保存，保存后不再显示。',
+    appTokenHint: '需要 connections:write 权限，以 xapp- 开头。',
     channels: '所在频道',
     channelsNone:
       '还没有加入任何频道。在频道里输入 /invite 加机器人名称邀请它，保存或测试连接后更新。',

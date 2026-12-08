@@ -25,11 +25,9 @@ const viVN: SlackResource = {
   },
   form: {
     botToken: 'Token bot',
-    botTokenHint:
-      'Bot User OAuth Token, xoxb-. Được lưu mã hóa và không hiển thị lại.',
+    botTokenHint: 'Bot User OAuth Token, xoxb-.',
     appToken: 'Token cấp ứng dụng',
-    appTokenHint:
-      'Có connections:write, xapp-. Được lưu mã hóa và không hiển thị lại.',
+    appTokenHint: 'Có connections:write, xapp-.',
     channels: 'Kênh',
     channelsNone:
       'Chưa ở trong kênh nào. Mời bot bằng cách gõ /invite và tên bot trong kênh, rồi lưu hoặc kiểm tra kết nối.',

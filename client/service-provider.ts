@@ -1,7 +1,9 @@
 import { ClientApplication, toasterToken } from '@nocobase/app-client';
 import type { ClientServiceProviderConstructor } from '@nocobase/app-client/plugins';
+import { connectionTabsToken } from '@nocobase/app-plugin-connections/client';
 import { ServiceProvider } from '@nocobase/service-provider';
 
+import { ConnectionNotificationsTab } from './components/connection-notifications-tab.js';
 import { createToaster } from './lib/toaster.js';
 
 export class DefaultClientServiceProvider extends ServiceProvider<ClientApplication> {
@@ -21,6 +23,14 @@ export class DefaultClientServiceProvider extends ServiceProvider<ClientApplicat
         : 'NocoSupport';
     this.previousDocumentTitle = document.title;
     document.title = title;
+    // A Notifications card on the page of a connection that posts notifications, beside the messaging plugin's Chats
+    // card: neither the Connections plugin nor the notification plugin offers one (see the component).
+    this.app.container.resolve(connectionTabsToken).register({
+      id: 'nocosupport.notifications',
+      title: { key: 'connectionNotifications.title', ns: 'nocosupport' },
+      purposes: ['notifications'],
+      Component: ConnectionNotificationsTab,
+    });
     return Promise.resolve();
   }
 

@@ -32,7 +32,6 @@ const koKR: FeishuResource = {
     },
     appId: 'App ID',
     appSecret: 'App Secret',
-    appSecretHint: '암호화되어 보관되며 다시 표시되지 않습니다.',
     longConnectionHint:
       '이벤트는 이 서버가 여는 롱 커넥션으로 수신되므로 공개 주소가 필요하지 않습니다.',
     groups: '참여 중인 그룹',

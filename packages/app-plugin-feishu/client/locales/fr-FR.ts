@@ -36,7 +36,6 @@ const frFR: FeishuResource = {
     },
     appId: 'App ID',
     appSecret: 'App Secret',
-    appSecretHint: 'Conservé chiffré ; il n’est plus jamais affiché.',
     longConnectionHint:
       'Les événements arrivent par une connexion persistante ouverte par ce serveur : aucune adresse publique n’est nécessaire.',
     groups: 'Groupes',

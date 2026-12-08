@@ -34,7 +34,6 @@ const deDE: TeamsResource = {
     guidInvalid:
       'Dies ist eine GUID, etwa 00000000-0000-0000-0000-000000000000',
     appSecret: 'Geheimer Clientschlüssel',
-    appSecretHint: 'Wird verschlüsselt gespeichert und nie wieder angezeigt.',
     multiTenant: 'Dieser Bot wurde mehrinstanzenfähig erstellt',
     multiTenantHint:
       'Azure bietet dies für neue Bots nicht mehr an. Nur für einen vor August 2025 erstellten Bot einschalten.',

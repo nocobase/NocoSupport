@@ -20,6 +20,7 @@ const koKR: DiscordResource = {
     title: 'Discord Webhook',
     account: '웹훅',
     description: 'Discord 채널의 웹훅: 알림이 그 채널에 게시됩니다.',
+    capability: '웹훅의 채널에 알림을 게시합니다.',
     url: '웹훅 URL',
     setup: {
       open: "Discord에서 채널의 '채널 편집 › 연동 › 웹후크'를 여세요.",
@@ -28,18 +29,21 @@ const koKR: DiscordResource = {
     },
   },
   setup: {
-    create: "Discord 개발자 포털에서 애플리케이션을 만들고, Bot 페이지에서 Reset Token을 선택해 토큰을 복사합니다.",
-    portal: "Discord 개발자 포털",
-    intent: "같은 페이지에서 Message Content Intent를 켭니다. 켜지 않으면 봇이 메시지를 읽지 못합니다.",
-    save: "아래에 토큰을 입력하고 저장하세요. 저장할 때 Discord에서 확인합니다.",
-    invite: "아래 초대 링크로 봇을 서버에 추가하세요.",
-    notifications: "봇이 이미 서버에 있다면 알림을 게시할 채널에서 '메시지 보내기'와 '링크 첨부'를 허용하세요.",
+    create:
+      'Discord 개발자 포털에서 애플리케이션을 만들고, Bot 페이지에서 Reset Token을 선택해 토큰을 복사합니다.',
+    portal: 'Discord 개발자 포털',
+    intent:
+      '같은 페이지에서 Message Content Intent를 켭니다. 켜지 않으면 봇이 메시지를 읽지 못합니다.',
+    roles:
+      '선택: Discord 설정에서 개발자 모드를 켜고 역할을 마우스 오른쪽 버튼으로 클릭해 ID를 복사한 뒤 아래에 쉼표로 구분해 입력합니다. 이 역할 중 하나를 가진 사람은 내부 구성원으로 간주됩니다.',
+    save: '아래에 토큰을 입력하고 저장하세요. 저장할 때 Discord에서 확인합니다.',
+    invite: '아래 초대 링크로 봇을 서버에 추가하세요.',
+    notifications:
+      "봇이 이미 서버에 있다면 알림을 게시할 채널에서 '메시지 보내기'와 '링크 첨부'를 허용하세요.",
   },
   form: {
     botToken: '봇 토큰',
-    botTokenHint: '암호화되어 보관되며 다시 표시되지 않습니다.',
-    staffRoles: '내부 구성원 역할',
-    staffRolesHint: "역할 ID를 쉼표로 구분해 입력합니다. 이 역할 중 하나를 가진 사람은 내부 멤버로 간주되며, 비워 두면 모두 외부 사용자로 간주됩니다. Discord 설정에서 개발자 모드를 켜고 역할을 마우스 오른쪽 버튼으로 클릭하면 ID를 복사할 수 있습니다.",
+    staffRoles: '내부 구성원 역할 ID',
     staffRolesInvalid: '역할 ID는 17~20자리 숫자입니다',
     servers: '참여 중인 서버',
     serversNone:

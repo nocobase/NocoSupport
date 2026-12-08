@@ -134,6 +134,8 @@ const zhCN: ConnectionsResource = {
     signedInAs: '{{label}}：{{account}}',
     connection: '连接',
     failures: '连续失败次数',
+    tabFailures_one: '{{count}} 个失败',
+    tabFailures_other: '{{count}} 个失败',
     pausedUntil: '暂停至',
     runs: '运行记录',
     notFound: '这个连接不存在，可能已经断开。',

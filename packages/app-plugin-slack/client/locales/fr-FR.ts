@@ -26,11 +26,9 @@ const frFR: SlackResource = {
   },
   form: {
     botToken: 'Jeton du bot',
-    botTokenHint:
-      'Le Bot User OAuth Token, xoxb-. Conservé chiffré ; il n’est plus affiché.',
+    botTokenHint: 'Le Bot User OAuth Token, xoxb-.',
     appToken: 'Jeton de niveau app',
-    appTokenHint:
-      'Avec connections:write, xapp-. Conservé chiffré ; il n’est plus affiché.',
+    appTokenHint: 'Avec connections:write, xapp-.',
     channels: 'Canaux',
     channelsNone:
       'Dans aucun canal pour l’instant. Invitez le bot en tapant /invite suivi de son nom dans un canal, puis enregistrez ou testez la connexion.',

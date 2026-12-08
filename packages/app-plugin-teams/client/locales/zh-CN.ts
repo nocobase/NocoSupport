@@ -29,7 +29,6 @@ const zhCN: TeamsResource = {
       '你的 Microsoft Entra 租户：机器人在这里登录，其中非来宾成员算作自己人。',
     guidInvalid: '这里填 GUID，例如 00000000-0000-0000-0000-000000000000',
     appSecret: '客户端密码',
-    appSecretHint: '加密保存，保存后不再显示。',
     multiTenant: '这个机器人创建时是多租户的',
     multiTenantHint:
       'Azure 已不再为新机器人提供多租户。只有 2025 年 8 月前创建的机器人才需要打开。',

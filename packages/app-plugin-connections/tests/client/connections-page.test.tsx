@@ -88,6 +88,16 @@ function FakeForm(props: ConnectionFormProps): ReactElement {
 const cards = async () => within(await screen.findByRole('list'));
 // The page that covers the list: a connection's own page, or a platform's connect page.
 const childPage = async () => within(await screen.findByTestId('child'));
+/** Opens one of a connection page's tabs, and answers its panel. */
+const openTab = async (
+  page: Awaited<ReturnType<typeof childPage>>,
+  name: string,
+) => {
+  // A tab with failures counts them after its name.
+  const named = new RegExp(`^${name}`, 'u');
+  fireEvent.click(await page.findByRole('tab', { name: named }));
+  return page.findByRole('tabpanel', { name: named });
+};
 
 // The list with its two pages below it, as the plugin routes them.
 const pages = (
@@ -410,14 +420,28 @@ describe('Connections settings page', () => {
     expect(
       page.getByText('Account: Helper · Support team'),
     ).toBeInTheDocument();
-    // The form and the runs are cards one under the other, the form first; no tabs.
-    expect(page.queryByRole('tab')).toBeNull();
-    const runs = await page.findByRole('region', { name: 'Runs' });
+    // The form and the runs are tabs, the form's open first; the address names any other.
+    // The runs' tab counts the connection's consecutive failures.
+    expect(page.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Connection',
+      'Runs2',
+    ]);
     expect(
-      page
-        .getByRole('button', { name: 'Save connection' })
-        .compareDocumentPosition(runs) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+      page.getByRole('tab', { name: 'Runs, 2 failed' }),
+    ).toBeInTheDocument();
+    expect(page.getByRole('tab', { name: 'Connection' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    // A platform that declares no capabilities shows what it is for as fixed ones, nothing to switch.
+    const fixed = page.getByRole('region', { name: 'Capabilities' });
+    expect(
+      within(fixed)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Chat', 'Pull requests', 'Code', 'reports']);
+    expect(within(fixed).queryByRole('switch')).toBeNull();
+    const runs = await openTab(page, 'Runs');
     expect(await within(runs).findByText('Pull')).toBeInTheDocument();
     expect(page.getByText('Token revoked by the platform')).toBeInTheDocument();
     expect(page.getByText('messages')).toBeInTheDocument();
@@ -437,6 +461,7 @@ describe('Connections settings page', () => {
     expect(
       await page.findByText(/\/main\/api\/connections\/c1\/webhook$/u),
     ).toBeInTheDocument();
+    await openTab(page, 'Runs');
     const receipts = within(
       await page.findByRole('region', { name: 'Webhook' }),
     );
@@ -489,10 +514,14 @@ describe('Connections settings page', () => {
       ).findByRole('button', { name: 'Manage Connections' }),
     );
     const page = await childPage();
-    expect(
-      await page.findByRole('region', { name: 'Connection' }),
-    ).toBeInTheDocument();
-    // Chat is off, so its card is left out; code is on.
+    // Chat is off, so its tab is left out; code is on, between the connection and its runs.
+    await waitFor(() =>
+      expect(page.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+        'Connection',
+        'Connections',
+        'Runs2',
+      ]),
+    );
     expect(await page.findByText('code section')).toBeInTheDocument();
     expect(page.queryByText('chats section')).toBeNull();
   });
@@ -509,7 +538,8 @@ describe('Connections settings page', () => {
     expect(
       await page.findByRole('button', { name: 'Save connection' }),
     ).toBeInTheDocument();
-    expect(page.queryByRole('region', { name: 'Runs' })).toBeNull();
+    // The connection alone: no tabs to choose between.
+    expect(page.queryByRole('tab')).toBeNull();
     expect(calls.some((call) => call.path === 'connections/c1/runs')).toBe(
       false,
     );
@@ -554,6 +584,7 @@ describe('Connections settings page', () => {
         ).findByRole('button', { name: 'Manage Connections' }),
       );
       const page = await childPage();
+      await openTab(page, 'Runs');
       await waitFor(() =>
         expect(page.getAllByText('Succeeded')).toHaveLength(10),
       );

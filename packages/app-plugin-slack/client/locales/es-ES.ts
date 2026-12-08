@@ -26,11 +26,9 @@ const esES: SlackResource = {
   },
   form: {
     botToken: 'Token del bot',
-    botTokenHint:
-      'El Bot User OAuth Token, xoxb-. Se guarda cifrado y no vuelve a mostrarse.',
+    botTokenHint: 'El Bot User OAuth Token, xoxb-.',
     appToken: 'Token de nivel de app',
-    appTokenHint:
-      'Con connections:write, xapp-. Se guarda cifrado y no vuelve a mostrarse.',
+    appTokenHint: 'Con connections:write, xapp-.',
     channels: 'Canales',
     channelsNone:
       'Todavía no está en ningún canal. Invita al bot escribiendo /invite y su nombre en un canal, y guarda o prueba la conexión.',

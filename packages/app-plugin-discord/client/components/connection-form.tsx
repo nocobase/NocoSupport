@@ -28,8 +28,8 @@ import {
 const ROLE_ID = /^\d{17,20}$/;
 
 /**
- * The setup steps for what is switched on: chat needs the intent, notifications the channel permissions. How to copy a
- * role's ID is said under the staff roles field instead.
+ * The setup steps for what is switched on: chat needs the intent, notifications the channel permissions. The staff
+ * roles step is optional: without them everyone counts as outside.
  */
 function stepsFor(capabilities: readonly string[]): string[] {
   const chat = capabilities.includes('messaging');
@@ -37,6 +37,7 @@ function stepsFor(capabilities: readonly string[]): string[] {
   return [
     'create',
     ...(chat ? ['intent'] : []),
+    'roles',
     'save',
     'invite',
     ...(notify ? ['notifications'] : []),
@@ -46,7 +47,12 @@ function stepsFor(capabilities: readonly string[]): string[] {
 /** A step's text with the words that name a page made a link to it, or the link after the text when they are not in it. */
 function withLink(text: string, words: string, link: ReactElement): ReactNode {
   const at = text.indexOf(words);
-  if (at < 0) return <>{text} {link}</>;
+  if (at < 0)
+    return (
+      <>
+        {text} {link}
+      </>
+    );
   return (
     <>
       {text.slice(0, at)}
@@ -137,7 +143,6 @@ export function DiscordConnectionForm({
       <ConnectionSecretInput
         field='botToken'
         label={t('form.botToken')}
-        description={t('form.botTokenHint')}
         secrets={secrets}
         secretsSet={secretsSet}
         onSecretsChange={onSecretsChange}
@@ -163,7 +168,6 @@ export function DiscordConnectionForm({
             });
           }}
         />
-        <FieldDescription>{t('form.staffRolesHint')}</FieldDescription>
         <FieldError
           errors={[
             invalid

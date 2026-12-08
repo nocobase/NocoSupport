@@ -145,6 +145,8 @@ const deDE: ConnectionsResource = {
     signedInAs: '{{label}}: {{account}}',
     connection: 'Verbindung',
     failures: 'Fehlschläge in Folge',
+    tabFailures_one: '{{count}} fehlgeschlagen',
+    tabFailures_other: '{{count}} fehlgeschlagen',
     pausedUntil: 'Pausiert bis',
     runs: 'Läufe',
     notFound: 'Diese Verbindung gibt es nicht mehr.',

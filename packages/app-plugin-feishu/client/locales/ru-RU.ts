@@ -36,7 +36,6 @@ const ruRU: FeishuResource = {
     },
     appId: 'App ID',
     appSecret: 'App Secret',
-    appSecretHint: 'Хранится в зашифрованном виде и больше не показывается.',
     longConnectionHint:
       'События поступают через постоянное соединение, которое открывает этот сервер, поэтому публичный адрес не нужен.',
     groups: 'Группы',

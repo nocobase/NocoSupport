@@ -31,14 +31,12 @@ const jaJP: WhatsappResource = {
     wabaIdHint:
       'メッセージテンプレートを読み込むアカウント。未入力ならテンプレートは同期されません。',
     accessToken: 'アクセストークン',
-    accessTokenHint:
-      'システムユーザーの永続トークン。暗号化して保存され、再表示されません。',
+    accessTokenHint: 'システムユーザーの永続トークン。',
     appSecret: 'アプリシークレット',
-    appSecretHint:
-      '各 Webhook 配信の署名を検証します。暗号化して保存され、再表示されません。',
+    appSecretHint: '各 Webhook 配信の署名を検証します。',
     verifyToken: '確認トークン',
     verifyTokenHint:
-      'Meta が Webhook の URL を確認するときに提示するトークン。暗号化して保存されます。',
+      'Meta が Webhook の URL を確認するときに提示するトークン。',
     number: '番号',
     numberHint: '前回のテストで Meta が示した名前と番号。',
   },

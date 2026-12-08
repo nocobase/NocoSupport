@@ -32,7 +32,6 @@ const esES: TeamsResource = {
       'Tu inquilino de Microsoft Entra: donde inicia sesión el bot, y cuyos miembros que no son invitados cuentan como tu propia gente.',
     guidInvalid: 'Es un GUID, como 00000000-0000-0000-0000-000000000000',
     appSecret: 'Secreto de cliente',
-    appSecretHint: 'Se guarda cifrado y no se vuelve a mostrar.',
     multiTenant: 'Este bot se creó como multiinquilino',
     multiTenantHint:
       'Azure ya no lo ofrece para bots nuevos. Actívalo solo para uno creado antes de agosto de 2025.',

@@ -33,7 +33,6 @@ const frFR: TeamsResource = {
     guidInvalid:
       'Il s’agit d’un GUID, comme 00000000-0000-0000-0000-000000000000',
     appSecret: 'Secret client',
-    appSecretHint: 'Conservé chiffré ; il n’est plus jamais affiché.',
     multiTenant: 'Ce bot a été créé en multilocataire',
     multiTenantHint:
       'Azure ne le propose plus pour les nouveaux bots. Activez-le uniquement pour un bot créé avant août 2025.',

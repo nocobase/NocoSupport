@@ -35,7 +35,6 @@ const deDE: FeishuResource = {
     },
     appId: 'App ID',
     appSecret: 'App Secret',
-    appSecretHint: 'Verschlüsselt gespeichert und nie wieder angezeigt.',
     longConnectionHint:
       'Ereignisse kommen über eine dauerhafte Verbindung, die dieser Server öffnet; eine öffentliche Adresse ist nicht nötig.',
     groups: 'Gruppen',

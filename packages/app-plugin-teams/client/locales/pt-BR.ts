@@ -32,7 +32,6 @@ const ptBR: TeamsResource = {
       'Seu locatário do Microsoft Entra: onde o bot faz login, e cujos membros que não são convidados contam como seu próprio pessoal.',
     guidInvalid: 'Isto é um GUID, como 00000000-0000-0000-0000-000000000000',
     appSecret: 'Segredo do cliente',
-    appSecretHint: 'Guardado com criptografia; não é mostrado de novo.',
     multiTenant: 'Este bot foi criado como multilocatário',
     multiTenantHint:
       'O Azure não oferece mais isso para bots novos. Ative apenas para um criado antes de agosto de 2025.',

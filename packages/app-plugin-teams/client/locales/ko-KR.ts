@@ -32,7 +32,6 @@ const koKR: TeamsResource = {
     guidInvalid:
       'GUID 형식이어야 합니다(예: 00000000-0000-0000-0000-000000000000)',
     appSecret: '클라이언트 암호',
-    appSecretHint: '암호화되어 보관되며 다시 표시되지 않습니다.',
     multiTenant: '이 봇은 다중 테넌트로 만들어졌습니다',
     multiTenantHint:
       'Azure는 새 봇에 더 이상 이 옵션을 제공하지 않습니다. 2025년 8월 이전에 만든 봇에서만 켜세요.',

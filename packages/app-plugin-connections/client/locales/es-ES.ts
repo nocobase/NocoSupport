@@ -143,6 +143,8 @@ const esES: ConnectionsResource = {
     signedInAs: '{{label}}: {{account}}',
     connection: 'Conexión',
     failures: 'Fallos seguidos',
+    tabFailures_one: '{{count}} fallido',
+    tabFailures_other: '{{count}} fallidos',
     pausedUntil: 'En pausa hasta',
     runs: 'Ejecuciones',
     notFound: 'Esta conexión ya no existe.',

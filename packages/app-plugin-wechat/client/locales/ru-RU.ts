@@ -29,11 +29,9 @@ const ruRU: WechatResource = {
   form: {
     corpId: 'Corp ID',
     appSecret: 'Secret приложения',
-    secretHint: 'Хранится в зашифрованном виде и больше не отображается.',
     callbackToken: 'Token обратного вызова',
     encodingAesKey: 'EncodingAESKey',
-    callbackHint:
-      'Как в настройках получения через API приложения; хранится в зашифрованном виде.',
+    callbackHint: 'Как в настройках получения через API приложения.',
     callbackUrl: 'URL обратного вызова',
     callbackUrlHint:
       'После сохранения WeCom отправляет POST-запросы на /api/connections/{ID подключения}/webhook. WeCom также проверяет адрес GET-запросом, на который адрес этой страницы не отвечает: приложение, подключающее WeCom, указывает в WeCom собственный адрес, который на него отвечает.',

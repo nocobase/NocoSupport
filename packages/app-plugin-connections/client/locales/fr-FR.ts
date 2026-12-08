@@ -144,6 +144,8 @@ const frFR: ConnectionsResource = {
     signedInAs: '{{label}} : {{account}}',
     connection: 'Connexion',
     failures: 'Échecs consécutifs',
+    tabFailures_one: '{{count}} échec',
+    tabFailures_other: '{{count}} échecs',
     pausedUntil: 'En pause jusqu’à',
     runs: 'Exécutions',
     notFound: "Cette connexion n'existe plus.",

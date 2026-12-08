@@ -25,10 +25,9 @@ const zhTW: WechatResource = {
   form: {
     corpId: '企業 ID',
     appSecret: '應用 Secret',
-    secretHint: '加密保存，保存後不再顯示。',
     callbackToken: '回調 Token',
     encodingAesKey: 'EncodingAESKey',
-    callbackHint: '與應用「API 接收」設定裡的一致，加密保存。',
+    callbackHint: '與應用「API 接收」設定裡的一致。',
     callbackUrl: '回調 URL',
     callbackUrlHint:
       '儲存後，企業微信會把回調 POST 到 /api/connections/{連線 ID}/webhook。企業微信還會用 GET 請求校驗位址，這個位址不回應該請求：接入企業微信的應用需要給企業微信一個能回應校驗的自有位址。',

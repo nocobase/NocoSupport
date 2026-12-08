@@ -134,11 +134,17 @@ export interface ConnectionTabProps {
   readonly connection: ConnectionView;
   /** Whether the viewer holds `manage` on the Connections settings item, so may act on what the tab shows. */
   readonly editable: boolean;
+  /**
+   * Tells the page how many failures the tab shows, such as messages that could not be handled, for its trigger to
+   * count; 0 when there are none. Every tab stays mounted, so it can report while another is open.
+   */
+  readonly onAlerts?: (count: number) => void;
 }
 
 /**
  * A tab another plugin adds to a connection's page, between Connection and Runs, such as the messaging plugin's chats.
- * It shows on the page of a platform whose form registers one of its `purposes`.
+ * It shows on the page of a platform whose form registers one of its `purposes` (where the platform declares
+ * capabilities, while one of them is switched on), ordered as the capability switches are.
  */
 export interface ConnectionTabDefinition {
   /** Unique among tabs, such as `messaging.chats`. */

@@ -25,11 +25,9 @@ const jaJP: SlackResource = {
   },
   form: {
     botToken: 'ボットトークン',
-    botTokenHint:
-      'Bot User OAuth Token（xoxb-）。暗号化して保存され、再表示されません。',
+    botTokenHint: 'Bot User OAuth Token（xoxb-）。',
     appToken: 'アプリレベルトークン',
-    appTokenHint:
-      'connections:write 付き（xapp-）。暗号化して保存され、再表示されません。',
+    appTokenHint: 'connections:write 付き（xapp-）。',
     channels: '参加中のチャンネル',
     channelsNone:
       'まだどのチャンネルにも参加していません。チャンネルで /invite とボット名を入力して招待し、接続を保存またはテストしてください。',

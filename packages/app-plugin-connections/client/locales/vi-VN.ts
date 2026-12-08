@@ -141,6 +141,8 @@ const viVN: ConnectionsResource = {
     signedInAs: '{{label}}: {{account}}',
     connection: 'Kết nối',
     failures: 'Số lần thất bại liên tiếp',
+    tabFailures_one: '{{count}} lỗi',
+    tabFailures_other: '{{count}} lỗi',
     pausedUntil: 'Tạm dừng đến',
     runs: 'Lần chạy',
     notFound: 'Kết nối này không còn tồn tại.',

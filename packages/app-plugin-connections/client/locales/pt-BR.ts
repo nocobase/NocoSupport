@@ -143,6 +143,8 @@ const ptBR: ConnectionsResource = {
     signedInAs: '{{label}}: {{account}}',
     connection: 'Conexão',
     failures: 'Falhas seguidas',
+    tabFailures_one: '{{count}} falha',
+    tabFailures_other: '{{count}} falhas',
     pausedUntil: 'Pausada até',
     runs: 'Execuções',
     notFound: 'Esta conexão não existe mais.',

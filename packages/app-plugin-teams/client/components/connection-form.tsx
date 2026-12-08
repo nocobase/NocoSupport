@@ -113,7 +113,6 @@ export function TeamsConnectionForm({
         field='appSecret'
         required
         label={t('form.appSecret')}
-        description={t('form.appSecretHint')}
         secrets={secrets}
         secretsSet={secretsSet}
         onSecretsChange={onSecretsChange}

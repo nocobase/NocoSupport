@@ -102,6 +102,26 @@ export function useChannelAccess(): ChannelAccess {
   };
 }
 
+/** Whether the viewer may see the push settings, where ticket events are posted to team chats, and change them. */
+export interface NotificationAccess {
+  readonly pending: boolean;
+  readonly any: boolean;
+  readonly editable: boolean;
+}
+
+export function useNotificationAccess(): NotificationAccess {
+  const read = useCan(readOf('support.channelNotifications'));
+  const update = useCan({
+    resource: { type: 'settings', id: 'support.channelNotifications' },
+    action: 'update',
+  });
+  return {
+    pending: read.isPending || update.isPending,
+    any: read.can,
+    editable: update.can,
+  };
+}
+
 /** What the agents may read from outside, and whether the viewer may see each: GitHub's settings, the knowledge base's page. */
 export interface AgentSourceAccess {
   readonly pending: boolean;

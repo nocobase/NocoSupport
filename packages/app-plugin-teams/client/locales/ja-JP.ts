@@ -33,7 +33,6 @@ const jaJP: TeamsResource = {
     guidInvalid:
       'GUID を入力してください（例：00000000-0000-0000-0000-000000000000）',
     appSecret: 'クライアントシークレット',
-    appSecretHint: '暗号化して保存され、再表示されません。',
     multiTenant: 'このボットはマルチテナントで作成されました',
     multiTenantHint:
       'Azure は新しいボットにはこれを提供していません。2025 年 8 月より前に作成したボットの場合のみオンにしてください。',

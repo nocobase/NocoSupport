@@ -22,6 +22,7 @@ const deDE: DiscordResource = {
     account: 'Webhook',
     description:
       'Der Webhook eines Discord-Kanals: Benachrichtigungen erscheinen in diesem Kanal.',
+    capability: 'Benachrichtigungen im Kanal des Webhooks posten.',
     url: 'Webhook-URL',
     setup: {
       open: 'Öffnen Sie in Discord beim Kanal „Kanal bearbeiten › Integrationen › Webhooks“.',
@@ -30,18 +31,22 @@ const deDE: DiscordResource = {
     },
   },
   setup: {
-    create: "Erstellen Sie im Discord-Entwicklerportal eine Anwendung, wählen Sie auf ihrer Seite „Bot“ „Reset Token“ und kopieren Sie das Token.",
-    portal: "Discord-Entwicklerportal",
-    intent: "Aktivieren Sie auf derselben Seite den „Message Content Intent“, sonst kann der Bot keine Nachrichten lesen.",
-    save: "Token unten eintragen und speichern; beim Speichern wird es bei Discord geprüft.",
-    invite: "Fügen Sie den Bot über den Einladungslink unten einem Server hinzu.",
-    notifications: "Ist der Bot schon auf dem Server, erlauben Sie ihm in den Kanälen, in die er Benachrichtigungen postet, „Nachrichten senden“ und „Links einbetten“.",
+    create:
+      'Erstellen Sie im Discord-Entwicklerportal eine Anwendung, wählen Sie auf ihrer Seite „Bot“ „Reset Token“ und kopieren Sie das Token.',
+    portal: 'Discord-Entwicklerportal',
+    intent:
+      'Aktivieren Sie auf derselben Seite den „Message Content Intent“, sonst kann der Bot keine Nachrichten lesen.',
+    roles:
+      'Optional: Schalten Sie in den Discord-Einstellungen den Entwicklermodus ein, kopieren Sie per Rechtsklick die ID einer Rolle und tragen Sie sie unten ein, mehrere durch Kommas getrennt; wer eine dieser Rollen hat, gilt als internes Mitglied.',
+    save: 'Token unten eintragen und speichern; beim Speichern wird es bei Discord geprüft.',
+    invite:
+      'Fügen Sie den Bot über den Einladungslink unten einem Server hinzu.',
+    notifications:
+      'Ist der Bot schon auf dem Server, erlauben Sie ihm in den Kanälen, in die er Benachrichtigungen postet, „Nachrichten senden“ und „Links einbetten“.',
   },
   form: {
     botToken: 'Bot-Token',
-    botTokenHint: 'Wird verschlüsselt gespeichert und nie wieder angezeigt.',
-    staffRoles: 'Rollen interner Mitglieder',
-    staffRolesHint: "Rollen-IDs, durch Kommas getrennt. Wer eine dieser Rollen hat, gilt als internes Mitglied; bleibt das Feld leer, gelten alle als extern. Die ID einer Rolle kopieren Sie per Rechtsklick auf die Rolle, nachdem Sie in den Discord-Einstellungen den Entwicklermodus eingeschaltet haben.",
+    staffRoles: 'IDs der Rollen interner Mitglieder',
     staffRolesInvalid: 'Eine Rollen-ID hat 17 bis 20 Ziffern',
     servers: 'Server',
     serversNone:

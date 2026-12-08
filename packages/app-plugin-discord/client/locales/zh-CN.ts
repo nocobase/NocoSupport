@@ -19,6 +19,7 @@ const zhCN: DiscordResource = {
     title: 'Discord Webhook',
     account: 'Webhook',
     description: 'Discord 频道的 Webhook：通知发到这个频道。',
+    capability: '往这个 Webhook 所在的频道发送通知。',
     url: 'Webhook 地址',
     setup: {
       open: '在 Discord 里打开频道的“编辑频道 › 整合 › Webhook”。',
@@ -27,18 +28,20 @@ const zhCN: DiscordResource = {
     },
   },
   setup: {
-    create: "在 Discord 开发者后台新建应用，到“Bot”页点“Reset Token”，复制 Token。",
-    portal: "Discord 开发者后台",
-    intent: "在同一页打开“Message Content Intent”，否则机器人读不到消息。",
-    save: "把 Token 填到下方并保存，保存时会向 Discord 核对。",
-    invite: "用下方的邀请链接把机器人加到服务器。",
-    notifications: "机器人早已在服务器里的话，要在发通知的频道里允许它“发送消息”和“嵌入链接”。",
+    create:
+      '在 Discord 开发者后台新建应用，到“Bot”页点“Reset Token”，复制 Token。',
+    portal: 'Discord 开发者后台',
+    intent: '在同一页打开“Message Content Intent”，否则机器人读不到消息。',
+    roles:
+      '选填：在 Discord 设置里打开开发者模式，右键点身份组复制 ID 填到下方，多个用逗号分隔；持有这些身份组的人算内部成员。',
+    save: '把 Token 填到下方并保存，保存时会向 Discord 核对。',
+    invite: '用下方的邀请链接把机器人加到服务器。',
+    notifications:
+      '机器人早已在服务器里的话，要在发通知的频道里允许它“发送消息”和“嵌入链接”。',
   },
   form: {
     botToken: 'Bot Token',
-    botTokenHint: '加密保存，保存后不再显示。',
-    staffRoles: '内部成员的身份组',
-    staffRolesHint: "填身份组 ID，用逗号分隔。持有这些身份组的人算作内部成员；留空时所有人都算外部人员。在 Discord 设置里打开开发者模式后，右键点身份组即可复制 ID。",
+    staffRoles: '内部成员的身份组 ID',
     staffRolesInvalid: '身份组 ID 是 17 到 20 位数字',
     servers: '所在服务器',
     serversNone: '还没有加入任何服务器，用下方的邀请链接添加机器人。',

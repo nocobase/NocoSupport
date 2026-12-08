@@ -21,6 +21,7 @@ const jaJP: DiscordResource = {
     account: 'Webhook',
     description:
       'Discord チャンネルの Webhook：通知はそのチャンネルに投稿されます。',
+    capability: 'Webhook のチャンネルに通知を投稿します。',
     url: 'Webhook URL',
     setup: {
       open: 'Discord でチャンネルの「チャンネルの編集 › 連携サービス › ウェブフック」を開きます。',
@@ -30,18 +31,21 @@ const jaJP: DiscordResource = {
     },
   },
   setup: {
-    create: "Discord 開発者ポータルでアプリケーションを作成し、Bot ページで「Reset Token」を選んでトークンをコピーします。",
-    portal: "Discord 開発者ポータル",
-    intent: "同じページで「Message Content Intent」をオンにします。オフのままだとボットはメッセージを読めません。",
-    save: "トークンを下に入力して保存します。保存時に Discord に確認します。",
-    invite: "下の招待リンクでボットをサーバーに追加します。",
-    notifications: "ボットがすでにサーバーにいる場合は、通知を投稿するチャンネルで「メッセージを送信」と「埋め込みリンク」を許可してください。",
+    create:
+      'Discord 開発者ポータルでアプリケーションを作成し、Bot ページで「Reset Token」を選んでトークンをコピーします。',
+    portal: 'Discord 開発者ポータル',
+    intent:
+      '同じページで「Message Content Intent」をオンにします。オフのままだとボットはメッセージを読めません。',
+    roles:
+      '任意：Discord の設定で開発者モードをオンにし、ロールを右クリックして ID をコピーし、下に入力します（複数はカンマ区切り）。これらのロールを持つ人は内部メンバーとして扱われます。',
+    save: 'トークンを下に入力して保存します。保存時に Discord に確認します。',
+    invite: '下の招待リンクでボットをサーバーに追加します。',
+    notifications:
+      'ボットがすでにサーバーにいる場合は、通知を投稿するチャンネルで「メッセージを送信」と「埋め込みリンク」を許可してください。',
   },
   form: {
     botToken: 'ボットトークン',
-    botTokenHint: '暗号化して保存され、再表示されません。',
-    staffRoles: '内部メンバーのロール',
-    staffRolesHint: "ロール ID をカンマ区切りで入力します。これらのロールを持つ人は内部メンバーとして扱われます。空欄の場合は全員が外部の人として扱われます。ID は、Discord の設定で開発者モードをオンにしてロールを右クリックするとコピーできます。",
+    staffRoles: '内部メンバーのロール ID',
     staffRolesInvalid: 'ロール ID は 17〜20 桁の数字です',
     servers: '参加中のサーバー',
     serversNone:

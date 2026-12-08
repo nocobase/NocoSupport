@@ -26,11 +26,9 @@ const enUS = {
   },
   form: {
     botToken: 'Bot token',
-    botTokenHint:
-      'The Bot User OAuth Token, xoxb-. Kept sealed; it is never shown again.',
+    botTokenHint: 'The Bot User OAuth Token, xoxb-.',
     appToken: 'App-level token',
-    appTokenHint:
-      'With connections:write, xapp-. Kept sealed; it is never shown again.',
+    appTokenHint: 'With connections:write, xapp-.',
     channels: 'Channels',
     channelsNone:
       'Not in any channel yet. Invite the bot by typing /invite and its name in a channel, then save or test the connection.',

@@ -36,6 +36,7 @@ import {
   useOutletContext,
   useParams,
   useResolvedPath,
+  useSearchParams,
 } from 'react-router';
 
 import { Button } from '../components/ui/button.js';
@@ -50,6 +51,12 @@ import {
 import { FieldError, FieldGroup } from '../components/ui/field.js';
 import { Label } from '../components/ui/label.js';
 import { Switch } from '../components/ui/switch.js';
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '../components/ui/tabs.js';
 
 import { ConnectionCopyField } from '../components/copy-field.js';
 import { CONNECTIONS_NS, CONNECTIONS_SETTINGS } from '../constants.js';
@@ -951,7 +958,17 @@ function usePlatformCrumb(
   usePageBreadcrumb(levels);
 }
 
-/** A connection's two cards: the connection (its state, its form and, where the platform takes them, its webhook), then its runs. */
+/** The connection page's own tabs, around those other plugins register: the connection itself first, its runs last. */
+const CONNECTION_TAB = 'connection';
+const RUNS_TAB = 'runs';
+
+/**
+ * A connection's page below its header: where the connection stands, then tabs. Connection holds its form (and, where
+ * the platform takes them, its webhook); a tab for each section a plugin registers for a switched-on purpose, in the
+ * order of the capability switches, such as Chats and Notifications; then Runs. The open tab is the address's `tab`, so
+ * a link can open one. Every panel stays mounted, so a typed change survives a look at another tab, and a tab whose
+ * section reports failures shows how many on its trigger.
+ */
 function ConnectionBody({
   connection,
   form,
@@ -979,16 +996,38 @@ function ConnectionBody({
   // Where the platform declares capabilities, only for those the saved connection is switched on for: a connection with
   // chat off shows no chats.
   const switchedOn = tagsOf(connection, form, declared) ?? [];
+  const rank = (purposes: readonly string[]) => {
+    const found = purposes
+      .map((purpose) => switchedOn.indexOf(purpose))
+      .filter((index) => index >= 0);
+    return found.length ? Math.min(...found) : switchedOn.length;
+  };
   const tabs = useService(connectionTabsToken)
     .for(form)
     .filter((tab) =>
       tab.purposes.some((purpose) => switchedOn.includes(purpose)),
-    );
+    )
+    // As the capability switches are ordered, the order they were registered in where two share one.
+    .map((tab, index) => ({ tab, index }))
+    .sort(
+      (a, b) =>
+        rank(a.tab.purposes) - rank(b.tab.purposes) || a.index - b.index,
+    )
+    .map(({ tab }) => tab);
+  const [alerts, setAlerts] = useState<Readonly<Record<string, number>>>({});
+  const reportAlerts = useCallback(
+    (id: string) => (count: number) =>
+      setAlerts((current) =>
+        current[id] === count ? current : { ...current, [id]: count },
+      ),
+    [],
+  );
+  const [params, setParams] = useSearchParams();
   const [enabled, setEnabled] = useState(connection.enabled);
   const paused = connection.state === 'error' ? connection.pausedUntil : null;
   const account = accountOf(connection, form, t);
-  // Where the connection stands in one line; failures, a pause and the last error show only when there are any. When it
-  // was last checked is the newest run, on the Runs card.
+  // Where the connection stands in one line, above the tabs; failures and a pause show only when there are any. When it
+  // was last checked is the newest run, on the Runs tab.
   const status = (
     <div className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm'>
       <StateBadge connection={connection} t={t} />
@@ -1013,6 +1052,12 @@ function ConnectionBody({
           {t('detail.pausedUntil')} {formatTime(paused, i18n.language)}
         </span>
       ) : null}
+      {/* On every tab, and saved with the form, on the Connection tab, like any other change. */}
+      {editable ? (
+        <div className='ms-auto'>
+          <EnabledSwitch checked={enabled} onCheckedChange={setEnabled} />
+        </div>
+      ) : null}
     </div>
   );
   const lastError = connection.lastError ? (
@@ -1030,62 +1075,125 @@ function ConnectionBody({
   const editorWebhook = form?.webhookInForm ? null : webhook;
   // A platform with nothing scheduled says so, and its page has no Runs card.
   const showsRuns = form?.runs !== false;
-  // One card under another: the form, which is what the page is for, then what other plugins show and the run history,
-  // which are read when looking into a problem. All are in view at once, so whether there are chats or failed runs shows
-  // without opening anything.
-  return (
-    <div className='flex flex-col gap-4'>
-      {editable ? (
-        <ConnectionEditor
-          mode='edit'
-          enabled={enabled}
-          connection={connection}
-          form={form}
-          declared={declared}
-          frame={(content, actions) => (
-            <DetailCard
-              title={t('detail.connection')}
-              aside={status}
-              end={
-                <EnabledSwitch checked={enabled} onCheckedChange={setEnabled} />
-              }
-              footer={actions}
-            >
-              {lastError}
-              {content}
-              {editorWebhook}
-            </DetailCard>
-          )}
-          moreActions={moreActions}
-          onSaved={onChanged}
-        />
-      ) : (
-        <DetailCard title={t('detail.connection')} aside={status}>
+  const editor = editable ? (
+    <ConnectionEditor
+      mode='edit'
+      enabled={enabled}
+      connection={connection}
+      form={form}
+      declared={declared}
+      frame={(content, actions) => (
+        <DetailCard footer={actions}>
           {lastError}
-          <CapabilityList
-            connection={connection}
-            form={form}
-            declared={declared}
-          />
-          {webhook}
+          {content}
+          {editorWebhook}
         </DetailCard>
       )}
-      {tabs.map((tab) => (
-        <DetailCard key={tab.id} title={t(tab.title.key, { ns: tab.title.ns })}>
-          <tab.Component connection={connection} editable={editable} />
-        </DetailCard>
-      ))}
-      {showsRuns ? (
-        <DetailCard
-          title={t('detail.runs')}
-          description={t('runs.description')}
-        >
-          {takesWebhooks ? (
-            <WebhookReceipts key={runsVersion} connection={connection} />
-          ) : null}
-          <RunsList key={runsVersion} connection={connection} />
-        </DetailCard>
+      moreActions={moreActions}
+      onSaved={onChanged}
+    />
+  ) : (
+    <DetailCard>
+      {lastError}
+      <CapabilityList connection={connection} form={form} declared={declared} />
+      {webhook}
+    </DetailCard>
+  );
+  const runs = showsRuns ? (
+    <DetailCard description={t('runs.description')}>
+      {takesWebhooks ? (
+        <WebhookReceipts key={runsVersion} connection={connection} />
       ) : null}
+      <RunsList key={runsVersion} connection={connection} />
+    </DetailCard>
+  ) : null;
+  const ids = [
+    CONNECTION_TAB,
+    ...tabs.map((tab) => tab.id),
+    ...(showsRuns ? [RUNS_TAB] : []),
+  ];
+  // Nothing beside the connection itself: no tabs to choose between.
+  if (ids.length === 1)
+    return (
+      <div className='flex flex-col gap-4'>
+        {status}
+        {editor}
+      </div>
+    );
+  const requested = params.get('tab');
+  const open =
+    requested && ids.includes(requested) ? requested : CONNECTION_TAB;
+  const select = (value: unknown) =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (value === CONNECTION_TAB || typeof value !== 'string')
+          next.delete('tab');
+        else next.set('tab', value);
+        return next;
+      },
+      { replace: true },
+    );
+  const trigger = (id: string, title: string, count: number) => (
+    <TabsTrigger
+      key={id}
+      value={id}
+      className='flex-none px-2'
+      // The count is read out with what it counts.
+      aria-label={
+        count > 0
+          ? `${title}, ${t('detail.tabFailures', { count })}`
+          : undefined
+      }
+    >
+      {title}
+      {count > 0 ? (
+        <span className='rounded-full bg-destructive/10 px-1.5 text-xs text-destructive'>
+          {count}
+        </span>
+      ) : null}
+    </TabsTrigger>
+  );
+  return (
+    <div className='flex flex-col gap-4'>
+      {status}
+      <Tabs value={open} onValueChange={select} className='gap-4'>
+        <TabsList
+          variant='line'
+          className='h-auto max-w-full flex-wrap justify-start border-b pb-1'
+        >
+          {trigger(CONNECTION_TAB, t('detail.connection'), 0)}
+          {tabs.map((tab) =>
+            trigger(
+              tab.id,
+              t(tab.title.key, { ns: tab.title.ns }),
+              alerts[tab.id] ?? 0,
+            ),
+          )}
+          {showsRuns
+            ? trigger(RUNS_TAB, t('detail.runs'), connection.failures)
+            : null}
+        </TabsList>
+        <TabsContent value={CONNECTION_TAB} keepMounted>
+          {editor}
+        </TabsContent>
+        {tabs.map((tab) => (
+          <TabsContent key={tab.id} value={tab.id} keepMounted>
+            <DetailCard>
+              <tab.Component
+                connection={connection}
+                editable={editable}
+                onAlerts={reportAlerts(tab.id)}
+              />
+            </DetailCard>
+          </TabsContent>
+        ))}
+        {runs ? (
+          <TabsContent value={RUNS_TAB} keepMounted>
+            {runs}
+          </TabsContent>
+        ) : null}
+      </Tabs>
     </div>
   );
 }
@@ -1511,12 +1619,18 @@ function CapabilitySwitches({
 }): ReactElement | null {
   const { t } = useTranslation(CONNECTIONS_NS);
   const baseId = useId();
-  if (declared.length === 0) return null;
+  if (declared.length === 0)
+    return (
+      <div className='mb-4'>
+        <FixedCapabilities form={form} />
+      </div>
+    );
   return (
     <div
       role='group'
       aria-labelledby={`${baseId}-title`}
-      className='mb-6 flex flex-col gap-3'
+      // As far below as the form's fields are apart, so the setup steps under it sit like any other field.
+      className='mb-4 flex flex-col gap-3'
     >
       <h3 id={`${baseId}-title`} className='text-sm font-medium'>
         {t('capabilities.title')}
@@ -1572,6 +1686,44 @@ function CapabilitySwitches({
   );
 }
 
+/**
+ * What a platform that declares no capabilities is for, such as a channel webhook that can only post: its form's
+ * purposes, shown like capabilities that are always on, so every connection's page says what it does. Nothing to
+ * switch and nothing a test checks.
+ */
+function FixedCapabilities({
+  form,
+}: {
+  readonly form: ConnectionFormDefinition | undefined;
+}): ReactElement | null {
+  const { t } = useTranslation(CONNECTIONS_NS);
+  const purposes = form?.purposes ?? [];
+  if (purposes.length === 0) return null;
+  return (
+    <section
+      aria-label={t('capabilities.title')}
+      className='flex flex-col gap-3'
+    >
+      <h3 className='text-sm font-medium'>{t('capabilities.title')}</h3>
+      <ul className='grid gap-2 md:grid-cols-2 xl:grid-cols-3'>
+        {purposes.map((id) => {
+          const description = form?.capabilityDescriptions?.[id];
+          return (
+            <li key={id} className='flex flex-col gap-1 rounded-md border p-3'>
+              <span className='text-sm font-medium'>{purposeLabel(t, id)}</span>
+              {description ? (
+                <span className='text-xs text-muted-foreground'>
+                  {t(description.key, { ns: description.ns })}
+                </span>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 /** For a reader: what the connection is switched on for, and what its last test found of each. */
 function CapabilityList({
   connection,
@@ -1583,7 +1735,7 @@ function CapabilityList({
   readonly declared: readonly ConnectionCapabilityView[];
 }): ReactElement | null {
   const { t } = useTranslation(CONNECTIONS_NS);
-  if (declared.length === 0) return null;
+  if (declared.length === 0) return <FixedCapabilities form={form} />;
   return (
     <section
       aria-label={t('capabilities.title')}

@@ -28,11 +28,10 @@ const esES: WechatResource = {
   form: {
     corpId: 'Corp ID',
     appSecret: 'Secret de la aplicación',
-    secretHint: 'Se guarda cifrado; no se vuelve a mostrar.',
     callbackToken: 'Token de devolución de llamada',
     encodingAesKey: 'EncodingAESKey',
     callbackHint:
-      'Como en la configuración de recepción por API de la aplicación; se guarda cifrado.',
+      'Como en la configuración de recepción por API de la aplicación.',
     callbackUrl: 'URL de devolución de llamada',
     callbackUrlHint:
       'Una vez guardada, WeCom envía por POST a /api/connections/{ID de la conexión}/webhook. WeCom también comprueba la dirección con una petición GET, que esta dirección no responde: la aplicación que conecta WeCom le da una dirección propia que la responde.',

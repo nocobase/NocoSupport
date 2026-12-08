@@ -32,7 +32,6 @@ const idID: TeamsResource = {
     guidInvalid:
       'Ini adalah GUID, misalnya 00000000-0000-0000-0000-000000000000',
     appSecret: 'Client secret',
-    appSecretHint: 'Disimpan terenkripsi; tidak akan ditampilkan lagi.',
     multiTenant: 'Bot ini dibuat sebagai multi-penyewa',
     multiTenantHint:
       'Azure tidak lagi menawarkannya untuk bot baru. Aktifkan hanya untuk bot yang dibuat sebelum Agustus 2025.',

@@ -142,6 +142,8 @@ const koKR: ConnectionsResource = {
     signedInAs: '{{label}}: {{account}}',
     connection: '연결',
     failures: '연속 실패 횟수',
+    tabFailures_one: '{{count}}개 실패',
+    tabFailures_other: '{{count}}개 실패',
     pausedUntil: '일시 중지 종료',
     runs: '실행 기록',
     notFound:
