@@ -109,6 +109,11 @@ async function person(
   return signIn(testApp, { username, password });
 }
 
+test('no two demo tickets came in at the same moment, so Newest created lists them in their numbers’ order', () => {
+  const moments = zhCN.tickets.map((ticket) => ticket.createdHoursAgo);
+  expect(new Set(moments).size).toBe(moments.length);
+});
+
 test('imports the demo dataset and removes exactly it, leaving real records alone', async ({
   app,
   testApp,
@@ -232,6 +237,28 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     approvals: zhCN.approvals.length,
     accounts: zhCN.staff.length + zhCN.contacts.filter((c) => c.portal).length,
   });
+  // Teams channels, WeCom and WhatsApp conversations brought theirs in through the demo's own connections.
+  for (const source of ['teams', 'wechat', 'whatsapp'] as const) {
+    const expected = zhCN.tickets.filter((t) => t.source === source).length;
+    expect(expected).toBeGreaterThan(0);
+    expect({
+      source,
+      tickets: (
+        await query()
+          .selectFrom('tickets')
+          .select('id')
+          .where('source', '=', source)
+          .execute()
+      ).length,
+      connections: (
+        await query()
+          .selectFrom('connections')
+          .select('id')
+          .where('platform', '=', source)
+          .execute()
+      ).length,
+    }).toEqual({ source, tickets: expected, connections: 1 });
+  }
   // The web form is open on the demo mailbox, with its tickets, what waits and what was set aside.
   const webForm = (await send(lead, 'GET', '/supportSettings/webForm')).body
     .data;
@@ -287,10 +314,10 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     'GET',
     '/tickets?source=api&pageSize=100',
   );
-  // One reads as healthy and the other as needing a look, so the list does not show every integration as broken.
+  // Shown to outsiders, every integration reads as healthy.
   expect(
-    zhCN.apiClients.filter((c) => !c.refusal && !c.lastDeliveryFailed),
-  ).not.toHaveLength(0);
+    zhCN.apiClients.filter((c) => c.refusal || c.lastDeliveryFailed),
+  ).toEqual([]);
   const fromApi = zhCN.tickets.filter((ticket) => ticket.source === 'api');
   expect(fromApi.length).toBeGreaterThan(0);
   expect(apiTickets.body.data).toHaveLength(fromApi.length);
@@ -475,9 +502,9 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     .where('type', '=', 'note')
     .orderBy('id', 'desc')
     .executeTakeFirstOrThrow();
-  expect(String(lastWord.content)).toMatch(/^研发已在 Core 3\.2\.4 中修复/u);
+  expect(String(lastWord.content)).toMatch(/^研发已在 3\.2\.4 中修复/u);
 
-  // Tasks on GitHub, in a made-up repository: issues followed, a pull request merged, an issue closed, one lost.
+  // Tasks on GitHub, in a made-up repository: issues followed, a pull request merged, an issue closed; none says its sync failed.
   const onGithub = await query()
     .selectFrom('issueLinks')
     .innerJoin('tasks', 'tasks.id', 'issueLinks.subjectId')
@@ -493,36 +520,40 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   expect(onGithub).toEqual([
     {
       status: 'done',
-      externalKey: 'nocobase-demo/nocobase#4702',
-      externalUrl: 'https://github.com/nocobase-demo/nocobase/issues/4702',
+      externalKey: 'perchwood-demo/perchwood-erp#4702',
+      externalUrl:
+        'https://github.com/perchwood-demo/perchwood-erp/issues/4702',
       syncStatus: 'synced',
     },
     {
       status: 'todo',
-      externalKey: 'nocobase-demo/nocobase#4755',
-      externalUrl: 'https://github.com/nocobase-demo/nocobase/issues/4755',
-      syncStatus: 'failed',
+      externalKey: 'perchwood-demo/perchwood-erp#4755',
+      externalUrl:
+        'https://github.com/perchwood-demo/perchwood-erp/issues/4755',
+      syncStatus: 'synced',
     },
     {
       status: 'done',
-      externalKey: 'nocobase-demo/nocobase#4790',
-      externalUrl: 'https://github.com/nocobase-demo/nocobase/pull/4790',
+      externalKey: 'perchwood-demo/perchwood-erp#4790',
+      externalUrl: 'https://github.com/perchwood-demo/perchwood-erp/pull/4790',
       syncStatus: 'synced',
     },
     {
       status: 'todo',
-      externalKey: 'nocobase-demo/nocobase#4808',
-      externalUrl: 'https://github.com/nocobase-demo/nocobase/issues/4808',
+      externalKey: 'perchwood-demo/perchwood-erp#4808',
+      externalUrl:
+        'https://github.com/perchwood-demo/perchwood-erp/issues/4808',
       syncStatus: 'synced',
     },
     {
       status: 'todo',
-      externalKey: 'nocobase-demo/nocobase#4821',
-      externalUrl: 'https://github.com/nocobase-demo/nocobase/issues/4821',
+      externalKey: 'perchwood-demo/perchwood-erp#4821',
+      externalUrl:
+        'https://github.com/perchwood-demo/perchwood-erp/issues/4821',
       syncStatus: 'synced',
     },
   ]);
-  // And on Linear, in a made-up team: one lost, one completed, one followed.
+  // And on Linear, in a made-up team: two followed, one completed.
   expect(
     await query()
       .selectFrom('issueLinks')
@@ -540,23 +571,23 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     {
       status: 'todo',
       externalKey: 'demo-128',
-      externalUrl: 'https://linear.app/nocobase-demo/issue/DEMO-128',
-      syncStatus: 'failed',
+      externalUrl: 'https://linear.app/perchwood-demo/issue/DEMO-128',
+      syncStatus: 'synced',
     },
     {
       status: 'done',
       externalKey: 'demo-136',
-      externalUrl: 'https://linear.app/nocobase-demo/issue/DEMO-136',
+      externalUrl: 'https://linear.app/perchwood-demo/issue/DEMO-136',
       syncStatus: 'synced',
     },
     {
       status: 'todo',
       externalKey: 'demo-142',
-      externalUrl: 'https://linear.app/nocobase-demo/issue/DEMO-142',
+      externalUrl: 'https://linear.app/perchwood-demo/issue/DEMO-142',
       syncStatus: 'synced',
     },
   ]);
-  // And on Jira, in a made-up project: one lost, one done, one followed.
+  // And on Jira, in a made-up project: two followed, one done.
   expect(
     await query()
       .selectFrom('issueLinks')
@@ -574,19 +605,19 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     {
       status: 'todo',
       externalKey: 'sup-299',
-      externalUrl: 'https://nocobase-demo.atlassian.net/browse/SUP-299',
-      syncStatus: 'failed',
+      externalUrl: 'https://perchwood-demo.atlassian.net/browse/SUP-299',
+      syncStatus: 'synced',
     },
     {
       status: 'done',
       externalKey: 'sup-301',
-      externalUrl: 'https://nocobase-demo.atlassian.net/browse/SUP-301',
+      externalUrl: 'https://perchwood-demo.atlassian.net/browse/SUP-301',
       syncStatus: 'synced',
     },
     {
       status: 'todo',
       externalKey: 'sup-305',
-      externalUrl: 'https://nocobase-demo.atlassian.net/browse/SUP-305',
+      externalUrl: 'https://perchwood-demo.atlassian.net/browse/SUP-305',
       syncStatus: 'synced',
     },
   ]);
@@ -594,7 +625,7 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     configured: true,
     demo: true,
   });
-  // And on NocoBase Studio, in a made-up project: one lost, one done, one followed.
+  // And on the vendor's NocoBase Studio tracker, in a made-up project: two followed, one done.
   expect(
     await query()
       .selectFrom('issueLinks')
@@ -612,25 +643,25 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     {
       status: 'todo',
       externalKey: 'nb-1379',
-      externalUrl: 'https://studio.nocobase.demo.example/main/issues/NB-1379',
-      syncStatus: 'failed',
+      externalUrl: 'https://studio.perchwood.demo.example/main/issues/NB-1379',
+      syncStatus: 'synced',
     },
     {
       status: 'done',
       externalKey: 'nb-1382',
-      externalUrl: 'https://studio.nocobase.demo.example/main/issues/NB-1382',
+      externalUrl: 'https://studio.perchwood.demo.example/main/issues/NB-1382',
       syncStatus: 'synced',
     },
     {
       status: 'todo',
       externalKey: 'nb-1386',
-      externalUrl: 'https://studio.nocobase.demo.example/main/issues/NB-1386',
+      externalUrl: 'https://studio.perchwood.demo.example/main/issues/NB-1386',
       syncStatus: 'synced',
     },
     {
       status: 'todo',
       externalKey: 'nb-1388',
-      externalUrl: 'https://studio.nocobase.demo.example/main/issues/NB-1388',
+      externalUrl: 'https://studio.perchwood.demo.example/main/issues/NB-1388',
       syncStatus: 'synced',
     },
   ]);
@@ -646,7 +677,7 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   expect((await send(lead, 'GET', '/supportGithub')).body.data).toMatchObject({
     configured: true,
     demo: true,
-    login: 'nocobase-demo',
+    login: 'perchwood-demo',
   });
   // And a Feishu connection that plays Feishu, with a customer's topic group and its tickets.
   expect((await send(admin, 'GET', '/supportFeishu')).body.data).toMatchObject({
@@ -689,7 +720,7 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   const siteDeliveries = siteThread.body.data.deliveries as Body[];
   expect(siteDeliveries.map((d) => [d.kind, d.state, d.error]).sort()).toEqual([
     ['ack', 'sent', null],
-    ['reply', 'failed', 'UNREACHABLE'],
+    ['reply', 'sent', null],
   ]);
   // Colleagues no longer write as the customer: what a customer says on a ticket entered by hand is a colleague's note.
   expect(
@@ -720,28 +751,14 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
       .where('content', 'like', '杜美玲：%')
       .execute(),
   ).toHaveLength(1);
-  // The failed reply, retried, is recorded as sent: the group is in no chat, so nothing reaches Feishu.
-  const failedReply = siteDeliveries.find((d) => d.state === 'failed')!;
-  expect(
-    (
-      await send(
-        lead,
-        'POST',
-        `/tickets/${String(site.id)}/imThread/deliveries/${String(failedReply.id)}/retry`,
-      )
-    ).status,
-  ).toBe(204);
-  await feishu.drain();
+  // Shown to outsiders, the demo has no send that failed: every reply in a chat was sent.
   expect(
     await query()
       .selectFrom('messagingOutbound')
-      .select(['state', 'sentMessageId'])
-      .where('id', '=', String(failedReply.id))
-      .executeTakeFirstOrThrow(),
-  ).toEqual({
-    state: 'sent',
-    sentMessageId: `offline:${String(failedReply.id)}`,
-  });
+      .select('id')
+      .where('state', '=', 'failed')
+      .execute(),
+  ).toEqual([]);
   // A group not yet bound keeps what was asked in it; bound, it becomes a ticket under the contact who asked.
   const groupsListed = (await send(admin, 'GET', '/supportFeishu/groups')).body
     .data as Body[];
@@ -1089,6 +1106,60 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   expect(
     triagedEntries.map((entry: Body) => entry.action ?? entry.type).sort(),
   ).toEqual(['note', 'priorityChanged', 'tagsChanged']);
+  // A ticket finished in its story still shows what its triage set as it came in, open.
+  const finished = zhCN.tickets.find((one) => one.key === 'printTemplate')!;
+  const [finishedTriage] = finished.triages!;
+  const finishedRow = listed.body.data.find(
+    (t: Body) => t.title === finished.title,
+  );
+  const finishedTicket = (
+    await send(demoLead, 'GET', `/tickets/${finishedRow.id}`)
+  ).body.data;
+  expect(finishedTicket.status).toBe('done');
+  // Its triage, written after the story at the moment it ran, leaves its last update where the story ended, so the
+  // recently updated keep their order.
+  expect(
+    new Date(finishedTicket.updatedAt).getTime() -
+      new Date(finishedTicket.createdAt).getTime(),
+  ).toBeGreaterThanOrEqual(
+    Math.max(...finished.steps.map((step) => step.at)) * 3_600_000 - 1000,
+  );
+  expect(finishedTicket.priority).toBe(finishedTriage.priority);
+  expect(finishedTicket.tags.map((tag: Body) => tag.name)).toEqual(
+    finishedTriage.tags.map(tagName),
+  );
+  expect(
+    (
+      await send(demoLead, 'GET', `/tickets/${finishedRow.id}/agentTriages`)
+    ).body.data.map((one: Body) => one.applied),
+  ).toEqual([true]);
+  // Its look for the same problem found none, which its card says rather than that it never looked.
+  const finishedSimilar = (
+    await send(demoLead, 'GET', `/tickets/${finishedRow.id}/agentInsights`)
+  ).body.data.similar;
+  expect(finishedSimilar.at).toBeTruthy();
+  expect(finishedSimilar.pending).toBeFalsy();
+  // A look that was not sure of some tickets left them on the ticket's card, pending, for a person to answer.
+  const doubting = zhCN.tickets.find((one) => one.noSimilar?.unsure)!;
+  const doubtingRow = listed.body.data.find(
+    (t: Body) => t.title === doubting.title,
+  );
+  const doubtingInsights = (
+    await send(demoLead, 'GET', `/tickets/${doubtingRow.id}/agentInsights`)
+  ).body.data;
+  expect(doubtingInsights.similar.at).toBeTruthy();
+  expect(doubtingInsights.maybeSame.reason).toBe(
+    doubting.noSimilar!.unsure!.reason,
+  );
+  expect(
+    doubtingInsights.maybeSame.tickets.map((one: Body) => one.title).sort(),
+  ).toEqual(
+    doubting
+      .noSimilar!.unsure!.tickets.map(
+        (key) => zhCN.tickets.find((one) => one.key === key)!.title,
+      )
+      .sort(),
+  );
   // So was the scheduled reminder sent twice: its triage set the priority and tags the ticket shows.
   const reminderTwice = zhCN.tickets.find(
     (one) => one.key === 'scheduleTwiceJinhe',
@@ -1137,8 +1208,9 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     state: 'ready',
     trigger: 'ticketCreated',
     avoid: looked.avoid,
-    // Written after the story's own steps, so nothing said on the ticket leaves it out of date.
-    stale: false,
+    // It looked as the ticket came in, and colleagues' notes and the customer's message came after it: out of date, by
+    // the time each happened, though the import wrote its note last.
+    stale: true,
     failure: null,
   });
   expect(
@@ -1177,7 +1249,7 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     ],
   });
   // The scheduled reminder sent twice was looked into as it came in as well, by a run of the current skill, which
-  // heads its note with its conclusion; nothing said on the ticket after it leaves it out of date.
+  // heads its note with its conclusion; the conversation that followed leaves it out of date.
   const twiceLooked = reminderTwice.investigation!;
   const twiceInsights = (
     await send(demoLead, 'GET', `/tickets/${twiceTicket.id}/agentInsights`)
@@ -1186,7 +1258,7 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     state: 'ready',
     trigger: 'ticketCreated',
     avoid: twiceLooked.avoid,
-    stale: false,
+    stale: true,
     failure: null,
   });
   expect(
@@ -1213,6 +1285,49 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   ).toMatchObject({
     skill: 'ticket-investigation',
     skillVersion: twiceLooked.skillVersion,
+  });
+  // The production orders that stopped reaching the line carry the summary a real run wrote over their whole
+  // timeline: read up to its newest entry, so not out of date, naming the task it is linked to by its number.
+  const briefed = zhCN.tickets.find((one) => one.key === 'mesSync')!;
+  const briefedId = listed.body.data.find(
+    (t: Body) => t.title === briefed.title,
+  ).id as string;
+  const briefTask = await query()
+    .selectFrom('tasks')
+    .select('number')
+    .where(
+      'title',
+      '=',
+      zhCN.tasks.find((one) => one.key === 'replayMes')!.title,
+    )
+    .executeTakeFirstOrThrow();
+  const briefInsights = (
+    await send(demoLead, 'GET', `/tickets/${briefedId}/agentInsights`)
+  ).body.data;
+  // Its investigation looked as it came in, and the conversation and the approval came after: out of date.
+  expect(briefInsights.investigation).toMatchObject({
+    state: 'ready',
+    stale: true,
+  });
+  const briefSummary = briefInsights.summary;
+  expect(briefSummary).toMatchObject({
+    stale: false,
+    text: briefed.brief!.summary.replace(
+      '{{task:replayMes}}',
+      `T-${String(briefTask.number)}`,
+    ),
+  });
+  expect(
+    (
+      await send(
+        demoLead,
+        'GET',
+        `/tickets/${briefedId}/agentRuns/${briefSummary.runId}`,
+      )
+    ).body.data.instruction,
+  ).toMatchObject({
+    skill: 'ticket-brief',
+    skillVersion: briefed.brief!.skillVersion,
   });
   // One fault three companies reported was found when the last of them came in: the three stand in one group, and
   // each shows the other two with the tasks they are linked to.
@@ -1353,7 +1468,7 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
       serviceUserId: demoMailbox.serviceUserId,
       accountId: demoMailbox.accountId,
       identityId: demoMailbox.identityId,
-      displayName: 'NocoBase 支持',
+      displayName: '栖木支持',
       enabled: true,
       serviceId: null,
       priority: 'high',
@@ -1364,7 +1479,7 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   );
   expect(saved.status).toBe(200);
   expect(saved.body.data).toMatchObject({
-    displayName: 'NocoBase 支持',
+    displayName: '栖木支持',
     priority: 'high',
   });
   const mails = async () =>
@@ -1408,10 +1523,8 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
       'MAIL_TICKET_CLOSED',
     ].sort(),
   );
-  expect(reasons('retry')).toEqual([
-    'MAIL_CONTENT_INCOMPLETE',
-    'MAIL_PROCESSING_FAILED',
-  ]);
+  // Shown to outsiders, no mail waits because its processing failed or its body was never fetched.
+  expect(reasons('retry')).toEqual([]);
   expect(reasons('ignored')).toEqual([
     'MAIL_FILTERED',
     'MAIL_FILTERED',
@@ -1479,28 +1592,27 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     },
   );
   expect(claimed.status).toBe(200);
-  const failed = imported.find(
-    (row) => row.reason === 'MAIL_PROCESSING_FAILED',
-  )!;
-  expect(
-    (await send(admin, 'POST', `/pendingMail/${failed.id}/retry`, {})).status,
-  ).toBe(200);
   const now = await mails();
-  for (const id of [prospect.id, failed.id])
-    expect(now.find((row) => row.id === id)?.state).toBe('processed');
-  const acknowledged = await query()
-    .selectFrom('supportMailDeliveries')
-    .select(['status', 'submissionId', 'text'])
-    .where(
-      'ticketId',
-      'in',
-      now
-        .filter((row) => row.id === prospect.id || row.id === failed.id)
-        .map((row) => String(row.ticketId)),
-    )
-    .execute();
-  expect(acknowledged).toHaveLength(2);
-  expect(acknowledged.every((d) => d.status === 'accepted')).toBe(true);
+  expect(now.find((row) => row.id === prospect.id)?.state).toBe('processed');
+  // The acknowledgement goes out in the background, recorded as accepted without being sent.
+  const acknowledgements = () =>
+    query()
+      .selectFrom('supportMailDeliveries')
+      .select(['status', 'submissionId', 'text'])
+      .where(
+        'ticketId',
+        'in',
+        now
+          .filter((row) => row.id === prospect.id)
+          .map((row) => String(row.ticketId)),
+      )
+      .execute();
+  await vi.waitFor(async () =>
+    expect((await acknowledgements()).map((d) => d.status)).toEqual([
+      'accepted',
+    ]),
+  );
+  const acknowledged = await acknowledgements();
   for (const delivery of acknowledged)
     expect(String(delivery.text)).toMatch(/[\u4e00-\u9fff]/u);
 
@@ -1645,12 +1757,21 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     ),
   ).toEqual([realTicket.body.data.id]);
   expect(await query().selectFrom('tasks').select('id').execute()).toEqual([]);
-  // The demo's connections on the issue trackers went with it, and the links of its tasks.
+  // The demo's connections on the issue trackers and on Teams, WeCom and WhatsApp went with it, and the links of its
+  // tasks.
   expect(
     await query()
       .selectFrom('connections')
       .select('id')
-      .where('platform', 'in', ['github', 'linear', 'jira', 'studio'])
+      .where('platform', 'in', [
+        'github',
+        'linear',
+        'jira',
+        'studio',
+        'teams',
+        'wechat',
+        'whatsapp',
+      ])
       .execute(),
   ).toEqual([]);
   expect(await query().selectFrom('issueLinks').select('id').execute()).toEqual(
@@ -1817,16 +1938,14 @@ test('reimport enables the same demo accounts after removal', async ({
     zhCN.articles.find((article) => article.space === 'internal')!.title,
   );
   expect(fromHelpCenter.every((hit) => hit.scope === 'help')).toBe(true);
-  // The documentation the how-tos are answered from, as a document source of its own; removal takes it away.
+  // The how-tos are answered from the help space: the dataset brings no document source.
+  expect(zhCN.sources).toEqual([]);
   const docsSources = () =>
     query()
       .selectFrom('supportKnowledgeSources')
       .select(['id', 'title', 'authorId'])
-      .where('url', '=', zhCN.sources[0]!.url)
       .execute();
-  expect(await docsSources()).toEqual([
-    expect.objectContaining({ title: zhCN.sources[0]!.title }),
-  ]);
+  expect(await docsSources()).toEqual([]);
   expect((await send(lead, 'POST', '/demoData/clear', {})).status).toBe(202);
   await demo.idle();
   expect(await docsSources()).toEqual([]);
@@ -1843,16 +1962,16 @@ test('reimport enables the same demo accounts after removal', async ({
     .execute();
   expect(demoUsers).toHaveLength(initial.accounts.length);
   expect(demoUsers.every((u) => u.disabledAt)).toBe(true);
-  // One kept already for the same address and folders is used as it is, and stays when the dataset goes.
+  // One of the installation's own stays through another import and its removal.
   const kept = randomUUID();
   await query()
     .insertInto('supportKnowledgeSources')
     .values({
       id: kept,
       title: 'Our docs',
-      url: zhCN.sources[0]!.url,
+      url: 'https://docs.example/',
       kind: 'sitemap',
-      pathPrefix: zhCN.sources[0]!.pathPrefix ?? null,
+      pathPrefix: null,
       frequency: 'weekly',
       enabled: false,
       authorId: lead.user.id,

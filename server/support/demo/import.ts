@@ -23,6 +23,9 @@ import {
 } from '../../lifecycles/approvals.js';
 import { DEMO_SLACK_BOT_ID } from '../../providers/support-slack/demo-gateway.js';
 import { DEMO_FEISHU_BOT_OPEN_ID } from '../../providers/support-feishu/demo-gateway.js';
+import { DEMO_TEAMS_BOT_ID } from '../../providers/support-teams/demo-gateway.js';
+import { DEMO_WECHAT_KF_ID } from '../../providers/support-wechat/demo-gateway.js';
+import { DEMO_WHATSAPP_PHONE_NUMBER_ID } from '../../providers/support-whatsapp/demo-gateway.js';
 import { supportChannelApp } from '../channel-connection.js';
 import { demoIssue } from '../../providers/support-github/demo-gateway.js';
 import {
@@ -49,7 +52,7 @@ import { storeCompanyLogo } from '../files.js';
 import { recordEndedNextResponse } from '../next-responses.js';
 import { slaOnCustomerMessage, slaOnReply, slaSchedule } from '../sla.js';
 import { appendTaskEntry, createTask } from '../tasks.js';
-import { writeSimilarOutcome } from '../agent-runs.js';
+import { writeMaybeSame, writeSimilarOutcome } from '../agent-runs.js';
 import { type AgentTrace, traceRead } from '../agent-trace.js';
 import { applyTriage } from '../triage-apply.js';
 import {
@@ -57,6 +60,7 @@ import {
   slaRecordOf,
   slaValues,
   sortableId,
+  toDate,
 } from '../ticket-rows.js';
 import {
   appendEntry,
@@ -72,6 +76,8 @@ import { addDays, localDate, normalizePhone } from '../values.js';
 import type {
   DemoContent,
   DemoGrouping,
+  DemoBrief,
+  DemoNoSimilar,
   DemoInvestigation,
   DemoStep,
   DemoTicket,
@@ -81,6 +87,7 @@ import type {
 } from './content/index.js';
 import {
   createDemoGroups,
+  lastDemoMessageAt,
   type DemoChatThread,
   type DemoGroup,
   openedInChat,
@@ -105,7 +112,7 @@ import {
   recordSent,
 } from './mail.js';
 import { importFormRequests, openDemoWebForm } from './web-form.js';
-import { importAgentBackground } from './agent-background.js';
+import { importAgentBackground, turnDemoAgentsOn } from './agent-background.js';
 import { WEBHOOK_EVENTS } from '../webhook-events.js';
 import {
   DEMO_EMAIL_DOMAIN,
@@ -270,6 +277,25 @@ export interface DemoAccount {
   readonly role: 'supervisor' | 'agent' | 'customer';
 }
 
+/** The chat platforms whose demo connection is made through `chatConnections`. */
+export type DemoChatPlatform = 'teams' | 'wechat' | 'whatsapp';
+
+/** How the demo's connection of one chat platform is made, only where the installation has none. */
+export interface DemoChatConnection {
+  /**
+   * The channel's own account the demo's connection needs, made outside any transaction (a disconnected connection's is
+   * used again); null when there is already a connection or no master key.
+   */
+  readonly account: () => Promise<string | null>;
+  /** Makes the demo's connection with that account through the connections service; its id, or null. */
+  readonly connect: (input: {
+    readonly serviceUserId: string;
+    readonly botName: string;
+  }) => Promise<string | null>;
+  /** Says on the channel's settings when its demo chats were last written in, as the platform's last call would. */
+  readonly heard?: (at: Date) => Promise<void>;
+}
+
 export interface DemoImportContext {
   readonly database: DatabaseManager;
   /** The person importing, named on the new Agent settings version. */
@@ -290,6 +316,13 @@ export interface DemoImportContext {
   readonly startSource?: (sourceId: string) => Promise<unknown>;
   /** Support's connection on an issue tracker, which the demo's tasks follow issues through; absent, they follow none. */
   readonly issueConnectionId?: (platform: string) => string | null;
+  /**
+   * The version this installation runs of the summary skill (`ticket-brief`) when nobody has edited it, else null. The
+   * story's summaries were written by runs of the shipped skill, so they are recorded as of this version: under the
+   * number they were recorded with, an installation whose library has moved on would read them all as out of date
+   * and write each again when it is opened. Absent or null, the recorded number stands.
+   */
+  readonly briefSkillVersion?: () => Promise<string | null>;
   /**
    * Makes the demo's GitHub connection when the installation has none, through the connections service, outside the
    * import's transactions; its id, or nothing when one is there or none can be made. Absent, the demo's GitHub tasks
@@ -329,6 +362,10 @@ export interface DemoImportContext {
       readonly teamName: string;
     },
   ) => Promise<string | null>;
+  /** Microsoft Teams, WeCom customer service and WhatsApp, each made as Slack's is. */
+  readonly chatConnections?: Readonly<
+    Partial<Record<DemoChatPlatform, DemoChatConnection>>
+  >;
   /** The corresponding Feishu service account, reused after disconnect. */
   readonly feishuAccount?: () => Promise<string | null>;
   /** Makes the demo's Feishu connection with that account, outside any transaction of the import's; its id, or nothing. */
@@ -353,6 +390,8 @@ export interface DemoImportContext {
   readonly content: DemoContent;
   /** The import's moment: every time in the story is relative to it. */
   readonly now: Date;
+  /** The application's public base path, which the pages a recorded note links to are under. */
+  readonly basePath?: string;
   /** Reports how far the import has got, 0 to 100, and keeps its heartbeat. */
   readonly progress: (percent: number) => Promise<void>;
   readonly warn: (message: string, details: Record<string, unknown>) => void;
@@ -482,6 +521,29 @@ export async function importDemo(
       );
   }
   const slackApp = await supportChannelApp(database.connection(), 'slack');
+  // Teams, WeCom and WhatsApp the same way, each only where the installation has no connection of its own.
+  const madeChats = new Set<DemoChatPlatform>();
+  for (const platform of ['teams', 'wechat', 'whatsapp'] as const) {
+    const made = context.chatConnections?.[platform];
+    const serviceUserId = made ? await made.account() : null;
+    if (!made || !serviceUserId) continue;
+    // Made through the connections service, which writes outside any transaction of the import's.
+    const id = await made.connect({
+      serviceUserId,
+      botName: content[platform].botName,
+    });
+    if (!id) continue;
+    madeChats.add(platform);
+    await database.transaction((connection) =>
+      track(connection, 'connections', [id]),
+    );
+  }
+  const teamsApp = await supportChannelApp(database.connection(), 'teams');
+  const wechatApp = await supportChannelApp(database.connection(), 'wechat');
+  const whatsappApp = await supportChannelApp(
+    database.connection(),
+    'whatsapp',
+  );
   const groups = await database.transaction((connection) =>
     createDemoGroups(connection, {
       content,
@@ -501,6 +563,24 @@ export async function importDemo(
           openId: str(feishuApp?.botUserId) || DEMO_FEISHU_BOT_OPEN_ID,
           name: str(feishuApp?.botName) || content.feishu.botName,
         },
+        // Teams names its bot `28:` and its app id; the demo's when the installation has a bot of its own too.
+        teams: {
+          openId: str(teamsApp?.settings.appId)
+            ? `28:${str(teamsApp?.settings.appId)}`
+            : DEMO_TEAMS_BOT_ID,
+          name: str(teamsApp?.botName) || content.teams.botName,
+        },
+        // A person channel's customer writes to the account or number itself: nothing is mentioned there.
+        wechat: {
+          openId: DEMO_WECHAT_KF_ID,
+          name: str(wechatApp?.botName) || content.wechat.botName,
+        },
+        whatsapp: {
+          openId:
+            str(whatsappApp?.settings.phoneNumberId) ||
+            DEMO_WHATSAPP_PHONE_NUMBER_ID,
+          name: str(whatsappApp?.botName) || content.whatsapp.botName,
+        },
       },
     }),
   );
@@ -510,13 +590,22 @@ export async function importDemo(
     discord: str(discordApp?.serviceUserId) || staff.get('supervisor')!.userId,
     feishu: str(feishuApp?.serviceUserId) || staff.get('supervisor')!.userId,
     slack: str(slackApp?.serviceUserId) || staff.get('supervisor')!.userId,
+    teams: str(teamsApp?.serviceUserId) || staff.get('supervisor')!.userId,
+    wechat: str(wechatApp?.serviceUserId) || staff.get('supervisor')!.userId,
+    whatsapp:
+      str(whatsappApp?.serviceUserId) || staff.get('supervisor')!.userId,
   };
   // The customers' own systems, before the tickets some of them created.
   const apiClients = await createDemoApiClients(context, companies, staff);
   await context.progress(25);
 
   const tickets = new Map<string, string>();
-  for (const [index, ticket] of content.tickets.entries()) {
+  // In the order they came in, so their numbers rise with time as an installation's do; the story is written in
+  // another order. Tickets that came in at the same moment keep the story's.
+  const arrived = [...content.tickets].sort(
+    (a, b) => b.createdHoursAgo - a.createdHoursAgo,
+  );
+  for (const [index, ticket] of arrived.entries()) {
     const id = await database.transaction((connection) =>
       createDemoTicket(connection, context, ticket, {
         staff,
@@ -538,6 +627,11 @@ export async function importDemo(
     );
   }
 
+  // A connection the demo made says it was last reached when its chats were last written in.
+  for (const platform of madeChats) {
+    const at = await lastDemoMessageAt(database.connection(), platform);
+    if (at) await context.chatConnections?.[platform]?.heard?.(at);
+  }
   await database.transaction((connection) =>
     writeDemoApiHistory(connection, context, apiClients),
   );
@@ -570,6 +664,7 @@ export async function importDemo(
         track(connection, 'connections', [id]),
       );
   }
+  const taskIds = new Map<string, string>();
   for (const task of content.tasks)
     await database.transaction(async (connection) => {
       const created = hoursAgo(context, task.createdHoursAgo);
@@ -594,6 +689,7 @@ export async function importDemo(
         created,
       );
       await track(connection, 'tasks', [id]);
+      taskIds.set(task.key, id);
       if (task.github || task.linear || task.jira || task.studio)
         await followDemoIssue(connection, context, id, task, created, ownerId);
       for (const note of task.notes)
@@ -714,6 +810,59 @@ export async function importDemo(
   }
   await importArticles(context, staff.get('supervisor')!.userId);
   await importSources(context, staff.get('supervisor')!.userId);
+  // Last of all, after whatever the tasks and approvals wrote on the timeline: an investigation's note reads as out
+  // of date once a conversation entry, such as an approval submitted, comes after it, and a summary reads up to the
+  // newest entry, the note included.
+  const refs = await demoRefs(database.connection(), tickets, taskIds);
+  const briefVersion = (await context.briefSkillVersion?.()) ?? null;
+  for (const ticket of content.tickets) {
+    const ticketId = tickets.get(ticket.key);
+    if (!ticketId) continue;
+    const { investigation, brief, noSimilar } = ticket;
+    // Here, with every ticket written, so the tickets it was compared with have their ids.
+    if (noSimilar)
+      await database.transaction(async (connection) => {
+        const row = await ticketRow(connection, ticketId);
+        await recordNoSimilar(connection, ticketId, noSimilar, {
+          at: after(context, toDate(row.createdAt)!, noSimilar.at),
+          compared: noSimilar.compared
+            .map((key) => tickets.get(key))
+            .filter((id): id is string => Boolean(id)),
+          unsure: (noSimilar.unsure?.tickets ?? [])
+            .map((key) => tickets.get(key))
+            .filter((id): id is string => Boolean(id)),
+        });
+      });
+    if (investigation)
+      await database.transaction(async (connection) => {
+        const row = await ticketRow(connection, ticketId);
+        await recordInvestigation(
+          connection,
+          ticketId,
+          {
+            ...investigation,
+            note: fillRefs(investigation.note, refs, context.basePath ?? ''),
+          },
+          {
+            at: after(context, toDate(row.createdAt)!, investigation.at),
+            companyId: str(row.companyId),
+          },
+        );
+      });
+    if (brief)
+      await database.transaction((connection) =>
+        recordBrief(connection, context, ticketId, {
+          ...brief,
+          summary: fillRefs(brief.summary, refs, null),
+          skillVersion: briefVersion ?? brief.skillVersion,
+        }),
+      );
+  }
+  // Last: on while the story was written, the agents would have set to work on its tickets.
+  if (
+    (await turnDemoAgentsOn(database.connection(), context.actorId)) === 'stale'
+  )
+    context.warn('The demo did not turn the agents on: settings changed.', {});
   await context.progress(98);
 
   // Not the administrator: the status lists the demo's accounts, whose passwords it knows.
@@ -1502,6 +1651,20 @@ async function ticketRow(
   return row;
 }
 
+/** The ticket sources that are a chat channel: a ticket from one came from a contact's message in its `group`. */
+const CHAT_SOURCES: ReadonlySet<string> = new Set([
+  'feishu',
+  'slack',
+  'discord',
+  'teams',
+  'wechat',
+  'whatsapp',
+]);
+const isChatSource = (
+  source: DemoTicket['source'],
+): source is 'feishu' | 'slack' | 'discord' | 'teams' | 'wechat' | 'whatsapp' =>
+  CHAT_SOURCES.has(source);
+
 async function createDemoTicket(
   connection: DatabaseConnection,
   context: DemoImportContext,
@@ -1519,8 +1682,7 @@ async function createDemoTicket(
   const userOf = (key: StaffKey) => refs.staff.get(key)!.userId;
   const tags = refs.tags;
   const group = ticket.group ? refs.groups.get(ticket.group) : undefined;
-  const inChat =
-    ['feishu', 'slack', 'discord'].includes(ticket.source) && Boolean(group);
+  const inChat = CHAT_SOURCES.has(ticket.source) && Boolean(group);
   // A ticket a customer's system created is that access's: its service account creates it and stores its files.
   const api =
     ticket.source === 'api' && ticket.apiClient
@@ -1542,10 +1704,8 @@ async function createDemoTicket(
       ownerId: ticket.owner ? userOf(ticket.owner) : null,
       source:
         ticket.source === 'email' ||
-        ticket.source === 'feishu' ||
-        ticket.source === 'slack' ||
-        ticket.source === 'discord' ||
-        ticket.source === 'form'
+        ticket.source === 'form' ||
+        isChatSource(ticket.source)
           ? ticket.source
           : api
             ? 'api'
@@ -1865,11 +2025,6 @@ async function createDemoTicket(
       at: after(context, created, triage.at),
       tagIds: triage.tags.map((key) => tags.get(key)!).filter(Boolean),
     });
-  if (ticket.investigation)
-    await recordInvestigation(connection, id, ticket.investigation, {
-      at: after(context, created, ticket.investigation.at),
-      companyId: str(company.id),
-    });
   return id;
 }
 
@@ -1944,6 +2099,8 @@ async function recordTriage(
     { id: runId, ticketId },
     result,
     at,
+    // It ran as the ticket came in, open; the story after it may have finished the ticket since.
+    { whenDone: true },
   );
   await connection.query
     .updateTable('supportAgentRuns')
@@ -2040,6 +2197,241 @@ async function recordInvestigation(
     })
     .where('id', '=', runId)
     .execute();
+}
+
+/**
+ * A ticket's summary with its next step, as a finished next-step run, which is what writes a summary: its result holds
+ * the summary, and it read the whole timeline as it stands once the story is written, so the card shows it as up to
+ * date. On the word of whoever turned the agents on, as a real run is. Its process keeps the skill it followed, the
+ * ticket and the timeline it read.
+ */
+async function recordBrief(
+  connection: DatabaseConnection,
+  context: DemoImportContext,
+  ticketId: string,
+  brief: DemoBrief,
+): Promise<void> {
+  const setting = await readSetting(connection, 'agent');
+  const slash = brief.model.indexOf('/');
+  const ticket = await connection.query
+    .selectFrom('tickets')
+    .select('createdAt')
+    .where('id', '=', ticketId)
+    .executeTakeFirstOrThrow();
+  const at = after(context, toDate(ticket.createdAt)!, brief.at);
+  const entries = await connection.query
+    .selectFrom('ticketEntries')
+    .select('id')
+    .where('ticketId', '=', ticketId)
+    .orderBy('id')
+    .execute();
+  const readFrom = entries.at(0) ? String(entries[0].id) : null;
+  const readUpTo = entries.at(-1) ? String(entries.at(-1)!.id) : null;
+  const trace: AgentTrace = {
+    instruction: {
+      skill: 'ticket-brief',
+      skillVersion: brief.skillVersion,
+      settingVersion: setting.version,
+      backgroundIncluded: Boolean(setting.values.background),
+      readFrom,
+      readUpTo,
+      entryCount: entries.length,
+    },
+    steps: [],
+  };
+  traceRead(trace, 'read_ticket', [{ type: 'ticket', id: ticketId }]);
+  traceRead(
+    trace,
+    'read_timeline',
+    entries.map((entry) => ({ type: 'entry' as const, id: String(entry.id) })),
+  );
+  await connection.query
+    .insertInto('supportAgentRuns')
+    .values({
+      id: sortableId(),
+      capability: 'nextStep',
+      ticketId,
+      status: 'succeeded',
+      settingVersion: setting.version,
+      authorizedById: setting.updatedById,
+      modelService: brief.model.slice(0, slash),
+      model: brief.model.slice(slash + 1),
+      skillVersion: brief.skillVersion,
+      attempts: 1,
+      nextAttemptAt: at,
+      trigger: 'person',
+      result: JSON.stringify({ summary: brief.summary }),
+      trace: JSON.stringify(trace),
+      sourceEntryId: readUpTo,
+      createdAt: at,
+      startedAt: at,
+      finishedAt: at,
+    })
+    .execute();
+}
+
+/** The story's tickets and tasks by key, as this installation numbered them, for a recorded run to name them. */
+interface DemoRefs {
+  readonly tickets: ReadonlyMap<
+    string,
+    { readonly id: string; readonly number: number; readonly title: string }
+  >;
+  readonly tasks: ReadonlyMap<
+    string,
+    { readonly id: string; readonly number: number; readonly title: string }
+  >;
+}
+
+async function demoRefs(
+  connection: DatabaseConnection,
+  tickets: ReadonlyMap<string, string>,
+  tasks: ReadonlyMap<string, string>,
+): Promise<DemoRefs> {
+  const read = async (
+    table: 'tickets' | 'tasks',
+    ids: ReadonlyMap<string, string>,
+  ) => {
+    const rows = ids.size
+      ? await connection.query
+          .selectFrom(table)
+          .select(['id', 'number', 'title'])
+          .where('id', 'in', [...ids.values()])
+          .execute()
+      : [];
+    const byId = new Map(rows.map((row) => [str(row.id), row]));
+    return new Map(
+      [...ids].flatMap(([key, id]) => {
+        const row = byId.get(id);
+        return row
+          ? [[key, { id, number: Number(row.number), title: str(row.title) }]]
+          : [];
+      }),
+    );
+  };
+  return {
+    tickets: await read('tickets', tickets),
+    tasks: await read('tasks', tasks),
+  };
+}
+
+/**
+ * A recorded run's text with the story's records named as this installation numbered them: `{{ticket:<key>}}` and
+ * `{{task:<key>}}` become `#<number> <title>` and `T-<number> <title>` linked to their pages, as an investigation's
+ * note links what it cites, or, where `base` is null, the bare `#<number>` and `T-<number>` a summary writes. A record
+ * the story does not have leaves nothing.
+ */
+export function fillRefs(
+  text: string,
+  refs: DemoRefs,
+  base: string | null,
+): string {
+  const root = (base ?? '').replace(/\/+$/u, '');
+  return text.replace(
+    /\{\{(ticket|task):(\w+)\}\}/gu,
+    (_, kind: string, key: string) => {
+      const ticket = kind === 'ticket';
+      const record = (ticket ? refs.tickets : refs.tasks).get(key);
+      if (!record) return '';
+      const label = ticket ? `#${record.number}` : `T-${record.number}`;
+      if (base === null) return label;
+      const page = ticket
+        ? `${root}/tickets/everything/${record.id}`
+        : `${root}/tasks/mine/${record.id}`;
+      return `[${label} ${record.title}](${page})`;
+    },
+  );
+}
+
+/**
+ * A look for the same problem that ran on a demo ticket as it came in and found no ticket it was sure of, as a finished
+ * run: what a real run writes then, its result naming no ticket found, so the ticket's Agent card says nothing was
+ * found. The tickets it was not sure of are in its result, with their numbers, and stand as pending `maybeSame`
+ * suggestions written through the same write a real run's doubts go through (`writeMaybeSame`), for a person to
+ * answer on the card. On the word of whoever turned the agents on, as a real run is. Its process keeps the skill it
+ * followed and the tickets it was compared with, those the recorded run read.
+ */
+async function recordNoSimilar(
+  connection: DatabaseConnection,
+  ticketId: string,
+  look: DemoNoSimilar,
+  {
+    at,
+    compared,
+    unsure,
+  }: {
+    readonly at: Date;
+    readonly compared: readonly string[];
+    readonly unsure: readonly string[];
+  },
+): Promise<void> {
+  const setting = await readSetting(connection, 'agent');
+  const slash = look.model.indexOf('/');
+  const trace: AgentTrace = {
+    instruction: {
+      skill: 'ticket-grouping',
+      skillVersion: look.skillVersion,
+      settingVersion: setting.version,
+      backgroundIncluded: false,
+      inputs: { ticketIds: [...compared] },
+    },
+    steps: [],
+  };
+  traceRead(trace, 'read_ticket', [{ type: 'ticket', id: ticketId }]);
+  traceRead(
+    trace,
+    'read_recent_tickets',
+    compared.map((id) => ({ type: 'ticket' as const, id })),
+  );
+  const doubted = look.unsure && unsure.length ? look.unsure : null;
+  const numbers: number[] = [];
+  for (const id of unsure)
+    numbers.push(Number((await ticketRow(connection, id)).number));
+  const runId = sortableId();
+  await connection.query
+    .insertInto('supportAgentRuns')
+    .values({
+      id: runId,
+      capability: 'grouping',
+      ticketId,
+      status: 'succeeded',
+      settingVersion: setting.version,
+      authorizedById: setting.updatedById,
+      modelService: look.model.slice(0, slash),
+      model: look.model.slice(slash + 1),
+      skillVersion: look.skillVersion,
+      attempts: 1,
+      nextAttemptAt: at,
+      trigger: 'ticketCreated',
+      result: JSON.stringify({
+        theme: null,
+        tickets: 0,
+        added: 0,
+        found: [],
+        ...(doubted
+          ? {
+              unsure: {
+                tickets: numbers,
+                reason: doubted.reason,
+                theme: doubted.theme,
+              },
+            }
+          : {}),
+      }),
+      trace: JSON.stringify(trace),
+      createdAt: at,
+      startedAt: at,
+      finishedAt: at,
+    })
+    .execute();
+  if (doubted)
+    await writeMaybeSame(
+      connection,
+      runId,
+      ticketId,
+      unsure,
+      doubted.reason,
+      at,
+    );
 }
 
 /** The version of the grouping skill the story's grouping followed when it was recorded from a real run. */

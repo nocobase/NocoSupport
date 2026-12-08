@@ -12,6 +12,8 @@ const WORTH_SUMMARIZING = 200;
 
 export interface ConversationEntry {
   readonly id: unknown;
+  /** When it happened on the timeline, which orders it; absent where only the id is known. */
+  readonly at?: unknown;
   readonly type: unknown;
   readonly content: unknown;
   readonly action?: unknown;
@@ -55,7 +57,7 @@ async function mergedInMessages(
   if (!merged.length) return [];
   const rows = await connection.query
     .selectFrom('ticketEntries')
-    .select(['id', 'ticketId', 'type', 'content', 'action', 'changes'])
+    .select(['id', 'ticketId', 'at', 'type', 'content', 'action', 'changes'])
     .where(
       'ticketId',
       'in',
@@ -80,6 +82,7 @@ async function mergedInMessages(
       return [
         {
           id: row.id,
+          at: row.at,
           type: row.type,
           content: row.content,
           action: row.action,
@@ -97,7 +100,14 @@ async function mergedInMessages(
         other.content.trim() === description.trim(),
     );
     return typeof description === 'string' && description.trim() && !said
-      ? [{ id: row.id, type: 'customerMessage', content: description }]
+      ? [
+          {
+            id: row.id,
+            at: row.at,
+            type: 'customerMessage',
+            content: description,
+          },
+        ]
       : [];
   });
 }
@@ -108,9 +118,28 @@ function latestFirst(
   merged: readonly ConversationEntry[],
 ): readonly ConversationEntry[] {
   return [...own, ...merged]
-    .sort((a, b) => String(b.id).localeCompare(String(a.id)))
+    .sort((a, b) => (laterThan(a, b) ? -1 : laterThan(b, a) ? 1 : 0))
     .slice(0, MOST_ENTRIES)
     .reverse();
+}
+
+/**
+ * Whether one entry comes after another on the timeline, as the page orders it: by when it happened, then by id. Ids
+ * follow the order entries were written, which is the same as long as each is written as it happens; an entry written
+ * for an earlier moment (a story imported, a note recorded after the replies that followed it) sorts by its time.
+ */
+export function laterThan(a: ConversationEntry, b: ConversationEntry): boolean {
+  const at = timeOf(a.at);
+  const other = timeOf(b.at);
+  if (at !== null && other !== null && at !== other) return at > other;
+  return String(a.id) > String(b.id);
+}
+
+function timeOf(value: unknown): number | null {
+  if (value instanceof Date) return value.getTime();
+  if (typeof value !== 'string' && typeof value !== 'number') return null;
+  const time = new Date(value).getTime();
+  return Number.isNaN(time) ? null : time;
 }
 
 /** What is said on a ticket, oldest first, with the latest of it: a later entry makes a summary out of date. */
@@ -121,7 +150,7 @@ export async function conversationOf(
 ): Promise<readonly ConversationEntry[]> {
   const rows = await connection.query
     .selectFrom('ticketEntries')
-    .select(['id', 'type', 'content', 'action', 'changes'])
+    .select(['id', 'at', 'type', 'content', 'action', 'changes'])
     .where('ticketId', '=', ticketId)
     // A deleted note says nothing any more.
     .where('deletedAt', 'is', null)
@@ -136,6 +165,8 @@ export async function conversationOf(
             ]),
           ]),
     )
+    // In timeline order, as the page shows it: by when it happened, then as written.
+    .orderBy('at', 'desc')
     .orderBy('id', 'desc')
     .limit(MOST_ENTRIES)
     .execute();
@@ -156,9 +187,11 @@ export async function exchangeOf(
 ): Promise<readonly ConversationEntry[]> {
   const rows = await connection.query
     .selectFrom('ticketEntries')
-    .select(['id', 'type', 'content', 'action', 'changes'])
+    .select(['id', 'at', 'type', 'content', 'action', 'changes'])
     .where('ticketId', '=', ticketId)
     .where('type', 'in', ['customerMessage', 'reply'])
+    // In timeline order, as the page shows it: by when it happened, then as written.
+    .orderBy('at', 'desc')
     .orderBy('id', 'desc')
     .limit(MOST_ENTRIES)
     .execute();

@@ -174,7 +174,7 @@ test('imports Discord connection, channel counts, thread conversations and files
     readsMessages: true,
   });
   expect(await gateway.servers()).toEqual([
-    { id: DEMO_DISCORD_SERVER_ID, name: 'NocoBase Community', icon: null },
+    { id: DEMO_DISCORD_SERVER_ID, name: 'Perchwood Community', icon: null },
   ]);
   await gateway.channel('unused');
   await gateway.guildName('unused');
@@ -354,27 +354,28 @@ test('imports Discord connection, channel counts, thread conversations and files
     .where('kind', '=', 'ack')
     .executeTakeFirstOrThrow();
   expect(String(englishAck.content)).toMatch(/Ticket #\d+ is open/u);
-  expect(
-    await query.selectFrom('supportAgentRuns').select('id').execute(),
-  ).toEqual([]);
-  const failed = thread.deliveries.find((d: Body) => d.state === 'failed')!;
-  expect(
-    (
-      await send(
-        admin,
-        'POST',
-        `/tickets/${migration.id}/imThread/deliveries/${failed.id}/retry`,
-      )
-    ).status,
-  ).toBe(204);
-  await discord.channel().drain();
-  expect(
-    await query
-      .selectFrom('messagingOutbound')
-      .select('state')
-      .where('id', '=', failed.id)
-      .executeTakeFirstOrThrow(),
-  ).toEqual({ state: 'sent' });
+  // Its intake ran no agent: the only runs are those its story recorded from real runs, finished as they were.
+  const recorded = zhCN.tickets
+    .filter((t) => t.source === 'discord')
+    .reduce(
+      (sum, t) =>
+        sum +
+        (t.triages?.length ?? 0) +
+        (t.noSimilar ? 1 : 0) +
+        (t.investigation ? 1 : 0) +
+        (t.brief ? 1 : 0),
+      0,
+    );
+  const runs = await query
+    .selectFrom('supportAgentRuns')
+    .select(['status', 'trigger'])
+    .execute();
+  expect(runs).toHaveLength(recorded);
+  expect(runs.filter((run) => run.status !== 'succeeded')).toEqual([]);
+  // Shown to outsiders, the demo has no send that failed.
+  expect(thread.deliveries.filter((d: Body) => d.state === 'failed')).toEqual(
+    [],
+  );
   // Binding the waiting demo mention replays Discord's stored message through the real intake path, locally.
   expect(
     (
@@ -484,12 +485,19 @@ test('preserves a replacement and preexisting real Discord connection', async ({
   expect(await discordConnections()).toEqual(real);
   await imported();
   expect(await discordConnections()).toEqual(real);
+  // A demo reply whose send failed is retried under that connection, still sent without reaching Discord.
   const failed = await query
     .selectFrom('messagingOutbound')
     .select(['id', 'subjectId as ticketId'])
     .where('platform', '=', 'discord')
-    .where('state', '=', 'failed')
+    .where('kind', '=', 'reply')
+    .where('state', '=', 'sent')
     .executeTakeFirstOrThrow();
+  await query
+    .updateTable('messagingOutbound')
+    .set({ state: 'failed', sentMessageId: null })
+    .where('id', '=', String(failed.id))
+    .execute();
   expect(
     (
       await send(

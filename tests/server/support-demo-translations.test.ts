@@ -256,7 +256,16 @@ for (const configured of [false, true]) {
             }),
           );
         }
-        if (['slack', 'feishu', 'discord'].includes(story.source)) {
+        if (
+          [
+            'slack',
+            'feishu',
+            'discord',
+            'teams',
+            'wechat',
+            'whatsapp',
+          ].includes(story.source)
+        ) {
           const ack = await query
             .selectFrom('messagingOutbound')
             .select('content')

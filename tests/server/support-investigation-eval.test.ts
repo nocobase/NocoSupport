@@ -43,6 +43,24 @@ test('the investigation judge passes a note that meets the case, through the pro
   ).toEqual(['5 sections (expected 4)']);
 });
 
+test('a note that found nothing related may leave its Related information section out', () => {
+  const nothing = [
+    '### Conclusion and status',
+    'Nothing known matches; the cause is not confirmed.',
+    '### What has been done',
+    'Nothing yet.',
+    '### Suggested next step',
+    'Ask for the full error.',
+  ].join('\n');
+  const sections = (note: string, citations: string[]) =>
+    judgeInvestigation(answer(note, { citations }), known).filter((problem) =>
+      problem.endsWith('(expected 4)'),
+    );
+  expect(sections(nothing, [])).toEqual([]);
+  // Citing something, it has something related to list.
+  expect(sections(nothing, ['K1'])).toEqual(['3 sections (expected 4)']);
+});
+
 test('it fails an invented ref, a missing section, a forbidden ticket and an empty avoid', () => {
   const problems = judgeInvestigation(
     answer(

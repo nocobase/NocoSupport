@@ -141,7 +141,6 @@ test('imports Slack demo connection, channels, timeline, attachments and transla
     status: 'present',
     error: null,
   });
-  const slack = app.container.resolve(supportSlackToken);
   expect((await send(admin, 'GET', '/supportSlack')).body.data).toMatchObject({
     configured: true,
     enabled: true,
@@ -345,29 +344,15 @@ test('imports Slack demo connection, channels, timeline, attachments and transla
       )
       .execute(),
   ).toEqual([]);
-  const slackFailed = await query()
-    .selectFrom('messagingOutbound')
-    .select('id')
-    .where('subjectId', '=', String(price.id))
-    .where('state', '=', 'failed')
-    .executeTakeFirstOrThrow();
-  expect(
-    (
-      await send(
-        admin,
-        'POST',
-        `/tickets/${price.id}/imThread/deliveries/${slackFailed.id}/retry`,
-      )
-    ).status,
-  ).toBe(204);
-  await slack.channel().drain();
+  // Shown to outsiders, the demo has no send that failed.
   expect(
     await query()
       .selectFrom('messagingOutbound')
-      .select('state')
-      .where('id', '=', String(slackFailed.id))
-      .executeTakeFirstOrThrow(),
-  ).toEqual({ state: 'sent' });
+      .select('id')
+      .where('platform', '=', 'slack')
+      .where('state', '=', 'failed')
+      .execute(),
+  ).toEqual([]);
 
   expect((await send(admin, 'POST', '/demoData/clear', {})).status).toBe(202);
   await demo.idle();
@@ -469,12 +454,19 @@ test('preserves a replacement Slack connection and an existing connection on the
   // Now it is a real connection that existed before import.
   await imported();
   expect(await saved()).toEqual(real);
+  // A demo reply whose send failed is retried under that connection, still sent without reaching Slack.
   const delivery = await query()
     .selectFrom('messagingOutbound')
     .select(['id', 'subjectId as ticketId'])
     .where('platform', '=', 'slack')
-    .where('state', '=', 'failed')
+    .where('kind', '=', 'reply')
+    .where('state', '=', 'sent')
     .executeTakeFirstOrThrow();
+  await query()
+    .updateTable('messagingOutbound')
+    .set({ state: 'failed', sentMessageId: null })
+    .where('id', '=', String(delivery.id))
+    .execute();
   expect(
     (
       await send(

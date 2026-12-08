@@ -6,8 +6,10 @@ import {
   clearAgentBackground,
   DEMO_AGENT_NAME,
   importAgentBackground,
+  turnDemoAgentsOn,
 } from '../../server/support/demo/agent-background.js';
 import { demoAgentBackground } from '../../server/support/demo/content/agent-background/index.js';
+import { legacyDemoAgentBackgrounds } from '../../server/support/demo/content/agent-background/legacy.js';
 import {
   AgentSettings,
   readSetting,
@@ -108,11 +110,31 @@ test('fills never-saved and legacy missing instructions using the default empty 
   );
 });
 
+test('empties what an import made before the vendor was renamed filled in', async ({
+  connection,
+}) => {
+  const initial = await readSetting(connection, 'agent');
+  for (const [index, background] of legacyDemoAgentBackgrounds.entries()) {
+    await saveSetting(
+      connection,
+      'agent',
+      { ...initial.values, background, customerAgentName: 'Noco' },
+      index * 2,
+      'importer',
+    );
+    expect(await clearAgentBackground(connection, 'remover')).toBe('saved');
+    expect((await readSetting(connection, 'agent')).values).toMatchObject({
+      background: '',
+      customerAgentName: '',
+    });
+  }
+});
+
 for (const background of [
   'Our support policy',
   ' \n',
   `${demoAgentBackground['zh-CN']} `,
-  demoAgentBackground['en-US'].replace('NocoBase', 'Our company'),
+  demoAgentBackground['en-US'].replace('Perchwood', 'Our company'),
 ]) {
   test(`preserves existing or edited instructions ${JSON.stringify(background.slice(0, 24))}`, async ({
     connection,
@@ -161,4 +183,32 @@ test('fills the sender name alone where the background is another person’s, an
     'administrator',
   );
   expect(await clearAgentBackground(connection, 'remover')).toBe('unchanged');
+});
+
+test('turns the agents on at the end of an import only once a model is chosen, and leaves the rest as it is', async ({
+  connection,
+}) => {
+  // Without a model they stay off, as Agent settings require one to turn them on.
+  expect(await turnDemoAgentsOn(connection, 'importer')).toBe('unchanged');
+  expect((await readSetting(connection, 'agent')).values.enabled).toBe(false);
+  const initial = await readSetting(connection, 'agent');
+  await saveSetting(
+    connection,
+    'agent',
+    {
+      ...initial.values,
+      model: { modelService: 'ollama', model: 'chat' },
+      draft: 'off',
+    },
+    initial.version,
+    'administrator',
+  );
+  expect(await turnDemoAgentsOn(connection, 'importer')).toBe('saved');
+  expect((await readSetting(connection, 'agent')).values).toMatchObject({
+    enabled: true,
+    model: { modelService: 'ollama', model: 'chat' },
+    draft: 'off',
+  });
+  // Already on: nothing more is saved.
+  expect(await turnDemoAgentsOn(connection, 'importer')).toBe('unchanged');
 });

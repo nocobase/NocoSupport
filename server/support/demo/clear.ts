@@ -42,12 +42,51 @@ import {
 } from '../discord-connection.js';
 import { DEMO_SLACK_BOT_ID } from '../../providers/support-slack/demo-gateway.js';
 import { DEMO_FEISHU_BOT_OPEN_ID } from '../../providers/support-feishu/demo-gateway.js';
-import { supportChannelApp } from '../channel-connection.js';
+import {
+  SUPPORT_CHANNEL_CONNECTIONS,
+  supportChannelApp,
+} from '../channel-connection.js';
+import { DEMO_TEAMS_APP_ID } from '../../providers/support-teams/demo-gateway.js';
+import { DEMO_WECHAT_CORP_ID } from '../../providers/support-wechat/demo-gateway.js';
+import { DEMO_WHATSAPP_PHONE_NUMBER_ID } from '../../providers/support-whatsapp/demo-gateway.js';
 import { IM_CHAT_CONTACTS } from '../../providers/support-im/values.js';
 import { readSetting, saveSetting } from '../settings.js';
 import { clearAgentBackground } from './agent-background.js';
 
 type Row = Record<string, unknown>;
+
+/**
+ * How each demo chat connection is told from one of one's own: the setting only the demo's made-up app, account or
+ * number has; the plugin's table that keeps something for it; and the column of support's row saying when it was
+ * last heard from.
+ */
+const DEMO_CHAT_CONNECTIONS: readonly {
+  readonly platform: 'teams' | 'wechat' | 'whatsapp';
+  readonly setting: string;
+  readonly value: string;
+  readonly kept?: string;
+  readonly heard?: string;
+}[] = [
+  {
+    platform: 'teams',
+    setting: 'appId',
+    value: DEMO_TEAMS_APP_ID,
+    heard: 'lastActivityAt',
+  },
+  {
+    platform: 'wechat',
+    setting: 'corpId',
+    value: DEMO_WECHAT_CORP_ID,
+    kept: 'wechatCursors',
+  },
+  {
+    platform: 'whatsapp',
+    setting: 'phoneNumberId',
+    value: DEMO_WHATSAPP_PHONE_NUMBER_ID,
+    kept: 'whatsappTemplates',
+    heard: 'lastWebhookAt',
+  },
+];
 
 const str = (value: unknown): string =>
   typeof value === 'string'
@@ -331,18 +370,35 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
     );
     // The demo's GitHub, Linear, Jira and NocoBase Studio connections go, as Disconnect does, unless credentials of
     // one's own were saved over them (which name their own account); support keeps each id for the next connection.
-    for (const [platform, table, login] of [
-      ['github', 'supportGithubConnections', DEMO_GITHUB_LOGIN],
-      ['linear', 'supportLinearConnections', DEMO_LINEAR_LOGIN],
-      ['jira', 'supportJiraConnections', DEMO_JIRA_LOGIN],
-      ['studio', 'supportStudioConnections', DEMO_STUDIO_LOGIN],
+    // Each also goes under the account an import made before the demo's vendor was renamed (2026-12-08) named.
+    for (const [platform, table, logins] of [
+      [
+        'github',
+        'supportGithubConnections',
+        [DEMO_GITHUB_LOGIN, 'nocobase-demo'],
+      ],
+      [
+        'linear',
+        'supportLinearConnections',
+        [DEMO_LINEAR_LOGIN, 'demo@nocobase.demo.example'],
+      ],
+      [
+        'jira',
+        'supportJiraConnections',
+        [DEMO_JIRA_LOGIN, 'demo@nocobase.demo.example'],
+      ],
+      [
+        'studio',
+        'supportStudioConnections',
+        [DEMO_STUDIO_LOGIN, 'demo@nocobase.demo.example'],
+      ],
     ] as const)
       await removeDemoTracker(
         connection,
         tracked.connections,
         platform,
         table,
-        login,
+        logins,
       );
     // An approval's comments and edits go with it.
     await deleteWhere(connection, 'approvalComments', 'approvalId', approvals);
@@ -529,6 +585,41 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
           .execute();
       }
     }
+    // The demo's Teams, WeCom and WhatsApp connections go the same way, each only while it is still the demo's made-up
+    // app, account or number (one of one's own saved over it names its own), with what the plugin kept for it and when
+    // support last heard from it; support keeps its id for the next connection.
+    if (tracked.connections.length)
+      for (const demo of DEMO_CHAT_CONNECTIONS) {
+        const app = await supportChannelApp(connection, demo.platform);
+        if (
+          !app ||
+          !tracked.connections.includes(app.id) ||
+          app.settings[demo.setting] !== demo.value
+        )
+          continue;
+        for (const table of [
+          'connectionRuns',
+          'connectionWebhookEvents',
+          ...(demo.kept ? [demo.kept] : []),
+        ])
+          await connection.query
+            .deleteFrom(table)
+            .where('connectionId', '=', app.id)
+            .execute();
+        await connection.query
+          .deleteFrom('connections')
+          .where('id', '=', app.id)
+          .execute();
+        await connection.query
+          .updateTable(SUPPORT_CHANNEL_CONNECTIONS[demo.platform])
+          .set({
+            serviceUserId: null,
+            ...(demo.heard ? { [demo.heard]: null } : {}),
+            updatedAt: new Date(),
+          })
+          .where('id', '=', app.id)
+          .execute();
+      }
     if (companies.length) {
       const bound = await connection.query
         .selectFrom('messagingChats')

@@ -159,6 +159,8 @@ export interface DemoTicket {
    * contact opened a topic in `group`, which every customer message after it was written in. `form`: the contact filled
    * in the web form (`form` says what they typed), answered by mail from the demo mailbox, as the form is. `api`: the
    * company's own system (`apiClient`) created it for the contact and writes their messages, under its `externalId`.
+   * `slack`, `discord` and `teams` likewise from a channel; `wechat` and `whatsapp` from the contact's own conversation
+   * with the WeCom customer service account or the WhatsApp number (`group`, a person channel's chat).
    */
   readonly source:
     | 'manual'
@@ -167,6 +169,9 @@ export interface DemoTicket {
     | 'feishu'
     | 'slack'
     | 'discord'
+    | 'teams'
+    | 'wechat'
+    | 'whatsapp'
     | 'form'
     | 'api';
   /** The API access an `api` ticket came through, by key, and that system's own number for it. */
@@ -177,7 +182,7 @@ export interface DemoTicket {
    * contact's. It became a ticket by itself, from the known address, unless `claimedBy` made it one by hand.
    */
   readonly form?: { readonly name: string; readonly company?: string };
-  /** The group a Feishu or Slack ticket came from. */
+  /** The group, channel or person's conversation a ticket from a chat channel came from. */
   readonly group?: string;
   readonly language?: AckLanguage;
   /** A stored translation of the customer's opening message. */
@@ -204,6 +209,59 @@ export interface DemoTicket {
    * timeline, with the summary and what to avoid on the ticket's Agent card. A ticket is looked into once.
    */
   readonly investigation?: DemoInvestigation;
+  /**
+   * Where it stands and what to do next, as a real run of the shipped brief skill wrote them over its whole timeline,
+   * so its Agent card shows a summary without a model having to write one when the page opens.
+   */
+  readonly brief?: DemoBrief;
+  /**
+   * The look for the same problem that ran as it came in and found no ticket it was sure of, as a real run of the
+   * shipped skill did, so its Agent card says so rather than that it was never looked for, and shows the tickets it was
+   * not sure of for a person to answer. A look that found some is one of `groupings`.
+   */
+  readonly noSimilar?: DemoNoSimilar;
+}
+
+/** A look for the same problem on one ticket, as it came in, that found none it was sure of. */
+export interface DemoNoSimilar {
+  /** Hours after the ticket was created. */
+  readonly at: number;
+  /** The other tickets it was compared with, by key, as the run read them. */
+  readonly compared: readonly string[];
+  /** The model it ran on, as service/model. */
+  readonly model: string;
+  /** The version of the grouping skill the run followed, as its run records it. */
+  readonly skillVersion: string;
+  /**
+   * The tickets it was not sure report the same problem, as the run answered them: recorded as `maybeSame`
+   * suggestions, pending, for a person to say whether they do.
+   */
+  readonly unsure?: DemoUnsure;
+}
+
+/** What a look for the same problem was not sure of. */
+export interface DemoUnsure {
+  /** The other tickets, by key. */
+  readonly tickets: readonly string[];
+  /** Why it was not sure, as the run wrote it. */
+  readonly reason: string;
+  /** What the problem would be called, as the run wrote it, for the group a person makes by saying they are one. */
+  readonly theme: string;
+}
+
+/**
+ * A ticket's summary with its next step, as a real run of the shipped `ticket-brief` skill wrote it once the story's
+ * timeline stood whole. `{{task:<key>}}` in it stands for that task's number (`T-<number>`), which an installation
+ * gives the demo's tasks as they are made.
+ */
+export interface DemoBrief {
+  /** Hours after the ticket was created; after everything on its timeline. */
+  readonly at: number;
+  readonly summary: string;
+  /** The model it ran on, as service/model. */
+  readonly model: string;
+  /** The version of the brief skill the run followed, as its run records it. */
+  readonly skillVersion: string;
 }
 
 /**
@@ -322,12 +380,14 @@ export interface DemoMail {
 }
 
 /**
- * A group the bot of the demo's channel is in. None is a real chat: it is tracked, so nothing about it is asked of the
- * channel and what is owed to it is recorded as sent.
+ * A group the bot of the demo's channel is in, or on a person channel (`wechat`, `whatsapp`) one customer's conversation
+ * with the account or number, its one member that customer. None is a real chat: it is tracked, so nothing about it is
+ * asked of the channel and what is owed to it is recorded as sent.
  */
 export interface DemoImGroup {
   readonly key: string;
-  readonly provider: 'feishu' | 'slack' | 'discord';
+  readonly provider:
+    'feishu' | 'slack' | 'discord' | 'teams' | 'wechat' | 'whatsapp';
   readonly name: string;
   /** Its customers are of another organization than the team: the team's colleagues there answer in it. */
   readonly external: boolean;
@@ -434,8 +494,8 @@ export interface DemoArticle {
 }
 
 /**
- * A site whose pages the agents answer from (.agents/rules/knowledge-sources.md), such as the vendor's own
- * documentation: the dataset's how-to questions are answered from it rather than from help articles.
+ * A site whose pages the agents answer from (.agents/rules/knowledge-sources.md), such as a vendor's own
+ * documentation. The dataset brings none: its how-to questions are answered from help articles.
  */
 export interface DemoSource {
   readonly key: string;
@@ -488,6 +548,12 @@ export interface DemoContent {
   readonly apiClients: readonly DemoApiClient[];
   readonly feishu: DemoChannel;
   readonly slack: DemoChannel & { readonly teamName: string };
+  /** The Teams bot's name, which is its connection's: Teams has none of its own to read. */
+  readonly teams: DemoChannel;
+  /** The WeCom customer service account's name. */
+  readonly wechat: DemoChannel;
+  /** The WhatsApp number's verified display name. */
+  readonly whatsapp: DemoChannel;
   readonly imGroups: readonly DemoImGroup[];
   /**
    * A customer's words on a ticket they cannot write on themselves (one entered by hand, with no portal account): a

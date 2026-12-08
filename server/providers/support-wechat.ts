@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import {
   connectionsToken,
   type ConnectionsService,
@@ -30,15 +32,24 @@ import { reopenWithinDays } from '../support/tickets.js';
 import { lifecycleRuntimeToken } from './lifecycles.js';
 import { replyFiles } from './support-im/files.js';
 import { str, type ImLogger } from './support-im/values.js';
+import {
+  DEMO_WECHAT_CORP_ID,
+  DEMO_WECHAT_SECRET,
+  DemoWechatGateway,
+} from './support-wechat/demo-gateway.js';
 
 // Support's WeChat customer service: the plugin `@nocobase/app-plugin-wechat` holds the connection, the callback, the
 // message fetching and the channel; support says which connection is its own, which account its tickets are created by,
-// which ticket a customer's message continues, what a reply's files are and what is said when they could not be sent.
+// which ticket a customer's message continues, what a reply's files are, what is said when they could not be sent, and
+// that the demo's secret never reaches WeCom.
 
 export const SUPPORT_WECHAT_CONNECTIONS: string = 'supportWechatConnections';
 
 /** Support's WeCom connection and its messaging channel. */
 export class SupportWechat extends SupportChannelConnection {
+  /** The demo's customer service account's name, until its first test keeps the count as the connection's identity. */
+  demoAccountName: string | null = null;
+
   constructor(
     database: DatabaseManager,
     private readonly wechat: () => WechatService,
@@ -61,6 +72,62 @@ export class SupportWechat extends SupportChannelConnection {
   /** The messaging channel of support's connection. */
   channel(): WechatChannel {
     return this.wechat().channel(this.connectionId);
+  }
+
+  /** Whether the saved connection is the demo's, whose gateway never reaches WeCom. */
+  async isDemo(): Promise<boolean> {
+    return (await this.open())?.secrets.appSecret === DEMO_WECHAT_SECRET;
+  }
+
+  /**
+   * The demo's connection, made only while support's WeCom is not connected: a made-up enterprise whose secret the
+   * gateway hook answers with `DemoWechatGateway`, with one customer service account. Answers its id, or null when there
+   * was one.
+   */
+  async createDemoConnection(input: {
+    readonly serviceUserId: string;
+    readonly botName: string;
+  }): Promise<string | null> {
+    if (!this.canSeal || (await this.record())) return null;
+    const id = this.connectionId;
+    await this.setServiceUserId(input.serviceUserId);
+    this.demoAccountName = input.botName;
+    await this.connections().create({
+      id,
+      platform: 'wechat',
+      name: input.botName,
+      enabled: true,
+      settings: { corpId: DEMO_WECHAT_CORP_ID },
+      secrets: { appSecret: DEMO_WECHAT_SECRET },
+    });
+    // Signed in and its accounts counted, as the demo's gateway says, without asking WeCom.
+    await this.connections().test(id);
+    return id;
+  }
+
+  /**
+   * When the demo's conversations were last written in, as WeCom's callback would have said: one callback, already
+   * handled, in the connection's inbox, so nothing reads it again.
+   */
+  async markDemoCallback(at: Date): Promise<void> {
+    await this.database
+      .connection()
+      .query.insertInto('connectionWebhookEvents')
+      .values({
+        id: randomUUID(),
+        connectionId: this.connectionId,
+        externalId: null,
+        headers: JSON.stringify({}),
+        body: '',
+        state: 'handled',
+        attempts: 1,
+        nextAttemptAt: null,
+        claimedUntil: null,
+        lastError: null,
+        receivedAt: at,
+        handledAt: at,
+      })
+      .execute();
   }
 
   /** The locale new chats are kept with: what was chosen when connecting, `zh-CN` otherwise. */
@@ -177,6 +244,10 @@ export default class SupportWechatProvider extends ServiceProvider<Application> 
         connectionId === support.connectionId
           ? support.locale()
           : Promise.resolve('zh-CN'),
+      gateway: ({ appSecret }) =>
+        appSecret === DEMO_WECHAT_SECRET
+          ? new DemoWechatGateway(support.demoAccountName ?? '栖木技术支持')
+          : undefined,
       rootOf: (input) =>
         ticketRoot(
           database,

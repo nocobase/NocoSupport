@@ -14,7 +14,7 @@ describe('DemoFeishuGateway', () => {
       name: 'Demo Bot',
     });
     expect(await gateway.groups()).toEqual([
-      { id: DEMO_FEISHU_GROUP_ID, name: 'NocoBase Support', avatar: null },
+      { id: DEMO_FEISHU_GROUP_ID, name: 'Perchwood Support', avatar: null },
     ]);
   });
 });

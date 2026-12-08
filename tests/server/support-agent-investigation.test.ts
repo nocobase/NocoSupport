@@ -494,7 +494,7 @@ test('an investigation reads as whoever turned it on, writes one internal note w
   expect(insights.summary.state).not.toBe('ready');
 
   // The customer wrote again: it is out of date, and still shows.
-  await appendEntry(db(app), {
+  const again = await appendEntry(db(app), {
     ticketId,
     at: new Date(),
     type: 'customerMessage',
@@ -504,6 +504,26 @@ test('an investigation reads as whoever turned it on, writes one internal note w
     customerVisible: true,
   });
   await setAsideOtherRuns(app);
+  // What happened goes by its time, as the timeline shows it, not by when it was written: a message written after the
+  // note but dated before it (as an imported story's are) leaves the note current.
+  const noteAt = (
+    await db(app)
+      .query.selectFrom('ticketEntries')
+      .select('at')
+      .where('id', '=', notes[0]!.id)
+      .executeTakeFirstOrThrow()
+  ).at;
+  const setAt = (at: Date) =>
+    db(app)
+      .query.updateTable('ticketEntries')
+      .set({ at })
+      .where('id', '=', String(again.id))
+      .execute();
+  await setAt(new Date(new Date(noteAt as string | Date).getTime() - 60_000));
+  expect((await insightsOf(agent, ticketId)).investigation).toMatchObject({
+    stale: false,
+  });
+  await setAt(new Date());
   const after = await insightsOf(agent, ticketId);
   expect(after.investigation).toMatchObject({ state: 'ready', stale: true });
   expect(after.summary).toMatchObject({ text: null });

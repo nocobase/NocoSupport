@@ -29,9 +29,9 @@ import {
  */
 export const DEMO_GITHUB_TOKEN = 'nocobase-demo-token';
 /** The account the demo connection says it is. */
-export const DEMO_GITHUB_LOGIN = 'nocobase-demo';
+export const DEMO_GITHUB_LOGIN = 'perchwood-demo';
 /** The made-up repository the demo's tasks follow and its new issues go to. */
-export const DEMO_GITHUB_REPO = 'nocobase-demo/nocobase';
+export const DEMO_GITHUB_REPO = 'perchwood-demo/perchwood-erp';
 
 const WEB_URL = 'https://github.com';
 
@@ -67,7 +67,10 @@ export class DemoGithubGateway extends GithubGateway {
     return Promise.resolve(isDemoRepo(repo));
   }
 
-  // What the agents read: the same fixed answers whatever is asked, from the made-up repository only.
+  // What the agents read: fixed answers from the made-up repository only. A search answers what its words match, as
+  // GitHub's does, so a ticket about something else finds nothing rather than every issue the demo has (2026-12-08:
+  // answered whatever was asked, investigations listed the scheduler issue on a print template ticket to call it
+  // unrelated). Releases and comparisons are not searches and stay whole.
 
   /** The fixed answer, counted as a request; anything outside the made-up repository is not found. */
   private demo<T>(repos: readonly string[], value: T): Promise<T> {
@@ -78,10 +81,13 @@ export class DemoGithubGateway extends GithubGateway {
   }
 
   override searchIssues(
-    _q: string,
+    q: string,
     repos: readonly string[],
   ): Promise<readonly GithubIssueHit[]> {
-    return this.demo(repos, DEMO_ISSUE_HITS);
+    return this.demo(
+      repos,
+      DEMO_ISSUE_HITS.filter((hit) => matches(q, ISSUE_WORDS[hit.number])),
+    );
   }
 
   override issueThread({ repo, number }: GithubRef): Promise<GithubThread> {
@@ -126,10 +132,10 @@ export class DemoGithubGateway extends GithubGateway {
   }
 
   override searchCode(
-    _q: string,
+    q: string,
     repos: readonly string[],
   ): Promise<readonly GithubCodeHit[]> {
-    return this.demo(repos, [DEMO_CODE_HIT]);
+    return this.demo(repos, matches(q, CODE_WORDS) ? [DEMO_CODE_HIT] : []);
   }
 
   override file(
@@ -232,6 +238,105 @@ const DEMO_ISSUE_HITS: readonly GithubIssueHit[] = [
       'Some Android devices return the cell tower location instead of GPS.',
   },
 ];
+
+const SCHEDULER_WORDS = [
+  'schedule',
+  'scheduled',
+  'scheduler',
+  'scheduling',
+  'cron',
+  'job',
+  'jobs',
+  'task',
+  'tasks',
+  'workflow',
+  'workflows',
+  'twice',
+  'two',
+  'double',
+  'duplicate',
+  'duplicated',
+  'duplicates',
+  'repeat',
+  'repeated',
+  'fire',
+  'fires',
+  'fired',
+  'run',
+  'runs',
+  'running',
+  'execute',
+  'executed',
+  'execution',
+  'executions',
+  'trigger',
+  'triggers',
+  'triggered',
+  'registertriggers',
+  'after',
+  'upgrade',
+  'upgrading',
+  'upgraded',
+];
+
+/** The words that find each issue, lowercase: those of its title and story, with the ones a developer would search. */
+const ISSUE_WORDS: Readonly<Record<number, readonly string[]>> = {
+  4821: SCHEDULER_WORDS,
+  4808: [
+    'location',
+    'gps',
+    'android',
+    'drift',
+    'drifts',
+    'offset',
+    'positioning',
+    'position',
+    'coordinates',
+    'cell',
+    'tower',
+    'device',
+    'devices',
+    'wrong',
+    'inaccurate',
+  ],
+};
+
+const CODE_WORDS = SCHEDULER_WORDS;
+
+const STOP_WORDS: ReadonlySet<string> = new Set([
+  'an',
+  'and',
+  'are',
+  'as',
+  'at',
+  'be',
+  'by',
+  'for',
+  'in',
+  'is',
+  'it',
+  'not',
+  'of',
+  'on',
+  'or',
+  'the',
+  'to',
+  'with',
+]);
+
+/**
+ * Whether a search finds a record with these words: as on GitHub, every term of the search must be among them, so a
+ * search for another problem that shares one word (a timezone in a scheduled task) finds nothing. Single characters
+ * left by splitting (the 8 of "8 hours", the digits of a version) and words such as "to" are not terms.
+ */
+function matches(q: string, words: readonly string[] | undefined): boolean {
+  if (!words) return false;
+  const terms = q
+    .toLowerCase()
+    .split(/[^a-z0-9]+/u)
+    .filter((term) => term.length > 1 && !STOP_WORDS.has(term));
+  return terms.length > 0 && terms.every((term) => words.includes(term));
+}
 
 const DEMO_THREADS: readonly GithubThread[] = [
   {

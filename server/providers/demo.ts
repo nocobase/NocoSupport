@@ -13,8 +13,11 @@ import {
   type ServiceToken,
 } from '@nocobase/service-provider';
 
+import type { SupportChannelConnection } from '../support/channel-connection.js';
+import type { DemoChatConnection } from '../support/demo/import.js';
 import { SupportDemo } from '../support/demo/service.js';
 import { lifecycleParametersToken } from './lifecycles.js';
+import { supportAgentsToken } from './support-agents.js';
 import { supportKnowledgeSourcesToken } from './support-knowledge-sources.js';
 import { supportGithubToken } from './support-github.js';
 import { supportJiraToken } from './support-jira.js';
@@ -23,8 +26,36 @@ import { supportLinearToken } from './support-linear.js';
 import { supportDiscordToken } from './support-discord.js';
 import { supportSlackToken } from './support-slack.js';
 import { supportFeishuToken } from './support-feishu.js';
+import { supportTeamsToken } from './support-teams.js';
+import { supportWechatToken } from './support-wechat.js';
+import { supportWhatsappToken } from './support-whatsapp.js';
 import { supportWebhooksToken } from './support-webhooks.js';
 import { newWebhookSecret } from './support-webhooks/service.js';
+
+/**
+ * How the demo's connection of a chat platform is made: support's own account for it, as connecting makes one, and the
+ * connection itself (`createDemoConnection`), only where support has none.
+ */
+function demoChatConnection(
+  support: () => SupportChannelConnection & {
+    createDemoConnection(input: {
+      readonly serviceUserId: string;
+      readonly botName: string;
+    }): Promise<string | null>;
+  },
+  createAccount: () => Promise<string>,
+  heard?: (at: Date) => Promise<void>,
+): DemoChatConnection {
+  return {
+    account: async () => {
+      const channel = support();
+      if (!channel.canSeal || (await channel.record())) return null;
+      return (await channel.serviceUserId()) ?? (await createAccount());
+    },
+    connect: (input) => support().createDemoConnection(input),
+    ...(heard ? { heard } : {}),
+  };
+}
 
 /** The demo dataset's state and runs (server/support/demo), for its routes and tests. */
 export const supportDemoToken: ServiceToken<SupportDemo> =
@@ -38,9 +69,16 @@ export default class DemoProvider extends ServiceProvider<Application> {
   override register(): void {
     this.app.container.singleton(supportDemoToken, () => {
       const container = this.app.container;
+      const serviceAccount = (name: string) => async () =>
+        (
+          await container
+            .resolve(userAdministrationServiceToken)
+            .createServiceAccount({ name })
+        ).id;
       this.demo ??= new SupportDemo({
         database: container.resolve(databaseManagerToken),
         appName: this.app.appName,
+        basePath: () => this.app.publicBasePath,
         parameters: () => container.resolve(lifecycleParametersToken),
         users: () => container.resolve(userManagementServiceToken),
         accounts: () => container.resolve(userAdministrationServiceToken),
@@ -68,6 +106,10 @@ export default class DemoProvider extends ServiceProvider<Application> {
             ] as const
           ).find((tracker) => tracker.platform === platform)?.connectionId ??
           null,
+        briefSkillVersion: () =>
+          container
+            .resolve(supportAgentsToken)
+            .shippedSkillVersion('ticket-brief'),
         jiraConnection: () =>
           container.resolve(supportJiraToken).createDemoConnection(),
         studioConnection: () =>
@@ -127,6 +169,24 @@ export default class DemoProvider extends ServiceProvider<Application> {
         },
         slackConnection: (_connection, input) =>
           container.resolve(supportSlackToken).createDemoConnection(input),
+        // Teams, WeCom and WhatsApp, as connecting one makes it: its own account, a disconnected one's used again.
+        chatConnections: {
+          teams: demoChatConnection(
+            () => container.resolve(supportTeamsToken),
+            serviceAccount('Teams'),
+            (at) => container.resolve(supportTeamsToken).markDemoActivity(at),
+          ),
+          wechat: demoChatConnection(
+            () => container.resolve(supportWechatToken),
+            serviceAccount('WeChat'),
+            (at) => container.resolve(supportWechatToken).markDemoCallback(at),
+          ),
+          whatsapp: demoChatConnection(
+            () => container.resolve(supportWhatsappToken),
+            serviceAccount('WhatsApp'),
+            (at) => container.resolve(supportWhatsappToken).markDemoWebhook(at),
+          ),
+        },
         // Only the demo's own connection is opened or closed: a real one is left as it is.
         reconnect: async () => {
           const discord = container.resolve(supportDiscordToken);

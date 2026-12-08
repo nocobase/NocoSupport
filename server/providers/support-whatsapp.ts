@@ -34,11 +34,19 @@ import { lifecycleRuntimeToken } from './lifecycles.js';
 import { replyFiles } from './support-im/files.js';
 import { str, type ImLogger } from './support-im/values.js';
 import { samePhone } from './support-whatsapp/content.js';
+import {
+  DEMO_WHATSAPP_ACCESS_TOKEN,
+  DEMO_WHATSAPP_APP_SECRET,
+  DEMO_WHATSAPP_PHONE_NUMBER_ID,
+  DEMO_WHATSAPP_VERIFY_TOKEN,
+  demoWhatsappCloudApi,
+} from './support-whatsapp/demo-gateway.js';
 
 // Support's WhatsApp: the plugin `@nocobase/app-plugin-whatsapp` holds the connection, Meta's webhook, the channel and the
 // templates; support says which connection is its own, which account its tickets are created by, that a customer's
 // number belongs to the one contact with that phone, that a message continues the customer's open ticket (or reopens it
-// within the reopen period), what is said for a message without words, and what is said when files could not be sent.
+// within the reopen period), what is said for a message without words, what is said when files could not be sent, and
+// that the demo's token never reaches Meta.
 
 /** Support's WhatsApp connection and its messaging channel. */
 export class SupportWhatsapp extends SupportChannelConnection {
@@ -68,6 +76,56 @@ export class SupportWhatsapp extends SupportChannelConnection {
   /** The messaging channel of support's connection. */
   channel(): WhatsappChannel {
     return this.whatsapp().channel(this.connectionId);
+  }
+
+  /** The demo's display name, until its first test keeps it as the connection's identity. */
+  demoDisplayName: string | null = null;
+
+  /** Whether the saved connection is the demo's, whose Cloud API client never reaches Meta. */
+  async isDemo(): Promise<boolean> {
+    return (
+      (await this.open())?.secrets.accessToken === DEMO_WHATSAPP_ACCESS_TOKEN
+    );
+  }
+
+  /**
+   * The demo's connection, made only while support's WhatsApp is not connected: a made-up number whose token the gateway
+   * hook answers with `demoWhatsappCloudApi`, with no business account and so no templates. Answers its id, or null when
+   * there was one.
+   */
+  async createDemoConnection(input: {
+    readonly serviceUserId: string;
+    readonly botName: string;
+  }): Promise<string | null> {
+    if (!this.canSeal || (await this.record())) return null;
+    const id = this.connectionId;
+    await this.setServiceUserId(input.serviceUserId);
+    this.demoDisplayName = input.botName;
+    await this.connections().create({
+      id,
+      platform: 'whatsapp',
+      name: input.botName,
+      enabled: true,
+      settings: { phoneNumberId: DEMO_WHATSAPP_PHONE_NUMBER_ID },
+      secrets: {
+        accessToken: DEMO_WHATSAPP_ACCESS_TOKEN,
+        appSecret: DEMO_WHATSAPP_APP_SECRET,
+        verifyToken: DEMO_WHATSAPP_VERIFY_TOKEN,
+      },
+    });
+    // Its display name and number, as the demo's client says, without asking Meta.
+    await this.connections().test(id);
+    return id;
+  }
+
+  /** When the demo's conversations were last written in, as a delivery from Meta would have said. */
+  async markDemoWebhook(at: Date): Promise<void> {
+    await this.database
+      .connection()
+      .query.updateTable(this.spec.table)
+      .set({ lastWebhookAt: at })
+      .where('id', '=', this.connectionId)
+      .execute();
   }
 
   /** The locale a new conversation is kept with. */
@@ -209,6 +267,10 @@ export default class SupportWhatsappProvider extends ServiceProvider<Application
     container.resolve(whatsappToken).use({
       // Kept on a conversation for its column; what the channel says goes in the customer's language instead.
       chatLocale: () => support.chatLocale(),
+      gateway: ({ accessToken }) =>
+        accessToken === DEMO_WHATSAPP_ACCESS_TOKEN
+          ? demoWhatsappCloudApi(support.demoDisplayName ?? 'Perchwood Support')
+          : undefined,
       threadRoot: ({ chatId, messageId }) =>
         support.threadRoot(chatId, messageId),
       chatSubject: ({ waId }) => support.chatSubject(waId),

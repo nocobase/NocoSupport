@@ -2,6 +2,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 import {
   conversationOf,
   type ConversationEntry,
+  laterThan,
 } from '../providers/support-agents/summary.js';
 import type { NextStepKind } from '../providers/support-agents/next-step.js';
 import {
@@ -170,9 +171,15 @@ function investigationStale(
   entries: readonly ConversationEntry[],
 ): boolean {
   const noteId = str(result?.noteEntryId);
+  if (noteId === '') return false;
+  // Its note is among what is read, with its time; one that is not (deleted, or older than all of it) goes by its id.
+  const note = entries.find((entry) => str(entry.id) === noteId) ?? {
+    id: noteId,
+    type: 'note',
+    content: null,
+  };
   return entries.some(
-    (entry) =>
-      isConversationEntry(entry) && str(entry.id) > noteId && noteId !== '',
+    (entry) => isConversationEntry(entry) && laterThan(entry, note),
   );
 }
 
@@ -463,7 +470,13 @@ export async function ticketAiStateOf(
   const context = {
     runs,
     entries: entries.filter(isConversationEntry),
-    latestEntryId: str(entries.at(-1)?.id) || null,
+    // The newest written, which a run records as what it read up to: the conversation is in timeline order, and an
+    // entry written for an earlier moment is not the last of it.
+    latestEntryId:
+      entries.reduce<string>(
+        (newest, entry) => (str(entry.id) > newest ? str(entry.id) : newest),
+        '',
+      ) || null,
     resolveTasks: false,
   };
   const [summary, nextStep, investigation] = await Promise.all([

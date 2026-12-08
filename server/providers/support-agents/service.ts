@@ -115,6 +115,7 @@ import {
 import type { SupportGithub } from '../support-github.js';
 import {
   readSkill,
+  shippedVersion,
   type ShippedSkill,
   type Skill,
   type SkillLibrary,
@@ -328,6 +329,14 @@ export class SupportAgentService {
   /** The version of a skill a run would follow now, to tell what an older one wrote. */
   async skillVersion(name: ShippedSkill): Promise<string> {
     return (await this.skill(name)).version;
+  }
+
+  /** The version this installation runs of a shipped skill when nobody has edited it (`shippedVersion`), else null. */
+  shippedSkillVersion(name: ShippedSkill): Promise<string | null> {
+    return shippedVersion(name, {
+      library: this.skills(),
+      connection: this.root(),
+    });
   }
 
   /**
@@ -1637,7 +1646,7 @@ export class SupportAgentService {
         ? parseInvestigationQueries(looked.text)
         : { queries: parseQueries(looked.text), github: null };
       const { queries } = asked;
-      // A search that fails is a source not checked, said in the note, not a failed investigation.
+      // A search that fails is a source not checked, shown on its process page, not a failed investigation.
       let searchFailed = false;
       const sources = await this.linked(
         await findSources(

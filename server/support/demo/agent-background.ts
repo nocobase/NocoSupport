@@ -2,9 +2,13 @@ import type { DatabaseConnection } from '@nocobase/db';
 
 import { readSetting, saveSetting, type SaveOutcome } from '../settings.js';
 import { demoAgentBackground } from './content/agent-background/index.js';
+import { legacyDemoAgentBackgrounds } from './content/agent-background/legacy.js';
 
 /** The name the demo gives the replies the agent sends directly, on the timeline (Agent settings, Sender name). */
-export const DEMO_AGENT_NAME = 'Noco';
+export const DEMO_AGENT_NAME = 'Perch';
+
+/** The sender name an import made before the vendor was renamed filled in, emptied on removal as the current one is. */
+const LEGACY_DEMO_AGENT_NAME = 'Noco';
 
 /**
  * Fills the demo's Agent settings, each only where it is empty: the background, and the sender name. Whitespace and
@@ -29,6 +33,27 @@ export async function importAgentBackground(
   return saveSetting(connection, 'agent', values, current.version, actorId);
 }
 
+/**
+ * Turns the agents on at the end of an import, so the story shows its Agent cards and the ticket assistant, when a
+ * model is chosen and they are off: never at the start, where the import's own writes would set them working on every
+ * ticket. Without a model they stay off, as Agent settings require one to turn them on. What else is on is left as it
+ * is, and removal leaves them as they are.
+ */
+export async function turnDemoAgentsOn(
+  connection: DatabaseConnection,
+  actorId: string,
+): Promise<SaveOutcome | 'unchanged'> {
+  const current = await readSetting(connection, 'agent');
+  if (current.values.enabled || !current.values.model) return 'unchanged';
+  return saveSetting(
+    connection,
+    'agent',
+    { ...current.values, enabled: true },
+    current.version,
+    actorId,
+  );
+}
+
 /** Empties what the demo filled, each only while it is exactly the demo's: even a one-character edit is kept. */
 export async function clearAgentBackground(
   connection: DatabaseConnection,
@@ -37,12 +62,15 @@ export async function clearAgentBackground(
   const current = await readSetting(connection, 'agent');
   const values = { ...current.values };
   if (
-    Object.values(demoAgentBackground).some(
+    [...Object.values(demoAgentBackground), ...legacyDemoAgentBackgrounds].some(
       (text) => text === values.background,
     )
   )
     values.background = '';
-  if (values.customerAgentName === DEMO_AGENT_NAME)
+  if (
+    values.customerAgentName === DEMO_AGENT_NAME ||
+    values.customerAgentName === LEGACY_DEMO_AGENT_NAME
+  )
     values.customerAgentName = '';
   if (
     values.background === current.values.background &&

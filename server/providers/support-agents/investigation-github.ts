@@ -506,7 +506,13 @@ export async function gatherGithub(
         code.push(hit);
       }
   }
-  const releases = (changes?.releases ?? [])
+  // Without a customer's version that matched a tag, the releases are only the latest ones, tied to this ticket by
+  // nothing but its being a bug: given them when no issue and no code matched either, notes listed them only to say
+  // they were unrelated (2026-12-08). Since a known version they stay, as one of them may fix it in other words.
+  const tiedReleases = Boolean(
+    changes?.version?.tag || issues.length || code.length,
+  );
+  const releases = (tiedReleases ? (changes?.releases ?? []) : [])
     .slice(0, MOST_RELEASES)
     .map((release, index) => ({
       ref: `R${index + 1}`,

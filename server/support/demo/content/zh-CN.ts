@@ -1,22 +1,23 @@
 import type { DemoContent } from './types.js';
 import { multilingualTickets } from './multilingual.js';
 
-// The demo dataset in Simplified Chinese. The vendor is NocoBase: an open-source platform for developing and running
-// business systems with AI, sold as the free Core and Community edition and the one-time Professional and Enterprise
-// editions (with Studio, the governance platform for Agent teams), each with a year of upgrades and technical support.
-// Its support team, one supervisor and two agents, serves fifteen companies that build on it: manufacturers, a medical
-// device maker, logistics, retail, education, leasing, energy, construction, health, hotels, a Community user on
-// trial, an implementation partner and a channel partner.
+// The demo dataset in Simplified Chinese. The vendor is Perchwood Software (made up), selling Perchwood ERP, enterprise
+// business management software (purchasing, sales, inventory, production and MES, quality, equipment, approvals,
+// scheduled jobs, reports, the Perchwood App on mobile, open API and webhooks, single sign-on), hosted as a cloud
+// edition or deployed on the customer's own servers. It is sold as the yearly Standard edition (cloud) and the
+// one-time Professional and Enterprise editions, each of those with a year of upgrades and technical support.
+// Its support team, one supervisor and two agents, serves fifteen companies that run on it: manufacturers, a medical
+// device maker, logistics, retail, education, leasing, energy, construction, health, hotels on the Standard edition,
+// a company trying the cloud edition, an implementation partner and a channel partner.
 //
 // The story, for the support agents to be tried against:
 // - About six weeks of history: tickets done one to six weeks ago, most companies with a ticket or two a week.
-// - A spike: the manufacturer opening its third plant with Studio has six tickets this week against one a week before;
-//   every other company keeps to what its earlier weeks make usual.
-// - One fault from three customers in their own words: scheduled workflows firing twice since the same Core release,
-//   with an open R&D task linked to one of them, so grouping can propose linking the others.
-// - How-to questions the official documentation answers (backup and restore, rolling back an upgrade, field
-//   permissions, an external MySQL source), kept as an external document source, and one nothing answers (connecting
-//   a Kingdee ERP), which makes a knowledge gap.
+// - A spike: the manufacturer rolling out the production (MES) module at its third plant has six tickets this week
+//   against one a week before; every other company keeps to what its earlier weeks make usual.
+// - One fault from three customers in their own words: scheduled jobs firing twice since the same release, with an
+//   open R&D task linked to one of them, so grouping can propose linking the others.
+// - How-to questions the help space answers (backup and restore, rolling back an upgrade, field permissions, an
+//   external MySQL database), and one nothing answers (connecting a Kingdee ERP), which makes a knowledge gap.
 // - Requests only an approval grants, waiting: a refund of a duplicate payment, a discount on an Enterprise quote,
 //   extending upgrades and support, on-site training beyond what was bought; beside approvals already drafted,
 //   pending, approved, rejected and withdrawn.
@@ -62,9 +63,9 @@ const content: DemoContent = {
     },
     {
       key: 'basic',
-      name: '社区咨询',
+      name: '标准版咨询',
       description:
-        '社区版用户与未购买支持服务的咨询：使用问题解答与转交，不承诺响应和解决时限。',
+        '标准版用户与未购买支持服务的咨询：使用问题解答与转交，不承诺响应和解决时限。',
     },
   ],
   tags: [
@@ -76,15 +77,15 @@ const content: DemoContent = {
     },
     {
       key: 'modeling',
-      name: '数据建模',
+      name: '基础数据',
       color: 'teal',
-      description: '数据表、字段、关系、导入导出',
+      description: '物料、客户、单据字段、导入导出',
     },
     {
       key: 'workflow',
-      name: '工作流',
+      name: '审批与自动化',
       color: 'green',
-      description: '业务流程、自动处理、审批、定时任务、通知',
+      description: '审批流、定时任务、自动计划、通知',
     },
     {
       key: 'permission',
@@ -94,15 +95,15 @@ const content: DemoContent = {
     },
     {
       key: 'plugin',
-      name: '插件',
+      name: '二次开发',
       color: 'gray',
-      description: '官方插件、商业插件和客户自研插件',
+      description: '扩展包、自定义报表、打印模板',
     },
     {
       key: 'datasource',
-      name: '数据源',
+      name: '系统对接',
       color: 'orange',
-      description: '外部数据库、API 与第三方系统对接',
+      description: '外部数据库、API、Webhook、第三方系统',
     },
     {
       key: 'auth',
@@ -112,9 +113,9 @@ const content: DemoContent = {
     },
     {
       key: 'studio',
-      name: 'Studio 与 Agent',
+      name: '移动端',
       color: 'violet',
-      description: '运行环境、Agent 任务、合并前检查、成本控制、升级任务',
+      description: '栖木 App、企业微信/钉钉 H5、扫码、拍照、定位、离线',
     },
     {
       key: 'performance',
@@ -132,13 +133,18 @@ const content: DemoContent = {
       key: 'feature',
       name: '功能建议',
       color: 'violet',
-      description: '客户提出的新需求',
+      // What the product should do that it does not: a question about buying or pricing is not one (2026-12-08: read as
+      // "new requirement", triage set it on a question whether the App is sold on its own).
+      description: '希望产品新增或改进的功能，不含购买和报价咨询',
     },
     {
       key: 'outage',
       name: '系统故障',
       color: 'red',
-      description: '影响业务的故障',
+      // A failure that stops the business, not one feature set up wrongly (2026-12-08: triage set it on an export whose
+      // amounts came out as text because the field was a text field).
+      description:
+        '服务中断、无法使用等影响业务的故障，不含字段类型、导入导出等单个功能的配置问题',
     },
   ],
   companies: [
@@ -156,7 +162,7 @@ const content: DemoContent = {
       employees: '1001-5000',
       annualRevenue: '2860000000.00',
       description:
-        '汽车零部件精密加工企业，两个生产基地的 MES、设备管理和质量系统都建在 NocoBase 企业版上。本月起用 Studio 让 Agent 团队为新投产的三号基地搭建系统，问题集中在这几周。',
+        '汽车零部件精密加工企业，两个生产基地的采购、仓储、生产和质量管理都用栖木 ERP 企业版。本月起为即将投产的三号基地上线生产/MES 模块，问题集中在这几周。',
       owner: 'agentA',
       shareTickets: true,
     },
@@ -174,7 +180,7 @@ const content: DemoContent = {
       employees: '501-1000',
       annualRevenue: '960000000.00',
       description:
-        '城配物流服务商，调度看板、运单管理和司机移动端都用 NocoBase 专业版搭建。一年的升级与技术支持 20 天后到期，正在走续购流程。',
+        '城配物流服务商，运单、调度和结算用栖木 ERP 专业版管理，司机用栖木 App 接单、签到和签收。一年的升级与技术支持 20 天后到期，正在走续购流程。',
       owner: 'agentB',
       shareTickets: false,
     },
@@ -192,7 +198,7 @@ const content: DemoContent = {
       employees: '201-500',
       annualRevenue: '420000000.00',
       description:
-        '二类医疗器械生产商，质量与追溯系统建在 NocoBase 企业版上，重视合规与审计日志，质量部通过客户门户提交问题。',
+        '二类医疗器械生产商，生产与质量追溯用栖木 ERP 企业版，重视合规与审计日志，质量部通过客户门户提交问题。',
       owner: 'agentA',
       shareTickets: true,
     },
@@ -210,7 +216,7 @@ const content: DemoContent = {
       employees: '1001-5000',
       annualRevenue: '3500000000.00',
       description:
-        '西南地区 120 家门店的生活超市连锁，门店运营和价目管理系统用 NocoBase 专业版搭建。升级与技术支持已于半个月前到期，续购尚未签署。',
+        '西南地区 120 家门店的生活超市连锁，门店进销存和价目管理用栖木 ERP 专业版。升级与技术支持已于半个月前到期，续购尚未签署。',
       owner: 'agentB',
       shareTickets: false,
     },
@@ -228,7 +234,7 @@ const content: DemoContent = {
       employees: '51-200',
       annualRevenue: '32000000.00',
       description:
-        'K12 教务平台运营方，排课和选课系统基于 NocoBase 专业版，开学季访问量是平时的五倍。',
+        'K12 教育集团，三个校区的采购、物资和合同用栖木 ERP 专业版，排课和选课是实施伙伴在其上二次开发的扩展模块，开学季访问量是平时的五倍。',
       owner: 'agentA',
       shareTickets: false,
     },
@@ -246,7 +252,7 @@ const content: DemoContent = {
       employees: '11-50',
       annualRevenue: '18000000.00',
       description:
-        'NocoBase 实施合作伙伴，为华南的制造和贸易企业交付基于 NocoBase 的业务系统，并提供一线支持。企业版的升级与技术支持十天后到期。',
+        '栖木软件的实施伙伴，为华南的制造和贸易企业实施和定制栖木 ERP，并提供一线支持。企业版的升级与技术支持十天后到期。',
       owner: 'supervisor',
       shareTickets: true,
     },
@@ -264,7 +270,7 @@ const content: DemoContent = {
       employees: '51-200',
       annualRevenue: '45000000.00',
       description:
-        '生鲜电商平台，订单中台用 NocoBase 专业版搭建，通过工作流和仓储系统对接。',
+        '生鲜电商平台，订单、采购和财务用栖木 ERP 专业版，通过自动任务和第三方仓储系统对接。',
       owner: 'agentB',
       shareTickets: false,
     },
@@ -282,7 +288,7 @@ const content: DemoContent = {
       employees: '1001-5000',
       annualRevenue: '1650000000.00',
       description:
-        '区域运营商的 IT 服务商，工单与计费管理一直跑在 NocoBase 2 企业版上，升级期内正在迁移到 NocoBase 3，夜间变更窗口多。',
+        '区域运营商的 IT 服务商，工单与计费管理一直跑在栖木 ERP 2 企业版上，升级期内正在迁移到栖木 ERP 3，夜间变更窗口多。',
       owner: 'agentA',
       shareTickets: true,
     },
@@ -300,7 +306,7 @@ const content: DemoContent = {
       employees: '201-500',
       annualRevenue: '520000000.00',
       description:
-        '设备融资租赁公司，合同审批和租后管理建在 NocoBase 专业版上，审计要求严格，所有变更需要留痕。',
+        '设备融资租赁公司，合同审批和租后管理用栖木 ERP 专业版，审计要求严格，所有变更需要留痕。',
       owner: 'supervisor',
       shareTickets: false,
     },
@@ -318,7 +324,7 @@ const content: DemoContent = {
       employees: '501-1000',
       annualRevenue: '1200000000.00',
       description:
-        '光伏电站运维企业，巡检和报修系统基于 NocoBase 专业版，现场工程师用手机端填报。下个月起升级到企业版，并为两家子公司各部署一套。',
+        '光伏电站运维企业，巡检和报修用栖木 ERP 专业版，现场工程师用栖木 App 填报。下个月起升级到企业版，并为两家子公司各部署一套。',
       owner: 'agentB',
       shareTickets: true,
     },
@@ -336,7 +342,7 @@ const content: DemoContent = {
       employees: '5000+',
       annualRevenue: '18600000000.00',
       description:
-        '大型施工企业，项目部分散在全国。项目协同系统部署在内网的 NocoBase 企业版上，有信创数据库和离线交付的要求。',
+        '大型施工企业，项目部分散在全国。项目物资、合同和考勤用内网部署的栖木 ERP 企业版，有信创数据库和离线交付的要求。',
       owner: 'agentA',
       shareTickets: false,
     },
@@ -354,7 +360,7 @@ const content: DemoContent = {
       employees: '51-200',
       annualRevenue: '38000000.00',
       description:
-        '连锁体检机构，刚购买 NocoBase 专业版搭建预约与报告系统，技术支持两周后随部署开始。',
+        '连锁体检机构，刚购买栖木 ERP 专业版，管理采购、耗材库存和体检预约与报告，技术支持两周后随部署开始。',
       owner: 'agentB',
       shareTickets: false,
     },
@@ -372,7 +378,7 @@ const content: DemoContent = {
       employees: '1001-5000',
       annualRevenue: '2100000000.00',
       description:
-        '西南地区 40 家中高端酒店，用 NocoBase 社区版自建了营业日报和会员管理，只购买了基础咨询。',
+        '西南地区 40 家中高端酒店，用栖木 ERP 标准版做营业日报和会员管理，只有标准版咨询。',
       owner: 'agentA',
       shareTickets: true,
     },
@@ -390,7 +396,7 @@ const content: DemoContent = {
       employees: '11-50',
       annualRevenue: null,
       description:
-        '短视频内容公司，用 NocoBase 社区版管理素材和项目，正在试用商业插件，尚未购买任何服务。',
+        '短视频内容公司，正在试用栖木 ERP 云版管理项目、合同和素材，尚未购买任何服务。',
       owner: 'agentB',
       shareTickets: false,
     },
@@ -408,7 +414,7 @@ const content: DemoContent = {
       employees: '201-500',
       annualRevenue: '880000000.00',
       description:
-        'NocoBase 渠道合作伙伴，用企业版为华东的分销商交付经销商门户和订单系统，并转交下游客户的问题。',
+        '栖木软件的渠道伙伴，在华东转售栖木 ERP 授权，并用企业版为下游分销商提供经销商门户和订单系统，转交下游客户的问题。',
       owner: 'supervisor',
       shareTickets: true,
     },
@@ -605,6 +611,20 @@ const content: DemoContent = {
       employed: true,
       primary: false,
       portal: true,
+    },
+    // Writes German, from Europe, so on WhatsApp rather than the portal.
+    {
+      key: 'jonas',
+      company: 'dingxin',
+      name: 'Jonas Becker',
+      jobTitle: '欧洲区实施顾问',
+      // In a Berlin range the German regulator keeps for fiction, so it is no one's.
+      phone: '+49 30 23125417',
+      email: 'jonas.becker@dingxin.demo.example',
+      gender: 'male',
+      employed: true,
+      primary: false,
+      portal: false,
     },
     {
       key: 'luoting',
@@ -930,13 +950,13 @@ const content: DemoContent = {
       key: 'mesSync',
       company: 'hengtong',
       contact: 'wumin',
-      title:
-        '二号基地 MES 下达的工单从 9 点起没有通过工作流同步到 ERP，报工全部卡住',
+      title: '二号基地下达的生产工单从 9 点起没有同步到产线系统，报工全部卡住',
       description:
-        '今天上午开始，“工单下达后同步 ERP”这条工作流调用 ERP 接口大量返回 504，流程管理的执行记录里全是失败。车间报工依赖 ERP 里的工单，现在只能先记在纸上。',
-      priority: 'urgent',
+        '今天上午开始，“工单下达后同步产线系统”这个自动任务调用产线系统接口大量返回 504，自动任务的执行记录里全是失败。车间报工依赖产线系统里的工单，现在只能先记在纸上。',
+      // As the customer sent it, normal and untagged: its triage (`triages` below) sets the priority and tags.
+      priority: 'normal',
       source: 'email',
-      tags: ['workflow', 'outage'],
+      tags: [],
       owner: 'agentA',
       createdBy: 'agentA',
       createdHoursAgo: 5,
@@ -949,17 +969,17 @@ const content: DemoContent = {
         {
           at: 0.4,
           kind: 'note',
-          text: '已电话回复：吴老师您好，已收到。我们正在看工作流的执行记录，初步看是 ERP 网关超时，30 分钟内给您进展。',
+          text: '已电话回复：吴老师您好，已收到。我们正在看自动任务的执行记录，初步看是产线系统网关超时，30 分钟内给您进展。',
         },
         {
           at: 0.6,
           kind: 'customer',
-          text: '好的，我们先把最紧急的几张工单手工补录到 ERP，等您的进展。',
+          text: '好的，我们先把最紧急的几张工单手工补录到产线系统，等您的进展。',
         },
         {
           at: 1,
           kind: 'note',
-          text: 'ERP 网关连接池被打满，客户重启网关后恢复了一部分。失败的执行需要在工作流里按顺序重新执行，已建任务。',
+          text: '产线系统网关连接池被打满，客户重启网关后恢复了一部分。失败的执行需要在自动任务里按顺序重新执行，已建任务。',
         },
         {
           at: 1.1,
@@ -979,7 +999,7 @@ const content: DemoContent = {
         {
           at: 2.5,
           kind: 'note',
-          text: '已重新执行 28 条，剩余 12 条在 ERP 侧校验失败，正在核对失败原因。',
+          text: '已重新执行 28 条，剩余 12 条在产线系统侧校验失败，正在核对失败原因。',
         },
         { at: 2.6, kind: 'participants', add: ['supervisor'] },
         {
@@ -990,14 +1010,80 @@ const content: DemoContent = {
         {
           at: 3.5,
           kind: 'note',
-          text: '失败的 12 张工单物料编码在 ERP 里不存在，需要客户 ERP 管理员确认编码映射。',
+          text: '失败的 12 张工单物料编码在产线系统里不存在，需要客户产线系统管理员确认编码映射。',
         },
         {
           at: 4.2,
           kind: 'note',
-          text: '已联系客户 ERP 管理员，对方正在核对编码，核对完由我们协助重新执行。',
+          text: '已联系客户产线系统管理员，对方正在核对编码，核对完由我们协助重新执行。',
         },
       ],
+      // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
+      // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
+      // 2026-12-08): its triage, set on it by the agent itself, and its investigation. The look for the same problem
+      // that ran between them found none it was sure of (it was unsure of `orderApiDown`), so none is recorded.
+      triages: [
+        {
+          at: 0.0032,
+          priority: 'high',
+          tags: ['auth', 'datasource', 'performance'],
+          reason:
+            '客户描述“工单下达后同步产线系统”自动任务大量返回 504、执行记录全是失败，车间报工被卡住只能先记在纸上，属于影响一个团队的重要功能故障且无合适替代方案，定为较高优先级。',
+          model: 'ollama/deepseek-v4.1-flash',
+          skillVersion: 'v1',
+        },
+      ],
+      investigation: {
+        at: 0.023,
+        avoid: [
+          '不要承诺具体的修复或同步恢复时间。',
+          '不要向客户重复索要已经说明的报错信息和受影响范围。',
+          '不要把定时任务重复触发的问题当成已确认的本单原因。',
+        ],
+        note: [
+          '### 结论与状态',
+          '客户需要恢复工单同步到产线系统、让车间能正常报工。排查手册已覆盖这类外部接口 504 失败的处置，但具体原因仍需按手册步骤确认。',
+          '',
+          '### 已做的工作',
+          '客户目前只能改为纸质记录报工，团队尚未开始处理。',
+          '',
+          '### 相关信息',
+          '- “排查手册：自动任务执行积压与失败” 排查手册：自动任务执行积压与失败，包含区分 504 超时、检查超时与重试配置、筛选失败执行重新执行并与对方核对数量的完整步骤。',
+          '- [perchwood-demo/perchwood-erp#4821 Scheduled jobs fire twice after upgrading to 3.2.3](https://github.com/perchwood-demo/perchwood-erp/issues/4821) 已关闭，由 #4824 修复并在 v3.2.4 发布，但针对的是 3.2.3 定时任务重复触发，与本单的接口 504 不是同一问题。',
+          '- [v3.2.4](https://github.com/perchwood-demo/perchwood-erp/releases/tag/v3.2.4) v3.2.4 发布说明提到定时任务重复触发修复，与本单问题无关。',
+          '- **代码推断**：[scheduler/register.ts](https://github.com/perchwood-demo/perchwood-erp/blob/main/packages/core/server/src/scheduler/register.ts) 显示在默认分支上重复注册触发器已被去重，但这与 504 报错无关；客户未提供版本号，读取的是默认分支，需按客户实际版本核对。',
+          '',
+          '### 建议下一步',
+          '1. 按排查手册先查看自动任务的执行记录，确认失败步骤、报错及开始结束时间；检查该步骤的超时与重试配置，重点关注从栖木 ERP 2 迁移过来的任务是否漏配重试。',
+          '2. 原因排除后，按手册在执行记录里按时间段筛选失败执行重新执行，避免重复推送，完成后与产线系统核对数量。',
+          '3. 向客户确认部署方式与版本号，便于定位是否与已知问题相关。',
+        ].join('\n'),
+        sources: [
+          { source: 'ticket', status: 'checked' },
+          { source: 'companyTickets', status: 'checked' },
+          { source: 'sameProblem', status: 'checked', count: 0 },
+          { source: 'knowledge', status: 'checked', count: 1 },
+          { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+          {
+            source: 'externalIssues',
+            status: 'skipped',
+            reason: 'noLinkedTask',
+          },
+          { source: 'githubIssues', status: 'checked', count: 2 },
+          { source: 'codeAndReleases', status: 'checked', count: 4 },
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      // What a real run of the shipped brief skill wrote over this ticket's whole timeline, replayed in an
+      // installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-08, skill v1).
+      brief: {
+        at: 4.3,
+        summary:
+          '客户有12张工单因产线系统物料编码不匹配同步失败，正等产线系统管理员确认编码映射。下一步：回复客户并跟进任务{{task:replayMes}}重新执行。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
     },
     {
       key: 'terminalLogin',
@@ -1006,9 +1092,10 @@ const content: DemoContent = {
       title: '三号基地 6 台车间终端提示登录已过期，重新登录后马上又被退出',
       description:
         '从早班开始，这几台终端一登录系统就被退回登录页，其他基地的终端都正常。工人现在只能到班组长的电脑上报工。',
-      priority: 'high',
+      // As the customer sent it, normal and untagged: its triage (`triages` below) sets the priority and tags.
+      priority: 'normal',
       source: 'portal',
-      tags: ['auth'],
+      tags: [],
       owner: null,
       createdBy: 'agentA',
       createdHoursAgo: 3,
@@ -1035,6 +1122,118 @@ const content: DemoContent = {
           text: '确认是新终端没有开启网络对时，时间差了十几分钟。临时办法是手工校准时间，准备回复客户，同时建议统一开启自动对时。',
         },
       ],
+      // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
+      // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
+      // 2026-12-08): its triage, set on it by the agent itself, its look for the same problem, which found none, and
+      // its investigation.
+      triages: [
+        {
+          at: 0.0033,
+          priority: 'high',
+          tags: ['auth', 'outage'],
+          reason:
+            '客户描述“三号基地 6 台车间终端一登录系统就被退回登录页”，多台终端无法登录导致工人只能到班组长电脑上报工，属于团队重要功能受损且无便利替代，定为高优先级。',
+          model: 'ollama/deepseek-v4.1-flash',
+          skillVersion: 'v1',
+        },
+      ],
+      noSimilar: {
+        at: 0.0043,
+        compared: [
+          'mesSync',
+          'orderApiDown',
+          'callbackSignature',
+          'posPrice',
+          'sandboxCert',
+          'tokenLifetime',
+          'ldapDepartment',
+          'teacherReset',
+          'englishApiKeyRotation',
+          'englishIframeSignIn',
+          'ldapDisabled',
+          'formLoginLocked',
+          'wecomSso',
+          'renewalQuote',
+          'backupRestore',
+          'messageLoss',
+          'fieldPermission',
+          'scopeAfterExpiry',
+          'roomSystemQuestion',
+          'externalMysql',
+          'drawingUpload',
+          'siteAttendance',
+          'peakTimeout',
+          'mingshiTrial',
+          'kingdeeErp',
+          'enterpriseDiscount',
+          'renheHandover',
+          'duplicatePurchase',
+          'firmwareSchedule',
+          'dealerPortal',
+          'dispatchSlow',
+          'invoiceTitle',
+          'scheduleTwiceYuelai',
+          'licenseQuota',
+          'webhookRetry',
+          'scheduleTwiceLvyuan',
+          'apiQuota',
+          'scheduleTwiceJinhe',
+          'dataMigration',
+          'formShiftExport',
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      investigation: {
+        at: 0.1073,
+        avoid: [
+          '不要因为三号基地有其他工单（备份、授权报价）就当成同一问题去处理。',
+          '不要在未确认部署方式和版本号前就给出升级或改配置的建议。',
+        ],
+        note: [
+          '### 结论与状态',
+          '客户需要恢复三号基地 6 台车间终端的登录。现有材料里没有与该现象匹配的已知问题、文章或任务，原因尚未确认，需要先补环境信息。',
+          '',
+          '### 已做过的工作',
+          '客户尚未说明已尝试过什么；团队这边暂时没有任何处理动作。',
+          '',
+          '### 相关信息',
+          '- 同一公司其他工单（{{ticket:backupRestore}}、{{ticket:mesSync}}、{{ticket:duplicatePurchase}}、{{ticket:licenseQuota}}）分别涉及备份、产线同步、退款与授权报价，均与本工单的登录掉线问题无关。',
+          '- 没有其他客户或本公司工单报告同一问题，知识库中也没有相关文章。',
+          '- GitHub 按默认分支读取，[perchwood-demo/perchwood-erp#4821 Scheduled jobs fire twice after upgrading to 3.2.3](https://github.com/perchwood-demo/perchwood-erp/issues/4821) 已关闭，其修复由 #4824 合并并随 v3.2.4 发布；[v3.2.5](https://github.com/perchwood-demo/perchwood-erp/releases/tag/v3.2.5)、[v3.2.4](https://github.com/perchwood-demo/perchwood-erp/releases/tag/v3.2.4)、[v3.2.3](https://github.com/perchwood-demo/perchwood-erp/releases/tag/v3.2.3) 的更新内容涉及定时任务重复、导出编码与列表分页，均与登录会话无关。',
+          '- **代码推断**：调度相关代码 [scheduler/register.ts](https://github.com/perchwood-demo/perchwood-erp/blob/main/packages/core/server/src/scheduler/register.ts) 只做了触发器重复注册的防护，与认证或会话过期无关，无法据此判断本次掉线的原因。',
+          '',
+          '### 建议下一步',
+          '1. 向客户确认部署方式（云版或私有部署）、ERP 版本号与许可版本，并收集 6 台终端的报错时间和浏览器或 App 日志。',
+          '2. 与其他基地可正常登录的终端对比配置（域名、证书、时间同步、会话设置），并尝试在单台终端复现。',
+          '3. 在复现前不要建议客户升级，避免把其他版本的改动当作修复。',
+        ].join('\n'),
+        sources: [
+          { source: 'ticket', status: 'checked' },
+          { source: 'companyTickets', status: 'checked' },
+          { source: 'sameProblem', status: 'checked', count: 0 },
+          { source: 'knowledge', status: 'checked', count: 0 },
+          { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+          {
+            source: 'externalIssues',
+            status: 'skipped',
+            reason: 'noLinkedTask',
+          },
+          { source: 'githubIssues', status: 'checked', count: 2 },
+          { source: 'codeAndReleases', status: 'checked', count: 4 },
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      // What a real run of the shipped brief skill wrote over this ticket's whole timeline, replayed in an
+      // installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-08, skill v1).
+      brief: {
+        at: 2.9,
+        summary:
+          '三号基地 6 台新终端登录即被退出，等现场确认对时并需要回复临时办法。下一步：回复临时办法并请客户提供部署方式、版本及终端日志。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
     },
     {
       key: 'licenseQuota',
@@ -1044,9 +1243,10 @@ const content: DemoContent = {
         '三号基地要单独部署一套系统，想确认授权怎么买，请提供报价和开通流程',
       description:
         '三号基地的网络和总部隔离，要单独部署。想确认现有的企业版授权能不能用在这套部署上，如果不能，新授权要怎么买、需要我们准备什么。',
+      // As the customer sent it, normal and untagged: its triage (`triages` below) sets the priority and tags.
       priority: 'normal',
       source: 'portal',
-      tags: ['license'],
+      tags: [],
       owner: null,
       createdBy: 'agentA',
       createdHoursAgo: 30,
@@ -1060,17 +1260,17 @@ const content: DemoContent = {
         {
           at: 1.2,
           kind: 'reply',
-          text: '明白。企业版授权不限制应用数量和用户数，三号基地的部署可以沿用现有授权；网络隔离可以走离线交付，需要的部署服务我们和销售确认后给您报价。三号基地用的和总部是同一套应用吗？',
+          text: '明白。企业版授权按组织开通，不限用户数，三号基地单独部署也可以沿用现有授权；网络隔离可以走离线交付，需要的部署服务我们和销售确认后给您报价。三号基地用的和总部是同一套配置吗？',
         },
         {
           at: 1.6,
           kind: 'customer',
-          text: '应用一样，只是数据分开。网络方案我们内部还在定，今天下午给您答复。',
+          text: '配置一样，只是数据分开。网络方案我们内部还在定，今天下午给您答复。',
         },
         {
           at: 2,
           kind: 'reply',
-          text: '周经理您好，部署服务的报价单正在准备，想再确认一下：三号基地的应用是从总部环境发布过去，还是独立维护？这会影响建议的方案。',
+          text: '周经理您好，部署服务的报价单正在准备，想再确认一下：三号基地的基础数据和配置是从总部环境同步过去，还是独立维护？这会影响建议的方案。',
         },
         { at: 2.1, kind: 'pause', substatus: 'waitingCustomer' },
         {
@@ -1079,15 +1279,128 @@ const content: DemoContent = {
           text: '报价单草稿已发给销售复核，等客户确认网络方案后发出。',
         },
       ],
+      // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
+      // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
+      // 2026-12-08): its triage, set on it by the agent itself, its look for the same problem, which found none, and
+      // its investigation.
+      triages: [
+        {
+          at: 0.0029,
+          priority: 'low',
+          tags: ['license', 'deploy'],
+          reason:
+            '客户咨询三号基地单独部署的授权是否可用、如何购买及开通流程，属于授权许可与新部署确认，可等待处理。',
+          model: 'ollama/deepseek-v4.1-flash',
+          skillVersion: 'v1',
+        },
+      ],
+      noSimilar: {
+        at: 0.0053,
+        compared: [
+          'apiQuota',
+          'scheduleTwiceJinhe',
+          'dataMigration',
+          'ipAllowlist',
+          'refundProcess',
+          'resaleQuestion',
+          'russianBackup',
+          'v2License',
+          'damengMigration',
+          'storageSwitch',
+          'formUpgradeQuote',
+          'upgradeGate',
+          'offlineUpgrade',
+          'scheduleTwiceLvyuan',
+          'posPrice',
+          'formShiftExport',
+          'sandboxCert',
+          'koreanNotifications',
+          'trainingSlides',
+          'leaseReminder',
+          'partnerField',
+          'excelEncoding',
+          'tokenLifetime',
+          'gpsDrift',
+          'japaneseExport',
+          'auditExport',
+          'englishCurrencyExport',
+          'formDeviceImport',
+          'signaturePrint',
+          'pointsRule',
+          'englishSlowBookings',
+          'batchQueryDuplicates',
+          'importDateCheck',
+          'complianceReport',
+          'formInvoiceExport',
+          'photoUpload',
+          'promoSync',
+          'spanishDateFilter',
+          'dingtalkNotice',
+          'germanRoleAccess',
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      investigation: {
+        at: 0.0237,
+        avoid: [
+          '不要自行承诺企业版折扣、报价或开通时间，价格与授权政策以官网和销售审批为准。',
+          '不要假定现有企业版授权可直接用于三号基地的独立部署，需先向技术支持确认是否需要重新激活。',
+          '不要遗漏客户已说明的三号基地与总部网络隔离这一前提。',
+        ],
+        note: [
+          '### 结论与状态',
+          '客户确认隔离网络下单独部署的授权购买方式与开通流程。企业版支持离线交付，但具体授权与报价需销售和技术支持确认，目前尚未处理。',
+          '',
+          '### 已做工作',
+          '客户尚未尝试其他操作，团队这边也还没有任何处理。',
+          '',
+          '### 相关信息',
+          '- “栖木 ERP 的版本与购买方式” 说明企业版支持离线交付，报价需联系销售，私有部署授权码由栖木软件签发。',
+          '- “内网（离线）环境的部署、升级与授权激活” 说明离线环境的部署流程，以及更换服务器或迁移环境前应先联系技术支持确认是否需要重新激活。',
+          '',
+          '### 建议下一步',
+          '- 先向客户确认三号基地的授权是新增还是复用现有企业版授权，并说明网络隔离下需按离线交付方式部署。',
+          '- 转销售按官网价格出具企业版报价与开通流程，不自行承诺折扣或时间。',
+          '- 按离线部署与授权激活流程提前收集激活所需信息。',
+          '',
+          '来源检查：与本次问题相同的其他工单为零，公司近期其他工单为零，均无相关记录；知识库已查阅。',
+        ].join('\n'),
+        sources: [
+          { source: 'ticket', status: 'checked' },
+          { source: 'companyTickets', status: 'checked' },
+          { source: 'sameProblem', status: 'checked', count: 0 },
+          { source: 'knowledge', status: 'checked', count: 3 },
+          { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+          {
+            source: 'externalIssues',
+            status: 'skipped',
+            reason: 'noLinkedTask',
+          },
+          { source: 'githubIssues', status: 'skipped', reason: 'notBug' },
+          { source: 'codeAndReleases', status: 'skipped', reason: 'notBug' },
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      // What a real run of the shipped brief skill wrote over this ticket's whole timeline, replayed in an
+      // installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-08, skill v1).
+      brief: {
+        at: 6.3,
+        summary:
+          '客户为三号基地独立部署确认授权与报价，正等其确认网络方案，并待销售复核报价单（{{task:licenseOffer}}）。下一步：跟进 {{task:licenseOffer}}，并等客户回复网络方案。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
     },
     // On the 24×7 service: its first response is close.
     {
       key: 'billingReconcile',
       company: 'hengtong',
       contact: 'zhoujg',
-      title: 'Studio 用量记录和模型服务商账单差了 3 笔，请帮忙核对差异原因',
+      title: '栖木 App 短信用量和短信服务商账单差了 3 笔，请帮忙核对差异原因',
       description:
-        '我们按 Studio 的运行记录和用量统计逐笔核对了本月三号基地项目的模型调用，和模型服务商的账单对不上。财务要据此把费用分摊到各项目预算，想弄清楚应该以哪边为准。',
+        '我们按系统里的短信发送记录逐笔核对了本月三号基地栖木 App 的验证码和批量通知短信，和短信服务商的账单对不上。财务要据此把费用分摊到各项目预算，想弄清楚应该以哪边为准。',
       priority: 'normal',
       source: 'portal',
       tags: ['studio'],
@@ -1099,12 +1412,12 @@ const content: DemoContent = {
         {
           at: 0.5,
           kind: 'customer',
-          text: '差异的 3 笔调用记录已发到您的邮箱。',
+          text: '差异的 3 笔发送记录已发到您的邮箱。',
         },
         {
           at: 0.8,
           kind: 'note',
-          text: '3 笔都是月底最后一小时的调用，服务商按结算时区归到了下月，等客户确认结算口径。',
+          text: '3 笔都是月底最后一小时的发送，服务商按结算时区归到了下月，等客户确认结算口径。',
         },
         { at: 1.4, kind: 'customer', text: '我们月底要结账，今天能有结果吗？' },
       ],
@@ -1116,7 +1429,7 @@ const content: DemoContent = {
       contact: 'wumin',
       title: '三号基地的新环境想做定期备份，备份和恢复具体怎么操作？',
       description:
-        '三号基地的 Agent 团队刚把应用搭起来，上线前想先把备份做好。想知道数据库和上传的附件分别怎么备份，出问题时怎么恢复。',
+        '三号基地的私有部署环境刚装好，生产模块上线前想先把备份做好。想知道数据库和上传的附件分别怎么备份，出问题时怎么恢复。',
       priority: 'normal',
       source: 'portal',
       tags: ['deploy'],
@@ -1187,7 +1500,7 @@ const content: DemoContent = {
         {
           at: 3,
           kind: 'note',
-          text: '已电话回复：郑工您好，已复现。导出是贵司应用里自己的功能，生成文件时的编码设置有问题，我们把修改说明发给您，交给贵司的 Agent 改即可；临时可以先导出 CSV 再用 Excel 导入。',
+          text: '已电话回复：郑工您好，已复现。这个列表用的是贵司自定义的导出模板，模板的文件编码设置有问题，我们把修改说明发给您，贵司管理员在导出模板里改一下即可；临时可以先导出 CSV 再用 Excel 导入。',
         },
         {
           at: 5,
@@ -1203,29 +1516,29 @@ const content: DemoContent = {
         {
           at: 20,
           kind: 'note',
-          text: '客户的 Agent 已按修改说明改好，客户计划周四发布。',
+          text: '客户管理员已按修改说明改好导出模板，客户计划周四启用。',
         },
         {
           at: 25,
           kind: 'customer',
           viaMail: true,
-          text: '步骤可行，谢谢。Agent 已经改好了，我们打算周四发布，正好要交月度报表，发布前要检查什么吗？',
+          text: '步骤可行，谢谢。导出模板已经改好了，我们打算周四启用，正好要交月度报表，启用前要检查什么吗？',
         },
         {
           at: 26,
           kind: 'note',
-          text: '已电话回复：发布前用一份带中文列名的数据导出一次，用 Excel 打开确认即可，不影响您周四交报表。',
+          text: '已电话回复：启用前用一份带中文列名的数据导出一次，用 Excel 打开确认即可，不影响您周四交报表。',
         },
         {
           at: 46,
           kind: 'note',
-          text: '已电话回复：看到贵司已经发布，再导出一次确认即可，如还有问题随时联系。',
+          text: '已电话回复：看到贵司已经启用新模板，再导出一次确认即可，如还有问题随时联系。',
         },
         {
           at: 47,
           kind: 'customer',
           viaMail: true,
-          text: '发布后试了一下，中文列名正常了，谢谢。',
+          text: '启用后试了一下，中文列名正常了，谢谢。',
         },
         {
           at: 47.5,
@@ -1253,13 +1566,13 @@ const content: DemoContent = {
         {
           at: 4,
           kind: 'reply',
-          text: '吴老师您好，可以在“设备点检”数据表里加一个工号字段，再放到表单区块里，我们明天远程帮您配置。',
+          text: '吴老师您好，可以在“设备点检”单据的自定义字段里加一个工号字段，再放到点检表单上，我们明天远程帮您配置。',
         },
         { at: 5, kind: 'customer', text: '明天下午可以，字段要必填吗？' },
         {
           at: 5.5,
           kind: 'reply',
-          text: '可以在表单区块里设为必填，历史记录不受影响。',
+          text: '可以在表单设置里设为必填，历史记录不受影响。',
         },
         { at: 8, kind: 'customer', text: '工号是 6 位数字，能加校验吗？' },
         {
@@ -1275,12 +1588,13 @@ const content: DemoContent = {
       key: 'agentTaskStuck',
       company: 'hengtong',
       contact: 'zhoujg',
-      title: 'Studio 里一个 Agent 任务一直停在“执行中”，两个小时没有进展',
+      title: '栖木 App 里一批离线盘点数据一直停在“同步中”，两个小时没有进展',
       description:
-        '我们让 Agent 给三号基地的仓储模块加一个出库审批，任务开始后一直显示执行中，运行记录里最后一条是两个小时前的。',
+        '我们在三号基地仓库用栖木 App 离线盘点，回到有网络的地方后开始同步，一直显示同步中，同步记录里最后一条是两个小时前的。',
+      // As the customer sent it, normal and untagged: its triage (`triages` below) sets the priority and tags.
       priority: 'normal',
       source: 'portal',
-      tags: ['studio'],
+      tags: [],
       owner: null,
       createdBy: 'agentA',
       createdHoursAgo: 520,
@@ -1289,32 +1603,115 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: '周经理您好，请在运行记录里看一下这个任务最后一步的输出，并告诉我们它用的是哪个运行环境。',
+          text: '周经理您好，请在 App 的同步记录里看一下最后一步的提示，并告诉我们这批数据是同步到哪台服务器。',
         },
         {
           at: 3,
           kind: 'customer',
-          text: '最后一步在跑测试，运行环境是车间机房那台服务器。',
+          text: '最后一步在校验库位，连的是车间机房那台服务器。',
         },
         {
           at: 5,
           kind: 'reply',
-          text: '那台服务器的运行环境上午离线过一次，正在执行的工作回到了队列，但当时没有其他在线的运行环境能接手，所以一直在等。那台服务器的运行服务已经恢复，工作已被重新领取，现在可以看到在继续了。',
+          text: '那台服务器上的同步服务上午重启过一次，正在处理的数据回到了队列，但当时没有其他节点能接手，所以一直在等。同步服务已经恢复，数据已被重新领取，现在可以看到在继续了。',
         },
-        { at: 6, kind: 'customer', text: '已经跑完了，测试也过了，谢谢。' },
+        {
+          at: 6,
+          kind: 'customer',
+          text: '已经同步完了，盘点数也核对过了，谢谢。',
+        },
         { at: 6.5, kind: 'complete' },
       ],
+      // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
+      // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
+      // 2026-12-08): its triage, set on it by the agent itself, its look for the same problem, which found none, and
+      // its investigation.
+      triages: [
+        {
+          at: 0.0017,
+          priority: 'normal',
+          tags: ['studio', 'outage'],
+          reason:
+            '客户反映栖木 App 的离线盘点数据同步卡在“同步中”两小时无进展，涉及移动端离线同步与影响业务的系统故障，但未说明影响整个团队，按正常处理。',
+          model: 'ollama/deepseek-v4.1-flash',
+          skillVersion: 'v1',
+        },
+      ],
+      noSimilar: {
+        at: 0.0026,
+        compared: [
+          'upgradeGate',
+          'studioOnboarding',
+          'reportPrint',
+          'formLoginLocked',
+          'wecomSso',
+          'ldapDisabled',
+          'scheduleTimezone',
+          'qrPrint',
+          'smtpAuth',
+          'offlineUpgrade',
+          'storeScope',
+          'sdkLargeUpload',
+          'studioForClient',
+          'oracleTimeout',
+          'printTemplate',
+          'migrationPlan',
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      investigation: {
+        at: 0.0039,
+        avoid: [],
+        note: [
+          '### 结论与状态',
+          '客户需要让栖木 App 里一批离线盘点数据完成同步；目前没有找到相关工单、知识库文章或 GitHub 记录，原因尚未确认，需要补充环境与复现信息。',
+          '',
+          '### 已做的事',
+          '客户尚未尝试任何处理，团队也尚无动作。',
+          '',
+          '### 建议下一步',
+          '1. 先向客户确认部署方式、版本号和产品版本（标准版、专业版或企业版），并收集同步记录截图与 App 日志。',
+          '2. 若仍无进展，请研发按版本排查 App 离线同步队列的卡住原因。',
+        ].join('\n'),
+        sources: [
+          { source: 'ticket', status: 'checked' },
+          { source: 'companyTickets', status: 'checked' },
+          { source: 'sameProblem', status: 'checked', count: 0 },
+          { source: 'knowledge', status: 'checked', count: 0 },
+          { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+          {
+            source: 'externalIssues',
+            status: 'skipped',
+            reason: 'noLinkedTask',
+          },
+          { source: 'githubIssues', status: 'checked', count: 0 },
+          { source: 'codeAndReleases', status: 'checked', count: 0 },
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      // What a real run of the shipped brief skill wrote over this ticket's whole timeline, replayed in an
+      // installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-08, skill v1).
+      brief: {
+        at: 516.3,
+        summary:
+          '客户的离线盘点数据同步卡住，现已同步完成并由客户核对，问题已解决。下一步：关闭工单。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
     },
     {
       key: 'upgradeGate',
       company: 'hengtong',
       contact: 'zhoujg',
-      title: 'Studio 里 Core 升级任务的 PR 检查一直没通过，不知道该怎么处理',
+      title: '升级到 3.2 新版本时升级前检查一直不通过，不知道该怎么处理',
       description:
-        'Core 发布新版本后，我们在 Studio 里建了升级任务，Agent 开了升级 PR，但必需检查一直是红的，不敢合并。',
+        '新版本发布后，我们在测试环境用升级工具做了升级前检查，结果一直有一项是红的，不敢在正式环境升级。',
+      // As the customer sent it, normal and untagged: its triage (`triages` below) sets the priority and tags.
       priority: 'normal',
       source: 'portal',
-      tags: ['deploy', 'studio'],
+      tags: [],
       owner: null,
       createdBy: 'agentA',
       createdHoursAgo: 690,
@@ -1323,36 +1720,117 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: '周经理您好，请把 PR 检查里失败的那一项和日志发给我们看一下。',
+          text: '周经理您好，请把升级前检查里失败的那一项和日志发给我们看一下。',
         },
         {
           at: 4,
           kind: 'customer',
-          text: '是类型检查和构建失败，报错在我们自己写的一个报工插件里，用到的接口新版本调整过。',
+          text: '是扩展包兼容性检查失败，报错在我们给栖木 App 定制的扫码报工扩展包里，用到的接口新版本调整过。',
         },
         {
           at: 5,
           kind: 'reply',
-          text: '是的，按目标版本的升级说明把插件里的旧写法改为新接口即可。也可以在任务里评论，请 Agent 按报错修改插件，提交后检查会重新运行。',
+          text: '是的，按目标版本的升级说明把扩展包里的旧写法改为新接口即可。也可以交给当初做二次开发的伙伴按报错修改，改完后重新运行检查。',
         },
         {
           at: 7,
           kind: 'customer',
-          text: '让 Agent 改完检查已经通过了，我们验收后合并了 PR。',
+          text: '伙伴改完检查已经通过了，我们在测试环境验收后升级了正式环境。',
         },
         { at: 7.5, kind: 'complete' },
       ],
+      // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
+      // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
+      // 2026-12-08): its triage, set on it by the agent itself, its look for the same problem, which found none, and
+      // its investigation.
+      triages: [
+        {
+          at: 0.0019,
+          priority: 'normal',
+          tags: ['deploy'],
+          reason:
+            '客户在做升级前检查时有一项未通过，因不敢在正式环境升级，属于安装部署与版本升级问题；仅测试环境受阻，可先排查，按一般处理。',
+          model: 'ollama/deepseek-v4.1-flash',
+          skillVersion: 'v1',
+        },
+      ],
+      noSimilar: {
+        at: 0.0028,
+        compared: [
+          'offlineUpgrade',
+          'migrationPlan',
+          'smtpAuth',
+          'qrPrint',
+          'storeScope',
+          'sdkLargeUpload',
+          'studioForClient',
+          'oracleTimeout',
+          'studioOnboarding',
+          'printTemplate',
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      investigation: {
+        at: 0.0043,
+        avoid: [
+          '不要在没有看到具体报错项和日志前就判断是哪一项检查不通过。',
+          '不要承诺具体修复或升级完成时间，客户没有给出时间，团队也没有承诺。',
+          '不要直接建议客户回滚，手册要求先确认是否有升级前备份。',
+        ],
+        note: [
+          '### 结论与状态',
+          '客户需要在 3.2 升级前检查中定位一直失败的那一项并继续升级；目前原因尚未确认，现有手册面向升级后的报错，暂不覆盖此情况，需要先补日志和报错信息。',
+          '',
+          '### 已做处理',
+          '客户在测试环境运行升级工具做升级前检查，发现一项始终失败，因此未在正式环境升级。团队方面暂无处理记录。',
+          '',
+          '### 相关信息',
+          '- “排查手册：升级后服务起不来、数据库变更报错或 502” 该手册针对升级后服务起不来、数据库变更报错或 502，要求先取得启动日志和堆栈；扩展包报错需按发布说明调整后重新运行升级前检查，客户无升级前备份时不要指导自行回滚。',
+          '',
+          '### 建议下一步',
+          '1. 请客户提供升级前检查中失败项的名称、完整报错和升级工具日志，以确认是哪一类检查。',
+          '2. 参照手册先收集日志，判断是否为扩展包或表结构冲突，并按发布说明调整后重新运行检查。',
+          '3. 若确认与扩展包有关，可先停用该扩展包以恢复，再按手册流程处理。',
+        ].join('\n'),
+        sources: [
+          { source: 'ticket', status: 'checked' },
+          { source: 'companyTickets', status: 'checked' },
+          { source: 'sameProblem', status: 'checked', count: 0 },
+          { source: 'knowledge', status: 'checked', count: 2 },
+          { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+          {
+            source: 'externalIssues',
+            status: 'skipped',
+            reason: 'noLinkedTask',
+          },
+          { source: 'githubIssues', status: 'checked', count: 0 },
+          { source: 'codeAndReleases', status: 'checked', count: 0 },
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      // What a real run of the shipped brief skill wrote over this ticket's whole timeline, replayed in an
+      // installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-08, skill v1).
+      brief: {
+        at: 680.3,
+        summary:
+          '客户的升级前检查因扩展包接口不兼容未通过，改完已通过并完成正式升级；任务 {{task:upgradeGateStudio}} 已完成，工单已解决。下一步：关闭工单。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
     },
     {
       key: 'studioOnboarding',
       company: 'hengtong',
       contact: 'zhoujg',
-      title: '准备用 Studio 让 Agent 团队搭建三号基地的系统，想了解上手步骤',
+      title: '三号基地准备全面用栖木 App 扫码报工，想了解上手步骤',
       description:
-        '三号基地下个季度投产，系统想交给 Agent 团队来搭，我们的工程师负责审查和验收。想先了解要做哪些准备。',
-      priority: 'low',
+        '三号基地下个季度投产，车间想全部用栖木 App 扫码报工和领料，我们的工程师负责测试和验收。想先了解要做哪些准备。',
+      // As the customer sent it, normal and untagged: its triage (`triages` below) sets the priority and tags.
+      priority: 'normal',
       source: 'portal',
-      tags: ['studio'],
+      tags: [],
       owner: null,
       createdBy: 'agentA',
       createdHoursAgo: 900,
@@ -1361,21 +1839,82 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: '周经理您好，一般先部署 Studio 并连接 Git 平台，再接入运行环境、配置 Agent，然后创建项目、配置检查与预览，最后邀请成员。入门文档已发到您邮箱。',
+          text: '周经理您好，一般先在系统里开通移动端并配置访问地址，再给车间人员分配移动端角色、打印物料和工单条码，然后在测试组织里试一遍扫码流程，最后安排现场培训。上手指南已发到您邮箱。',
         },
         {
           at: 3,
           kind: 'customer',
-          text: '运行环境可以放在我们自己的服务器上吗？',
+          text: '栖木 App 能直接连我们自己机房的服务器吗？',
         },
         {
           at: 4,
           kind: 'reply',
-          text: '可以，运行环境跑在你们自己的机器上，Studio 负责调度、记录和治理。',
+          text: '可以，私有部署版的栖木 App 直接连贵司自己的服务器，业务数据不经过我们。',
         },
-        { at: 6, kind: 'customer', text: '明白了，我们先准备机器。' },
+        { at: 6, kind: 'customer', text: '明白了，我们先准备手机和扫码枪。' },
         { at: 6.5, kind: 'complete' },
       ],
+      // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
+      // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
+      // 2026-12-08): its triage, set on it by the agent itself, its look for the same problem, which found none, and
+      // its investigation.
+      triages: [
+        {
+          at: 0.0017,
+          priority: 'low',
+          tags: ['studio'],
+          reason:
+            '客户咨询三号基地投产前使用栖木 App 扫码报工和领料需要做哪些准备，属于移动端上线前的咨询，可以等待。',
+          model: 'ollama/deepseek-v4.1-flash',
+          skillVersion: 'v1',
+        },
+      ],
+      noSimilar: {
+        at: 0.0026,
+        compared: ['printTemplate', 'migrationPlan'],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      investigation: {
+        at: 0.0038,
+        avoid: [],
+        note: [
+          '### 结论与状态',
+          '客户想在投产前了解用栖木 App 扫码报工和领料需要做哪些准备。目前没有相关资料，部署方式、版本号和产品版本也未知，无法给出具体步骤。',
+          '',
+          '### 已完成的工作',
+          '没有。客户尚未说明所用部署方式、版本号和产品版本，也还未开始任何操作。',
+          '',
+          '### 建议的下一步',
+          '先向客户确认部署方式（云版或私有部署）、ERP 版本号以及标准版、专业版或企业版。',
+          '确认后按对应版本在帮助中心查找扫码报工与领料的配置说明，再答复客户。',
+        ].join('\n'),
+        sources: [
+          { source: 'ticket', status: 'checked' },
+          { source: 'companyTickets', status: 'checked' },
+          { source: 'sameProblem', status: 'checked', count: 0 },
+          { source: 'knowledge', status: 'checked', count: 0 },
+          { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+          {
+            source: 'externalIssues',
+            status: 'skipped',
+            reason: 'noLinkedTask',
+          },
+          { source: 'githubIssues', status: 'skipped', reason: 'notBug' },
+          { source: 'codeAndReleases', status: 'skipped', reason: 'notBug' },
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      // What a real run of the shipped brief skill wrote over this ticket's whole timeline, replayed in an
+      // installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-08, skill v1).
+      brief: {
+        at: 6.8,
+        summary:
+          '客户想了解投产前用栖木 App 扫码报工和领料的准备，工单已解决，待客户自行准备手机和扫码枪。下一步：无需再回复。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
     },
     // yunfan.
     {
@@ -1487,16 +2026,16 @@ const content: DemoContent = {
       key: 'gpsDrift',
       company: 'yunfan',
       contact: 'chensy',
-      title: '司机移动端的“获取定位”在部分安卓机型上偏差很大，签到失败',
+      title: '栖木 App 的“获取定位”在部分安卓机型上偏差很大，签到失败',
       description:
-        '司机在地下车库出口用移动端签到时，定位会偏出两三公里，人在仓库门口也签不上，只能找调度确认。开到地面之后基本就正常了。',
+        '司机在地下车库出口用栖木 App 签到时，定位会偏出两三公里，人在仓库门口也签不上，只能找调度确认。开到地面之后基本就正常了。',
       priority: 'normal',
       source: 'feishu',
       group: 'yunfanSupport',
       tags: ['feature'],
       owner: null,
       createdBy: 'agentB',
-      createdHoursAgo: 200,
+      createdHoursAgo: 199.5,
       steps: [
         { at: 1.5, kind: 'assign', to: 'admin' },
         {
@@ -1512,7 +2051,7 @@ const content: DemoContent = {
         {
           at: 5,
           kind: 'reply',
-          text: '补签在你们系统里由调度在签到表上补录即可。签到失败的名单和机型信息也请发给我们。',
+          text: '补签可以由调度在签到记录里手工补录。签到失败的名单和机型信息也请发给我们。',
         },
         {
           at: 24,
@@ -1522,13 +2061,13 @@ const content: DemoContent = {
         {
           at: 25,
           kind: 'note',
-          text: '已在两款机型上复现，浏览器首次定位用的是网络定位，误差最大。',
+          text: '已在两款机型上复现，App 首次定位用的是网络定位，误差最大。',
         },
         { at: 25.5, kind: 'participants', add: ['agentA'] },
         {
           at: 26,
           kind: 'reply',
-          text: '收到，移动端的定位字段会在下个版本里改为优先使用高精度定位，发布后我们回访确认效果。',
+          text: '收到，栖木 App 的定位会在下个版本里改为优先使用高精度定位，发布后我们回访确认效果。',
         },
         { at: 26.1, kind: 'pause', substatus: 'scheduled', untilHours: 20 },
         {
@@ -1544,7 +2083,7 @@ const content: DemoContent = {
       contact: 'linxiao',
       title: '批量导入 35 个仓库账号时提示第 12 行格式错误，看不出问题在哪',
       description:
-        '用的是我们应用里的账号批量导入，按模板填的，第 12 行看着和其他行没有区别，错误提示也没说是哪一列。仓库下周要启用这批账号。',
+        '用的是系统里的账号批量导入，按模板填的，第 12 行看着和其他行没有区别，错误提示也没说是哪一列。仓库下周要启用这批账号。',
       priority: 'normal',
       source: 'email',
       tags: ['modeling'],
@@ -1568,7 +2107,7 @@ const content: DemoContent = {
         {
           at: 2.5,
           kind: 'note',
-          text: '已电话回复：第 20 行是邮箱域名多了一个点，改掉就可以。错误提示只给行号，可以让贵司的 Agent 在提示里加上列名，下次更好找。',
+          text: '已电话回复：第 20 行是邮箱域名多了一个点，改掉就可以。错误提示只给行号，我们已建议产品在提示里加上列名，下次更好找。',
         },
         {
           at: 3,
@@ -1610,11 +2149,12 @@ const content: DemoContent = {
       contact: 'linxiao',
       title: '用车申请审批通过后，申请人收不到站内信通知',
       description:
-        '用车申请走的是工作流里的审批，审批人能收到待办，但审批通过以后申请人什么提示都没有。',
+        '用车申请走的是审批流，审批人能收到待办，但审批通过以后申请人什么提示都没有。',
+      // As the customer sent it, normal and untagged: its triage (`triages` below) sets the priority and tags.
       priority: 'normal',
       source: 'feishu',
       group: 'yunfanSupport',
-      tags: ['workflow'],
+      tags: [],
       owner: null,
       createdBy: 'agentB',
       createdHoursAgo: 450,
@@ -1623,7 +2163,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: '林主管您好，请问审批通过之后，流程里有没有发通知？收件人是怎么取的？',
+          text: '林主管您好，请问审批通过之后，审批流里有没有设置通知？收件人是怎么取的？',
         },
         {
           at: 3,
@@ -1633,22 +2173,103 @@ const content: DemoContent = {
         {
           at: 4,
           kind: 'reply',
-          text: '审批通过这一步的操作人是审批人，不是申请人。请让开发者把通知的收件人改为申请记录上的“申请人”字段，部署后就可以了。',
+          text: '审批通过这一步的操作人是审批人，不是申请人。请在审批流的通知设置里把收件人改为申请单上的“申请人”字段，保存后就可以了。',
         },
         { at: 5, kind: 'customer', text: '改完以后申请人收到了，谢谢。' },
         { at: 5.5, kind: 'complete' },
       ],
+      // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
+      // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
+      // 2026-12-08): its triage, set on it by the agent itself, its look for the same problem, which found none, and
+      // its investigation.
+      triages: [
+        {
+          at: 0.0019,
+          priority: 'normal',
+          tags: ['workflow'],
+          reason:
+            '客户反映用车申请审批通过后申请人收不到站内信通知，属于审批流通知问题；描述未说明影响整个团队或业务中断，按一般情况处理。',
+          model: 'ollama/deepseek-v4.1-flash',
+          skillVersion: 'v1',
+        },
+      ],
+      noSimilar: {
+        at: 0.0028,
+        compared: [
+          'scheduleTimezone',
+          'smtpAuth',
+          'englishIframeSignIn',
+          'agentTaskStuck',
+          'campusIsolation',
+          'reportPrint',
+          'formLoginLocked',
+          'wecomSso',
+          'ldapDisabled',
+          'upgradeGate',
+          'qrPrint',
+          'offlineUpgrade',
+          'storeScope',
+          'sdkLargeUpload',
+          'studioForClient',
+          'oracleTimeout',
+          'studioOnboarding',
+          'printTemplate',
+          'migrationPlan',
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      investigation: {
+        at: 0.0044,
+        avoid: [],
+        note: [
+          '### 结论与状态',
+          '客户需要审批通过后收到站内信通知，目前没有可用的相关记录或文章；原因尚未确认。',
+          '',
+          '### 已做的工作',
+          '客户尚未说明做过哪些尝试，团队也没有任何处理记录。',
+          '',
+          '### 建议下一步',
+          '先向客户确认部署方式、版本号与授权版本，并在测试环境复现审批通过后不发站内信的情况。',
+        ].join('\n'),
+        sources: [
+          { source: 'ticket', status: 'checked' },
+          { source: 'companyTickets', status: 'checked' },
+          { source: 'sameProblem', status: 'checked', count: 0 },
+          { source: 'knowledge', status: 'checked', count: 0 },
+          { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+          {
+            source: 'externalIssues',
+            status: 'skipped',
+            reason: 'noLinkedTask',
+          },
+          { source: 'githubIssues', status: 'checked', count: 0 },
+          { source: 'codeAndReleases', status: 'checked', count: 0 },
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      // What a real run of the shipped brief skill wrote over this ticket's whole timeline, replayed in an
+      // installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-08, skill v1).
+      brief: {
+        at: 5.8,
+        summary:
+          '客户审批流通知收件人已改为“申请人”，确认申请人能收到站内信，问题已解决。下一步：无需操作。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
     },
     {
       key: 'oracleTimeout',
       company: 'yunfan',
       contact: 'chensy',
-      title: '接入 Oracle 外部数据源后，查询运单历史表经常超时',
+      title: '通过外部数据库对接接入 Oracle 后，查询运单历史表经常超时',
       description:
-        '运单历史在原来的 Oracle 里，我们在应用里接成了第二个数据库连接。列表页打开那张表经常转一会儿就报超时。',
+        '运单历史在原来的 Oracle 里，我们用外部数据库对接把它接进了系统。列表页打开那张表经常转一会儿就报超时。',
+      // As the customer sent it, normal and untagged: its triage (`triages` below) sets the priority and tags.
       priority: 'normal',
       source: 'portal',
-      tags: ['datasource', 'performance'],
+      tags: [],
       owner: null,
       createdBy: 'agentB',
       createdHoursAgo: 880,
@@ -1672,15 +2293,85 @@ const content: DemoContent = {
         { at: 30, kind: 'customer', text: '加了索引以后 3 秒就出来了。' },
         { at: 30.5, kind: 'complete' },
       ],
+      // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
+      // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
+      // 2026-12-08): its triage, set on it by the agent itself, its look for the same problem, which found none, and
+      // its investigation.
+      triages: [
+        {
+          at: 0.0016,
+          priority: 'normal',
+          tags: ['datasource', 'performance'],
+          reason:
+            '客户反馈通过外部数据库对接接入 Oracle 后，运单历史列表页经常查询超时，涉及系统对接和性能，但未说明影响整个团队，按常规处理。',
+          model: 'ollama/deepseek-v4.1-flash',
+          skillVersion: 'v1',
+        },
+      ],
+      noSimilar: {
+        at: 0.0025,
+        compared: ['studioOnboarding', 'printTemplate', 'migrationPlan'],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      investigation: {
+        at: 0.0214,
+        avoid: [
+          '不要在没有慢查询数据的情况下就断言是 Oracle 表缺少索引。',
+          '不要向客户承诺具体的修复或解决时间。',
+        ],
+        note: [
+          '### 结论与状态',
+          '客户希望外部数据库对接接入的 Oracle 运单历史表在列表页不再超时。现有排查手册覆盖此类大表页面慢的问题，但具体原因尚未确认。',
+          '',
+          '### 已做的处理',
+          '客户尚未提供慢查询等信息，团队也还没有开始处理。',
+          '',
+          '### 相关信息',
+          '- “排查手册：大表页面慢” 内部排查手册，列出了大表页面慢的常见原因与处理办法，适用于外部数据库对接的表。',
+          '- “外部数据库对接：接入已有的 MySQL 数据库” 说明了外部数据库对接支持 Oracle，以及接入时使用的账号权限。',
+          '- 公司内没有其他同类工单，也没有关联任务。',
+          '',
+          '### 建议下一步',
+          '- 按排查手册先向客户问清页面、单据、数据量、默认筛选与排序和慢的时段，并请客户 DBA 提供该表的慢查询。',
+          '- 拿到慢查询后按手册处理：给常用筛选、排序字段加索引，调整默认排序，减少默认加载的关联字段，必要时调低刷新频率。',
+          '- 还需要向客户确认部署方式和版本，以便结合服务权益判断支持范围。',
+        ].join('\n'),
+        sources: [
+          { source: 'ticket', status: 'checked' },
+          { source: 'companyTickets', status: 'checked' },
+          { source: 'sameProblem', status: 'checked', count: 0 },
+          { source: 'knowledge', status: 'checked', count: 3 },
+          { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+          {
+            source: 'externalIssues',
+            status: 'skipped',
+            reason: 'noLinkedTask',
+          },
+          { source: 'githubIssues', status: 'skipped', reason: 'notBug' },
+          { source: 'codeAndReleases', status: 'skipped', reason: 'notBug' },
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      // What a real run of the shipped brief skill wrote over this ticket's whole timeline, replayed in an
+      // installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-08, skill v1).
+      brief: {
+        at: 30.8,
+        summary:
+          '客户接入 Oracle 的运单历史表列表页超时，已加索引后恢复，工单已解决。下一步：无需操作。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
     },
     // kangrui.
     {
       key: 'udiUpload',
       company: 'kangrui',
       contact: 'zhaoxue',
-      title: '上报 UDI 追溯数据的工作流今天一直签名校验失败，下班前必须报送',
+      title: '上报 UDI 追溯数据的自动任务今天一直签名校验失败，下班前必须报送',
       description:
-        '我们用工作流调用监管平台接口上报本周的 UDI 数据，执行记录里只返回一个错误码 SIGN_VERIFY_FAILED，自动重试了三次都一样。昨天还是好的，今天早上我们在监管平台换过一次证书。这是监管要求的定期报送，不能延期。',
+        '我们用自动上报任务调用监管平台接口上报本周的 UDI 数据，执行记录里只返回一个错误码 SIGN_VERIFY_FAILED，自动重试了三次都一样。昨天还是好的，今天早上我们在监管平台换过一次证书。这是监管要求的定期报送，不能延期。',
       // As the customer submitted it, normal and untagged: its triage (`triages` below) sets the priority and tags.
       priority: 'normal',
       source: 'portal',
@@ -1692,7 +2383,7 @@ const content: DemoContent = {
         {
           at: 0.3,
           kind: 'note',
-          text: '高度怀疑新证书没有更新到上报流程用的服务端配置里，准备核对证书指纹。',
+          text: '高度怀疑新证书没有更新到上报任务用的服务端配置里，准备核对证书指纹。',
         },
         {
           at: 0.36,
@@ -1713,7 +2404,7 @@ const content: DemoContent = {
           priority: 'high',
           tags: ['workflow', 'datasource'],
           reason:
-            '客户说“我们用工作流调用监管平台接口上报本周的 UDI 数据”，执行记录返回 SIGN_VERIFY_FAILED 且自动重试三次仍失败，今早刚在监管平台换过证书，属于工作流对接外部接口的故障；这项“不能延期”的定期监管报送已中断且无明显替代办法，故定为高。',
+            '客户说“我们用自动上报任务调用监管平台接口上报本周的 UDI 数据”，执行记录返回 SIGN_VERIFY_FAILED 且自动重试三次仍失败，今早刚在监管平台换过证书，属于自动任务对接外部接口的故障；这项“不能延期”的定期监管报送已中断且无明显替代办法，故定为高。',
           model: 'deepseek/deepseek-flash',
           skillVersion: 'v5',
         },
@@ -1725,7 +2416,7 @@ const content: DemoContent = {
       investigation: {
         at: 0.012,
         summary:
-          '工作流上报 UDI 追溯数据时返回 SIGN_VERIFY_FAILED，自动重试三次均失败，客户今早刚更换过监管平台证书；客户要求下班前报送，目前无人接手，根因未定位。',
+          '自动上报任务上报 UDI 追溯数据时返回 SIGN_VERIFY_FAILED，自动重试三次均失败，客户今早刚更换过监管平台证书；客户要求下班前报送，目前无人接手，根因未定位。',
         avoid: [
           '不要再向客户索要错误码、重试次数或更换证书的时间，这些他们已经提供。',
           '不要承诺今天下班前修复或报送成功，也不要把客户说的“不能延期”当成我们承诺的时限。',
@@ -1734,10 +2425,10 @@ const content: DemoContent = {
         ],
         note: [
           '### 摘要与状态',
-          '客户用工作流调用监管平台接口上报本周 UDI 追溯数据，执行记录只返回 `SIGN_VERIFY_FAILED`，自动重试三次结果相同。昨天正常，今早客户在监管平台更换过证书，是否因此导致尚未验证。客户称这是监管定期报送、不能延期，需在今天下班前报送（客户没有给出具体时点）。目前无人回复，根因未定位；客户的产品版本与授权版本（社区/专业/企业）未知，这会影响支持时效的判断。',
+          '客户用自动上报任务调用监管平台接口上报本周 UDI 追溯数据，执行记录只返回 `SIGN_VERIFY_FAILED`，自动重试三次结果相同。昨天正常，今早客户在监管平台更换过证书，是否因此导致尚未验证。客户称这是监管定期报送、不能延期，需在今天下班前报送（客户没有给出具体时点）。目前无人回复，根因未定位；客户的产品版本与授权版本（标准/专业/企业）未知，这会影响支持时效的判断。',
           '',
           '### 已做的事',
-          '客户已做：昨天同一工作流正常；今早更换过监管平台证书；工作流自动重试三次，均返回同一错误码。团队和关联任务：暂无动作，也没有关联任务。',
+          '客户已做：昨天同一上报任务正常；今早更换过监管平台证书；任务自动重试三次，均返回同一错误码。团队和关联任务：暂无动作，也没有关联任务。',
           '',
           '### 相关信息',
           '- 同公司近 7 天没有同一问题的其他工单。',
@@ -1746,7 +2437,7 @@ const content: DemoContent = {
           '- 未检查的来源：tasks、externalIssues，原因均为无关联任务（noLinkedTask）。',
           '',
           '### 建议下一步',
-          '1. 先核对今早更换的证书：确认监管平台是否更换了签名算法或证书序列号，工作流中配置的证书与私钥是否同步更新并已生效；同时请客户提供报文的签名方式和错误返回的原文。',
+          '1. 先核对今早更换的证书：确认监管平台是否更换了签名算法或证书序列号，上报任务中配置的证书与私钥是否同步更新并已生效；同时请客户提供报文的签名方式和错误返回的原文。',
           '2. 向监管平台确认 SIGN_VERIFY_FAILED 的判定条件（证书绑定、时间戳、算法），并用同一证书对报文做一次本地签名校验，以尝试复现。',
           '3. 不承诺修复或报送时间；若确认是平台侧证书或绑定问题，走监管平台渠道处理。',
         ].join('\n'),
@@ -1771,7 +2462,8 @@ const content: DemoContent = {
       key: 'firmwareSchedule',
       company: 'kangrui',
       contact: 'sunli',
-      title: '质量系统要升级到最新的 Core 版本，希望排在周末停产窗口内完成',
+      title:
+        '质量追溯用的栖木 ERP 要升级到最新版本，希望排在周末停产窗口内完成',
       description:
         '这次版本带安全修复，我们要跟上。升级期间系统要停服，只能放在不生产的时间做，需要你们的工程师远程配合。',
       priority: 'high',
@@ -1779,7 +2471,7 @@ const content: DemoContent = {
       tags: ['deploy'],
       owner: 'agentA',
       createdBy: 'agentA',
-      createdHoursAgo: 20,
+      createdHoursAgo: 19.8,
       steps: [
         {
           at: 0.5,
@@ -1795,7 +2487,7 @@ const content: DemoContent = {
         {
           at: 1.3,
           kind: 'note',
-          text: '已电话回复：需要，请周五下班前按官方部署文档做一次完整备份（数据库、上传文件和 config.yml），工程师升级前会再核对一次。',
+          text: '已电话回复：需要，请周五下班前按帮助中心的备份说明做一次完整备份（数据库、附件目录和配置文件），工程师升级前会再核对一次。',
         },
         { at: 1.5, kind: 'pause', substatus: 'scheduled', untilHours: 30 },
         {
@@ -1910,9 +2602,10 @@ const content: DemoContent = {
       title: 'LDAP 同步后，已经离职的员工账号还能登录',
       description:
         '我们用 LDAP 登录，离职员工在目录里已经删除了，但他们在系统里的账号还在，内审发现有一个还能用旧会话访问。',
-      priority: 'high',
+      // As the customer sent it, normal and untagged: its triage (`triages` below) sets the priority and tags.
+      priority: 'normal',
       source: 'portal',
-      tags: ['auth'],
+      tags: [],
       owner: null,
       createdBy: 'agentA',
       createdHoursAgo: 600,
@@ -1940,6 +2633,86 @@ const content: DemoContent = {
         },
         { at: 20.5, kind: 'complete' },
       ],
+      // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
+      // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
+      // 2026-12-08): its triage, set on it by the agent itself, its look for the same problem, which found none, and
+      // its investigation.
+      triages: [
+        {
+          at: 0.0023,
+          priority: 'normal',
+          tags: ['auth', 'permission'],
+          reason:
+            '客户反映 LDAP 中已删除的离职员工账号仍存在且旧会话可访问，涉及 LDAP 登录同步与会话失效，也关系到账号和权限管理；内审发现说明有合规风险，但只提到一个账号仍可用，按一般优先级处理。',
+          model: 'ollama/deepseek-v4.1-flash',
+          skillVersion: 'v1',
+        },
+      ],
+      noSimilar: {
+        at: 0.0035,
+        compared: [
+          'storeScope',
+          'scheduleTimezone',
+          'upgradeGate',
+          'qrPrint',
+          'offlineUpgrade',
+          'smtpAuth',
+          'sdkLargeUpload',
+          'studioForClient',
+          'oracleTimeout',
+          'studioOnboarding',
+          'printTemplate',
+          'migrationPlan',
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      investigation: {
+        at: 0.0048,
+        avoid: [
+          '不要承诺会自动停用账号或给出修复时间，文章只说明需要客户停用或加定时任务。',
+          '不要再让客户提供 LDAP 连接参数或删除过程，他已经说明了情况。',
+        ],
+        note: [
+          '### 结论与状态',
+          '客户需要离职员工账号在 LDAP 同步后及时失效、旧会话不能继续访问。排查手册说明离职用户本就不会自动停用，属于已知限制，需在用户管理里停用或加定时任务同步。',
+          '',
+          '### 已做处理',
+          '客户已在目录中删除离职员工，并在内审中发现仍有一个账号可用旧会话访问；团队侧暂无处理记录。',
+          '',
+          '### 相关信息',
+          '- “排查手册：企业 SSO 登录失败” 内部排查手册，其中指出离职用户不会自动停用，需要在用户管理里停用或加定时任务同步，并提醒先确认版本及登录方式是否启用。',
+          '',
+          '### 建议下一步',
+          '- 按 “排查手册：企业 SSO 登录失败” 的说明处理：在用户管理里停用该离职账号，或加定时任务同步 LDAP，并先确认客户版本与登录方式。',
+          '- 向客户说明停用账号后需让其会话失效，并请客户确认内审发现的那个账号是否已停用。',
+        ].join('\n'),
+        sources: [
+          { source: 'ticket', status: 'checked' },
+          { source: 'companyTickets', status: 'checked' },
+          { source: 'sameProblem', status: 'checked', count: 0 },
+          { source: 'knowledge', status: 'checked', count: 1 },
+          { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+          {
+            source: 'externalIssues',
+            status: 'skipped',
+            reason: 'noLinkedTask',
+          },
+          { source: 'githubIssues', status: 'checked', count: 0 },
+          { source: 'codeAndReleases', status: 'checked', count: 0 },
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      // What a real run of the shipped brief skill wrote over this ticket's whole timeline, replayed in an
+      // installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-08, skill v1).
+      brief: {
+        at: 34.3,
+        summary:
+          '客户要求离职员工账号在 LDAP 同步后自动停用，17 个账号已停用并经客户确认，相关任务已完成。下一步：关闭工单。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
     },
     {
       key: 'printTemplate',
@@ -1948,9 +2721,10 @@ const content: DemoContent = {
       title: '批记录的打印模板里，明细表格只打印出第一行',
       description:
         '我们用模板打印生成批记录，主表信息都对，但下面的物料明细只有第一行，其余的行都没有出来。',
-      priority: 'low',
+      // As the customer sent it, normal and untagged: its triage (`triages` below) sets the priority and tags.
+      priority: 'normal',
       source: 'portal',
-      tags: ['plugin'],
+      tags: [],
       owner: null,
       createdBy: 'agentA',
       createdHoursAgo: 950,
@@ -1970,6 +2744,67 @@ const content: DemoContent = {
         { at: 6, kind: 'customer', text: '重新上传后明细全部打出来了。' },
         { at: 6.5, kind: 'complete' },
       ],
+      // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
+      // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
+      // 2026-12-08): its triage, set on it by the agent itself, its look for the same problem, which found none, and
+      // its investigation. The investigation is that of the run before, whose triage added `outage`,
+      // which the note does not mention; this run's own note named two unrelated articles.
+      triages: [
+        {
+          at: 0.0015,
+          priority: 'normal',
+          tags: ['plugin'],
+          reason:
+            '客户反馈批记录打印模板中明细表格只打印出第一行、其余行未显示，属于打印模板的二次开发问题；仅描述单处打印异常，按常规处理。',
+          model: 'ollama/deepseek-v4.1-flash',
+          skillVersion: 'v1',
+        },
+      ],
+      noSimilar: {
+        at: 0.0025,
+        compared: ['migrationPlan'],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      investigation: {
+        at: 0.0066,
+        avoid: [],
+        note: [
+          '### 结论与状态',
+          '客户需要批记录打印时明细表格能打印出全部行，而不仅第一行。目前没有相关工单、知识库文章或 GitHub 记录，原因未确认。',
+          '',
+          '### 已完成的工作',
+          '客户已说明已用模板打印生成批记录。团队这边尚未做任何处理。',
+          '',
+          '### 建议下一步',
+          '向客户索取模板文件、部署方式与版本号，以及可复现该问题的一条批记录，先确认明细区绑定的是可循环的明细数据源。',
+        ].join('\n'),
+        sources: [
+          { source: 'ticket', status: 'checked' },
+          { source: 'companyTickets', status: 'checked' },
+          { source: 'sameProblem', status: 'checked', count: 0 },
+          { source: 'knowledge', status: 'checked', count: 0 },
+          { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+          {
+            source: 'externalIssues',
+            status: 'skipped',
+            reason: 'noLinkedTask',
+          },
+          { source: 'githubIssues', status: 'checked', count: 0 },
+          { source: 'codeAndReleases', status: 'checked', count: 0 },
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      // What a real run of the shipped brief skill wrote over this ticket's whole timeline, replayed in an
+      // installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-08, skill v1).
+      brief: {
+        at: 6.8,
+        summary:
+          '客户反馈批记录打印时明细表格只输出第一行，团队补上模板循环标记后客户已确认明细全部打印。下一步：关闭工单。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
     },
     // xinghe: its support term lapsed, so its tickets follow it as expired.
     {
@@ -1979,7 +2814,7 @@ const content: DemoContent = {
       service: 'standard',
       title: '总部调价后约三成门店的收银系统仍按旧价格结算，需要尽快恢复',
       description:
-        '昨晚总部在系统里发布了新价目表，靠“价目表变更后推送门店”的工作流下发到门店收银。今天开门后发现部分门店的小票还是旧价格，收银员只能手工改价，结账越来越慢。',
+        '昨晚总部在系统里发布了新价目表，靠“价目表变更后推送门店”的自动任务下发到门店收银。今天开门后发现部分门店的小票还是旧价格，收银员只能手工改价，结账越来越慢。',
       priority: 'urgent',
       source: 'slack',
       group: 'xingheSlack',
@@ -1992,8 +2827,7 @@ const content: DemoContent = {
         {
           at: 0.5,
           kind: 'reply',
-          chat: 'failed',
-          text: '杨工您好，已收到，正在查这条工作流昨晚的执行记录。',
+          text: '杨工您好，已收到，正在查这个自动任务昨晚的执行记录。',
         },
         {
           at: 1,
@@ -2008,7 +2842,7 @@ const content: DemoContent = {
         {
           at: 3,
           kind: 'reply',
-          text: '明白，重新执行完成前建议门店按小票人工核对。多收的订单可以在订单表里按时间筛选后导出给财务。',
+          text: '明白，重新执行完成前建议门店按小票人工核对。多收的订单可以在销售订单列表里按时间筛选后导出给财务。',
         },
         {
           at: 6,
@@ -2027,7 +2861,7 @@ const content: DemoContent = {
         {
           at: 7,
           kind: 'reply',
-          text: '这 5 家门店在门店表里登记的还是旧的接口地址，已协助更正并重新推送，请再确认一下。',
+          text: '这 5 家门店在门店档案里登记的还是旧的接口地址，已协助更正并重新推送，请再确认一下。',
         },
         {
           at: 8,
@@ -2061,7 +2895,7 @@ const content: DemoContent = {
         {
           at: 34,
           kind: 'reply',
-          text: '很可能有关，这两家门店没有关联价格组，流程里的条件把它们过滤掉了，我们正在协助补齐，下午给您结果。',
+          text: '很可能有关，这两家门店没有关联价格组，推送任务里的条件把它们过滤掉了，我们正在协助补齐，下午给您结果。',
         },
         {
           at: 40,
@@ -2094,7 +2928,7 @@ const content: DemoContent = {
         {
           at: 5,
           kind: 'note',
-          text: '已电话回复：何经理您好，定时任务的周期写在应用代码里，后台没有修改入口。请实施方把这条定时任务的计划改为每周，部署后生效，只影响之后的触发；邮件内容也在代码里改。需要我们协助对接实施方吗？',
+          text: '已电话回复：何经理您好，这条提醒是实施方用扩展包做的二次开发，周期写在扩展包里，后台没有修改入口。请实施方把计划改为每周，更新扩展包后生效，只影响之后的触发；邮件内容也在扩展包里改。需要我们协助对接实施方吗？',
         },
         { at: 5.1, kind: 'pause', substatus: 'waitingCustomer' },
         { at: 100, kind: 'note', text: '电话回访未接通，已留言。' },
@@ -2126,7 +2960,7 @@ const content: DemoContent = {
         {
           at: 1.2,
           kind: 'customer',
-          text: '好的。今天有个图表区块加载不出来，这种情况也能处理吗？',
+          text: '好的。今天有张报表加载不出来，这种情况也能处理吗？',
         },
         {
           at: 1.4,
@@ -2143,7 +2977,7 @@ const content: DemoContent = {
         {
           at: 3.5,
           kind: 'reply',
-          text: '收到，图表问题已定位，是筛选条件引用了已删除的字段，今天内帮您改好。续购完成后支持会照常恢复。',
+          text: '收到，报表问题已定位，是筛选条件引用了已删除的自定义字段，今天内帮您改好。续购完成后支持会照常恢复。',
         },
         {
           at: 4.5,
@@ -2194,9 +3028,10 @@ const content: DemoContent = {
       title: '店长角色能看到其他门店的销售数据，想限制只看本店',
       description:
         '店长现在打开销售报表能看到全部 120 家门店的数据，总部希望店长只能看自己门店的。',
+      // As the customer sent it, normal and untagged: its triage (`triages` below) sets the priority and tags.
       priority: 'normal',
       source: 'portal',
-      tags: ['permission'],
+      tags: [],
       owner: null,
       createdBy: 'agentB',
       createdHoursAgo: 760,
@@ -2205,17 +3040,84 @@ const content: DemoContent = {
         {
           at: 3,
           kind: 'reply',
-          text: '何经理您好，可以让贵司的 Agent 在代码里定义一个“本店记录”的数据范围，再在「角色与权限」里给“店长”查看销售数据的操作选上它。',
+          text: '何经理您好，可以在「角色与权限」里给“店长”角色查看销售数据的权限设置数据范围，选“本人所属门店”即可。',
         },
-        { at: 5, kind: 'customer', text: '用户表里没有门店字段，要先加吗？' },
+        { at: 5, kind: 'customer', text: '用户资料里没有门店字段，要先加吗？' },
         {
           at: 6,
           kind: 'reply',
-          text: '是的，先让 Agent 通过迁移给用户加一个关联门店的字段，管理员给店长填好门店，“本店记录”就按这个字段判断。',
+          text: '是的，先在用户的自定义字段里加一个“所属门店”，管理员给店长填好门店，数据范围就按这个字段判断。',
         },
         { at: 20, kind: 'customer', text: '配置好了，店长现在只能看到本店。' },
         { at: 20.5, kind: 'complete' },
       ],
+      // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
+      // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
+      // 2026-12-08): its triage, set on it by the agent itself, its look for the same problem, which found none, and
+      // its investigation.
+      triages: [
+        {
+          at: 0.0015,
+          priority: 'normal',
+          tags: ['permission'],
+          reason:
+            '客户描述店长角色在销售报表中能看到全部120家门店数据，希望限制为只看本店，属于数据范围权限问题。',
+          model: 'ollama/deepseek-v4.1-flash',
+          skillVersion: 'v1',
+        },
+      ],
+      noSimilar: {
+        at: 0.0024,
+        compared: [
+          'sdkLargeUpload',
+          'studioForClient',
+          'oracleTimeout',
+          'studioOnboarding',
+          'printTemplate',
+          'migrationPlan',
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      investigation: {
+        at: 0.0036,
+        avoid: [],
+        note: [
+          '### 结论与状态',
+          '客户希望把店长的销售报表权限限制到自己所属门店，目前仅凭现有材料无法确认支持范围；已核实该公司无其他相关工单、无相同问题工单，知识库中也没有对应文章，因此没有可依据的方案。',
+          '',
+          '### 已做的事情',
+          '客户尚未说明做过哪些尝试，团队也尚未处理。',
+          '',
+          '### 建议下一步',
+          '先向客户确认部署方式、版本号和版本类型，并了解其权限是按角色还是按门店配置，再判断可行的限制方式。',
+        ].join('\n'),
+        sources: [
+          { source: 'ticket', status: 'checked' },
+          { source: 'companyTickets', status: 'checked' },
+          { source: 'sameProblem', status: 'checked', count: 0 },
+          { source: 'knowledge', status: 'checked', count: 0 },
+          { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+          {
+            source: 'externalIssues',
+            status: 'skipped',
+            reason: 'noLinkedTask',
+          },
+          { source: 'githubIssues', status: 'skipped', reason: 'notBug' },
+          { source: 'codeAndReleases', status: 'skipped', reason: 'notBug' },
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      // What a real run of the shipped brief skill wrote over this ticket's whole timeline, replayed in an
+      // installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-08, skill v1).
+      brief: {
+        at: 20.8,
+        summary:
+          '客户已配好店长仅看本店销售数据，工单已解决。下一步：无需操作。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
     },
     // qingshi.
     {
@@ -2272,9 +3174,9 @@ const content: DemoContent = {
       company: 'qingshi',
       contact: 'huanglei',
       title:
-        '昨晚升级后我们自己写的插件报错了，想先回滚到升级前的版本，怎么操作？',
+        '昨晚升级后我们自己开发的扩展包报错了，想先回滚到升级前的版本，怎么操作？',
       description:
-        '我们是 Docker 部署的，昨晚用升级了 Core 的源码构建了新镜像换上，今天发现自研的成绩单打印插件报错。想先回滚，等插件改好再升级。',
+        '我们是 Docker 部署的，昨晚把栖木 ERP 换成了新版本的镜像，今天发现自研的成绩单打印扩展包报错。想先回滚，等扩展包改好再升级。',
       priority: 'normal',
       source: 'portal',
       tags: ['deploy', 'plugin'],
@@ -2285,12 +3187,12 @@ const content: DemoContent = {
         {
           at: 0.5,
           kind: 'customer',
-          text: '升级前我们按文档停机备份了部署目录，config.yml、storage 和 compose 文件都在，旧镜像也留着。',
+          text: '升级前我们按帮助中心的说明停机做了备份，数据库备份、附件目录、配置文件和 compose 文件都在，旧镜像也留着。',
         },
         {
           at: 0.8,
           kind: 'note',
-          text: '官方文档《使用 Docker 部署》的“回退时的数据处理”讲了回滚：换回旧镜像不会撤销迁移，旧版不兼容时要连同数据库、文件和 config.yml 一起恢复升级前的备份。',
+          text: '帮助中心《升级后如何回滚到原版本》讲了回滚：换回旧镜像不会撤销升级时的数据库变更，要连同数据库、附件和配置文件一起恢复升级前的备份。',
         },
         {
           at: 1.5,
@@ -2312,7 +3214,7 @@ const content: DemoContent = {
       tags: ['auth'],
       owner: null,
       createdBy: 'agentA',
-      createdHoursAgo: 300,
+      createdHoursAgo: 299.5,
       steps: [
         { at: 1, kind: 'assign', to: 'admin' },
         {
@@ -2340,19 +3242,21 @@ const content: DemoContent = {
       contact: 'liuyang',
       title: '三个校区的数据想彼此隔离，有什么推荐做法',
       description:
-        '我们有三个校区，排课和学生数据都在一个应用里。校区教务只应该看到本校区的数据，有没有现成的做法？',
-      priority: 'low',
-      source: 'portal',
-      tags: ['permission'],
+        '我们有三个校区，排课和学生数据都在一套系统里。校区教务只应该看到本校区的数据，有没有现成的做法？',
+      // As the customer sent it, normal and untagged: its triage (`triages` below) sets the priority and tags.
+      priority: 'normal',
+      source: 'wechat',
+      group: 'liuyangWechat',
+      tags: [],
       owner: null,
       createdBy: 'agentA',
-      createdHoursAgo: 520,
+      createdHoursAgo: 519.5,
       steps: [
         { at: 1, kind: 'assign', to: 'agentA' },
         {
           at: 2,
           kind: 'reply',
-          text: '刘老师您好，同一个应用里可以用角色的数据范围按校区隔离；如果要完全独立的应用和数据库，需要企业版的多租户架构，具体以官网为准。',
+          text: '刘老师您好，同一套系统里可以用角色的数据范围按校区隔离；如果要每个校区完全独立核算，需要企业版的多组织功能，具体以栖木官网公布为准。',
         },
         {
           at: 4,
@@ -2362,7 +3266,7 @@ const content: DemoContent = {
         {
           at: 5,
           kind: 'reply',
-          text: '一个“校区教务”角色就够：让 Agent 定义一个“本校区记录”的数据范围，在「角色与权限」里给这个角色的各个操作选上，用户上维护所属校区即可。',
+          text: '一个“校区教务”角色就够：在「角色与权限」里给这个角色的各项权限选上“本人所属校区”的数据范围，用户资料里维护所属校区即可。',
         },
         {
           at: 8,
@@ -2371,18 +3275,105 @@ const content: DemoContent = {
         },
         { at: 8.5, kind: 'complete' },
       ],
+      // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
+      // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
+      // 2026-12-08): its triage, set on it by the agent itself, its look for the same problem, which found none, though it was not sure of some, and
+      // its investigation.
+      triages: [
+        {
+          at: 0.0019,
+          priority: 'low',
+          tags: ['permission'],
+          reason:
+            '客户咨询三个校区数据按校区隔离的推荐做法，属于数据范围权限配置问题，且以询问方式提出，可等待。',
+          model: 'ollama/deepseek-v4.1-flash',
+          skillVersion: 'v1',
+        },
+      ],
+      noSimilar: {
+        at: 0.0028,
+        compared: [
+          'storeScope',
+          'reportPrint',
+          'formLoginLocked',
+          'ldapDisabled',
+          'wecomSso',
+          'scheduleTimezone',
+          'upgradeGate',
+          'offlineUpgrade',
+          'smtpAuth',
+          'qrPrint',
+          'sdkLargeUpload',
+          'studioForClient',
+          'oracleTimeout',
+          'studioOnboarding',
+          'printTemplate',
+          'migrationPlan',
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+        unsure: {
+          tickets: ['storeScope'],
+          reason:
+            '都是希望角色只能看到本组织的数据，但一个是校区排课数据、一个是门店销售报表，对象不同，无法确定是同一问题。',
+          theme: '数据按组织范围隔离查看',
+        },
+      },
+      investigation: {
+        at: 0.0039,
+        avoid: [
+          '不要把字段权限文章当作多校区数据隔离的解决方案。',
+          '不要在没有了解客户部署方式、版本和版本类型的情况下承诺某种隔离做法可用。',
+        ],
+        note: [
+          '### 结论与状态',
+          '客户需要让三个校区的教务只能看到本校区数据，目前没有找到对应的做法，资料也未确认可行方案。',
+          '',
+          '### 已做处理',
+          '客户尚未尝试任何操作，团队也暂无处理记录。',
+          '',
+          '### 建议下一步',
+          '- 先向客户确认部署方式、版本号和版本类型，再据此判断是否支持按校区做数据隔离。',
+        ].join('\n'),
+        sources: [
+          { source: 'ticket', status: 'checked' },
+          { source: 'companyTickets', status: 'checked' },
+          { source: 'sameProblem', status: 'checked', count: 0 },
+          { source: 'knowledge', status: 'checked', count: 1 },
+          { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+          {
+            source: 'externalIssues',
+            status: 'skipped',
+            reason: 'noLinkedTask',
+          },
+          { source: 'githubIssues', status: 'skipped', reason: 'notBug' },
+          { source: 'codeAndReleases', status: 'skipped', reason: 'notBug' },
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      // What a real run of the shipped brief skill wrote over this ticket's whole timeline, replayed in an
+      // installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-08, skill v1).
+      brief: {
+        at: 8.8,
+        summary:
+          '客户需要三个校区的教务只能看到本校区数据，已按角色数据范围配置完成并确认生效，工单已解决。下一步：无需跟进，可关闭工单。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
     },
     {
       key: 'smtpAuth',
       company: 'qingshi',
       contact: 'huanglei',
-      title: '流程里的邮件通知发不出去，提示 SMTP 认证失败',
+      title: '审批流里的邮件通知发不出去，提示 SMTP 认证失败',
       description:
-        '我们配了一个工作流，在调课时给老师发邮件，通知记录里邮件一直发送失败，提示 SMTP 认证失败，账号密码确认过是对的。',
+        '我们配了一个调课审批流，审批通过后给老师发邮件，通知记录里邮件一直发送失败，提示 SMTP 认证失败，账号密码确认过是对的。',
+      // As the customer sent it, normal and untagged: its triage (`triages` below) sets the priority and tags.
       priority: 'normal',
       source: 'feishu',
       group: 'qingshiSupport',
-      tags: ['workflow'],
+      tags: [],
       owner: null,
       createdBy: 'agentA',
       createdHoursAgo: 700,
@@ -2401,6 +3392,80 @@ const content: DemoContent = {
         { at: 4, kind: 'customer', text: '换成授权码以后发出去了，谢谢。' },
         { at: 4.5, kind: 'complete' },
       ],
+      // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
+      // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
+      // 2026-12-08): its triage, set on it by the agent itself, its look for the same problem, which found none, and
+      // its investigation.
+      triages: [
+        {
+          at: 0.0015,
+          priority: 'normal',
+          tags: ['workflow'],
+          reason:
+            '客户描述审批流通知邮件发送失败并提示 SMTP 认证失败，属于审批与自动化中的通知问题，目前仅影响通知发送，未说明业务中断。',
+          model: 'ollama/deepseek-v4.1-flash',
+          skillVersion: 'v1',
+        },
+      ],
+      noSimilar: {
+        at: 0.0024,
+        compared: [
+          'storeScope',
+          'sdkLargeUpload',
+          'studioForClient',
+          'oracleTimeout',
+          'studioOnboarding',
+          'printTemplate',
+          'migrationPlan',
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      investigation: {
+        at: 0.0036,
+        avoid: [
+          '不要在未确认部署方式和版本前，就按云版或栖木 ERP 2 的操作方式回复。',
+          '不要把“账号密码确认过是对的”当成已经排除认证问题，进而承诺一定会修复。',
+          '不要承诺具体的修复或解决时间，材料中没有给出。',
+        ],
+        note: [
+          '### 结论与状态',
+          '客户需要审批通过后能正常发出邮件通知；目前调查没有找到与 SMTP 认证失败相关的已知问题、工单或文章，原因尚未确认，需要先补齐环境信息。',
+          '',
+          '### 已做的工作',
+          '客户已核对过账号密码并确认无误。团队尚未做任何处理。',
+          '',
+          '### 建议下一步',
+          '1. 先向客户确认部署方式、版本号（含是否为栖木 ERP 2）和版本类型，再按对应环境的邮件通知配置排查。',
+          '2. 让客户提供邮件通知记录的完整报错、SMTP 服务器地址与端口、加密方式，以及是否使用授权码而非登录密码。',
+          '3. 收集以上信息后在测试环境复现，确认是配置问题还是产品缺陷，再决定是否提交缺陷或查代码。',
+        ].join('\n'),
+        sources: [
+          { source: 'ticket', status: 'checked' },
+          { source: 'companyTickets', status: 'checked' },
+          { source: 'sameProblem', status: 'checked', count: 0 },
+          { source: 'knowledge', status: 'checked', count: 3 },
+          { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+          {
+            source: 'externalIssues',
+            status: 'skipped',
+            reason: 'noLinkedTask',
+          },
+          { source: 'githubIssues', status: 'checked', count: 0 },
+          { source: 'codeAndReleases', status: 'checked', count: 0 },
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      // What a real run of the shipped brief skill wrote over this ticket's whole timeline, replayed in an
+      // installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-08, skill v1).
+      brief: {
+        at: 4.8,
+        summary:
+          '客户审批流邮件通知报 SMTP 认证失败，改用授权码后已自行解决，工单已标记完成。下一步：无需再联系客户。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
     },
     // dingxin, the implementation partner. Its primary contact follows one of each state a customer can find their ticket in; most of
     // theirs are a week or more old, so their usual week is busy too and this one reads as ordinary.
@@ -2507,7 +3572,7 @@ const content: DemoContent = {
       tags: ['feature'],
       owner: null,
       createdBy: 'agentB',
-      createdHoursAgo: 200,
+      createdHoursAgo: 199,
       steps: [
         { at: 1, kind: 'assign', to: 'agentB' },
         {
@@ -2548,15 +3613,15 @@ const content: DemoContent = {
       key: 'webhookRetry',
       company: 'dingxin',
       contact: 'gaofeng',
-      title: '工作流调用客户接口失败后没有重试，漏推了几笔数据',
+      title: 'Webhook 推送客户接口失败后没有重试，漏推了几笔数据',
       description:
-        '我们给客户做的工作流在订单审批通过后，调用接口推送到客户的财务系统。财务系统短暂重启那段时间的推送全部失败，之后也没有重试。想确认是配置问题还是重试没有生效。',
+        '我们给客户配置的 Webhook 在订单审批通过后，把订单推送到客户的财务系统。财务系统短暂重启那段时间的推送全部失败，之后也没有重试。想确认是配置问题还是重试没有生效。',
       priority: 'normal',
       source: 'portal',
       tags: ['workflow'],
       owner: null,
       createdBy: 'agentB',
-      createdHoursAgo: 30,
+      createdHoursAgo: 29.8,
       steps: [
         { at: 0.5, kind: 'assign', to: 'agentB' },
         { at: 1, kind: 'customer', text: '有人在看吗？这个问题影响客户对账。' },
@@ -2568,28 +3633,28 @@ const content: DemoContent = {
         {
           at: 4,
           kind: 'reply',
-          text: '高总您好，抱歉回复晚了。我们确认是推送这一步的自动处理没有配置失败重试，漏掉的执行可以在流程管理的执行记录里筛出来重新执行。',
+          text: '高总您好，抱歉回复晚了。我们确认是这个 Webhook 没有配置失败重试，漏掉的推送可以在 Webhook 的推送记录里筛出来重新推送。',
         },
         { at: 6, kind: 'customer', text: '漏掉的大概有多少？我们要评估影响。' },
         {
           at: 7,
           kind: 'reply',
-          text: '初步统计 46 条执行失败，明细今晚发给您，确认后统一重新执行。',
+          text: '初步统计 46 条推送失败，明细今晚发给您，确认后统一重新推送。',
         },
         {
           at: 10,
           kind: 'note',
-          text: '这条工作流是从 NocoBase 2 重新开发到 3 的，重做时漏了原来的重试设置，已建任务补上重试并补推。',
+          text: '这个 Webhook 是从栖木 ERP 2 迁移到 3 时重新配置的，迁移时漏了原来的重试设置，已建任务补上重试并补推。',
         },
         {
           at: 20,
           kind: 'customer',
-          text: '明细收到了，和我们这边对得上，什么时候重新执行？',
+          text: '明细收到了，和我们这边对得上，什么时候重新推送？',
         },
         {
           at: 21,
           kind: 'reply',
-          text: '今晚 10 点统一重新执行，完成后我们再核对一次。',
+          text: '今晚 10 点统一重新推送，完成后我们再核对一次。',
         },
       ],
     },
@@ -2597,9 +3662,9 @@ const content: DemoContent = {
       key: 'oauthDocMissing',
       company: 'dingxin',
       contact: 'gaofeng',
-      title: '文档站的“OIDC 登录”页面打不开，客户的开发在等这份资料',
+      title: '帮助中心的“OIDC 单点登录”文章打不开，客户的开发在等这份资料',
       description:
-        '从文档站点“OIDC 登录”会跳到 404 页面，换浏览器也一样。客户那边今天要开始对接他们的统一身份平台，能不能先单独发一份给我们？',
+        '在帮助中心点“OIDC 单点登录”会跳到 404 页面，换浏览器也一样。客户那边今天要开始对接他们的统一身份平台，能不能先单独发一份给我们？',
       priority: 'high',
       source: 'portal',
       tags: ['auth'],
@@ -2610,7 +3675,7 @@ const content: DemoContent = {
         {
           at: 0.2,
           kind: 'customer',
-          text: '补充一下：文档首页能打开，只有“OIDC 登录”这一篇是 404。',
+          text: '补充一下：帮助中心首页能打开，只有“OIDC 单点登录”这一篇是 404。',
         },
         {
           at: 0.6,
@@ -2628,9 +3693,9 @@ const content: DemoContent = {
       key: 'callbackSignature',
       company: 'dingxin',
       contact: 'gaofeng',
-      title: '用 API Key 调用 HTTP API 一直返回 401，按文档配置了还是不行',
+      title: '用 API Key 调用开放 API 一直返回 401，按文档配置了还是不行',
       description:
-        '我们给客户的 ERP 建了一个 API Key，ERP 调用接口时每次都返回 401。用同一个 Key 在接口文档页面里调试是正常的，现在只能先让客户手工导入，上线前必须解决。',
+        '我们给客户的 MES 建了一个 API Key，MES 调用接口时每次都返回 401。用同一个 Key 在开放平台的接口调试页面里调试是正常的，现在只能先让客户手工导入，上线前必须解决。',
       priority: 'normal',
       source: 'portal',
       tags: ['auth', 'datasource'],
@@ -2652,7 +3717,7 @@ const content: DemoContent = {
         {
           at: 8,
           kind: 'reply',
-          text: '收到了，请求头的值没有问题。还需要 ERP 发请求的代码片段，确认一下请求头的名称是不是 x-api-key，以及这个 Key 是哪个用户创建的、有没有设范围。',
+          text: '收到了，请求头的值没有问题。还需要 MES 发请求的代码片段，确认一下请求头的名称是不是 x-api-key，以及这个 Key 是哪个用户创建的、有没有设范围。',
         },
         { at: 8.1, kind: 'pause', substatus: 'waitingCustomer' },
       ],
@@ -2663,7 +3728,7 @@ const content: DemoContent = {
       company: 'dingxin',
       contact: 'gaofeng',
       title:
-        '通过 HTTP API 分页拉取订单时偶尔返回重复记录，客户对账时多算了几笔',
+        '通过开放 API 分页拉取订单时偶尔返回重复记录，客户对账时多算了几笔',
       description:
         '翻页拉取订单列表时，同一条记录偶尔会在相邻两页各出现一次，客户月底对账才发现。想确认是我们的调用方式问题还是接口的问题。',
       priority: 'high',
@@ -2671,7 +3736,7 @@ const content: DemoContent = {
       tags: ['datasource'],
       owner: null,
       createdBy: 'agentB',
-      createdHoursAgo: 240,
+      createdHoursAgo: 239.5,
       steps: [
         { at: 1, kind: 'assign', to: 'agentB' },
         {
@@ -2705,21 +3770,21 @@ const content: DemoContent = {
       key: 'ipAllowlist',
       company: 'dingxin',
       contact: 'gaofeng',
-      title: '客户的内网环境不能联网，企业版的商业插件怎么装进去',
+      title: '客户的内网环境不能联网，企业版的扩展包怎么装进去',
       description:
-        '这个客户的生产环境在隔离网里，访问不了商业插件的私有仓库。想确认离线环境怎么装商业插件，需要我们提供什么信息。',
+        '这个客户的生产环境在隔离网里，访问不了栖木的扩展包仓库。想确认离线环境怎么装扩展包，需要我们提供什么信息。',
       priority: 'normal',
       source: 'portal',
       tags: ['license'],
       owner: null,
       createdBy: 'agentB',
-      createdHoursAgo: 200,
+      createdHoursAgo: 198.5,
       steps: [
         { at: 1, kind: 'assign', to: 'agentB' },
         {
           at: 3,
           kind: 'reply',
-          text: '高总您好，商业插件不用在内网下载：在能联网的构建机上用我们开通的私有仓库令牌安装，构建成镜像后用 docker save 导出，拷进内网 docker load 即可。请告诉我们客户服务器的 CPU 架构。',
+          text: '高总您好，扩展包不用在内网下载：在能联网的机器上用我们签发的授权码拉取，打进镜像后用 docker save 导出，拷进内网 docker load 即可。请告诉我们客户服务器的 CPU 架构。',
         },
         {
           at: 5,
@@ -2734,7 +3799,7 @@ const content: DemoContent = {
         {
           at: 98,
           kind: 'customer',
-          text: '客户机房这周才放我们进去，刚试过，应用起来了，商业插件也能用。',
+          text: '客户机房这周才放我们进去，刚试过，系统起来了，扩展包也能用。',
         },
         {
           at: 99,
@@ -2748,12 +3813,13 @@ const content: DemoContent = {
       key: 'sdkLargeUpload',
       company: 'dingxin',
       contact: 'gaofeng',
-      title: '自研插件上传大文件时，服务进程内存一路涨到溢出',
+      title: '自研扩展包上传大文件时，服务进程内存一路涨到溢出',
       description:
-        '我们给客户写的图纸归档插件，上传超过 500 MB 的文件时，进程内存持续上涨直到崩溃。运行环境是 Node 20，容器内存 2 GB。',
-      priority: 'high',
+        '我们给客户写的图纸归档扩展包，上传超过 500 MB 的文件时，进程内存持续上涨直到崩溃。运行环境是 Node 20，容器内存 2 GB。',
+      // As the customer sent it, normal and untagged: its triage (`triages` below) sets the priority and tags.
+      priority: 'normal',
       source: 'portal',
-      tags: ['plugin'],
+      tags: [],
       owner: null,
       createdBy: 'agentB',
       createdHoursAgo: 800,
@@ -2762,17 +3828,88 @@ const content: DemoContent = {
         {
           at: 4,
           kind: 'reply',
-          text: '高总您好，插件里是把整个文件读进内存再写入存储的，大文件请改为流式读写。存储的配置和读写接口见官方文档“文件存储与驱动”：https://docs.nocobase.com/zh-CN/core/framework/file-storage/',
+          text: '高总您好，扩展包里是把整个文件读进内存再写入存储的，大文件请改为流式读写。存储的读写接口在二次开发手册的“文件存储”一章里有说明，手册已随开发授权发到贵司。',
         },
         { at: 6, kind: 'customer', text: '流式写入支持断点续传吗？' },
         {
           at: 7,
           kind: 'reply',
-          text: '框架的存储接口没有统一的断点续传，能不能续传取决于所用的存储驱动。对象存储一般支持分片上传，需要的话可以在插件里单独实现。',
+          text: '系统的文件存储接口没有统一的断点续传，能不能续传取决于所用的存储方式。对象存储一般支持分片上传，需要的话可以在扩展包里单独实现。',
         },
         { at: 30, kind: 'customer', text: '改成流式之后内存稳定了，谢谢。' },
         { at: 48, kind: 'complete' },
       ],
+      // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
+      // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
+      // 2026-12-08): its triage, set on it by the agent itself, its look for the same problem, which found none, and
+      // its investigation.
+      triages: [
+        {
+          at: 0.0016,
+          priority: 'normal',
+          tags: ['plugin', 'performance'],
+          reason:
+            '客户自研的图纸归档扩展包在上传超过 500 MB 文件时进程内存持续上涨直至崩溃，属于二次开发和性能问题；但描述未说明影响整个团队或业务中断，按一般处理。',
+          model: 'ollama/deepseek-v4.1-flash',
+          skillVersion: 'v1',
+        },
+      ],
+      noSimilar: {
+        at: 0.0026,
+        compared: [
+          'oracleTimeout',
+          'printTemplate',
+          'studioForClient',
+          'studioOnboarding',
+          'migrationPlan',
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      investigation: {
+        at: 0.0037,
+        avoid: [
+          '不要要求客户再提供版本或部署方式，工单里已经写明运行环境。',
+          '不要凭空承诺修复日期或内存溢出的解决时限。',
+          '不要把这当作标准产品缺陷处理，这是客户自研的扩展包。',
+        ],
+        note: [
+          '### 结论与状态',
+          '客户需要解决自研扩展包上传大文件时进程内存溢出崩溃的问题；目前没有相关知识库文章、同类工单或 GitHub 记录，原因尚未确认。',
+          '',
+          '### 已完成事项',
+          '客户尚未做任何排查尝试，团队也还没有处理动作。',
+          '',
+          '### 建议下一步',
+          '- 请客户提供扩展包上传部分的代码或复现步骤，以便定位内存增长点。',
+          '- 建议在复现时限制容器内存并抓取 Node 堆快照，确认是流式读取缺失还是缓存累积。',
+        ].join('\n'),
+        sources: [
+          { source: 'ticket', status: 'checked' },
+          { source: 'companyTickets', status: 'checked' },
+          { source: 'sameProblem', status: 'checked', count: 0 },
+          { source: 'knowledge', status: 'checked', count: 0 },
+          { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+          {
+            source: 'externalIssues',
+            status: 'skipped',
+            reason: 'noLinkedTask',
+          },
+          { source: 'githubIssues', status: 'checked', count: 0 },
+          { source: 'codeAndReleases', status: 'checked', count: 0 },
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      // What a real run of the shipped brief skill wrote over this ticket's whole timeline, replayed in an
+      // installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-08, skill v1).
+      brief: {
+        at: 48.3,
+        summary:
+          '客户自研扩展包上传大文件内存溢出问题已通过改为流式读写解决，客户已确认内存稳定，工单已解决。下一步：关闭工单。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
     },
     {
       key: 'tokenLifetime',
@@ -2786,13 +3923,13 @@ const content: DemoContent = {
       tags: ['auth'],
       owner: null,
       createdBy: 'agentB',
-      createdHoursAgo: 200,
+      createdHoursAgo: 198,
       steps: [
         { at: 1, kind: 'assign', to: 'agentB' },
         {
           at: 3,
           kind: 'reply',
-          text: '带范围的 API Key 创建时可以设有效期，也可以随时撤销或轮换；登录会话的有效期在应用的认证配置里设置，改动随应用部署生效。需要的话我们可以出一份正式说明。',
+          text: '带范围的 API Key 创建时可以设有效期，也可以随时撤销或轮换；登录会话的有效期在系统设置的安全策略里设置，保存后对新登录生效。需要的话我们可以出一份正式说明。',
         },
         {
           at: 4,
@@ -2816,7 +3953,7 @@ const content: DemoContent = {
       tags: [],
       owner: null,
       createdBy: 'agentB',
-      createdHoursAgo: 200,
+      createdHoursAgo: 197.5,
       steps: [
         { at: 2, kind: 'assign', to: 'agentB' },
         { at: 4, kind: 'reply', text: '课件已经发到您的邮箱，录屏还在剪辑。' },
@@ -2846,7 +3983,7 @@ const content: DemoContent = {
       tags: [],
       owner: null,
       createdBy: 'agentB',
-      createdHoursAgo: 300,
+      createdHoursAgo: 299,
       steps: [
         { at: 1, kind: 'assign', to: 'agentB' },
         {
@@ -2895,7 +4032,7 @@ const content: DemoContent = {
         {
           at: 52,
           kind: 'reply',
-          text: '确实，这个导入还不认带时区的写法。导入是贵司应用里实现的，可以让 Agent 在导入时解析带时区的日期；改好之前请先转成不带时区的日期。',
+          text: '确实，合同导入还不认带时区的写法，我们已提给产品排期支持；改好之前请先转成不带时区的日期。',
         },
       ],
     },
@@ -2906,12 +4043,13 @@ const content: DemoContent = {
       title: '给客户配置企业微信登录，回调地址填完提示 redirect_uri 不合法',
       description:
         '客户要用企业微信登录。按文档在企业微信后台建了应用，登录时一直提示 redirect_uri 参数错误。',
+      // As the customer sent it, normal and untagged: its triage (`triages` below) sets the priority and tags.
       priority: 'normal',
       source: 'portal',
-      tags: ['auth'],
+      tags: [],
       owner: null,
       createdBy: 'agentB',
-      createdHoursAgo: 600,
+      createdHoursAgo: 599.5,
       steps: [
         { at: 1, kind: 'assign', to: 'agentB' },
         {
@@ -2927,15 +4065,92 @@ const content: DemoContent = {
         {
           at: 5,
           kind: 'reply',
-          text: '还需要在 server/config/auth.ts 的企业微信登录配置里定好首次登录怎么处理：关联已有用户，或者允许自动创建账号。',
+          text: '还需要在系统设置的“企业微信登录”里定好首次登录怎么处理：关联已有用户，或者允许自动创建账号。',
         },
         {
           at: 7,
           kind: 'customer',
-          text: '改成首次登录自动创建账号，部署后可以登录了，谢谢。',
+          text: '改成首次登录自动创建账号，保存后可以登录了，谢谢。',
         },
         { at: 7.5, kind: 'complete' },
       ],
+      // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
+      // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
+      // 2026-12-08): its triage, set on it by the agent itself, its look for the same problem, which found none, and
+      // its investigation.
+      triages: [
+        {
+          at: 0.0017,
+          priority: 'normal',
+          tags: ['auth'],
+          reason:
+            '客户说按文档建了企业微信应用后登录一直提示“redirect_uri 参数错误”，属于企业微信登录配置问题，影响单个客户登录，暂按一般处理。',
+          model: 'ollama/deepseek-v4.1-flash',
+          skillVersion: 'v1',
+        },
+      ],
+      noSimilar: {
+        at: 0.0026,
+        compared: [
+          'scheduleTimezone',
+          'upgradeGate',
+          'qrPrint',
+          'offlineUpgrade',
+          'smtpAuth',
+          'storeScope',
+          'sdkLargeUpload',
+          'studioForClient',
+          'oracleTimeout',
+          'studioOnboarding',
+          'printTemplate',
+          'migrationPlan',
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      investigation: {
+        at: 0.0208,
+        avoid: [],
+        note: [
+          '### 结论与状态',
+          '客户需要让企业微信登录跑通；根据排查手册，这属于回调地址与企业微信可信域名不一致的已知问题，可按手册处理。',
+          '',
+          '### 已完成',
+          '客户已自行在企业微信后台创建应用并按文档配置，尚未见团队侧操作。',
+          '',
+          '### 相关信息',
+          '- “排查手册：企业 SSO 登录失败” 手册指出 redirect_uri 不合法多为回调域名与可信域名不完全一致（少子域名或带端口），且回调地址由系统设置中的“系统访问地址”生成，需一并核对。',
+          '',
+          '### 建议下一步',
+          '- 按排查手册，先比对回调地址与企业微信后台的可信域名，重点看子域名和端口，并核对系统设置里的系统访问地址，确保两者完全一致。',
+          '- 向客户确认部署方式、版本号与版本类型（企业版/专业版/标准版），并确认单点登录是否已启用，因为其为版本相关功能。',
+        ].join('\n'),
+        sources: [
+          { source: 'ticket', status: 'checked' },
+          { source: 'companyTickets', status: 'checked' },
+          { source: 'sameProblem', status: 'checked', count: 0 },
+          { source: 'knowledge', status: 'checked', count: 1 },
+          { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+          {
+            source: 'externalIssues',
+            status: 'skipped',
+            reason: 'noLinkedTask',
+          },
+          { source: 'githubIssues', status: 'checked', count: 0 },
+          { source: 'codeAndReleases', status: 'checked', count: 0 },
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      // What a real run of the shipped brief skill wrote over this ticket's whole timeline, replayed in an
+      // installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-08, skill v1).
+      brief: {
+        at: 7.8,
+        summary:
+          '客户企业微信登录已跑通，工单已解决，无需再跟进。下一步：关单归档，无需回复客户。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
     },
     // haichuan.
     {
@@ -2944,14 +4159,14 @@ const content: DemoContent = {
       contact: 'luoting',
       title: '大促开始后订单同步到仓储系统延迟 20 分钟以上，已经出现超卖',
       description:
-        '订单是靠工作流同步到仓储系统的。大促开场后，待执行的工作流越积越多，库存数字也跟不上，热门商品最明显。',
+        '订单是靠自动任务同步到仓储系统的。大促开场后，待执行的同步任务越积越多，库存数字也跟不上，热门商品最明显。',
       priority: 'urgent',
       source: 'slack',
       group: 'haichuanSlack',
       tags: ['workflow', 'performance'],
       owner: null,
       createdBy: 'agentB',
-      createdHoursAgo: 260,
+      createdHoursAgo: 259.5,
       steps: [
         { at: 0.1, kind: 'assign', to: 'agentB' },
         { at: 0.2, kind: 'reply', text: '罗总您好，已收到，正在紧急处理。' },
@@ -2975,7 +4190,7 @@ const content: DemoContent = {
         {
           at: 4,
           kind: 'reply',
-          text: '已调高工作流的执行并发，目前延迟降到 30 秒以内，我们会持续盯到大促结束。',
+          text: '已调高同步任务的执行并发，目前延迟降到 30 秒以内，我们会持续盯到大促结束。',
         },
         {
           at: 5,
@@ -3071,7 +4286,7 @@ const content: DemoContent = {
       tags: ['license'],
       owner: null,
       createdBy: 'agentB',
-      createdHoursAgo: 26,
+      createdHoursAgo: 25.8,
       steps: [
         { at: 0.5, kind: 'assign', to: 'agentB' },
         {
@@ -3101,9 +4316,9 @@ const content: DemoContent = {
       key: 'refundProcess',
       company: 'haichuan',
       contact: 'handong',
-      title: '咨询未参加的开发者培训能否退款，以及流程怎么走',
+      title: '咨询未参加的系统管理员培训能否退款，以及流程怎么走',
       description:
-        '年初加购了两期开发者培训，因为人员调整一直没有参加。预算调整后想退掉，想了解要走哪些手续。',
+        '年初加购了两期系统管理员培训，因为人员调整一直没有参加。预算调整后想退掉，想了解要走哪些手续。',
       priority: 'normal',
       source: 'manual',
       tags: ['license'],
@@ -3147,12 +4362,13 @@ const content: DemoContent = {
       title: '发货单打印模板里的二维码打出来扫不了',
       description:
         '我们用模板打印发货单，二维码是订单号。打出来的二维码很小，扫码枪和手机都扫不出来。',
+      // As the customer sent it, normal and untagged: its triage (`triages` below) sets the priority and tags.
       priority: 'normal',
       source: 'portal',
-      tags: ['plugin'],
+      tags: [],
       owner: null,
       createdBy: 'agentB',
-      createdHoursAgo: 700,
+      createdHoursAgo: 699.5,
       steps: [
         { at: 1, kind: 'assign', to: 'agentB' },
         {
@@ -3169,6 +4385,74 @@ const content: DemoContent = {
         { at: 5, kind: 'customer', text: '放大以后能扫了，谢谢。' },
         { at: 5.5, kind: 'complete' },
       ],
+      // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
+      // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
+      // 2026-12-08): its triage, set on it by the agent itself, its look for the same problem, which found none, and
+      // its investigation.
+      triages: [
+        {
+          at: 0.002,
+          priority: 'normal',
+          tags: ['plugin'],
+          reason:
+            '客户反馈发货单打印模板中的订单号二维码打印后尺寸过小，扫码枪和手机均无法扫描，属于自定义打印模板问题，影响单个使用场景，可先按普通处理。',
+          model: 'ollama/deepseek-v4.1-flash',
+          skillVersion: 'v1',
+        },
+      ],
+      noSimilar: {
+        at: 0.0034,
+        compared: [
+          'sdkLargeUpload',
+          'printTemplate',
+          'storeScope',
+          'studioForClient',
+          'oracleTimeout',
+          'studioOnboarding',
+          'migrationPlan',
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      investigation: {
+        at: 0.0046,
+        avoid: [],
+        note: [
+          '### 结论与状态',
+          '客户希望发货单打印模板生成的二维码能被扫码枪和手机扫出，目前已确认二维码过小导致无法识别。现有资料中没有相关工单、任务或帮助文章，具体原因尚未确认。',
+          '',
+          '### 已完成事项',
+          '客户已用模板打印发货单，并分别用扫码枪和手机尝试扫码，均未成功。团队侧尚无处理动作，也没有关联任务跟进。',
+          '',
+          '### 建议下一步',
+          '向客户补充确认部署方式、ERP 版本号与版本类型（标准版、专业版或企业版）、打印模板配置，以及二维码尺寸与打印分辨率信息。请客户提供打印样张或模板截图，以复现二维码过小的问题并确认是否属于模板配置问题。',
+        ].join('\n'),
+        sources: [
+          { source: 'ticket', status: 'checked' },
+          { source: 'companyTickets', status: 'checked' },
+          { source: 'sameProblem', status: 'checked', count: 0 },
+          { source: 'knowledge', status: 'checked', count: 0 },
+          { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+          {
+            source: 'externalIssues',
+            status: 'skipped',
+            reason: 'noLinkedTask',
+          },
+          { source: 'githubIssues', status: 'skipped', reason: 'notBug' },
+          { source: 'codeAndReleases', status: 'skipped', reason: 'notBug' },
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      // What a real run of the shipped brief skill wrote over this ticket's whole timeline, replayed in an
+      // installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-08, skill v1).
+      brief: {
+        at: 5.8,
+        summary:
+          '客户已确认二维码放大后可扫，工单已解决，无待办。下一步：无需操作。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
     },
     // huaxin: overdue by days on the 24×7 service. Its latest reply keeps it near the top of a list.
     {
@@ -3176,9 +4460,9 @@ const content: DemoContent = {
       company: 'huaxin',
       contact: 'caizhiqiang',
       title:
-        '从 NocoBase 2 迁到 3 的历史工单数据导入卡在 60%，旧系统下个月就要下线',
+        '从栖木 ERP 2 迁到 3 的历史工单数据导入卡在 60%，旧系统下个月就要下线',
       description:
-        '3 上的工单系统已经建好，历史数据的导入任务提交后前两天进度正常，之后就一直停着，日志里也没有报错。我们已经通知各部门旧系统的下线时间，不能再往后拖。',
+        '3 上的工单和计费模块已经配置好，历史数据的导入任务提交后前两天进度正常，之后就一直停着，日志里也没有报错。我们已经通知各部门旧系统的下线时间，不能再往后拖。',
       priority: 'normal',
       source: 'discord',
       group: 'huaxinDiscord',
@@ -3244,7 +4528,6 @@ const content: DemoContent = {
         {
           at: 119.5,
           kind: 'reply',
-          chat: 'failed',
           text: '抱歉，机器今天才到位，已经开始导入，今晚把进度发给您。',
         },
       ],
@@ -3255,9 +4538,9 @@ const content: DemoContent = {
       company: 'huaxin',
       contact: 'caizhiqiang',
       title:
-        '昨晚变更窗口升级 Core 之后，工单接口一直返回 502，运维值班在等回复',
+        '昨晚变更窗口升级栖木 ERP 之后，工单接口一直返回 502，运维值班在等回复',
       description:
-        '今早上班发现计费系统调用工单接口全部 502。昨晚把 Studio 里合并的 Core 升级构建成新镜像换上了，我们这边没有改别的配置。',
+        '今早上班发现计费系统调用工单接口全部 502。昨晚按升级说明把新版本的镜像换上了，我们这边没有改别的配置。',
       priority: 'high',
       source: 'api',
       apiClient: 'huaxinItsm',
@@ -3265,7 +4548,7 @@ const content: DemoContent = {
       tags: ['deploy', 'outage'],
       owner: null,
       createdBy: 'agentA',
-      createdHoursAgo: 3,
+      createdHoursAgo: 2.8,
       steps: [
         {
           at: 1,
@@ -3282,7 +4565,7 @@ const content: DemoContent = {
         {
           at: 2.6,
           kind: 'note',
-          text: '初步怀疑新镜像没有正常启动（迁移报错时健康检查过不了），或者新部署的端口映射和反向代理的上游对不上。',
+          text: '初步怀疑新镜像没有正常启动（升级时数据库变更报错，健康检查过不了），或者新部署的端口映射和反向代理的上游对不上。',
         },
       ],
     },
@@ -3290,10 +4573,9 @@ const content: DemoContent = {
       key: 'v2License',
       company: 'huaxin',
       contact: 'caizhiqiang',
-      title:
-        '我们是 NocoBase 2 企业版用户，升级期还没过，能直接用 NocoBase 3 吗',
+      title: '我们是栖木 ERP 2 企业版用户，升级期还没过，能直接用栖木 ERP 3 吗',
       description:
-        '今年想把工单系统迁到 NocoBase 3。我们的 2.x 企业版升级与技术支持还有半年，想确认要不要重新购买。',
+        '今年想把工单系统迁到栖木 ERP 3。我们的 2.x 企业版升级与技术支持还有半年，想确认要不要重新购买。',
       priority: 'normal',
       source: 'portal',
       tags: ['license'],
@@ -3305,15 +4587,23 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: '蔡经理您好，NocoBase 2 专业版或企业版在升级有效期内，可以直接使用 NocoBase 3，不用重新购买；2.x 和 3.x 会长期并行维护，具体以官网说明为准。',
+          text: '蔡经理您好，栖木 ERP 2 专业版或企业版在升级有效期内，可以直接使用栖木 ERP 3，不用重新购买；2.x 和 3.x 会并行维护一段时间，具体以栖木官网公布为准。',
         },
-        { at: 3, kind: 'customer', text: '那 3 的环境里商业功能要怎么开通？' },
+        {
+          at: 3,
+          kind: 'customer',
+          text: '那 3 的环境里企业版功能要怎么开通？',
+        },
         {
           at: 4,
           kind: 'reply',
-          text: '在 3 里使用商业插件和 Studio 需要 NocoBase Pro token，核对升级期后已为您开通，获取方式已发到您的邮箱。',
+          text: '在 3 里启用企业版功能需要我们签发的授权码，核对升级期后已为您签发，获取方式已发到您的邮箱。',
         },
-        { at: 6, kind: 'customer', text: '测试环境已经装好商业插件了，谢谢。' },
+        {
+          at: 6,
+          kind: 'customer',
+          text: '测试环境已经导入授权码，企业版功能都能用了，谢谢。',
+        },
         { at: 6.5, kind: 'complete' },
       ],
     },
@@ -3324,11 +4614,12 @@ const content: DemoContent = {
       title: '定时任务的触发时间比设置的晚了 8 个小时',
       description:
         '我们设置了每天 8 点生成前一天的工单日报，结果每天下午 4 点才生成。',
+      // As the customer sent it, normal and untagged: its triage (`triages` below) sets the priority and tags.
       priority: 'normal',
       source: 'api',
       apiClient: 'huaxinItsm',
       externalId: 'INC-19873',
-      tags: ['workflow'],
+      tags: [],
       owner: null,
       createdBy: 'agentA',
       createdHoursAgo: 640,
@@ -3337,30 +4628,109 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: '蔡经理您好，请问这个定时任务的计划里有没有写时区？',
+          text: '蔡经理您好，请问这个定时任务的设置里有没有选时区？',
         },
         { at: 3, kind: 'customer', text: '没有专门设置过。' },
         {
           at: 4,
           kind: 'reply',
-          text: '计划没写时区时按 UTC 执行，比北京时间晚 8 小时，改服务器时区不起作用。请让开发者在计划里写上时区 Asia/Shanghai，部署后就对了。',
+          text: '定时任务没选时区时按 UTC 执行，比北京时间晚 8 小时，改服务器时区不起作用。请在定时任务的设置里把时区选为 Asia/Shanghai，保存后就对了。',
         },
         { at: 20, kind: 'customer', text: '今天 8 点准时生成了。' },
         { at: 20.5, kind: 'complete' },
       ],
+      // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
+      // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
+      // 2026-12-08): its triage, set on it by the agent itself, its look for the same problem, which found none, and
+      // its investigation.
+      triages: [
+        {
+          at: 0.0018,
+          priority: 'normal',
+          tags: ['workflow'],
+          reason:
+            '客户反映定时任务实际在下午4点执行，而设置的每天8点，晚了8个小时，属于定时任务的触发时间问题。',
+          model: 'ollama/deepseek-v4.1-flash',
+          skillVersion: 'v1',
+        },
+      ],
+      noSimilar: {
+        at: 0.0028,
+        compared: [
+          'smtpAuth',
+          'upgradeGate',
+          'offlineUpgrade',
+          'qrPrint',
+          'storeScope',
+          'sdkLargeUpload',
+          'studioForClient',
+          'oracleTimeout',
+          'studioOnboarding',
+          'printTemplate',
+          'migrationPlan',
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      investigation: {
+        at: 0.0039,
+        avoid: [
+          '客户已说明部署方式和版本前，不要凭现有信息承诺修复版本或时间。',
+          '不要承诺升级到某个版本就能解决，材料里没有对应修复。',
+          '不要只回复“时区问题”了事，时区原因尚未确认。',
+        ],
+        note: [
+          '### 结论与状态',
+          '客户需要定时任务按设置的每天 8 点生成前一天工单日报。目前问题原因尚未确认，暂无相关工单、文章或任务跟进。',
+          '',
+          '### 已完成的工作',
+          '客户仅描述了现象，暂未提供部署方式、版本号与任务配置。团队尚未开始处理。',
+          '',
+          '### 建议下一步',
+          '1. 向客户确认部署方式（云版或私有部署）、版本号及定时任务的时区配置。',
+          '2. 在复现环境核对任务实际触发时间与设置时间的差异，确认是否为时区换算问题。',
+          '3. 若确认为已知问题，再检索对应版本的修复记录后答复客户。',
+        ].join('\n'),
+        sources: [
+          { source: 'ticket', status: 'checked' },
+          { source: 'companyTickets', status: 'checked' },
+          { source: 'sameProblem', status: 'checked', count: 0 },
+          { source: 'knowledge', status: 'checked', count: 0 },
+          { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+          {
+            source: 'externalIssues',
+            status: 'skipped',
+            reason: 'noLinkedTask',
+          },
+          { source: 'githubIssues', status: 'checked', count: 0 },
+          { source: 'codeAndReleases', status: 'checked', count: 4 },
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      // What a real run of the shipped brief skill wrote over this ticket's whole timeline, replayed in an
+      // installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-08, skill v1).
+      brief: {
+        at: 108.3,
+        summary:
+          '蔡经理的定时任务已按 Asia/Shanghai 时区调整，日报已准时生成，相关任务均已完成，工单已可关闭。下一步：无需再操作，确认关闭即可。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
     },
     {
       key: 'migrationPlan',
       company: 'huaxin',
       contact: 'caizhiqiang',
-      title: '计划把工单系统从 NocoBase 2 迁到 3，想了解迁移方案',
+      title: '计划把工单系统从栖木 ERP 2 迁到 3，想了解迁移方案',
       description:
         '旧系统里有五年的工单和附件，想先了解迁移要分几步、需要停机多久。',
-      priority: 'low',
+      // As the customer sent it, normal and untagged: its triage (`triages` below) sets the priority and tags.
+      priority: 'normal',
       source: 'api',
       apiClient: 'huaxinItsm',
       externalId: 'INC-19102',
-      tags: ['deploy'],
+      tags: [],
       owner: null,
       createdBy: 'agentA',
       createdHoursAgo: 1000,
@@ -3369,7 +4739,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: '蔡经理您好，2 和 3 的结构不同，不能直接升级：要先在 3 上重新开发工单系统，再导入业务数据和附件。建议先在测试环境演练导入，附件可以在切换前后分批导入。',
+          text: '蔡经理您好，2 和 3 的数据结构不同，不能原地升级：要先用迁移工具把配置迁到 3 并逐项核对，再导入业务数据和附件。建议先在测试环境演练导入，附件可以在切换前后分批导入。',
         },
         { at: 4, kind: 'customer', text: '切换当天要停机多久？' },
         {
@@ -3380,8 +4750,75 @@ const content: DemoContent = {
         { at: 7, kind: 'customer', text: '明白了，我们按这个排期。' },
         { at: 7.5, kind: 'complete' },
       ],
+      // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
+      // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
+      // 2026-12-08): its triage, set on it by the agent itself, its look for the same problem, which found none, and
+      // its investigation.
+      triages: [
+        {
+          at: 0.0014,
+          priority: 'low',
+          tags: ['deploy'],
+          reason:
+            '客户咨询从栖木 ERP 2 迁移到新版本的分步方案和停机时长，属于迁移前的方案了解，可等待，按低优先级处理。',
+          model: 'ollama/deepseek-v4.1-flash',
+          skillVersion: 'v1',
+        },
+      ],
+      noSimilar: {
+        at: 0.002,
+        compared: [],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      investigation: {
+        at: 0.0037,
+        avoid: [
+          '不要给出具体的迁移步骤数或停机时长，文章没有给出，客户也只是想先了解。',
+          '不要向客户索要他们还没提供过的环境信息作为答复前提，客户此刻只是咨询方案。',
+        ],
+        note: [
+          '### 结论与状态',
+          '客户想了解把工单系统从栖木 ERP 2 迁到 3 的方案和停机时长。这是帮助中心文章已覆盖的已知迁移流程，可按文章指引答复。',
+          '',
+          '### 已做的事',
+          '客户尚未做任何操作；团队也还没有处理这条工单。',
+          '',
+          '### 相关信息',
+          '- “栖木 ERP 2 用户如何使用栖木 ERP 3” 说明了 2 不能原地升级到 3，迁移分为配置迁移和业务数据、附件分批导入两部分，切换安排在变更窗口。',
+          '',
+          '### 建议下一步',
+          '1. 按文章中给出的迁移建议答复：先测试环境迁移配置并核对报告，再演练数据与附件导入，切换放在变更窗口并做增量导入与备份；扩展包需按 3 的接口重新适配。',
+          '2. 停机时长文章未给出，需要结合附件量和演练结果评估，先向客户说明这一点。',
+        ].join('\n'),
+        sources: [
+          { source: 'ticket', status: 'checked' },
+          { source: 'companyTickets', status: 'checked' },
+          { source: 'sameProblem', status: 'checked', count: 0 },
+          { source: 'knowledge', status: 'checked', count: 1 },
+          { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+          {
+            source: 'externalIssues',
+            status: 'skipped',
+            reason: 'noLinkedTask',
+          },
+          { source: 'githubIssues', status: 'skipped', reason: 'notBug' },
+          { source: 'codeAndReleases', status: 'skipped', reason: 'notBug' },
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      // What a real run of the shipped brief skill wrote over this ticket's whole timeline, replayed in an
+      // installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-08, skill v1).
+      brief: {
+        at: 970.3,
+        summary:
+          '客户咨询 ERP 2 迁 3 的迁移方案和停机时长，迁移方案已发出、客户已按此排期；另有历史工单导入卡在 60% 的 {{task:adminMigration}} 待办。下一步：跟进 {{task:adminMigration}} 的排查结果并答复客户导入问题。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
     },
-    // One fault from three customers in their own words, since the same Core release. lvyuan's is linked to the R&D
+    // One fault from three customers in their own words, since the same release. lvyuan's is linked to the R&D
     // task; grouping can propose linking the other two.
     {
       key: 'scheduleTwiceJinhe',
@@ -3389,7 +4826,7 @@ const content: DemoContent = {
       contact: 'pengshuhua',
       title: '每天早上 9 点的逾期提醒邮件，这两天每个客户都收到了两封',
       description:
-        '我们用定时任务每天 9 点给逾期客户发提醒邮件。前天升级到最新的 Core 之后，每个客户都收到两封一模一样的邮件，有客户来问是不是重复催款了。',
+        '我们用定时任务每天 9 点给逾期客户发提醒邮件。前天升级到最新版本之后，每个客户都收到两封一模一样的邮件，有客户来问是不是重复催款了。',
       // As the customer submitted it, normal and untagged: its triage (`triages` below) sets the priority and tags.
       priority: 'normal',
       source: 'portal',
@@ -3417,7 +4854,7 @@ const content: DemoContent = {
         {
           at: 5,
           kind: 'reply',
-          text: '初步判断和这次升级有关，研发在确认。修好之前，可以让开发者在发送前先检查：同一计划时间已经发过的就跳过，做法已发到您的邮箱。',
+          text: '初步判断和这次升级有关，研发在确认。修好之前，可以在这个定时任务的发送条件里加一条：同一计划时间已经发过的就跳过，做法已发到您的邮箱。',
         },
         {
           at: 30,
@@ -3433,7 +4870,7 @@ const content: DemoContent = {
           priority: 'high',
           tags: ['workflow', 'deploy'],
           reason:
-            '客户称“前天升级到最新的 Core 之后，每个客户都收到两封一模一样的邮件”，定时提醒任务在升级后重复发送，影响所有逾期客户且暂无绕行办法，故定为高。',
+            '客户称“前天升级到最新版本之后，每个客户都收到两封一模一样的邮件”，定时提醒任务在升级后重复发送，影响所有逾期客户且暂无绕行办法，故定为高。',
           model: 'deepseek/deepseek-flash',
           skillVersion: 'v6',
         },
@@ -3452,19 +4889,19 @@ const content: DemoContent = {
         ],
         note: [
           '### 结论与状态',
-          '客户需要停掉升级后重复发送的逾期提醒邮件，并知道修复进展。这是事故手册已收录的定时任务重复触发问题 “事故手册：Core 升级后定时任务重复触发”。',
+          '客户需要停掉升级后重复发送的逾期提醒邮件，并知道修复进展。这是事故手册已收录的定时任务重复触发问题 “事故手册：升级后定时任务重复触发”。',
           '',
           '### 已做',
           '客户还没有尝试任何处理。团队这边也还没有动作，尚未回复客户。',
           '',
           '### 相关信息',
-          '- “事故手册：Core 升级后定时任务重复触发” 内部事故手册，覆盖本问题的现象判断、临时办法和对外口径。',
-          '- [nocobase/nocobase#6155 Duplicate Execution of Workflow Task Nodes Under High Load](https://github.com/nocobase/nocobase/issues/6155) 已关闭，讲的是 v1 版本高负载下工作流任务节点重复执行，属另一个大版本；GitHub 侧读取的是默认分支，客户未提供版本。',
-          '- **代码推断**：计划未指定时跟随 `jobs.default` 执行后端，cron 未给时区时按 UTC 计算 [config/scheduler.ts](https://github.com/nocobase/nocobase/blob/c12d9908658dc3c855e4c9b3f35ab6c24340e961/packages/templates/app-template-default/server/config/scheduler.ts)、[schedule/types.ts](https://github.com/nocobase/nocobase/blob/c12d9908658dc3c855e4c9b3f35ab6c24340e961/packages/libs/jobs/src/schedule/types.ts)、[config/scheduler.ts](https://github.com/nocobase/nocobase/blob/c12d9908658dc3c855e4c9b3f35ab6c24340e961/packages/templates/app-template-examples/server/config/scheduler.ts)，需按客户实际部署核对执行后端与实例情况。',
+          '- “事故手册：升级后定时任务重复触发” 内部事故手册，覆盖本问题的现象判断、临时办法和对外口径。',
+          '- [perchwood-demo/perchwood-erp#6155 Duplicate execution of scheduled jobs under high load](https://github.com/perchwood-demo/perchwood-erp/issues/6155) 已关闭，讲的是 2.x 版本高负载下定时任务重复执行，属另一个大版本；GitHub 侧读取的是默认分支，客户未提供版本。',
+          '- **代码推断**：定时任务未指定执行节点时由默认调度器执行，未选时区时按 UTC 计算 [scheduler/config.ts](https://github.com/perchwood-demo/perchwood-erp/blob/main/server/scheduler/config.ts)、[scheduler/cron.ts](https://github.com/perchwood-demo/perchwood-erp/blob/main/server/scheduler/cron.ts)，需按客户实际部署核对执行节点与实例情况。',
           '',
           '### 建议下一步',
-          '1. 按事故手册先核实：请客户提供任务管理页的触发记录截图，确认是单实例部署、升级后才出现。',
-          '2. 按手册给客户临时办法：让开发者在任务执行时先检查，同一计划时间已处理过的跳过；同时协助清理重复数据、说明重复邮件的原因。',
+          '1. 按事故手册先核实：请客户提供定时任务的触发记录截图，确认是单实例部署、升级后才出现。',
+          '2. 按手册给客户临时办法：在定时任务的执行条件里加上同一计划时间已处理过的就跳过；同时协助清理重复数据、说明重复邮件的原因。',
           '3. 按手册对外口径回复进展，补丁发布后通知客户升级并确认不再重复。',
         ].join('\n'),
         sources: [
@@ -3493,7 +4930,7 @@ const content: DemoContent = {
       title:
         '想把租赁合同和金蝶云星空打通，审批通过后自动生成应收单，有现成方案吗',
       description:
-        '我们的合同审批在 NocoBase 里，财务用的是金蝶云星空。现在合同审批通过后，财务要在金蝶里再手工录一遍应收单。',
+        '我们的合同审批在栖木 ERP 里，财务用的是金蝶云星空。现在合同审批通过后，财务要在金蝶里再手工录一遍应收单。',
       priority: 'normal',
       source: 'portal',
       tags: ['datasource'],
@@ -3509,7 +4946,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'customer',
-          text: '有没有现成的插件或者连接器？需要我们在金蝶那边准备什么接口权限？',
+          text: '有没有现成的扩展包或者对接方案？需要我们在金蝶那边准备什么接口权限？',
         },
         {
           at: 3,
@@ -3526,11 +4963,12 @@ const content: DemoContent = {
       description:
         '前几天两个同事录了同一个合同编号，审批也都通过了，内审要求合同编号不能重复。',
       priority: 'low',
-      source: 'portal',
+      source: 'wechat',
+      group: 'pengshuhuaWechat',
       tags: ['modeling'],
       owner: null,
       createdBy: 'supervisor',
-      createdHoursAgo: 450,
+      createdHoursAgo: 449.5,
       steps: [
         { at: 1, kind: 'assign', to: 'supervisor' },
         {
@@ -3571,7 +5009,7 @@ const content: DemoContent = {
         {
           at: 1,
           kind: 'customer',
-          text: '今天已经多出 120 多张工单了。最近的变更只有前天升级了 Core。',
+          text: '今天已经多出 120 多张工单了。最近的变更只有前天升级了新版本。',
         },
         {
           at: 2,
@@ -3591,7 +5029,7 @@ const content: DemoContent = {
         {
           at: 21,
           kind: 'reply',
-          text: '修好之前，可以让开发者在生成前先检查：当天这个电站已有巡检工单就跳过，这样就不会再多出来。',
+          text: '修好之前，可以在生成巡检工单的定时任务里加一个条件：当天这个电站已有巡检工单就跳过，这样就不会再多出来。',
         },
       ],
     },
@@ -3614,7 +5052,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: '崔总您好，企业版按需报价。按授权协议，把你们开发的应用连同商业插件部署给两家子公司使用，不需要另买授权；报价单按一套企业版加两家子公司的部署服务出，今天发到您的邮箱。',
+          text: '崔总您好，企业版按需报价。企业版支持多组织，两家子公司作为集团下的组织使用，不需要另买授权；报价单按一套企业版加两家子公司的部署服务出，今天发到您的邮箱。',
         },
         {
           at: 3,
@@ -3636,7 +5074,8 @@ const content: DemoContent = {
       description:
         '报修提交后要发到工程师钉钉群，通知日志里钉钉渠道一直发送失败，群里收不到消息。',
       priority: 'normal',
-      source: 'portal',
+      source: 'teams',
+      group: 'lvyuanTeams',
       tags: ['workflow'],
       owner: null,
       createdBy: 'agentB',
@@ -3656,6 +5095,7 @@ const content: DemoContent = {
         {
           at: 4,
           kind: 'reply',
+          chat: 'inChannel',
           text: '渠道里填的是你们内网代理转发的地址。钉钉渠道只接受钉钉官方的 HTTPS Webhook，也不跟随重定向，请改回钉钉机器人原始的 Webhook 地址。',
         },
         {
@@ -3674,25 +5114,31 @@ const content: DemoContent = {
       description:
         '工程师打开电站列表能看到全省 300 多个电站，总部希望每个人只看自己负责的那几个。',
       priority: 'normal',
-      source: 'portal',
+      source: 'teams',
+      group: 'lvyuanTeams',
       tags: ['permission'],
       owner: null,
       createdBy: 'agentB',
-      createdHoursAgo: 450,
+      createdHoursAgo: 449,
       steps: [
         { at: 1, kind: 'assign', to: 'agentB' },
         {
           at: 2,
           kind: 'reply',
-          text: '崔总您好，可以让 Agent 定义一个“我负责的电站”数据范围，在「角色与权限」里给“现场工程师”查看电站的操作选上它。',
+          text: '崔总您好，可以在「角色与权限」里给“现场工程师”角色查看电站的权限设置数据范围，选“负责人是当前用户”。',
         },
         { at: 3, kind: 'customer', text: '巡检工单和报修单也要一样吗？' },
         {
           at: 4,
           kind: 'reply',
-          text: '是的，这两张表的操作要分别选范围。可以让 Agent 按“所属电站的负责人是当前用户”再定义一个范围，能看到电站不代表能看到它的工单。',
+          text: '是的，这两类单据的权限要分别设范围。可以按“所属电站的负责人是当前用户”再设一个范围，能看到电站不代表能看到它的工单。',
         },
-        { at: 6, kind: 'customer', text: '都配好了，工程师现在只看到自己的。' },
+        {
+          at: 6,
+          kind: 'customer',
+          from: 'tanxiaoyu',
+          text: '我用工程师账号试了，现在只看到自己负责的电站和它们的工单。',
+        },
         { at: 6.5, kind: 'complete' },
       ],
     },
@@ -3701,16 +5147,16 @@ const content: DemoContent = {
       key: 'siteAttendance',
       company: 'zhongjian',
       contact: 'songjianhua',
-      title: '长沙二号项目部昨天的考勤记录没有从外部数据源同步过来',
+      title: '长沙二号项目部昨天的考勤记录没有从考勤数据库同步过来',
       description:
-        '考勤机的数据写在一个 SQL Server 里，我们接成了外部数据源，再用定时任务同步到项目协同里。二号项目部有一部分人昨天的记录是空的。',
+        '考勤机的数据写在一个 SQL Server 里，我们用外部数据库对接接进了系统，再用定时任务同步到项目工时里。二号项目部有一部分人昨天的记录是空的。',
       priority: 'normal',
       source: 'feishu',
       group: 'zhongjianSupport',
       tags: ['datasource', 'workflow'],
       owner: null,
       createdBy: 'agentA',
-      createdHoursAgo: 8,
+      createdHoursAgo: 7.8,
       steps: [
         { at: 0.25, kind: 'assign', to: 'agentA' },
         { at: 0.5, kind: 'customer', text: '今天要核算工时，麻烦尽快。' },
@@ -3718,7 +5164,7 @@ const content: DemoContent = {
           at: 1,
           kind: 'reply',
           chat: 'inChannel',
-          text: '宋主任您好，我们在排查考勤同步的工作流，麻烦提供一下缺失的人员名单。',
+          text: '宋主任您好，我们在排查考勤同步的定时任务，麻烦提供一下缺失的人员名单。',
         },
         {
           at: 2,
@@ -3729,7 +5175,6 @@ const content: DemoContent = {
         {
           at: 2.5,
           kind: 'reply',
-          chat: 'failed',
           text: '明白，二号项目部昨天换过考勤机，我们重点查这块。',
         },
         {
@@ -3740,7 +5185,7 @@ const content: DemoContent = {
         {
           at: 6,
           kind: 'note',
-          text: '新考勤机的设备编号没有登记在映射表里，流程里的条件把这些记录过滤掉了。',
+          text: '新考勤机的设备编号没有登记在映射表里，同步任务里的条件把这些记录过滤掉了。',
         },
         {
           at: 7,
@@ -3818,7 +5263,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: '宋主任您好，达梦是专业版和企业版支持的信创数据库。建议先在测试环境用达梦新建应用，把数据迁过去验证，再安排生产切换。',
+          text: '宋主任您好，达梦是专业版和企业版支持的信创数据库。建议先在测试环境用达梦装一套新环境，把数据迁过去验证，再安排生产切换。',
         },
         { at: 4, kind: 'customer', text: '自定义的 SQL 报表要改吗？' },
         {
@@ -3834,22 +5279,23 @@ const content: DemoContent = {
       key: 'offlineUpgrade',
       company: 'zhongjian',
       contact: 'songjianhua',
-      title: '内网环境不能访问外网，升级时下载不了依赖和商业插件',
+      title: '内网环境不能访问外网，升级时下载不了安装包和扩展包',
       description:
-        '我们的生产环境在内网，在内网的构建机上按升级文档构建新镜像时，依赖和商业插件都下载不下来。',
-      priority: 'high',
+        '我们的生产环境在内网，在内网服务器上按升级说明拉取新版本镜像时，安装包和扩展包都下载不下来。',
+      // As the customer sent it, normal and untagged: its triage (`triages` below) sets the priority and tags.
+      priority: 'normal',
       source: 'feishu',
       group: 'zhongjianSupport',
-      tags: ['deploy'],
+      tags: [],
       owner: null,
       createdBy: 'agentA',
-      createdHoursAgo: 700,
+      createdHoursAgo: 699,
       steps: [
         { at: 0.5, kind: 'assign', to: 'agentA' },
         {
           at: 1,
           kind: 'reply',
-          text: '宋主任您好，企业版支持离线交付。可以在一台能联网的构建机上用升级后的源码构建镜像，商业插件用我们开通的私有仓库令牌安装；再用 docker save 导出镜像文件，拷入内网用 docker load 导入后升级。',
+          text: '宋主任您好，企业版支持离线交付。可以在一台能联网的机器上用我们签发的授权码拉取新版本镜像，扩展包会一起打进镜像；再用 docker save 导出镜像文件，拷入内网用 docker load 导入后升级。',
         },
         {
           at: 3,
@@ -3859,11 +5305,90 @@ const content: DemoContent = {
         {
           at: 4,
           kind: 'reply',
-          text: '把 compose 文件里的镜像改成新标签，保留原来的 config.yml 和 storage 挂载即可；插件已经打进镜像，不用另外放。',
+          text: '把 compose 文件里的镜像改成新标签，保留原来的配置文件和附件目录挂载即可；扩展包已经打进镜像，不用另外放。',
         },
         { at: 30, kind: 'customer', text: '升级完成了，谢谢。' },
         { at: 30.5, kind: 'complete' },
       ],
+      // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
+      // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
+      // 2026-12-08): its triage, set on it by the agent itself, its look for the same problem, which found none, and
+      // its investigation.
+      triages: [
+        {
+          at: 0.0021,
+          priority: 'normal',
+          tags: ['deploy'],
+          reason:
+            '客户描述内网生产环境按升级说明拉取镜像时安装包和扩展包无法下载，属于部署升级问题，但未说明影响整个团队或业务中断，按正常处理。',
+          model: 'ollama/deepseek-v4.1-flash',
+          skillVersion: 'v1',
+        },
+      ],
+      noSimilar: {
+        at: 0.0032,
+        compared: [
+          'migrationPlan',
+          'storeScope',
+          'sdkLargeUpload',
+          'studioForClient',
+          'oracleTimeout',
+          'studioOnboarding',
+          'printTemplate',
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      investigation: {
+        at: 0.0045,
+        avoid: [
+          '不要建议客户在内网服务器上直接联网下载安装包或扩展包。',
+          '不要替客户承诺升级或激活完成的时间。',
+          '不要只让客户重新拉取镜像而不说明要在联网机器上打包后拷入内网。',
+        ],
+        note: [
+          '### 结论与状态',
+          '客户需要在内网环境完成升级，但安装包和扩展包无法下载。按内网离线部署与升级的说明，这是已知问题，按离线流程操作即可解决。',
+          '',
+          '### 已完成的工作',
+          '客户已按升级说明拉取新版本镜像但未成功。团队尚无处理动作，无关联任务。',
+          '',
+          '### 相关信息',
+          '- “内网（离线）环境的部署、升级与授权激活” 说明私有部署版用 Docker 镜像或安装包交付，扩展包和依赖已打入其中，内网服务器无需联网；需在联网机器用授权码拉取后导出、核验、拷入内网导入。',
+          '- “授权核对：重复购买、开通与多套部署” 同样说明扩展包在联网机器用授权码拉取并打入镜像或安装包，内网不需访问扩展包仓库。',
+          '- 未找到其他客户报告同类问题，也无匹配的 GitHub 问题、发布或代码。',
+          '',
+          '### 建议的下一步',
+          '1. 按内网离线部署与升级一文（见 “内网（离线）环境的部署、升级与授权激活”）指导：在联网机器用授权码拉取对应版本镜像并带上扩展包，用 docker save 导出后拷入内网核验并 docker load 导入。',
+          '2. 升级前按该文提示先做完整备份，并在测试环境验证后再升级正式环境。',
+          '3. 离线授权激活方式以授权交付说明为准，如涉及请提前联系技术支持确认所需信息。',
+        ].join('\n'),
+        sources: [
+          { source: 'ticket', status: 'checked' },
+          { source: 'companyTickets', status: 'checked' },
+          { source: 'sameProblem', status: 'checked', count: 0 },
+          { source: 'knowledge', status: 'checked', count: 4 },
+          { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+          {
+            source: 'externalIssues',
+            status: 'skipped',
+            reason: 'noLinkedTask',
+          },
+          { source: 'githubIssues', status: 'checked', count: 0 },
+          { source: 'codeAndReleases', status: 'checked', count: 0 },
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      // What a real run of the shipped brief skill wrote over this ticket's whole timeline, replayed in an
+      // installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-08, skill v1).
+      brief: {
+        at: 50.3,
+        summary:
+          '客户已按离线步骤完成内网升级并致谢，离线升级手册也已写好，事项已了结。下一步：关闭工单。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
     },
     // A term signed but not begun: the ticket follows it, and the service row says it has not started. The customer
     // asks for on-site training beyond what was bought, which only an approval grants.
@@ -3880,7 +5405,7 @@ const content: DemoContent = {
       tags: ['deploy'],
       owner: null,
       createdBy: 'agentA',
-      createdHoursAgo: 20,
+      createdHoursAgo: 19.6,
       steps: [
         { at: 1, kind: 'assign', to: 'agentB' },
         {
@@ -3913,19 +5438,19 @@ const content: DemoContent = {
       service: 'standard',
       title: '怎么设置字段级权限？想让前台看不到体检报告里的诊断结论',
       description:
-        '我们在搭体检预约和报告管理。前台要能看到客户的预约和报告状态，但不能看到报告里的诊断结论和医生建议。',
+        '我们在系统里配置体检预约和报告管理的单据。前台要能看到客户的预约和报告状态，但不能看到报告里的诊断结论和医生建议。',
       priority: 'normal',
       source: 'portal',
       tags: ['permission'],
       owner: null,
       createdBy: 'agentB',
-      createdHoursAgo: 5,
+      createdHoursAgo: 4.8,
       steps: [
         { at: 0.5, kind: 'assign', to: 'agentB' },
         {
           at: 1,
           kind: 'customer',
-          text: '前台和医生用的是同一张“体检报告”数据表。',
+          text: '前台和医生用的是同一种“体检报告”单据。',
         },
         {
           at: 2.5,
@@ -3953,7 +5478,7 @@ const content: DemoContent = {
       tags: ['datasource'],
       owner: null,
       createdBy: 'agentA',
-      createdHoursAgo: 6,
+      createdHoursAgo: 5.8,
       steps: [
         { at: 0.5, kind: 'assign', to: 'agentA' },
         {
@@ -3982,18 +5507,18 @@ const content: DemoContent = {
       contact: 'weiqiming',
       title: '每天的营业日报邮件发了两封，店长们都在问是不是数据错了',
       description:
-        '我们用社区版搭了营业日报，每天 23 点用定时任务汇总并发邮件。升级以后每家酒店的店长每天都收到两封日报，内容一模一样。',
+        '我们用标准版做了营业日报，每天 23 点用定时任务汇总并发邮件。升级以后每家酒店的店长每天都收到两封日报，内容一模一样。',
       priority: 'high',
       source: 'portal',
       tags: ['workflow'],
       owner: null,
       createdBy: 'agentA',
-      createdHoursAgo: 30,
+      createdHoursAgo: 29.6,
       steps: [
         {
           at: 0.2,
           kind: 'customer',
-          text: '是前天晚上升级以后开始的，之前一直正常。',
+          text: '是前天晚上云版升级以后开始的，之前一直正常。',
         },
         { at: 1, kind: 'assign', to: 'agentA' },
         {
@@ -4016,10 +5541,11 @@ const content: DemoContent = {
       title: '营业日报导出 Excel 时，金额列都变成了文本',
       description:
         '财务拿到导出的日报要再求和，结果金额列全是文本，要一列列转成数字。',
-      priority: 'low',
+      // As the customer sent it, normal and untagged: its triage (`triages` below) sets the priority and tags.
+      priority: 'normal',
       source: 'discord',
       group: 'yuelaiDiscord',
-      tags: ['modeling'],
+      tags: [],
       owner: null,
       createdBy: 'agentA',
       createdHoursAgo: 550,
@@ -4028,7 +5554,7 @@ const content: DemoContent = {
         {
           at: 3,
           kind: 'reply',
-          text: '魏总您好，请问金额字段在数据表里是什么类型？',
+          text: '魏总您好，请问金额在自定义字段里设的是什么类型？',
         },
         { at: 4, kind: 'customer', text: '当时建成了单行文本。' },
         {
@@ -4039,13 +5565,90 @@ const content: DemoContent = {
         { at: 30, kind: 'customer', text: '换成数字字段以后导出正常了。' },
         { at: 30.5, kind: 'complete' },
       ],
+      // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
+      // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
+      // 2026-12-08): its triage, set on it by the agent itself, its look for the same problem, which found none, and
+      // its investigation.
+      triages: [
+        {
+          at: 0.0021,
+          priority: 'normal',
+          tags: ['modeling'],
+          reason:
+            '客户反馈营业日报导出 Excel 后金额列变成文本、无法直接求和，属于导出数据格式问题，仅影响个别操作且有手工转换的变通办法，按正常级别处理。',
+          model: 'ollama/deepseek-v4.1-flash',
+          skillVersion: 'v1',
+        },
+      ],
+      noSimilar: {
+        at: 0.0031,
+        compared: [
+          'wecomSso',
+          'formLoginLocked',
+          'ldapDisabled',
+          'scheduleTimezone',
+          'upgradeGate',
+          'qrPrint',
+          'offlineUpgrade',
+          'smtpAuth',
+          'storeScope',
+          'sdkLargeUpload',
+          'studioForClient',
+          'oracleTimeout',
+          'studioOnboarding',
+          'printTemplate',
+          'migrationPlan',
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      investigation: {
+        at: 0.004,
+        avoid: [],
+        note: [
+          '### 结论与状态',
+          '客户需要导出的营业日报 Excel 金额列为数值、可直接求和；目前无相关工单、已知问题或代码依据，原因未确认。',
+          '',
+          '### 已完成的工作',
+          '客户尚未说明已尝试的操作，团队与关联任务也暂无处理。',
+          '',
+          '### 下一步建议',
+          '先向客户确认部署方式、版本号与版本类型（标准版、专业版或企业版），并索取一份脱敏的导出文件及复现步骤，以便定位。',
+        ].join('\n'),
+        sources: [
+          { source: 'ticket', status: 'checked' },
+          { source: 'companyTickets', status: 'checked' },
+          { source: 'sameProblem', status: 'checked', count: 0 },
+          { source: 'knowledge', status: 'checked', count: 0 },
+          { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+          {
+            source: 'externalIssues',
+            status: 'skipped',
+            reason: 'noLinkedTask',
+          },
+          { source: 'githubIssues', status: 'checked', count: 0 },
+          { source: 'codeAndReleases', status: 'checked', count: 0 },
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      // What a real run of the shipped brief skill wrote over this ticket's whole timeline, replayed in an
+      // installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-08, skill v1).
+      brief: {
+        at: 30.8,
+        summary:
+          '客户日报导出的金额列原为文本、需转为数值，改为数字字段后已正常。下一步：关闭工单。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
     },
     // A company with no service term at all: the ticket falls to the default service, with no mark.
     {
       key: 'mingshiTrial',
       company: 'mingshi',
       contact: 'sujiaxin',
-      title: '社区版用户，创始人咨询素材库能否按项目分权限，并想试用商业插件',
+      title:
+        '试用云版的客户，创始人咨询项目素材能否按项目分权限，并想试用企业版功能',
       description:
         '苏总来电：团队二十来人，想按项目隔开素材的查看权限，也想试一下企业 SSO 和高级审批。还在比较方案，暂未购买服务。',
       priority: 'normal',
@@ -4058,12 +5661,12 @@ const content: DemoContent = {
         {
           at: 0.5,
           kind: 'note',
-          text: '已电话回复：社区版的角色和数据范围就能按项目隔离，发了权限配置的文档。苏总下周内部讨论后再联系。',
+          text: '已电话回复：标准版的角色和数据范围就能按项目隔离，发了权限配置的帮助文章。苏总下周内部讨论后再联系。',
         },
         {
           at: 2,
           kind: 'note',
-          text: '苏总想先试用商业插件，已转给销售，由销售沟通试用安排。',
+          text: '苏总想先试用企业版功能，已转给销售，由销售沟通试用安排。',
         },
         {
           at: 6,
@@ -4077,20 +5680,20 @@ const content: DemoContent = {
       key: 'externalMysql',
       company: 'mingshi',
       contact: 'lihaoyu',
-      title: '社区版怎么接入我们已有的 MySQL 数据库，作为外部数据源？',
+      title: '怎么把我们已有的 MySQL 数据库接进栖木 ERP，直接查看里面的数据？',
       description:
-        '素材的元数据在一个现有的 MySQL 里，别的系统也在用，不想迁移，想直接在 NocoBase 里查看和编辑。',
+        '素材的元数据在一个现有的 MySQL 里，别的系统也在用，不想迁移，想直接在栖木 ERP 里查看和编辑。',
       priority: 'normal',
       source: 'portal',
       tags: ['datasource'],
       owner: null,
       createdBy: 'agentB',
-      createdHoursAgo: 7,
+      createdHoursAgo: 6.8,
       steps: [
         {
           at: 0.5,
           kind: 'customer',
-          text: 'MySQL 版本是 8.0，和 NocoBase 不在同一台服务器上。',
+          text: 'MySQL 版本是 8.0，放在我们自己的机房，有公网地址。',
         },
         {
           at: 2,
@@ -4107,7 +5710,7 @@ const content: DemoContent = {
       contact: 'zhangweidong',
       title: '两家下游经销商登录我们交付的门户后看不到授权列表，影响今天的报价',
       description:
-        '经销商门户是我们用 NocoBase 交付的。两家经销商都能正常登录，昨天还能看到授权，今天列表是空的。他们要给终端客户报价，没有授权信息报不了。',
+        '经销商门户是我们用栖木 ERP 企业版的经销商协同模块开给下游的。两家经销商都能正常登录，昨天还能看到授权，今天列表是空的。他们要给终端客户报价，没有授权信息报不了。',
       priority: 'high',
       source: 'portal',
       tags: ['permission'],
@@ -4156,13 +5759,13 @@ const content: DemoContent = {
       contact: 'zhangweidong',
       title: '交付给分销商的订单系统从今早开始接口全部超时，下游客户都下不了单',
       description:
-        '这套订单系统是我们用企业版交付的，集群部署。现在所有下单调用都超时，也没有替代办法。我们这边近期没有发布过。',
+        '这套订单系统是我们用栖木 ERP 企业版给分销商开的，集群部署。现在所有下单调用都超时，也没有替代办法。我们这边近期没有发布过。',
       priority: 'urgent',
       source: 'manual',
       tags: ['performance', 'outage'],
       owner: 'supervisor',
       createdBy: 'supervisor',
-      createdHoursAgo: 7,
+      createdHoursAgo: 6.6,
       steps: [
         {
           at: 0.2,
@@ -4202,7 +5805,7 @@ const content: DemoContent = {
       key: 'resaleQuestion',
       company: 'tongda',
       contact: 'zhangweidong',
-      title: '用专业版做的经销商门户，能不能卖给我们的多个下游客户',
+      title: '我们配好的经销商门户方案，能不能卖给多个下游客户',
       description:
         '我们想把这套门户做成标准方案，卖给更多分销商。想确认授权上是否允许，要不要每家另外买。',
       priority: 'normal',
@@ -4212,13 +5815,13 @@ const content: DemoContent = {
       tags: ['license'],
       owner: null,
       createdBy: 'supervisor',
-      createdHoursAgo: 300,
+      createdHoursAgo: 298.5,
       steps: [
         { at: 1, kind: 'assign', to: 'agentA' },
         {
           at: 2,
           kind: 'reply',
-          text: '张经理您好，用专业版或企业版构建的应用可以销售给任意数量的客户，不需要额外付费；但不能把专业版、企业版本身分发给未获授权的公司，Studio 也不能部署给客户使用。具体以授权协议为准。',
+          text: '张经理您好，你们在栖木 ERP 上做的配置、报表和扩展包，可以作为实施方案卖给任意数量的客户，不需要另外付费；但不能把栖木 ERP 本身分发给未获授权的公司。具体以渠道协议为准。',
         },
         {
           at: 3,
@@ -4228,7 +5831,7 @@ const content: DemoContent = {
         {
           at: 4,
           kind: 'reply',
-          text: '不需要。按授权协议，你们可以把门户连同其中用到的商业插件部署到每家分销商的服务器上，或托管后提供给他们使用，不用为每套部署另买授权；分销商只能在这套门户里使用这些商业插件。',
+          text: '每套部署都要有一份栖木 ERP 授权，但不用分销商自己来买：由你们按渠道价转售给他们，授权码由我们签发到各家名下；方案里用到的扩展包随授权一起开通。',
         },
         { at: 6, kind: 'customer', text: '明白了，我们先整理一下客户名单。' },
         { at: 6.5, kind: 'complete' },
@@ -4238,14 +5841,15 @@ const content: DemoContent = {
       key: 'studioForClient',
       company: 'tongda',
       contact: 'zhangweidong',
-      title: '能不能把 Studio 单独卖给我们的客户，让他们自己用 Agent 改系统',
+      title: '能不能把栖木 App 单独卖给我们的客户，不买 ERP 只用移动端',
       description:
-        '有几家客户看了演示，想自己用 Studio 维护我们交付的系统。想了解 Studio 能不能单独购买。',
-      priority: 'low',
+        '有几家客户看了演示，只想用栖木 App 做外勤签到和扫码，不想上整套 ERP。想了解 App 能不能单独购买。',
+      // As the customer sent it, normal and untagged: its triage (`triages` below) sets the priority and tags.
+      priority: 'normal',
       source: 'api',
       apiClient: 'tongdaPortal',
       externalId: 'PRT-2764',
-      tags: ['license', 'studio'],
+      tags: [],
       owner: null,
       createdBy: 'supervisor',
       createdHoursAgo: 870,
@@ -4254,17 +5858,92 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: '张经理您好，Studio 不单独销售，包含在专业版和企业版中，以官网为准。客户想自己用的话，需要他们自己购买专业版或企业版。',
+          text: '张经理您好，栖木 App 不单独销售，是栖木 ERP 各版本附带的移动端，以栖木官网公布为准。客户想用的话，需要购买栖木 ERP 的标准版、专业版或企业版。',
         },
         { at: 3, kind: 'customer', text: '那我们可以帮客户采购吗？' },
         {
           at: 4,
           kind: 'reply',
-          text: '客户需要自己取得商业许可，可以向 NocoBase 或代理商购买；你们可以协助客户联系采购，报价由我们的销售出具。',
+          text: '可以，你们作为渠道伙伴按渠道价转售即可，授权签发在客户名下；报价由我们的销售和你们一起出具。',
         },
         { at: 6, kind: 'customer', text: '好的，我们和客户沟通一下。' },
         { at: 6.5, kind: 'complete' },
       ],
+      // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
+      // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
+      // 2026-12-08): its triage, set on it by the agent itself, its look for the same problem, which found none, and
+      // its investigation.
+      triages: [
+        {
+          at: 0.0014,
+          priority: 'low',
+          tags: ['license'],
+          reason:
+            '客户询问栖木 App 能否单独售卖、不购买 ERP 是否可行，属于授权与购买方式咨询，可以等待。',
+          model: 'ollama/deepseek-v4.1-flash',
+          skillVersion: 'v1',
+        },
+      ],
+      noSimilar: {
+        at: 0.0024,
+        compared: [
+          'oracleTimeout',
+          'studioOnboarding',
+          'printTemplate',
+          'migrationPlan',
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      investigation: {
+        at: 0.0043,
+        avoid: [
+          '不要把栖木 App 的单独报价或折扣直接承诺给客户，报价应交给销售处理。',
+          '不要说成可以单独购买 App 授权，因为各版本授权都不含单独的 App 授权。',
+        ],
+        note: [
+          '### 结论与状态',
+          '客户想知道栖木 App 能否单独购买、不买 ERP 只用移动端；现有资料明确 App 不单独销售，随各版本提供，需销售进一步沟通。',
+          '',
+          '### 已做的事',
+          '客户仅提出咨询，团队与关联任务均无处理记录，目前没有其他动作。',
+          '',
+          '### 相关信息',
+          '- “栖木 ERP 的版本与购买方式” 说明移动端栖木 App 随标准版、专业版、企业版各版本提供，不单独销售。',
+          '- “基于栖木 ERP 的实施方案能否销售给客户” 同样明确栖木 App 不单独销售，随栖木 ERP 各版本提供。',
+          '- “授权核对：重复购买、开通与多套部署” 授权核对文章写明栖木 App 不单独销售，报价交给销售处理。',
+          '- 其他客户工单与同问题工单均未发现，无关联任务。',
+          '',
+          '### 建议下一步',
+          '1. 按销售报价流程处理：告知客户 App 不单独销售，并转销售按各版本报价沟通。',
+          '2. 若客户确实只需外勤签到与扫码，可结合 “栖木 ERP 的版本与购买方式” 的版本选择说明向客户介绍最基础的适用版本。',
+        ].join('\n'),
+        sources: [
+          { source: 'ticket', status: 'checked' },
+          { source: 'companyTickets', status: 'checked' },
+          { source: 'sameProblem', status: 'checked', count: 0 },
+          { source: 'knowledge', status: 'checked', count: 3 },
+          { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+          {
+            source: 'externalIssues',
+            status: 'skipped',
+            reason: 'noLinkedTask',
+          },
+          { source: 'githubIssues', status: 'skipped', reason: 'notBug' },
+          { source: 'codeAndReleases', status: 'skipped', reason: 'notBug' },
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      // What a real run of the shipped brief skill wrote over this ticket's whole timeline, replayed in an
+      // installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-08, skill v1).
+      brief: {
+        at: 6.8,
+        summary:
+          '客户询问栖木 App 能否单独购买，已被告知不单独销售、随各版本提供，工单状态为已完成。下一步：无需跟进，结束工单。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
     },
     // More tickets that came by email, a week or two old, so this week's counts stay as the agents' story has them.
     {
@@ -4273,13 +5952,13 @@ const content: DemoContent = {
       contact: 'sunli',
       title: '审批单打印预览里电子签名图片显示为空白',
       description:
-        '审批流程走完后，打印预览里“审批人签名”一栏是空的。签名图片在附件字段里能正常打开，只是打印模板里不显示。',
+        '审批流走完后，打印预览里“审批人签名”一栏是空的。签名图片在附件字段里能正常打开，只是打印模板里不显示。',
       priority: 'normal',
       source: 'email',
       tags: ['workflow'],
       owner: 'agentB',
       createdBy: 'agentB',
-      createdHoursAgo: 230,
+      createdHoursAgo: 229.5,
       steps: [
         {
           at: 1.5,
@@ -4329,7 +6008,7 @@ const content: DemoContent = {
       tags: ['auth'],
       owner: 'agentA',
       createdBy: 'agentA',
-      createdHoursAgo: 300,
+      createdHoursAgo: 298,
       // Her address was not on record yet: agentA matched it to her from pending mail.
       claimedBy: 'agentA',
       steps: [
@@ -4367,15 +6046,15 @@ const content: DemoContent = {
       key: 'photoUpload',
       company: 'zhongjian',
       contact: 'yuanlijun',
-      title: '移动端上传现场照片偶尔失败，提示“网络错误”',
+      title: '栖木 App 上传现场照片偶尔失败，提示“网络错误”',
       description:
-        '工地的同事用手机上传巡检照片，十张里大概有一两张会失败，提示“网络错误”，重传有时能成功。电脑上传没有这个问题。',
+        '工地的同事用栖木 App 上传巡检照片，十张里大概有一两张会失败，提示“网络错误”，重传有时能成功。电脑上传没有这个问题。',
       priority: 'high',
       source: 'email',
       tags: ['performance'],
       owner: 'agentB',
       createdBy: 'agentB',
-      createdHoursAgo: 260,
+      createdHoursAgo: 259,
       steps: [
         {
           at: 2,
@@ -4419,7 +6098,7 @@ const content: DemoContent = {
       tags: ['plugin'],
       owner: 'agentA',
       createdBy: 'agentA',
-      createdHoursAgo: 330,
+      createdHoursAgo: 329.5,
       steps: [
         {
           at: 3,
@@ -4458,7 +6137,7 @@ const content: DemoContent = {
       tags: ['workflow'],
       owner: null,
       createdBy: 'supervisor',
-      createdHoursAgo: 200,
+      createdHoursAgo: 197,
       steps: [
         { at: 4, by: 'supervisor', kind: 'assign', to: 'agentA' },
         {
@@ -4480,7 +6159,7 @@ const content: DemoContent = {
         {
           at: 26,
           kind: 'reply',
-          text: '原因是这份合同在提醒规则建立前就录入了，日期字段触发只为之后新增或修改过的记录排期。在工作流里执行一次“为已有记录补排”，之前的合同就会按规则提醒。',
+          text: '原因是这份合同在提醒规则建立前就录入了，日期字段触发只为之后新增或修改过的记录排期。在提醒规则里执行一次“为已有记录补排”，之前的合同就会按规则提醒。',
         },
         {
           at: 194,
@@ -4510,7 +6189,7 @@ const content: DemoContent = {
       tags: ['modeling'],
       owner: 'agentB',
       createdBy: 'agentB',
-      createdHoursAgo: 260,
+      createdHoursAgo: 258.5,
       steps: [
         {
           at: 2,
@@ -4558,7 +6237,7 @@ const content: DemoContent = {
         {
           at: 3,
           kind: 'reply',
-          text: '谭工您好，升级只需更换授权并重启服务，十分钟左右，数据不受影响。费用和部署方式我们的同事今天会单独发报价给您。',
+          text: '谭工您好，升级只需导入新的授权码并重启服务，十分钟左右，数据不受影响。费用和部署方式我们的同事今天会单独发报价给您。',
         },
         {
           at: 8,
@@ -4587,13 +6266,14 @@ const content: DemoContent = {
       title: '管理员账号密码输错几次后被锁，怎么解锁',
       description:
         '同事帮忙登录时输错了几次密码，现在管理员账号提示已锁定，其他管理员也不在，能怎么处理？',
-      priority: 'high',
+      // As the customer sent it, normal and untagged: its triage (`triages` below) sets the priority and tags.
+      priority: 'normal',
       source: 'form',
       form: { name: '程凯', company: '仁和健康' },
-      tags: ['auth'],
+      tags: [],
       owner: 'agentA',
       createdBy: 'agentA',
-      createdHoursAgo: 600,
+      createdHoursAgo: 599,
       steps: [
         {
           at: 0.5,
@@ -4619,6 +6299,80 @@ const content: DemoContent = {
         },
         { at: 3.5, kind: 'complete' },
       ],
+      // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
+      // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
+      // 2026-12-08): its triage, set on it by the agent itself, its look for the same problem, which found none, and
+      // its investigation.
+      triages: [
+        {
+          at: 0.0019,
+          priority: 'normal',
+          tags: ['auth'],
+          reason:
+            '客户说管理员账号因多次输错密码被锁定，询问解锁办法，属于登录认证问题；目前仅单个账号受影响，故按正常处理。',
+          model: 'ollama/deepseek-v4.1-flash',
+          skillVersion: 'v1',
+        },
+      ],
+      noSimilar: {
+        at: 0.0031,
+        compared: [
+          'scheduleTimezone',
+          'upgradeGate',
+          'qrPrint',
+          'offlineUpgrade',
+          'smtpAuth',
+          'storeScope',
+          'sdkLargeUpload',
+          'studioForClient',
+          'oracleTimeout',
+          'studioOnboarding',
+          'printTemplate',
+          'migrationPlan',
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      investigation: {
+        at: 0.0047,
+        avoid: [],
+        note: [
+          '### 结论与状态',
+          '客户需要解锁被锁定的管理员账号。目前没有可用的知识库文章、同类工单或关联任务，无法确认是已知问题或给出可行解锁方法。',
+          '',
+          '### 已做处理',
+          '客户目前只是说明情况，团队尚未做任何操作。',
+          '',
+          '### 建议下一步',
+          '1. 先向客户确认部署方式（云版或私有部署）、版本号及使用的产品版本，再判断解锁途径。',
+          '2. 补齐环境信息后，由技术同事核实该账号锁定机制的解除方式，暂不向客户承诺解锁时间。',
+        ].join('\n'),
+        sources: [
+          { source: 'ticket', status: 'checked' },
+          { source: 'companyTickets', status: 'checked' },
+          { source: 'sameProblem', status: 'checked', count: 0 },
+          { source: 'knowledge', status: 'checked', count: 0 },
+          { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+          {
+            source: 'externalIssues',
+            status: 'skipped',
+            reason: 'noLinkedTask',
+          },
+          { source: 'githubIssues', status: 'skipped', reason: 'notBug' },
+          { source: 'codeAndReleases', status: 'skipped', reason: 'notBug' },
+        ],
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+      // What a real run of the shipped brief skill wrote over this ticket's whole timeline, replayed in an
+      // installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-08, skill v1).
+      brief: {
+        at: 3.8,
+        summary:
+          '客户的管理员账号被锁定，已用命令解锁并给同事单独开了账号，问题已解决。下一步：关闭工单。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
     },
     // Still open, as the history's two email tickets are: one waiting on the team, one waiting for the customer.
     {
@@ -4634,7 +6388,7 @@ const content: DemoContent = {
       tags: ['datasource'],
       owner: 'agentA',
       createdBy: 'agentA',
-      createdHoursAgo: 230,
+      createdHoursAgo: 229,
       steps: [
         {
           at: 3,
@@ -4662,7 +6416,7 @@ const content: DemoContent = {
           at: 220,
           kind: 'customer',
           viaMail: true,
-          text: '改名后重新导入，科室都有了。但其他几个基础表也有停用的重名记录，导入能不能直接只匹配在用的？我们下个月还要导两批。',
+          text: '改名后重新导入，科室都有了。但其他几类基础数据也有停用的重名记录，导入能不能直接只匹配在用的？我们下个月还要导两批。',
         },
       ],
     },
@@ -4684,7 +6438,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: '杨经理您好，这串数字是 Excel 的日期序号，说明导出的是日期值，只是单元格没有日期格式。请问排班日期在数据表里是“日期”字段还是文本字段？',
+          text: '杨经理您好，这串数字是 Excel 的日期序号，说明导出的是日期值，只是单元格没有日期格式。请问排班日期在单据设置里是“日期”字段还是文本字段？',
         },
         {
           at: 9,
@@ -4710,9 +6464,9 @@ const content: DemoContent = {
   tasks: [
     {
       key: 'replayMes',
-      title: '重新执行 MES 同步工作流的失败记录',
+      title: '重新执行产线系统同步任务的失败记录',
       description:
-        'ERP 网关恢复后，按时间顺序重新执行今天 9 点以后失败的“工单同步 ERP”执行，并核对 ERP 中的工单数量。',
+        '产线系统网关恢复后，按时间顺序重新执行今天 9 点以后失败的“工单同步产线系统”执行，并核对产线系统中的工单数量。',
       owner: 'agentA',
       createdBy: 'agentA',
       tickets: ['mesSync'],
@@ -4726,7 +6480,7 @@ const content: DemoContent = {
         {
           at: 2,
           by: 'supervisor',
-          text: '@{agentA} 缺物料编码的 12 条，先把清单发给客户的 MES 负责人，等他们补完再重跑。',
+          text: '@{agentA} 缺物料编码的 12 条，先把清单发给客户的产线系统负责人，等他们补完再重跑。',
         },
         {
           at: 3,
@@ -4758,7 +6512,7 @@ const content: DemoContent = {
         {
           at: 8,
           by: 'agentA',
-          text: '建索引更稳妥，客户的排序习惯不用改。迁移已写好，等今晚维护窗口执行。',
+          text: '建索引更稳妥，客户的排序习惯不用改。建索引的脚本已写好，等今晚维护窗口执行。',
         },
       ],
     },
@@ -4781,12 +6535,12 @@ const content: DemoContent = {
         {
           at: 3,
           by: 'supervisor',
-          text: '@{agentB} 帮忙查一下文档里多实例部署对会话和文件存储的要求，评估报告里要写清楚。',
+          text: '@{agentB} 帮忙查一下部署手册里多实例部署对会话和文件存储的要求，评估报告里要写清楚。',
         },
         {
           at: 5,
           by: 'agentB',
-          text: '多实例需要共享的 Redis 和对象存储，文档链接已贴进评估报告。',
+          text: '多实例需要共享的 Redis 和对象存储，手册的相关章节已贴进评估报告。',
         },
       ],
     },
@@ -4848,7 +6602,7 @@ const content: DemoContent = {
         {
           at: 1,
           by: 'agentB',
-          text: '云帆想先弄清企业版和专业版在多应用、审计日志上的差别，我整理一份对比给他们。',
+          text: '云帆想先弄清企业版和专业版在多组织、审计日志上的差别，我整理一份对比给他们。',
         },
         {
           at: 2,
@@ -4861,7 +6615,7 @@ const content: DemoContent = {
       key: 'fixEncoding',
       title: '给恒通写导出 Excel 编码的修改说明',
       description:
-        '恒通应用里的导出生成文件时统一使用 UTF-8 编码，写成修改说明交给客户的 Agent。',
+        '恒通的自定义导出模板统一改用 UTF-8 编码，写成修改说明交给客户管理员。',
       owner: 'agentA',
       createdBy: 'agentA',
       tickets: ['excelEncoding'],
@@ -4875,14 +6629,14 @@ const content: DemoContent = {
         },
         {
           at: 10,
-          text: '修改说明已在测试应用里验证，发给客户。',
+          text: '修改说明已在测试环境里验证，发给客户。',
         },
       ],
       doneAt: 40,
     },
     {
       key: 'promoLogs',
-      title: '整理大促期间工作流执行记录',
+      title: '整理大促期间同步任务执行记录',
       description: '汇总延迟时段的订单号和首次响应时间，作为补偿依据。',
       owner: 'agentB',
       createdBy: 'agentB',
@@ -4928,9 +6682,9 @@ const content: DemoContent = {
     // The R&D task the three customers' fault waits on, linked to one of them.
     {
       key: 'scheduleFix',
-      title: '排查 Core 升级后定时任务重复触发',
+      title: '排查升级后定时任务重复触发',
       description:
-        '多家客户升级到最新的 Core 后，定时任务在同一计划时间触发两次。排查定时任务的调度，修复后发布补丁。',
+        '多家客户升级到最新版本后，定时任务在同一计划时间触发两次。排查定时任务的调度，修复后发布补丁。',
       owner: 'agentA',
       createdBy: 'agentB',
       tickets: ['scheduleTwiceLvyuan'],
@@ -4941,7 +6695,7 @@ const content: DemoContent = {
       notes: [
         {
           at: 4,
-          text: '复现了：应用启动时定时触发被注册了两次，单实例部署也会出现。',
+          text: '复现了：服务启动时定时任务被注册了两次，单实例部署也会出现。',
         },
         { at: 20, text: '修复已提交，补丁版本在测试，计划今晚发布。' },
       ],
@@ -4974,17 +6728,17 @@ const content: DemoContent = {
         },
         {
           at: 220,
-          text: '研发已在 Core 3.2.4 中修复：列表接口在排序字段相同时会再按主键排序，相邻两页不再出现重复记录。补丁已发布，客户升级到 3.2.4 或更高版本即可，调用方式不用改。之前拉取的数据建议按 ID 去重后复核一次。',
+          text: '研发已在 3.2.4 中修复：列表接口在排序字段相同时会再按主键排序，相邻两页不再出现重复记录。补丁已发布，客户升级到 3.2.4 或更高版本即可，调用方式不用改。之前拉取的数据建议按 ID 去重后复核一次。',
         },
       ],
     },
-    // Tasks on GitHub: an issue followed, a pull request merged, an issue closed, and one whose issue went out of reach;
-    // the administrator has three of them, so My tasks shows each state.
+    // Tasks on GitHub: issues followed, a pull request merged and an issue closed; the administrator has three of them,
+    // so My tasks shows each state. None says its sync failed: the dataset is shown to outsiders.
     {
       key: 'gpsDriftIssue',
       title: '部分安卓机型上获取定位偏差过大',
       description:
-        '司机移动端在部分安卓机型上取到的是基站定位，偏差可达数百米，导致签到失败。改为优先使用 GPS 定位，并在精度不足时提示用户重试。',
+        '栖木 App 在部分安卓机型上取到的是基站定位，偏差可达数百米，导致签到失败。改为优先使用 GPS 定位，并在精度不足时提示用户重试。',
       owner: 'admin',
       createdBy: 'agentA',
       tickets: ['gpsDrift'],
@@ -5009,9 +6763,9 @@ const content: DemoContent = {
     },
     {
       key: 'cronTimezoneIssue',
-      title: '定时计划未设置时区时按 UTC 执行，文档没有说明',
+      title: '定时任务未选时区时按 UTC 执行，帮助中心没有说明',
       description:
-        '定时计划不写时区时按 UTC 计算触发时间，东八区的用户会晚 8 小时。文档中补充时区的写法，并在计划示例里写明 Asia/Shanghai。',
+        '定时任务不选时区时按 UTC 计算触发时间，东八区的用户会晚 8 小时。帮助中心补充时区的说明，并在定时任务的设置示例里写明 Asia/Shanghai。',
       owner: 'agentB',
       createdBy: 'agentA',
       tickets: ['scheduleTimezone'],
@@ -5023,16 +6777,16 @@ const content: DemoContent = {
     },
     {
       key: 'retryIssue',
-      title: '工作流 HTTP 请求失败后未按配置的次数重试',
+      title: 'Webhook 推送失败后未按配置的次数重试',
       description:
-        '工作流中的 HTTP 请求在对方接口超时时直接失败，配置的重试次数没有生效。复现条件：接口超过 30 秒未响应。',
+        'Webhook 推送在对方接口超时时直接失败，配置的重试次数没有生效。复现条件：接口超过 30 秒未响应。',
       owner: 'admin',
       createdBy: 'agentB',
       tickets: ['webhookRetry'],
       createdHoursAgo: 24,
       dueHours: 48,
       notes: [],
-      github: { number: 4755, lost: true, assignee: 'gu-ning' },
+      github: { number: 4755, assignee: 'gu-ning' },
     },
     // Product work tracked on Linear: a request the administrator follows, and one the product team shipped.
     {
@@ -5062,22 +6816,21 @@ const content: DemoContent = {
       linear: { number: 136 },
       doneAt: 120,
     },
-    // Its issue was deleted on Linear, so it says its sync failed.
+    // Another issue followed on Linear.
     {
       key: 'mesSyncLinear',
-      title: '工单同步 ERP 的工作流在接口返回 504 后没有重试',
+      title: '工单同步产线系统的自动任务在接口返回 504 后没有重试',
       description:
-        '工作流调用 ERP 接口返回 504 时直接失败，配置的重试没有生效，漏同步的工单要人工补。排查重试条件，并补充接口超时场景的测试。',
+        '自动任务调用产线系统接口返回 504 时直接失败，配置的重试没有生效，漏同步的工单要人工补。排查重试条件，并补充接口超时场景的测试。',
       owner: 'agentA',
       createdBy: 'agentA',
       tickets: ['mesSync'],
       createdHoursAgo: 4,
       dueHours: 24,
       notes: [],
-      linear: { number: 128, lost: true, assignee: '顾宁' },
+      linear: { number: 128, assignee: '顾宁' },
     },
-    // Engineering work tracked on Jira: one followed, the administrator's to own, one done, and one whose work item was
-    // deleted.
+    // Engineering work tracked on Jira: two followed, the administrator's to own, and one done.
     {
       key: 'dispatchSlowJira',
       title: '调度看板查询在数据量大时缺少索引，加载超过 30 秒',
@@ -5116,15 +6869,15 @@ const content: DemoContent = {
       createdHoursAgo: 2,
       dueHours: 12,
       notes: [],
-      jira: { number: 299, lost: true },
+      jira: { number: 299 },
     },
-    // NocoBase's own engineering work, tracked on NocoBase Studio: one followed, one done, one whose issue was deleted
-    // there, and the administrator's own.
+    // The vendor's own engineering work, tracked on its issue tracker (the NocoBase Studio integration): one followed,
+    // another followed, one done, and the administrator's own.
     {
       key: 'agentStuckStudio',
-      title: 'Agent 任务卡在“执行中”时超时并说明原因',
+      title: '栖木 App 离线数据卡在“同步中”时超时并说明原因',
       description:
-        'Agent 任务在 Runner 断线后一直停在“执行中”，页面上看不出原因。给任务加上无进展超时，超时后转为“阻塞”并写明是哪台 Runner、最后一次心跳在什么时候。',
+        '栖木 App 的离线数据在服务器同步服务重启后一直停在“同步中”，页面上看不出原因。给同步加上无进展超时，超时后转为“失败”并写明是哪台服务器、最后一次处理在什么时候。',
       owner: 'agentB',
       createdBy: 'agentB',
       tickets: ['agentTaskStuck'],
@@ -5135,9 +6888,9 @@ const content: DemoContent = {
     },
     {
       key: 'upgradeGateStudio',
-      title: 'Core 升级任务的 PR 检查不通过时，说明原因和处理办法',
+      title: '升级前检查不通过时，说明原因和处理办法',
       description:
-        'Core 升级任务的 PR 检查失败时只显示“未通过”。在任务页列出失败的检查和日志链接，并针对常见的迁移失败给出处理建议。',
+        '升级工具的升级前检查失败时只显示“未通过”。在检查结果里列出失败的检查项和日志，并针对常见的扩展包兼容问题给出处理建议。',
       owner: 'agentA',
       createdBy: 'agentA',
       tickets: ['upgradeGate'],
@@ -5149,22 +6902,22 @@ const content: DemoContent = {
     },
     {
       key: 'billingGapStudio',
-      title: '用量记录补上模型服务商的重试调用，和账单对齐',
+      title: '短信发送记录补上服务商的重试发送，和账单对齐',
       description:
-        '模型服务商对失败后重试的调用也计费，Studio 的用量记录只记了最后一次，月底对账差了 3 笔。重试的调用也要记入用量，并在用量页标出来。',
+        '短信服务商对失败后重试的发送也计费，系统的短信发送记录只记了最后一次，月底对账差了 3 笔。重试的发送也要记入用量，并在用量页标出来。',
       owner: 'supervisor',
       createdBy: 'supervisor',
       tickets: ['billingReconcile'],
       createdHoursAgo: 10,
       dueHours: 48,
       notes: [],
-      studio: { number: 1379, lost: true },
+      studio: { number: 1379 },
     },
     {
       key: 'runnerLogStudio',
-      title: 'Agent 任务页能按时间筛选 Runner 日志并下载',
+      title: '栖木 App 同步记录能按时间筛选并下载',
       description:
-        '排查卡住的 Agent 任务时，要在几千行 Runner 日志里翻找断线前后的记录。在任务页按时间段筛选日志，并能下载筛选结果发给研发。',
+        '排查卡住的离线同步时，要在几千行服务器日志里翻找重启前后的记录。在同步记录页按时间段筛选日志，并能下载筛选结果发给研发。',
       owner: 'admin',
       createdBy: 'agentB',
       tickets: ['agentTaskStuck'],
@@ -5200,7 +6953,7 @@ const content: DemoContent = {
       key: 'adminMigration',
       title: '查清华信历史工单导入卡在 60% 的原因',
       description:
-        '华信在 NocoBase 3 上重建了工单系统，历史工单数据导入停在 60%，旧系统下个月下线。查清是附件表过大还是导入任务超时，给出续跑方案。',
+        '华信在栖木 ERP 3 上配置好了工单和计费模块，历史工单数据导入停在 60%，旧系统下个月下线。查清是附件表过大还是导入任务超时，给出续跑方案。',
       owner: 'admin',
       createdBy: 'supervisor',
       // The same migration the customer asked about long before: one task, both of its tickets.
@@ -5230,9 +6983,9 @@ const content: DemoContent = {
     },
     {
       key: 'adminGpsRelease',
-      title: '确认司机端定位修复的发布时间，通知云帆',
+      title: '确认栖木 App 定位修复的发布时间，通知云帆',
       description:
-        '定位偏差的修复已进入测试，两款机型的误差降到 50 米以内。和研发确认发布窗口，发布后通知云帆的司机统一升级移动端。',
+        '定位偏差的修复已进入测试，两款机型的误差降到 50 米以内。和研发确认发布窗口，发布后通知云帆的司机统一升级栖木 App。',
       owner: 'admin',
       createdBy: 'admin',
       tickets: ['gpsDrift'],
@@ -5282,7 +7035,7 @@ const content: DemoContent = {
       key: 'adminNightChange',
       title: '复盘华信夜间变更后工单接口 502 的原因',
       description:
-        '华信昨晚在变更窗口升级 Core 后，工单接口一直返回 502。查清是新版本启动失败还是反向代理配置的问题，写一份变更复盘，附上以后升级前的检查项。',
+        '华信昨晚在变更窗口升级栖木 ERP 后，工单接口一直返回 502。查清是新版本启动失败还是反向代理配置的问题，写一份变更复盘，附上以后升级前的检查项。',
       owner: 'admin',
       createdBy: 'supervisor',
       tickets: ['nightChangeFailed'],
@@ -5305,7 +7058,7 @@ const content: DemoContent = {
       key: 'adminKingdee',
       title: '评估金蝶云星空的对接方案，整理成帮助文章',
       description:
-        '金禾想在租赁合同审批通过后自动生成金蝶云星空的应收单。评估在合同工作流里用自动处理调用金蝶开放接口的做法，确认鉴权方式、超时和失败重试，整理成帮助文章，知识库里还没有这一篇。',
+        '金禾想在租赁合同审批通过后自动生成金蝶云星空的应收单。评估在合同审批通过后用 Webhook 或扩展包调用金蝶开放接口的做法，确认鉴权方式、超时和失败重试，整理成帮助文章，知识库里还没有这一篇。',
       owner: 'admin',
       createdBy: 'admin',
       tickets: ['kingdeeErp'],
@@ -5347,9 +7100,9 @@ const content: DemoContent = {
     },
     {
       key: 'adminWebhookRetry',
-      title: '给鼎信的推送流程配置失败重试，补推漏掉的数据',
+      title: '给鼎信的 Webhook 推送配置失败重试，补推漏掉的数据',
       description:
-        '客户接口偶发超时，工作流推送这一步的自动处理失败后没有重试，漏推了几笔数据。配置超时、重试次数和间隔，并按执行记录补推失败的那几笔。',
+        '客户接口偶发超时，Webhook 推送失败后没有重试，漏推了几笔数据。配置超时、重试次数和间隔，并按推送记录补推失败的那几笔。',
       owner: 'admin',
       createdBy: 'agentB',
       tickets: ['webhookRetry'],
@@ -5358,7 +7111,7 @@ const content: DemoContent = {
       notes: [
         {
           at: 2,
-          text: '已给推送的自动处理配置重试：共 3 次，间隔从 1 分钟起，已部署。',
+          text: '已给这个 Webhook 配置重试：共 3 次，间隔从 1 分钟起，已保存。',
         },
         {
           at: 8,
@@ -5373,9 +7126,9 @@ const content: DemoContent = {
     },
     {
       key: 'adminScheduleTimezone',
-      title: '给华信的定时任务写明东八区时区，核对下次执行时间',
+      title: '给华信的定时任务选上东八区时区，核对下次执行时间',
       description:
-        '定时任务比设置的时间晚了 8 小时：计划没有写时区，按默认的 UTC 执行。在每个计划里写明 Asia/Shanghai，部署后在任务管理页核对所有定时任务的下次执行时间。',
+        '定时任务比设置的时间晚了 8 小时：没有选时区，按默认的 UTC 执行。在每个定时任务里选上 Asia/Shanghai，保存后在定时任务列表核对所有任务的下次执行时间。',
       owner: 'admin',
       createdBy: 'agentA',
       tickets: ['scheduleTimezone'],
@@ -5385,11 +7138,11 @@ const content: DemoContent = {
         {
           at: 2,
           by: 'agentA',
-          text: '华信服务器的时区是 UTC，计划里没写时区的都按 UTC 算了，所以早了 8 个小时。',
+          text: '华信服务器的时区是 UTC，没选时区的定时任务都按 UTC 算了，所以早了 8 个小时。',
         },
         {
           at: 10,
-          text: '12 个计划都已写明 Asia/Shanghai，部署后下次执行时间都已对上。',
+          text: '12 个定时任务都已选上 Asia/Shanghai，下次执行时间都已对上。',
         },
       ],
       doneAt: 12,
@@ -5421,7 +7174,7 @@ const content: DemoContent = {
       key: 'adminOfflineUpgrade',
       title: '整理内网环境的离线升级步骤',
       description:
-        '中建的内网环境下载不了依赖和商业插件。整理在能联网的构建机上构建镜像、docker save 导出、拷入内网 docker load 后升级的完整步骤，写成内部手册。',
+        '中建的内网环境下载不了安装包和扩展包。整理在能联网的机器上用授权码拉取镜像、docker save 导出、拷入内网 docker load 后升级的完整步骤，写成内部手册。',
       owner: 'admin',
       createdBy: 'admin',
       tickets: ['offlineUpgrade'],
@@ -5442,9 +7195,9 @@ const content: DemoContent = {
     },
     {
       key: 'adminMigrationPlan',
-      title: '给华信出 NocoBase 2 迁到 3 的迁移方案',
+      title: '给华信出栖木 ERP 2 迁到 3 的迁移方案',
       description:
-        '华信计划把工单系统从 NocoBase 2 迁到 3。梳理在 3 上重建数据表、页面和工作流的范围，以及业务数据和附件的导入顺序，评估停机时间，出一份方案和排期。',
+        '华信计划把工单系统从栖木 ERP 2 迁到 3。梳理用迁移工具迁移单据配置、审批流和权限的范围，以及业务数据和附件的导入顺序，评估停机时间，出一份方案和排期。',
       owner: 'admin',
       createdBy: 'supervisor',
       tickets: ['migrationPlan'],
@@ -5454,20 +7207,20 @@ const content: DemoContent = {
         {
           at: 8,
           by: 'agentA',
-          text: 'NocoBase 2 里在界面上配的数据表和工作流，到 3 里都要写成应用代码，方案里要单独列一节。',
+          text: '2 里的自定义单据和审批流迁移工具能带过去，但实施方做的扩展包要按 3 的接口重新适配，方案里要单独列一节。',
         },
         {
           at: 24,
-          text: '方案已发给客户：先在测试环境重建应用并演练导入，再切换正式环境。',
+          text: '方案已发给客户：先在测试环境迁移配置并演练导入，再切换正式环境。',
         },
       ],
       doneAt: 30,
     },
     {
       key: 'adminV2License',
-      title: '核对华信 NocoBase 2 企业版的升级期',
+      title: '核对华信栖木 ERP 2 企业版的升级期',
       description:
-        '华信是 NocoBase 2 企业版用户，想直接用 NocoBase 3。核对其升级期是否还在有效期内，确认后为客户开通 NocoBase 3 的访问凭证。',
+        '华信是栖木 ERP 2 企业版用户，想直接用栖木 ERP 3。核对其升级期是否还在有效期内，确认后为客户签发栖木 ERP 3 的授权码。',
       owner: 'admin',
       createdBy: 'agentA',
       tickets: ['v2License'],
@@ -5481,7 +7234,7 @@ const content: DemoContent = {
         },
         {
           at: 4,
-          text: '升级期到明年 3 月，可以直接使用 NocoBase 3，已回复客户。',
+          text: '升级期到明年 3 月，可以直接使用栖木 ERP 3，已回复客户。',
         },
       ],
       doneAt: 6,
@@ -5511,19 +7264,20 @@ const content: DemoContent = {
       doneAt: 30,
     },
   ],
-  // The knowledge base: the commercial questions the documentation does not answer (editions, support expiry, moving
-  // from NocoBase 2, resale, offline delivery) in the help space, as the website and the license state them; the
-  // team's runbooks and rules in the internal one. How-tos are answered from the documentation (`sources` below), and
-  // nothing covers connecting a Kingdee ERP, which is the gap. Anything the website does not state says it decides.
+  // The knowledge base: in the help space the commercial questions (editions, support expiry, moving from Perchwood
+  // ERP 2, resale, offline delivery), as the vendor's website and license state them, and the how-tos the dataset's
+  // tickets ask (backup and restore, rolling back an upgrade, field permissions, an external MySQL database); the
+  // team's runbooks and rules in the internal one. Nothing covers connecting a Kingdee ERP, which is the gap. Anything
+  // the website does not state says it decides.
   // What a real run of the shipped grouping skill found among these tickets (deepseek-flash, 2026-11-16): the three
-  // companies' scheduled workflows firing twice are one fault. One of the three is linked to the task that fixes it,
+  // companies' scheduled jobs firing twice are one fault. One of the three is linked to the task that fixes it,
   // which the other two see on their cards and may link to.
   groupings: [
     {
       hoursAgo: 29.5,
-      theme: 'Core 升级后定时任务重复触发',
+      theme: '升级后定时任务重复触发',
       reason:
-        '三家客户在升级 Core 后，同一计划时间的定时任务重复执行，出现营业日报、逾期提醒邮件和巡检工单重复生成或发送。',
+        '三家客户在升级到最新版本后，同一计划时间的定时任务重复执行，出现营业日报、逾期提醒邮件和巡检工单重复生成或发送。',
       tickets: [
         'scheduleTwiceJinhe',
         'scheduleTwiceLvyuan',
@@ -5536,34 +7290,37 @@ const content: DemoContent = {
     {
       key: 'editions',
       space: 'help',
-      title: 'NocoBase 3 的版本与购买方式',
-      content: `NocoBase 3 由三部分组成：开源免费的 **NocoBase Core**（应用底座）、商业的 **NocoBase Studio**（人与 Agent 协同开发的治理平台），以及开源免费的 **Solution**（基于 Core 构建、内置业务 Agent 的业务应用，例如 NocoCRM、NocoITAM）。
+      title: '栖木 ERP 的版本与购买方式',
+      content: `栖木 ERP 是栖木软件的企业经营管理软件，覆盖采购、销售、库存与仓储、生产（MES 工单、报工、BOM）、质量追溯、设备、合同与审批流、定时任务、报表与导出，并附带移动端栖木 App（iOS、Android，也可以在企业微信、钉钉、飞书里以 H5 使用，支持扫码、拍照、定位和签到）。
+
+## 部署方式
+
+- **云版**：由栖木软件托管，开通即用，版本升级由我们统一安排。
+- **私有部署版**：部署在贵司自己的服务器上，支持 Docker 和安装包两种方式，可以离线交付，支持达梦、人大金仓等国产数据库。
 
 ## 版本
 
 | 版本 | 价格 | 说明 |
 | --- | --- | --- |
-| 社区版 | 免费 | 包含 Core 全部基础能力、项目脚手架与开发技能，以及全部 Solution 应用和其中的业务 Agent；可用于生产和商业交付，提供文档与社区支持 |
-| 专业版 | ¥50,000，一次买断 | 增加 Studio（调度 Agent 团队、合并前检查评审与人工验收、技能、知识库和项目记忆、手机上提需求和验收）、Core 商业插件（高级审批、信创数据库、企业 SSO），以及由 NocoBase 团队完成的一次部署服务；含 1 年升级与技术支持，首次响应不超过 12 小时 |
-| 企业版 | 联系销售报价，一次买断 | 在专业版基础上增加质量计划（内置 8 种测试方式）、部署审批与成本控制、集群与高可用、多租户和多应用架构、审计日志、离线交付；含 1 年优先支持，首次响应不超过 4 小时，以及 3 天的部署、培训和实施服务 |
+| 标准版 | 按年订阅 | 云版，包含采购、销售、库存、审批流、报表、开放 API 与外部数据库对接，以及栖木 App；提供标准版咨询，不承诺响应和解决时限 |
+| 专业版 | ¥50,000，一次买断 | 私有部署，增加生产/MES、质量追溯、设备管理、扩展包二次开发，以及由栖木团队完成的一次部署服务；含 1 年升级与技术支持，首次响应不超过 12 小时 |
+| 企业版 | 联系销售报价，一次买断 | 在专业版基础上增加多组织、审计日志、单点登录（LDAP、SAML、企业微信、飞书、钉钉）、集群与高可用、离线交付；含 1 年优先支持（7×24 小时，首次响应不超过 4 小时），以及 3 天的部署、培训和实施服务 |
 
-商业版是一次付费的永久授权，没有年费。Studio 不单独销售，只包含在专业版和企业版中。服务器、大模型和 Coding Agent 由客户自行选择并直接付费。
+专业版和企业版是一次付费的永久授权，没有年费；标准版按年订阅。栖木 App 不单独销售，随各版本提供。私有部署所需的服务器和数据库由客户自行准备。
 
 ## 怎么选
 
-只需要用 Studio 开发和交付，选专业版；需要集群与高可用、多租户、审计日志、离线交付，或者质量计划、部署审批、成本控制，选企业版。
+只想尽快用起来、不想维护服务器，选标准版；需要私有部署、生产与质量管理或二次开发，选专业版；有多个组织、审计合规、单点登录、集群或离线交付的要求，选企业版。
 
 ## 购买与试用
 
-价格和权益以官网为准。Studio 的镜像和访问授权需要联系 NocoBase 获取；想先试用或了解企业版报价，请联系销售。社区版可以直接免费开始使用。
-
-详见官方网站：[版本与价格](https://www.nocobase.com/zh-CN/pricing/)`,
+价格和权益以栖木官网公布为准。云版可以先免费试用；私有部署版的授权码由栖木软件签发；想了解企业版报价，请联系销售。`,
     },
     {
       key: 'supportExpiry',
       space: 'help',
       title: '升级与技术支持到期后怎么办',
-      content: `商业版授权永久有效，一次付费，没有年费，不会过期。购买时包含 1 年的升级与技术支持（企业版为优先支持）。
+      content: `专业版和企业版的授权永久有效，一次付费，没有年费，不会过期。购买时包含 1 年的升级与技术支持（企业版为优先支持）。标准版按年订阅，续订后继续使用，不适用下面的说明。
 
 ## 到期后
 
@@ -5571,53 +7328,46 @@ const content: DemoContent = {
 - 不再获得之后发布的新版本，也不再享有购买时包含的技术支持。
 - 想继续获得新版本和技术支持，可以随时单独购买升级和支持服务，不要求连续购买。
 
-在升级与技术支持有效期内，除了升级自己的系统，也可以升级交付给客户的应用中的商业插件；到期后这一项同样需要续购后才能继续。
+在升级与技术支持有效期内，除了升级系统本身，还可以获得升级工具、迁移工具和扩展包兼容性检查的协助；到期后这几项同样需要续购后才能继续。
 
 ## 续购期间出现问题
 
 续购流程未完成时，可以先提交工单说明情况，我们会告知可提供的支持方式和费用。
 
-具体条款以官网和购买合同为准。
-
-详见官方网站：[版本与价格](https://www.nocobase.com/zh-CN/pricing/)、[许可协议](https://www.nocobase.com/zh-CN/license/)`,
+具体条款以栖木官网公布和购买合同为准。`,
     },
     {
       key: 'v2ToV3',
       space: 'help',
-      title: 'NocoBase 2 商业版用户如何使用 NocoBase 3',
-      content: `- NocoBase 2 的专业版或企业版用户，只要还在升级有效期内，就可以直接使用 NocoBase 3，不用重新购买。标准版不包含在内。
-- NocoBase 2.x 和 3.x 会长期并行维护，可以按自己的节奏迁移。
-- 在 NocoBase 3 上使用商业功能（例如 Studio、商业插件）需要的访问授权，请提交工单或联系我们获取。
+      title: '栖木 ERP 2 用户如何使用栖木 ERP 3',
+      content: `- 栖木 ERP 2 的专业版或企业版用户，只要还在升级有效期内，就可以直接使用栖木 ERP 3，不用重新购买。标准版是云版，由我们统一升级，不需要自己处理。
+- 栖木 ERP 2.x 和 3.x 会并行维护一段时间，可以按自己的节奏迁移。
+- 在栖木 ERP 3 上启用专业版、企业版功能需要我们签发的授权码，请提交工单或联系我们获取。
 
 ## 迁移前要知道
 
-NocoBase 2 的表、页面、权限和工作流是保存在数据库里的配置；NocoBase 3 里它们都是代码，放在你自己的仓库里，由 Agent 编写。所以两者不能直接升级：迁到 3 相当于在 3 上重新开发这个应用，再把业务数据导入。官方的迁移方法和工具尚在整理中，发布后以官方文档为准。
+栖木 ERP 3 调整了数据结构，2 不能原地升级到 3。迁移分两部分：自定义单据、字段、审批流、权限、打印模板和报表等配置，用迁移工具迁到 3，迁完逐项核对；业务数据和附件再分批导入。实施伙伴或贵司自己开发的扩展包，需要按 3 的接口重新适配。
 
 ## 迁移建议
 
-1. 先对照官方的功能对应关系，确认每项功能在 3 中由哪个插件或代码实现，例如工作流改为写在代码里的流程，审批使用商业版审批插件。
-2. 在测试环境里用 3 重新搭建应用，让 Agent 按原系统的表结构写迁移文件、实现页面和权限。
-3. 在测试环境演练业务数据和附件的导入，附件量大时分批进行。
-4. 切换安排在变更窗口，最后导入增量数据；导入前后都做完整备份。
+1. 先在测试环境用迁移工具迁移配置，对照迁移报告逐项核对；扩展包交给原开发方按 3 的接口适配。
+2. 在测试环境演练业务数据和附件的导入，附件量大时分批进行。
+3. 切换安排在变更窗口，最后导入增量数据；导入前后都做完整备份。
+4. 迁移工具和迁移协助随升级与技术支持提供，需要时提交工单。
 
-是否在升级有效期内，以官网说明和购买记录为准。
-
-详见官方文档：[NocoBase 2 与 NocoBase 3](https://docs.nocobase.com/zh-CN/faq/from-v2/)`,
+是否在升级有效期内，以栖木官网公布和购买记录为准。`,
     },
     {
       key: 'resale',
       space: 'help',
-      title: '用商业版构建的应用能否销售给客户',
-      content: `- 使用专业版或企业版开发的业务应用，可以出售给任意数量的客户，不需要向 NocoBase 支付额外费用；应用数量、客户数、用户数和 Agent 数量也不受限制。
-- 可以把开发好的应用连同其中用到的商业插件部署到客户的服务器上，或者托管后以服务方式提供给客户使用，这不需要另外购买授权。
-- 客户只能在交付给他的应用里使用这些商业插件；客户可以自己或委托他人继续开发这个应用。
-- 不能把专业版、企业版本身分发给未获授权的公司，也不能把授权的许可密钥、访问令牌交给客户用于运行交付应用以外的用途。
-- Studio 不单独销售，只包含在专业版和企业版中，仅供持有授权的公司在自己的服务器上使用；不能为客户部署 Studio，也不能以托管等任何形式提供给客户。客户的人员可以在你的 Studio 里参与需求确认和验收，但不能用它开发自己的项目。
-- 客户想自己使用 Studio，需要自行购买专业版或企业版，可以向 NocoBase 或其代理商购买。
+      title: '基于栖木 ERP 的实施方案能否销售给客户',
+      content: `- 实施伙伴在栖木 ERP 上为客户做的配置、报表、打印模板和扩展包，可以作为实施方案销售给任意数量的客户，不需要向栖木软件支付额外费用。
+- 每家使用栖木 ERP 的公司都需要有自己的授权。授权可以向栖木软件购买，也可以通过栖木的渠道伙伴按渠道价购买，授权码签发在使用方名下。
+- 方案中用到的扩展包随使用方的授权一起开通，只能在该公司的系统里使用；使用方可以自己或委托他人继续调整这些配置和扩展包。
+- 不能把栖木 ERP 本身或授权码分发给未获授权的公司，也不能用一份授权为多家公司提供服务。企业版的多组织只用于同一集团内的组织。
+- 栖木 App 不单独销售，随栖木 ERP 各版本提供。
 
-具体以授权协议和官网为准。
-
-详见官方网站：[许可协议](https://www.nocobase.com/zh-CN/license/)、[版本与价格](https://www.nocobase.com/zh-CN/pricing/)`,
+具体以授权协议、渠道协议和栖木官网公布为准。`,
     },
     {
       key: 'offlineDelivery',
@@ -5627,25 +7377,151 @@ NocoBase 2 的表、页面、权限和工作流是保存在数据库里的配置
 
 ## 部署和升级
 
-NocoBase 3 的应用镜像或部署包，是用你自己的应用源码构建的。插件和依赖在构建时一起打进去，服务器上不需要再联网下载。
+栖木 ERP 私有部署版以 Docker 镜像或安装包交付，用到的扩展包和依赖都已经打在里面，服务器上不需要再联网下载。
 
-1. 在一台能联网的构建机上准备源码和依赖。用到商业插件或商业数据库驱动的，按授权交付说明取得私有仓库地址和访问令牌后安装。
-2. 构建：
-   - Docker：\`docker build -t my-app:<版本> .\`，再用 \`docker save -o my-app.tar my-app:<版本>\` 导出镜像文件。
-   - PM2（app-installer）：\`pnpm build --target linux-x64 --node-version 24 --tar\`，得到部署包 \`storage/exports/dist.tar.gz\`。
+1. 在一台能联网的机器上，用栖木软件签发的授权码拉取对应版本的镜像，或下载安装包；用到扩展包的，拉取时一并打入。
+2. 导出：
+   - Docker：\`docker save -o perchwood-erp.tar <镜像>:<版本>\` 导出镜像文件。
+   - 安装包：直接拷贝下载好的安装包。
 3. 把文件拷入内网后核对校验值，确认文件完整。
 4. 导入并部署：
-   - Docker：\`docker load -i my-app.tar\`，或推送到内网的镜像仓库，再把 compose 文件里的镜像改为新标签或内网仓库地址。
-   - PM2：服务器需要能从内网的 npm 镜像源获取 \`@nocobase/app-installer\`，再用它安装或升级部署包。
-5. 升级时，先按官方文档[升级 NocoBase Core](https://docs.nocobase.com/zh-CN/guides/upgrade-core/)升级源码并验证，再按上面的方式发布新版本，发布前做好完整备份。
-
-Studio 的镜像由我们按交付说明提供；离线交付时，用 \`docker load -i <镜像包>\` 导入。
+   - Docker：\`docker load -i perchwood-erp.tar\`，或推送到内网的镜像仓库，再把 compose 文件里的镜像改为新标签或内网仓库地址。
+   - 安装包：在服务器上运行安装包里的安装或升级程序，按提示完成。
+5. 升级前按《私有部署版的备份与恢复》做好完整备份，先在测试环境升级并验证，再升级正式环境。
 
 ## 授权激活
 
-离线环境的授权激活方式，以授权交付说明为准。生产环境不能联网时，请提前联系技术支持，确认激活需要提供的信息。更换服务器或迁移环境前，也请先联系技术支持，确认是否需要重新激活。
+离线环境的授权激活方式，以授权交付说明为准。生产环境不能联网时，请提前联系技术支持，确认激活需要提供的信息。更换服务器或迁移环境前，也请先联系技术支持，确认是否需要重新激活。`,
+    },
+    {
+      key: 'backupGuide',
+      space: 'help',
+      title: '私有部署版的备份与恢复',
+      content: `适用于私有部署版（Docker 或安装包部署）。云版的数据由栖木软件每天备份，不需要自己处理。
 
-详见官方文档：[使用 Docker 部署](https://docs.nocobase.com/zh-CN/core/tutorials/deploy-with-docker/)`,
+## 要备份什么
+
+一份完整的备份包括三部分，缺一不可：
+
+- **数据库**：业务数据、自定义单据、审批流和权限设置都在数据库里，支持 PostgreSQL、MySQL、达梦和人大金仓。
+- **附件目录**：上传的附件和图片。附件存在服务器本地时，就是配置文件里“附件存储路径”指向的目录（Docker 部署一般是挂载出来的附件卷）；存在对象存储时，按对象存储的方式另行备份。
+- **配置文件和部署文件**：配置文件（数据库连接、授权码等）和 Docker 的 compose 文件。
+
+## 定期自动备份
+
+在 系统设置 → 系统维护 → 数据备份 里开启“定时备份”：
+
+1. 选择执行时间，建议放在夜间业务低峰，例如每天凌晨 2 点。
+2. 设置保留份数：建议至少保留最近 7 份每日备份，另外每月手工另存一份长期保留。
+3. 备份文件默认存在服务器本地，请定期同步到另一台机器或存储上，不要只放在本机。
+
+定时备份会导出数据库并打包附件目录；配置文件和 compose 文件改动不多，改动后手工另存一份即可。需要临时备份时，在同一页点“立即备份”。
+
+也可以用数据库自带的工具备份，例如 PostgreSQL 用 \`pg_dump -Fc\`，MySQL 用 \`mysqldump\`，附件目录整体打包。
+
+## 恢复
+
+1. **恢复前要先停止服务**：Docker 部署执行 \`docker compose down\`，安装包部署执行安装目录下的停止命令，避免恢复过程中还有新数据写入。
+2. 恢复数据库：用备份文件导入（PostgreSQL 用 \`pg_restore\`，MySQL 导入 \`mysqldump\` 的文件），恢复前先清空或新建目标库。
+3. 把附件目录整体放回原路径，把配置文件放回原处。
+4. 启动服务，登录检查关键单据和附件能否正常打开。
+
+注意：
+
+- 恢复会用备份时的数据覆盖当前数据，备份之后录入的数据会丢失。
+- 恢复到的程序版本要和备份时一致；版本不一致时，请先提交工单。
+- 建议每季度在测试环境做一次恢复演练，确认备份可用。`,
+    },
+    {
+      key: 'rollbackGuide',
+      space: 'help',
+      title: '升级后如何回滚到原版本',
+      content: `适用于私有部署版。云版的升级和回滚由栖木软件统一安排。
+
+## 先判断要不要回滚
+
+如果只是某个自研或伙伴开发的扩展包在新版本上报错，其他功能正常，可以先在 系统设置 → 扩展包 里停用它，等开发方按新版本适配后再启用，不必回滚整个系统。影响主要业务、又不能停用时，再回滚。
+
+## 回滚前要知道
+
+- 升级时会变更数据库结构。只把镜像或程序换回旧版本**不会**撤销这些变更，旧版本通常无法在新结构上正常运行。
+- 所以回滚要同时做两件事：换回旧版本，并恢复升级前的完整备份（数据库、附件目录和配置文件一起）。
+- 恢复备份后，**升级之后新录入或修改的数据会丢失**。回滚前请先把这段时间新增和修改的单据导出来，回滚后再补录；数据量大时，优先考虑停用出问题的扩展包。
+- 没有升级前的备份时，不要自行回滚，请先提交工单。
+
+## Docker 部署的回滚步骤
+
+1. 导出升级之后新增和修改的关键单据。
+2. 停止服务：\`docker compose down\`。
+3. 按《私有部署版的备份与恢复》恢复升级前的数据库备份和附件目录，放回升级前的配置文件。
+4. 把 compose 文件里的镜像改回升级前的标签；旧镜像还在本机时直接使用，不在时用授权码重新拉取同一版本。
+5. 启动服务：\`docker compose up -d\`，登录核对版本号和关键单据。
+6. 补录第 1 步导出的数据。
+
+安装包部署的回滚：停止服务，恢复升级前的备份，再用升级前的安装包重新安装同一版本。
+
+扩展包适配好以后再升级时，记得先重新做一次完整备份。`,
+    },
+    {
+      key: 'fieldPermissionGuide',
+      space: 'help',
+      title: '如何设置字段权限：让某个角色看不到或不能导出指定字段',
+      content: `字段权限用来控制一个角色在某种单据里能看到、能修改、能导出哪些字段，各版本都可以使用。
+
+## 设置步骤
+
+1. 进入 系统设置 → 角色与权限，选择要限制的角色，例如“前台”。
+2. 在“数据权限”里找到这种单据，例如“体检报告”，点“字段权限”。
+3. 对要隐藏的字段（例如“诊断结论”“医生建议”）取消“查看”。取消查看后，这个角色也不能修改它。
+4. 同一页的“导出”一列控制导出时能否带出这个字段。取消查看的字段导出时会自动排除；也可以只取消导出、保留查看。
+5. 保存。
+
+## 不同角色用同一种单据
+
+前台和医生用同一种单据时，不需要拆成两种单据：字段权限按角色生效，医生的角色保持全部字段可见即可。
+
+一个用户有多个角色时，权限取并集：只要其中一个角色能看到这个字段，这个用户就能看到。所以要检查前台人员有没有同时被分配了医生的角色。
+
+## 什么时候生效
+
+保存后立即生效，不需要重新登录；已经打开的页面刷新一次即可。
+
+## 还会影响哪里
+
+- 字段权限同样作用于列表、详情、打印、报表和开放 API。
+- 列表的筛选或排序用到被隐藏的字段时，这个角色看到的列表会去掉这个条件。`,
+    },
+    {
+      key: 'externalDbGuide',
+      space: 'help',
+      title: '外部数据库对接：接入已有的 MySQL 数据库',
+      content: `外部数据库对接可以把已有的数据库接进栖木 ERP，在系统里直接查看和编辑其中的数据。数据仍然留在原来的数据库里，不需要迁移。支持 MySQL 5.7 和 8.0、PostgreSQL、SQL Server、Oracle、达梦和人大金仓。
+
+## 接入步骤
+
+1. 进入 系统设置 → 系统对接 → 外部数据库，点“添加”，选择数据库类型。
+2. 填写地址、端口、数据库名、账号和密码，点“测试连接”。
+3. 连接成功后选择要接入的表，系统读取表结构，为每张表生成一种外部单据。
+4. 在「角色与权限」里给需要使用的角色分配这些外部单据的权限，再把它们加到菜单上。
+
+## 网络要求
+
+- 私有部署版：栖木 ERP 的服务器能访问数据库的地址和端口即可，数据库不需要和栖木 ERP 在同一台服务器上。
+- 云版：数据库需要有公网地址（或通过专线接入），并在数据库的防火墙里放行栖木云版的出口 IP，出口 IP 在外部数据库页面上可以看到。建议开启 SSL 连接。
+
+## 会不会改动原来的表结构
+
+不会。接入时只读取表结构，不建表、不改表、不加字段。在栖木 ERP 里新增、修改、删除记录，会直接写入原表，和其他系统改数据一样。原数据库的表结构有变化时，在外部数据库页面点“同步表结构”即可。
+
+## 数据库账号要开哪些权限
+
+建议为栖木 ERP 单独建一个账号，只授权要接入的库：
+
+- 只查看：\`SELECT\`。
+- 还要在系统里新增、修改、删除：再加 \`INSERT\`、\`UPDATE\`、\`DELETE\`。
+- 不需要 \`CREATE\`、\`ALTER\`、\`DROP\` 等建表、改表的权限。
+
+MySQL 的授权示例：\`GRANT SELECT, INSERT, UPDATE, DELETE ON assets.* TO 'perchwood'@'%';\`，其中 \`assets\` 换成实际的库名，\`%\` 可以收窄为栖木 ERP 服务器或云版出口 IP。`,
     },
     // The team's own.
     {
@@ -5711,21 +7587,21 @@ Studio 的镜像由我们按交付说明提供；离线交付时，用 \`docker 
     {
       key: 'scheduleIncident',
       space: 'internal',
-      title: '事故手册：Core 升级后定时任务重复触发',
+      title: '事故手册：升级后定时任务重复触发',
       content: `## 现象
 
-升级到最新的 Core 后，定时任务在同一计划时间触发两次：提醒邮件发两封、日报发两遍、定时生成的工单多一份。客户的说法各不相同，注意识别是同一个问题。
+升级到最新版本后，定时任务在同一计划时间触发两次：提醒邮件发两封、日报发两遍、定时生成的工单多一份。客户的说法各不相同，注意识别是同一个问题。
 
 ## 判断
 
-1. 请客户提供任务管理页的触发记录截图：同一计划时间两条记录，时间只差几毫秒。
-2. 确认是单实例部署（多实例部署先确认各实例共用 Redis 执行后端，再另行排查）。
-3. 确认是最近一次 Core 升级后才出现。
+1. 请客户提供定时任务的触发记录截图：同一计划时间两条记录，时间只差几毫秒。
+2. 确认是单实例部署（集群部署先确认是否只有一个节点开启了定时任务调度，再另行排查）。
+3. 确认是最近一次升级后才出现；云版客户以升级公告的时间为准。
 
 ## 处理
 
-1. 把工单关联到研发任务“排查 Core 升级后定时任务重复触发”，不要各自新建任务。
-2. 告诉客户临时办法：让开发者在任务执行时先检查，同一计划时间已处理过的就跳过。
+1. 把工单关联到研发任务“排查升级后定时任务重复触发”，不要各自新建任务。
+2. 告诉客户临时办法：在定时任务的执行条件里加上“同一计划时间已处理过的就跳过”。
 3. 协助清理重复数据：按创建时间和业务字段筛选后批量删除；重复发出的邮件向客户说明原因。
 4. 补丁发布后，通知所有关联工单的客户升级，并确认不再重复。
 
@@ -5736,40 +7612,40 @@ Studio 的镜像由我们按交付说明提供；离线交付时，用 \`docker 
     {
       key: 'workflowBacklog',
       space: 'internal',
-      title: '排查手册：工作流执行积压与失败',
-      content: `1. 看流程管理里的执行记录：失败的步骤、报错、开始和结束时间。
-2. 积压：检查异步执行的并发设置和工作进程数量，大促等高峰提前调高。
-3. 调用外部接口失败：区分对方超时（504）、对方拒绝（4xx）和签名错误；检查这一步自动处理的超时和重试配置，从 NocoBase 2 重做的工作流重点检查是否漏了重试。
-4. 补数据：原因排除后，在流程管理里按时间段筛选失败执行重新执行；对方已处理成功、只是后续受阻的选择继续执行，避免重复推送；完成后与对方系统核对数量。
-5. 流程里的条件过滤掉数据：检查条件引用的字段和映射表（新门店、新设备经常漏登记）。`,
+      title: '排查手册：自动任务执行积压与失败',
+      content: `1. 看自动任务的执行记录：失败的步骤、报错、开始和结束时间。
+2. 积压：检查自动任务的执行并发和后台工作进程数量，大促等高峰提前调高。
+3. 调用外部接口失败：区分对方超时（504）、对方拒绝（4xx）和签名错误；检查这一步的超时和重试配置，从栖木 ERP 2 迁过来的自动任务和 Webhook 重点检查是否漏了重试。
+4. 补数据：原因排除后，在执行记录里按时间段筛选失败执行重新执行；对方已处理成功、只是后续受阻的选择继续执行，避免重复推送；完成后与对方系统核对数量。
+5. 任务里的条件过滤掉数据：检查条件引用的字段和映射表（新门店、新设备经常漏登记）。`,
     },
     {
       key: 'upgradeFailure',
       space: 'internal',
-      title: '排查手册：升级后容器起不来、迁移报错或 502',
-      content: `1. **先要日志**：应用容器启动日志里的迁移报错和堆栈。
-2. 迁移报错：多为自研插件或手工改过的表结构与新版本冲突。记录报错的表和字段，提给研发；需要恢复业务时按回滚流程处理（镜像和数据库备份一起回退）。
+      title: '排查手册：升级后服务起不来、数据库变更报错或 502',
+      content: `1. **先要日志**：服务启动日志里的数据库变更报错和堆栈。
+2. 数据库变更报错：多为自研扩展包或手工改过的表结构与新版本冲突。记录报错的表和字段，提给研发；需要恢复业务时按回滚流程处理（镜像和数据库备份一起回退，见帮助中心《升级后如何回滚到原版本》）。
 3. 容器反复重启：检查环境变量是否齐全、数据库能否连接、磁盘是否已满。
-4. 升级后 502：应用本身正常但代理报错，多半是监听端口或路径变了，客户反向代理的上游没有同步修改。
-5. 插件报错：对照发布说明里的插件接口调整，告诉客户修改方法；使用 Studio 的客户可以让 Agent 修改后通过合并前检查。
+4. 升级后 502：服务本身正常但代理报错，多半是监听端口或路径变了，客户反向代理的上游没有同步修改。
+5. 扩展包报错：对照发布说明里的扩展包接口调整，告诉客户或开发方修改方法，改完重新运行升级前检查；着急恢复时可以先停用这个扩展包。
 6. 客户没有升级前备份时，不要指导客户自行回滚，升级给主管评估。`,
     },
     {
       key: 'ssoTroubleshooting',
       space: 'internal',
       title: '排查手册：企业 SSO 登录失败',
-      content: `- **redirect_uri 不合法**（企业微信、飞书、钉钉）：回调域名和可信域名不完全一致，常见是少了子域名或带了端口；回调地址由 app.publicOrigin 生成，也要核对它。
-- **账号未绑定**：server/config/auth.ts 里关闭了首次登录自动创建账号，这个外部账号又没有关联到已有用户。
+      content: `- **redirect_uri 不合法**（企业微信、飞书、钉钉）：回调域名和可信域名不完全一致，常见是少了子域名或带了端口；回调地址由系统设置里的“系统访问地址”生成，也要核对它。
+- **账号未绑定**：登录方式设置里关闭了首次登录自动创建账号，这个外部账号又没有关联到已有用户。
 - **LDAP 登录失败**：先用绑定账号测试连接，再检查用户搜索范围和登录名属性；离职用户不会自动停用，需要客户在用户管理里停用，或加定时任务同步。
 - **SAML**：核对实体 ID、回调地址和证书是否过期。
-- 登录方式由开发者写在 server/config/auth.ts 里，认证插件内置，不分版本；先确认客户的应用是否已接入这种登录方式。`,
+- 单点登录是企业版功能；先确认客户的版本，以及系统设置里是否已启用这种登录方式。`,
     },
     {
       key: 'largeTable',
       space: 'internal',
       title: '排查手册：大表页面慢',
-      content: `1. 问清楚：哪个页面、哪张表、数据量、默认筛选和排序、什么时段慢。
-2. 拿慢查询：主数据库看慢查询日志；外部数据源请客户 DBA 提供。
+      content: `1. 问清楚：哪个页面、哪种单据、数据量、默认筛选和排序、什么时段慢。
+2. 拿慢查询：主数据库看慢查询日志；外部数据库对接的表请客户 DBA 提供。
 3. 常见原因：按没有索引的字段筛选或排序；默认按关联字段排序；列表页一次加载太多列和关联数据；自动刷新太频繁。
 4. 处理：给常用筛选和排序字段加索引（会锁表的安排在变更窗口）；默认排序改为有索引的字段；减少默认加载的关联字段；调低自动刷新频率。
 5. 高峰期整体超时：检查容器资源和数据库连接池，评估只读副本和多实例部署（集群与高可用是企业版功能）。`,
@@ -5789,22 +7665,13 @@ Studio 的镜像由我们按交付说明提供；离线交付时，用 \`docker 
       title: '授权核对：重复购买、开通与多套部署',
       content: `- 重复购买：核对两笔订单、付款记录，以及授权是否已开通使用。未开通的那一笔按退款流程处理（超过 1000 元需财务审批）。
 - 续购重复付款：服务期只按一笔延长，另一笔按退款流程处理。
-- 多套部署：为客户交付的应用可以连同其中的商业插件部署到客户服务器或托管提供，不需要另买授权；客户要自己用 Studio 的，须自行购买，报价交给销售。
-- 离线环境：商业插件和驱动在能联网的构建机上用私有仓库令牌安装，打进镜像或部署包后拷入内网；内网里不需要访问私有仓库。
-- NocoBase 2 客户：专业版或企业版在升级有效期内可以直接使用 NocoBase 3（标准版不含），核对后为其开通 3 的访问凭证（NocoBase Pro token）。`,
-    },
-  ], // The vendor's own documentation, kept as an external document source: the dataset's how-to questions (backups,
-  // rolling back an upgrade, field permissions, an external database) are answered from it.
-  sources: [
-    {
-      key: 'nocobaseDocs',
-      title: 'NocoBase 文档',
-      url: 'https://docs.nocobase.com/',
-      kind: 'sitemap',
-      pathPrefix: '/zh-CN/',
-      frequency: 'daily',
+- 多套部署：同一家公司的新基地、新工厂可以沿用企业版授权；集团下的子公司用企业版的多组织，不需要另买授权；其他公司的每套部署都要有自己的授权，可以由渠道伙伴按渠道价转售。栖木 App 不单独销售，报价交给销售。
+- 离线环境：扩展包在能联网的机器上用授权码拉取，打进镜像或安装包后拷入内网；内网里不需要访问栖木的扩展包仓库。
+- 栖木 ERP 2 客户：专业版或企业版在升级有效期内可以直接使用栖木 ERP 3（标准版是云版，由我们统一升级），核对后为其签发 3 的授权码。`,
     },
   ],
+  // The dataset brings no external document source: its how-to questions are answered from the help articles above.
+  sources: [],
 
   approvals: [
     {
@@ -5869,7 +7736,7 @@ Studio 的镜像由我们按交付说明提供；离线交付时，用 \`docker 
       ticket: 'refundProcess',
       item: 'refund',
       amount: 800,
-      description: '海川申请退还未参加的两期开发者培训费用，共 800 元。',
+      description: '海川申请退还未参加的两期系统管理员培训费用，共 800 元。',
       applicant: 'agentB',
       approver: 'supervisor',
       createdHoursAgo: 228,
@@ -5883,7 +7750,7 @@ Studio 的镜像由我们按交付说明提供；离线交付时，用 \`docker 
       item: 'extendService',
       amount: null,
       description:
-        '二号基地“工单下达后同步 ERP”的工作流中断约 5 小时，车间报工停摆。按服务协议，申请为恒通延长升级与技术支持服务期 1 个月。',
+        '二号基地“工单下达后同步产线系统”的自动任务中断约 5 小时，车间报工停摆。按服务协议，申请为恒通延长升级与技术支持服务期 1 个月。',
       applicant: 'admin',
       approver: 'supervisor',
       createdHoursAgo: 3,
@@ -5897,7 +7764,7 @@ Studio 的镜像由我们按交付说明提供；离线交付时，用 \`docker 
       item: 'refund',
       amount: 126,
       description:
-        '核对后确认 Studio 多计了 3 笔模型调用，均为服务商重试时重复记账，申请退还恒通多收的 126 元。',
+        '核对后确认栖木短信通道多计了 3 笔批量通知短信，均为服务商重试时重复记账，申请退还恒通多收的 126 元。',
       applicant: 'agentA',
       approver: 'admin',
       createdHoursAgo: 1,
@@ -5939,7 +7806,7 @@ Studio 的镜像由我们按交付说明提供；离线交付时，用 \`docker 
       item: 'outOfScope',
       amount: 6000,
       description:
-        '华信历史工单从 NocoBase 2 迁到 3 的数据量超出标准迁移支持，旧系统下月下线。申请安排 2 人·天远程协助完成迁移，按 6,000 元计入服务费。',
+        '华信历史工单从栖木 ERP 2 迁到 3 的数据量超出标准迁移支持，旧系统下月下线。申请安排 2 人·天远程协助完成迁移，按 6,000 元计入服务费。',
       applicant: 'agentA',
       approver: 'admin',
       createdHoursAgo: 118,
@@ -5954,7 +7821,7 @@ Studio 的镜像由我们按交付说明提供；离线交付时，用 \`docker 
       item: 'outOfScope',
       amount: 3000,
       description:
-        '中建内网不能访问外网，申请为其单独制作一次离线升级包，含依赖和商业插件，按 1 人·天 3,000 元报价。',
+        '中建内网不能访问外网，申请为其单独制作一次离线升级包，含安装包和扩展包，按 1 人·天 3,000 元报价。',
       applicant: 'agentB',
       approver: 'admin',
       createdHoursAgo: 690,
@@ -6050,41 +7917,38 @@ Studio 的镜像由我们按交付说明提供；离线交付时，用 \`docker 
       comment: '同意，删去路线图那几页再发。',
     },
   ],
-  slack: { botName: 'NocoBase Support', teamName: 'NocoBase Demo Workspace' },
-  discord: { botName: 'NocoBase Demo Support' },
+  slack: {
+    botName: 'Perchwood Support',
+    teamName: 'Perchwood Demo Workspace',
+  },
+  discord: { botName: 'Perchwood Demo Support' },
+  teams: { botName: 'Perchwood Support' },
+  wechat: { botName: '栖木技术支持' },
+  whatsapp: { botName: 'Perchwood Support' },
   apiClients: [
     {
       key: 'huaxinItsm',
       name: '华信 ITSM',
       company: 'huaxin',
-      webhookUrl: 'https://itsm.huaxin.demo.example/hooks/nocobase-support',
+      webhookUrl: 'https://itsm.huaxin.demo.example/hooks/perchwood-support',
     },
     {
       key: 'tongdaPortal',
       name: '通达经销商平台',
       company: 'tongda',
       webhookUrl: 'https://partner.tongda.demo.example/webhooks/support',
-      // The one whose integration needs a look: a request refused, and a receiver that stopped answering.
-      refusal: {
-        hoursAgo: 26,
-        operation: 'createTicket',
-        status: 400,
-        reason: 'CONTACT_NOT_FOUND',
-        field: 'contactEmail',
-      },
-      lastDeliveryFailed: true,
     },
   ],
-  feishu: { botName: 'NocoBase 技术支持' },
+  feishu: { botName: '栖木技术支持' },
   relayedCustomer: '客户来电：{{text}}',
   formRequests: [
     {
       name: '刘洁',
       email: 'liujie@chuyun.example',
       company: '楚云物流',
-      title: '想了解 NocoBase 能不能对接我们现有的 WMS',
+      title: '想了解栖木 ERP 能不能对接我们现有的 WMS',
       description:
-        '我们是第三方物流公司，现在用自己开发的 WMS。想用 NocoBase 做客户自助查询，能不能直接读我们的 MySQL？需要什么版本？',
+        '我们是第三方物流公司，现在用自己开发的 WMS。想用栖木 ERP 管理客户订单和结算，能不能直接读我们的 MySQL？需要什么版本？',
       hoursAgo: 5,
       state: 'pending',
     },
@@ -6092,9 +7956,9 @@ Studio 的镜像由我们按交付说明提供；离线交付时，用 \`docker 
       name: 'Kevin Wong',
       email: 'kevin@harbourline.example',
       company: 'Harbourline Logistics',
-      title: 'Self-hosted NocoBase on Kubernetes: is HA supported?',
+      title: 'Self-hosted Perchwood ERP on Kubernetes: is HA supported?',
       description:
-        'We plan to run NocoBase on our own Kubernetes cluster with three replicas. Is that supported, and which edition do we need?',
+        'We plan to run Perchwood ERP on our own Kubernetes cluster with three replicas. Is that supported, and which edition do we need?',
       hoursAgo: 30,
       state: 'pending',
     },
@@ -6110,6 +7974,59 @@ Studio 的镜像由我们按交付说明提供；离线交付时，用 \`docker 
   ],
   imGroups: [
     {
+      key: 'lvyuanTeams',
+      provider: 'teams',
+      name: '绿源新能源 / 栖木技术支持',
+      external: true,
+      topic: false,
+      company: 'lvyuan',
+      members: ['cuiguoliang', 'tanxiaoyu'],
+    },
+    {
+      key: 'prospectTeams',
+      provider: 'teams',
+      name: '湖畔医疗 IT / 栖木试用',
+      external: true,
+      topic: false,
+      members: [],
+      waiting: [
+        {
+          name: '何俊',
+          text: '你好，我们在试用栖木 ERP，想确认采购模块能不能管理寄售库存？',
+          hoursAgo: 4,
+        },
+      ],
+    },
+    // A person channel's conversation is one customer's: WeCom names it by their WeChat name, WhatsApp by their profile
+    // and number.
+    {
+      key: 'pengshuhuaWechat',
+      provider: 'wechat',
+      name: '彭淑华',
+      external: false,
+      topic: false,
+      company: 'jinhe',
+      members: ['pengshuhua'],
+    },
+    {
+      key: 'liuyangWechat',
+      provider: 'wechat',
+      name: '刘洋',
+      external: false,
+      topic: false,
+      company: 'qingshi',
+      members: ['liuyang'],
+    },
+    {
+      key: 'jonasWhatsapp',
+      provider: 'whatsapp',
+      name: 'Jonas Becker +493023125417',
+      external: false,
+      topic: false,
+      company: 'dingxin',
+      members: ['jonas'],
+    },
+    {
       key: 'kangruiDiscord',
       provider: 'discord',
       name: 'Kangrui Medical #support',
@@ -6121,7 +8038,7 @@ Studio 的镜像由我们按交付说明提供；离线交付时，用 \`docker 
     {
       key: 'huaxinDiscord',
       provider: 'discord',
-      name: 'NocoBase Community #huaxin-support',
+      name: 'Perchwood Community #huaxin-support',
       external: true,
       topic: false,
       company: 'huaxin',
@@ -6130,7 +8047,7 @@ Studio 的镜像由我们按交付说明提供；离线交付时，用 \`docker 
     {
       key: 'yuelaiDiscord',
       provider: 'discord',
-      name: 'NocoBase Community #yuelai-support',
+      name: 'Perchwood Community #yuelai-support',
       external: true,
       topic: false,
       company: 'yuelai',
@@ -6187,7 +8104,7 @@ Studio 的镜像由我们按交付说明提供；离线交付时，用 \`docker 
     {
       key: 'zhongjianSupport',
       provider: 'feishu',
-      name: '中建远航 × NocoBase 技术支持',
+      name: '中建远航 × 栖木技术支持',
       external: true,
       topic: true,
       company: 'zhongjian',
@@ -6196,7 +8113,7 @@ Studio 的镜像由我们按交付说明提供；离线交付时，用 \`docker 
     {
       key: 'yunfanSupport',
       provider: 'feishu',
-      name: '云帆物流 × NocoBase 技术支持',
+      name: '云帆物流 × 栖木技术支持',
       external: true,
       topic: true,
       company: 'yunfan',
@@ -6205,7 +8122,7 @@ Studio 的镜像由我们按交付说明提供；离线交付时，用 \`docker 
     {
       key: 'qingshiSupport',
       provider: 'feishu',
-      name: '青石教育 · NocoBase 支持群',
+      name: '青石教育 · 栖木支持群',
       external: true,
       topic: false,
       company: 'qingshi',
@@ -6214,38 +8131,38 @@ Studio 的镜像由我们按交付说明提供；离线交付时，用 \`docker 
     {
       key: 'huaxinOps',
       provider: 'feishu',
-      name: '华信通信 · NocoBase 运维对接',
+      name: '华信通信 · 栖木运维对接',
       external: true,
       topic: false,
       members: ['fangjunjie'],
       waiting: [
         {
           name: '方俊杰',
-          text: '你好，测试环境今天升级到最新的 Core 之后，审批通过时抄送人收不到通知了，能帮忙看一下吗？',
+          text: '你好，测试环境今天升级到最新版本之后，审批通过时抄送人收不到通知了，能帮忙看一下吗？',
           hoursAgo: 5,
         },
       ],
     },
   ],
   mailbox: {
-    address: 'support@nocobase.demo.example',
-    displayName: 'NocoBase Support',
+    address: 'support@perchwood.demo.example',
+    displayName: '栖木技术支持',
     // A marketer a colleague set aside once, and its whole domain with it.
     ignoredSenders: ['@growth-seo.example'],
-    // Signed by NocoBase Support in the two languages its customers write in most; the others are as shipped.
+    // Signed by Perchwood Support in the two languages its customers write in most; the others are as shipped.
     acks: {
       'zh-CN':
-        '您好，\n\n感谢您联系 NocoBase 技术支持。我们已收到您的邮件，并为此新建了工单 #{{number}}。\n\n我们会尽快处理，并通过邮件回复您。如需补充说明或附件，直接回复这封邮件即可，内容会加到同一个工单里。\n\n这是一封自动确认邮件。\n\n此致\nNocoBase 技术支持',
+        '您好，\n\n感谢您联系栖木技术支持。我们已收到您的邮件，并为此新建了工单 #{{number}}。\n\n我们会尽快处理，并通过邮件回复您。如需补充说明或附件，直接回复这封邮件即可，内容会加到同一个工单里。\n\n这是一封自动确认邮件。\n\n此致\n栖木技术支持',
       'en-US':
-        'Hello,\n\nThank you for contacting NocoBase Support. We have received your email and opened ticket #{{number}} for it.\n\nWe will look into it and reply to you by email. To add details or attachments, reply to this email and they will be added to the same ticket.\n\nThis is an automatic confirmation.\n\nBest regards,\nNocoBase Support',
+        'Hello,\n\nThank you for contacting Perchwood Support. We have received your email and opened ticket #{{number}} for it.\n\nWe will look into it and reply to you by email. To add details or attachments, reply to this email and they will be added to the same ticket.\n\nThis is an automatic confirmation.\n\nBest regards,\nPerchwood Support',
     },
   },
   mails: [
     {
       key: 'newColleague',
       from: { name: '赵磊', address: 'zhaolei@hengtong.demo.example' },
-      subject: '三期工厂的 Studio 账号怎么开通？',
-      text: '你好，我是恒通三期工厂新来的 IT 负责人赵磊，接替周建国做 Studio 相关的工作。\n\n我们这边需要开 5 个 Studio 开发账号，请问是找你们开通，还是在后台自己加？另外以后的技术问题是不是直接发这个邮箱就可以？',
+      subject: '三期工厂的栖木 App 账号怎么开通？',
+      text: '你好，我是恒通三期工厂新来的 IT 负责人赵磊，接替周建国负责生产模块上线的工作。\n\n我们这边需要给车间开 5 个栖木 App 账号，请问是找你们开通，还是在后台自己加？另外以后的技术问题是不是直接发这个邮箱就可以？',
       receivedHoursAgo: 3,
       case: { kind: 'pending', reason: 'MAIL_SENDER_UNKNOWN' },
     },
@@ -6253,7 +8170,7 @@ Studio 的镜像由我们按交付说明提供；离线交付时，用 \`docker 
       key: 'prospect',
       from: { name: '孙婷', address: 'sunting@qingshan-foods.example' },
       subject: '企业版私有化部署报价咨询',
-      text: '您好，我们是一家食品加工企业，正在评估用 NocoBase 3 搭建内部的质量追溯系统。\n\n想了解：\n1. 企业版私有化部署的报价；\n2. 是否包含上门实施；\n3. 试用怎么申请。\n\n谢谢！',
+      text: '您好，我们是一家食品加工企业，正在评估用栖木 ERP 做生产和质量追溯管理。\n\n想了解：\n1. 企业版私有化部署的报价；\n2. 是否包含上门实施；\n3. 试用怎么申请。\n\n谢谢！',
       receivedHoursAgo: 6,
       case: { kind: 'pending', reason: 'MAIL_SENDER_UNKNOWN' },
     },
@@ -6261,7 +8178,7 @@ Studio 的镜像由我们按交付说明提供；离线交付时，用 \`docker 
       key: 'formerEmployee',
       from: { name: '郑浩然', address: 'zhenghaoran@hengtong.demo.example' },
       subject: '之前的导出乱码问题想再请教一下',
-      text: '你好，我是之前恒通的郑浩然，已经离职了，现在在新公司继续做 NocoBase 项目。\n\n新项目里表格导出 Excel 又遇到中文列名乱码，用的是 3.2 版本。请问之前那个补丁有没有包含在这个版本里？',
+      text: '你好，我是之前恒通的郑浩然，已经离职了，现在在新公司继续负责栖木 ERP 的项目。\n\n新项目里表格导出 Excel 又遇到中文列名乱码，用的是 3.2 版本。请问之前那个补丁有没有包含在这个版本里？',
       receivedHoursAgo: 9,
       case: { kind: 'pending', reason: 'MAIL_CONTACT_INACTIVE' },
     },
@@ -6300,30 +8217,9 @@ Studio 的镜像由我们按交付说明提供；离线交付时，用 \`docker 
         { name: '周建国', address: 'zhoujianguo@hengtong.demo.example' },
       ],
       answers: 'mesSync',
-      text: '我是恒通计划部的钱丽，吴老师把这封邮件转给我了。\n\n剩下 12 张工单的物料编码已经核对完：9 张换成 ERP 里的新编码，3 张物料已停用不用再下发。麻烦按这个重新执行。',
+      text: '我是恒通计划部的钱丽，吴老师把这封邮件转给我了。\n\n剩下 12 张工单的物料编码已经核对完：9 张换成产线系统里的新编码，3 张物料已停用不用再下发。麻烦按这个重新执行。',
       receivedHoursAgo: 1,
       case: { kind: 'pending', reason: 'MAIL_THREAD_FORBIDDEN' },
-    },
-    {
-      key: 'bodyPending',
-      from: { name: '高峰', address: 'gaofeng@dingxin.demo.example' },
-      subject: '转发：凌晨定时任务失败告警',
-      // No preview: over IMAP, as this mailbox would be, a preview is made only from a body that was downloaded.
-      receivedHoursAgo: 0.5,
-      case: { kind: 'retry', reason: 'MAIL_CONTENT_INCOMPLETE' },
-    },
-    {
-      key: 'failed',
-      from: { name: '徐楠', address: 'xunan@dingxin.demo.example' },
-      // A colleague who is a contact, and a team mailbox that is none.
-      cc: [
-        { name: '高峰', address: 'gaofeng@dingxin.demo.example' },
-        { name: '', address: 'it-ops@dingxin.demo.example' },
-      ],
-      subject: '配置新角色后部分用户看不到菜单',
-      text: '我们给销售部配置了新的角色，但有 3 个用户登录后左侧菜单是空的，其他人正常。\n\n已经试过清缓存和重新登录，还是一样。',
-      receivedHoursAgo: 2,
-      case: { kind: 'retry', reason: 'MAIL_PROCESSING_FAILED' },
     },
     {
       key: 'autoReply',

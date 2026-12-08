@@ -1109,11 +1109,11 @@ test("the demo's connection plays GitHub with its made-up repository, and reads 
     configured: true,
     enabled: true,
     demo: true,
-    login: 'nocobase-demo',
+    login: 'perchwood-demo',
   });
   expect(
     (await send(agent, 'GET', '/taskGithubRepositories')).body.data,
-  ).toEqual([{ fullName: 'nocobase-demo/nocobase', private: false }]);
+  ).toEqual([{ fullName: 'perchwood-demo/perchwood-erp', private: false }]);
 
   // A new issue goes to the made-up repository, numbered after the demo's own.
   const opened = await send(lead, 'POST', '/tasks', {
@@ -1121,11 +1121,11 @@ test("the demo's connection plays GitHub with its made-up repository, and reads 
     description: null,
     ownerId: lead.user.id,
     dueAt: null,
-    externalRepo: 'nocobase-demo/nocobase',
+    externalRepo: 'perchwood-demo/perchwood-erp',
   });
   expect(opened.status).toBe(201);
   expect(opened.body.data.external).toMatchObject({
-    key: 'nocobase-demo/nocobase#4831',
+    key: 'perchwood-demo/perchwood-erp#4831',
   });
   // Another repository is one the token cannot see.
   expect(
@@ -1143,7 +1143,7 @@ test("the demo's connection plays GitHub with its made-up repository, and reads 
   const linked = await send(lead, 'POST', '/tasks', {
     ownerId: lead.user.id,
     dueAt: null,
-    externalUrl: 'nocobase-demo/nocobase#12',
+    externalUrl: 'perchwood-demo/perchwood-erp#12',
   });
   expect(linked.status).toBe(201);
   expect(linked.body.data).toMatchObject({

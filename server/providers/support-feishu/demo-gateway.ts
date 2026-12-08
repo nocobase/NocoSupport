@@ -48,7 +48,7 @@ export class DemoFeishuGateway extends FeishuGateway {
 
   override groups(): Promise<FeishuGroup[]> {
     return Promise.resolve([
-      { id: DEMO_FEISHU_GROUP_ID, name: 'NocoBase Support', avatar: null },
+      { id: DEMO_FEISHU_GROUP_ID, name: 'Perchwood Support', avatar: null },
     ]);
   }
 

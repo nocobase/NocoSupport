@@ -26,7 +26,7 @@ export class DemoDiscordGateway extends DiscordGateway {
   }
   override servers() {
     return Promise.resolve([
-      { id: DEMO_DISCORD_SERVER_ID, name: 'NocoBase Community', icon: null },
+      { id: DEMO_DISCORD_SERVER_ID, name: 'Perchwood Community', icon: null },
     ]);
   }
   override channel() {

@@ -22,11 +22,11 @@ import {
  */
 export const DEMO_LINEAR_TOKEN = 'nocobase-demo-linear-key';
 /** The account the demo connection says it is. */
-export const DEMO_LINEAR_LOGIN = 'demo@nocobase.demo.example';
+export const DEMO_LINEAR_LOGIN = 'demo@perchwood.demo.example';
 /** The made-up team the demo's Linear tasks are in and its new issues go to. */
 export const DEMO_LINEAR_TEAM = 'DEMO';
-const DEMO_TEAM_NAME = 'NocoBase Demo';
-const WORKSPACE = 'nocobase-demo';
+const DEMO_TEAM_NAME = 'Perchwood Demo';
+const WORKSPACE = 'perchwood-demo';
 
 const notFound = (): LinearApiError =>
   new LinearApiError(LINEAR_NOT_FOUND, 200);
@@ -73,7 +73,7 @@ export class DemoLinearGateway implements LinearClient {
   /** A file goes nowhere: the demo's issues link it by a made-up address. */
   uploadFile(input: { readonly filename: string }): Promise<string> {
     return Promise.resolve(
-      `https://uploads.linear.app/nocobase-demo/${encodeURIComponent(input.filename)}`,
+      `https://uploads.linear.app/${WORKSPACE}/${encodeURIComponent(input.filename)}`,
     );
   }
 

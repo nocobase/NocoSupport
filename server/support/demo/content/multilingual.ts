@@ -134,9 +134,10 @@ export const multilingualTickets: readonly DemoTicket[] = [
   {
     key: 'germanRoleAccess',
     company: 'dingxin',
-    contact: 'gaofeng',
+    contact: 'jonas',
     language: 'de-DE',
-    source: 'portal',
+    source: 'whatsapp',
+    group: 'jonasWhatsapp',
     title: 'Eine zusätzliche Rolle zeigt unerwartet weitere Aufträge',
     description:
       'Nach der Zuweisung einer zweiten Rolle sieht ein Mitarbeiter mehr Aufträge als erwartet. Können Sie uns beim Prüfen der geerbten Berechtigungen helfen?',
@@ -182,10 +183,10 @@ export const multilingualTickets: readonly DemoTicket[] = [
     group: 'xingheSlack',
     title: 'Нужна проверка резервной копии перед обновлением',
     description:
-      'Планируем обновить тестовую среду NocoBase. Как убедиться, что резервная копия базы данных и файлов пригодна для восстановления?',
+      'Планируем обновить тестовую среду Perchwood ERP. Как убедиться, что резервная копия базы данных и файлов пригодна для восстановления?',
     translation: {
       title: '升级前需要检查备份',
-      text: '我们计划升级 NocoBase 测试环境。如何确认数据库和文件备份可以用于恢复？',
+      text: '我们计划升级栖木 ERP 测试环境。如何确认数据库和文件备份可以用于恢复？',
     },
     priority: 'low',
     tags: ['deploy'],
@@ -320,7 +321,7 @@ export const multilingualTickets: readonly DemoTicket[] = [
     owner: null,
     createdBy: 'agentA',
     // Asked for the slow query two days ago, still waiting, so waiting has not reached auto-close.
-    createdHoursAgo: 240,
+    createdHoursAgo: 239,
     steps: [
       { at: 0.5, kind: 'assign', to: 'agentA' },
       {
@@ -397,13 +398,14 @@ export const multilingualTickets: readonly DemoTicket[] = [
     source: 'email',
     title: 'Embedded page in our intranet keeps showing the sign-in page',
     description:
-      'We embed a NocoBase page in our intranet portal with an iframe. Users who are already signed in still see the sign-in page inside the frame, and signing in there does not stick. Opening the page directly works.',
+      'We embed a Perchwood ERP page in our intranet portal with an iframe. Users who are already signed in still see the sign-in page inside the frame, and signing in there does not stick. Opening the page directly works.',
     translation: {
       title: '内网嵌入的页面一直显示登录页',
-      text: '我们在内网门户里用 iframe 嵌入了一个 NocoBase 页面。已经登录的用户在框里仍然看到登录页，在框里登录后也保持不住。直接打开页面是正常的。',
+      text: '我们在内网门户里用 iframe 嵌入了一个栖木 ERP 页面。已经登录的用户在框里仍然看到登录页，在框里登录后也保持不住。直接打开页面是正常的。',
     },
+    // As the customer sent it, normal and untagged: its triage (`triages` below) sets the priority and tags.
     priority: 'normal',
-    tags: ['auth'],
+    tags: [],
     owner: 'agentB',
     createdBy: 'agentB',
     createdHoursAgo: 456,
@@ -411,25 +413,105 @@ export const multilingualTickets: readonly DemoTicket[] = [
       {
         at: 2,
         kind: 'reply',
-        text: 'Browsers block cookies inside a frame from another site unless they are marked SameSite=None and Secure. Are the intranet portal and NocoBase on different domains, and is NocoBase served over HTTPS?',
+        text: 'Browsers block cookies inside a frame from another site unless they are marked SameSite=None and Secure. Are the intranet portal and Perchwood ERP on different domains, and is Perchwood ERP served over HTTPS?',
         original:
-          '除非 Cookie 标记为 SameSite=None 且 Secure，浏览器会拦截来自其他站点的框架里的 Cookie。内网门户和 NocoBase 是不是在不同域名下？NocoBase 是否通过 HTTPS 访问？',
+          '除非 Cookie 标记为 SameSite=None 且 Secure，浏览器会拦截来自其他站点的框架里的 Cookie。内网门户和栖木 ERP 是不是在不同域名下？栖木 ERP 是否通过 HTTPS 访问？',
       },
       {
         at: 26,
         kind: 'customer',
         viaMail: true,
-        text: 'Yes, the portal is intranet.mingshi.example and NocoBase is on its own domain over HTTPS. Where do we change the cookie setting?',
+        text: 'Yes, the portal is intranet.mingshi.example and Perchwood ERP is on its own domain over HTTPS. Where do we change the cookie setting?',
         translation:
-          '是的，门户是 intranet.mingshi.example，NocoBase 在单独的域名下，使用 HTTPS。Cookie 的设置在哪里修改？',
+          '是的，门户是 intranet.mingshi.example，栖木 ERP 在单独的域名下，使用 HTTPS。Cookie 的设置在哪里修改？',
       },
       {
         at: 27,
         kind: 'reply',
-        text: 'It is part of the application’s sign-in configuration. We are checking the exact change with our engineers and will reply with the steps.',
+        text: 'It is part of the sign-in settings of Perchwood ERP. We are checking the exact change with our engineers and will reply with the steps.',
         original:
-          '这属于应用的登录配置。我们正在和工程师确认具体改法，确认后会回复操作步骤。',
+          '这属于栖木 ERP 的登录设置。我们正在和工程师确认具体改法，确认后会回复操作步骤。',
       },
     ],
+    // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
+    // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
+    // 2026-12-08): its triage, set on it by the agent itself, its look for the same problem, which found none, and
+    // its investigation.
+    triages: [
+      {
+        at: 0.0025,
+        priority: 'normal',
+        tags: ['auth'],
+        reason:
+          '客户反馈在内部网门户用 iframe 嵌入栖木 ERP 页面时，已登录用户仍显示登录页且登录无法保持，直接打开则正常，属于登录会话与页面嵌入的认证登录问题，且是单个嵌入场景、有直接访问的临时办法。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+    ],
+    noSimilar: {
+      at: 0.0033,
+      compared: [
+        'ldapDisabled',
+        'formLoginLocked',
+        'wecomSso',
+        'campusIsolation',
+        'agentTaskStuck',
+        'reportPrint',
+        'scheduleTimezone',
+        'upgradeGate',
+        'smtpAuth',
+        'offlineUpgrade',
+        'qrPrint',
+        'storeScope',
+        'sdkLargeUpload',
+        'studioForClient',
+        'oracleTimeout',
+        'studioOnboarding',
+        'printTemplate',
+        'migrationPlan',
+      ],
+      model: 'ollama/deepseek-v4.1-flash',
+      skillVersion: 'v1',
+    },
+    investigation: {
+      at: 0.0231,
+      avoid: [
+        '不要把 iframe 里看到登录页当成单点登录配置问题直接要求客户核对回调地址，客户还没有说明使用的是哪种登录方式。',
+        '不要建议客户升级版本或承诺修复日期，材料中没有给出任何与此问题相关的版本或修复。',
+        '不要只回复“清除缓存后重试”，这没有材料依据，也可能掩盖问题。',
+      ],
+      note: [
+        '### 结论与状态',
+        '客户需要让内嵌在门户 iframe 中的栖木 ERP 页面能正常识别已登录状态，目前仍在排查；现有材料未找到同一问题的其他工单、任务或文章，也没有相关的 GitHub 记录。',
+        '',
+        '### 已做的工作',
+        '客户仅描述了现象：直接打开页面正常，在 iframe 中则显示登录页且登录不生效。团队这边目前没有任何处理动作。',
+        '',
+        '### 建议下一步',
+        '- 先向客户确认部署方式、版本与本条工单所涉及的登录方式（是否使用单点登录或第三方登录），以及是否在浏览器中禁用了第三方 Cookie；这些信息系统均未提供。',
+        '- 若未使用单点登录，需要向客户索取 iframe 的嵌入代码和浏览器控制台报错，再进一步定位；目前尚无足够信息判断原因。',
+      ].join('\n'),
+      sources: [
+        { source: 'ticket', status: 'checked' },
+        { source: 'companyTickets', status: 'checked' },
+        { source: 'sameProblem', status: 'checked', count: 0 },
+        { source: 'knowledge', status: 'checked', count: 2 },
+        { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+        { source: 'externalIssues', status: 'skipped', reason: 'noLinkedTask' },
+        { source: 'githubIssues', status: 'checked', count: 0 },
+        { source: 'codeAndReleases', status: 'checked', count: 0 },
+      ],
+      model: 'ollama/deepseek-v4.1-flash',
+      skillVersion: 'v1',
+    },
+    // What a real run of the shipped brief skill wrote over this ticket's whole timeline, replayed in an
+    // installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-08, skill v1).
+    brief: {
+      at: 27.3,
+      summary:
+        '客户在内网门户 iframe 中嵌入栖木 ERP 页面时始终显示登录页，现已确认跨域且为 HTTPS；团队答应回工程师确认具体改法后回复，正在等待。下一步：回复客户并给出 cookie 设置的具体步骤。',
+      model: 'ollama/deepseek-v4.1-flash',
+      skillVersion: 'v1',
+    },
   },
 ];

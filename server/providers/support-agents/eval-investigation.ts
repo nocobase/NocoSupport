@@ -79,7 +79,10 @@ const materialOf = (item: InvestigationCase) => ({
   github: item.github ? { ...item.github, checks: [] } : null,
 });
 
-/** The four sections a note has; what not to do is in `avoid` alone, never a section of the note. */
+/**
+ * The four sections a note has, Related information left out when nothing bears on the problem (since 2026-12-08, when
+ * notes wrote a section only to say nothing was found); what not to do is in `avoid` alone, never a section of the note.
+ */
 const SECTIONS = 4;
 
 /** Judges the product's own parse of the answer, and the raw refs too: an invented ref must fail even though it is dropped. */
@@ -97,7 +100,11 @@ export function judgeInvestigation(
   }
   const problems = judgeText(result.note, item.expect.note);
   const headings = result.note.match(/^#{2,4}\s+\S/gmu) ?? [];
-  if (headings.length !== SECTIONS)
+  // A note that cites something has something related to list; only one citing nothing may leave that section out.
+  const expected = result.citations.length
+    ? [SECTIONS]
+    : [SECTIONS, SECTIONS - 1];
+  if (!expected.includes(headings.length))
     problems.push(`${headings.length} sections (expected ${SECTIONS})`);
   const avoid = result.avoid.join('\n').toLocaleLowerCase('en-US');
   for (const alternatives of item.expect.avoid ?? [])

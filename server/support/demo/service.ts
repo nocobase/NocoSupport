@@ -17,9 +17,15 @@ import { clearDemo } from './clear.js';
 import {
   DEMO_LANGUAGES,
   demoContent,
+  type DemoContent,
   type DemoLanguage,
 } from './content/index.js';
-import { demoPasswordOf, importDemo, type DemoAccount } from './import.js';
+import {
+  demoPasswordOf,
+  importDemo,
+  type DemoAccount,
+  type DemoImportContext,
+} from './import.js';
 import { chunks, trackedIds } from './records.js';
 
 const STATE_ID = 'demo';
@@ -62,6 +68,8 @@ export class DemoRefused extends Error {
 export interface SupportDemoDependencies {
   readonly database: DatabaseManager;
   readonly appName: string;
+  /** The application's public base path, for the pages the dataset's notes link to. */
+  readonly basePath?: () => string;
   readonly parameters: () => LifecycleParameterStore;
   readonly users: () => UserManagementService;
   readonly accounts: () => UserAdministrationService;
@@ -76,6 +84,8 @@ export interface SupportDemoDependencies {
   readonly startSource?: (sourceId: string) => Promise<unknown>;
   /** Support's connection on an issue tracker (`github`, `linear`, `jira`, `studio`), which the demo's tasks follow issues through. */
   readonly issueConnectionId?: (platform: string) => string | null;
+  /** The version this installation runs of the summary skill when nobody has edited it, else null. */
+  readonly briefSkillVersion?: () => Promise<string | null>;
   /** Makes the demo's GitHub connection when there is none (`SupportGithub.createDemoConnection`). */
   readonly githubConnection?: (
     connection: DatabaseConnection,
@@ -107,6 +117,8 @@ export interface SupportDemoDependencies {
       readonly teamName: string;
     },
   ) => Promise<string | null>;
+  /** The demo's Teams, WeCom and WhatsApp connections, each made only where there is none (`DemoChatConnection`). */
+  readonly chatConnections?: DemoImportContext['chatConnections'];
   readonly feishuAccount?: () => Promise<string | null>;
   readonly feishuConnection?: (
     connection: DatabaseConnection,
@@ -377,44 +389,12 @@ export class SupportDemo {
     language: DemoLanguage,
     actorId: string,
   ): Promise<void> {
-    let clock = new Date();
     try {
-      const now = new Date();
-      const runtime = createClockedLifecycleRuntime(
-        this.deps.database,
-        this.deps.parameters(),
-        () => clock,
-      );
-      const accounts = await importDemo({
-        database: this.deps.database,
+      const accounts = await this.importContent(
+        demoContent[language],
         actorId,
-        runtime,
-        setClock: (at) => {
-          clock = at;
-        },
-        users: this.deps.users(),
-        accounts: this.deps.accounts(),
-        withoutRoles: this.deps.withoutRoles,
-        knowledge: this.deps.knowledge(),
-        startSource: this.deps.startSource,
-        issueConnectionId: this.deps.issueConnectionId,
-        githubConnection: this.deps.githubConnection,
-        linearConnection: this.deps.linearConnection,
-        jiraConnection: this.deps.jiraConnection,
-        studioConnection: this.deps.studioConnection,
-        discordAccount: this.deps.discordAccount,
-        discordConnection: this.deps.discordConnection,
-        slackAccount: this.deps.slackAccount,
-        slackConnection: this.deps.slackConnection,
-        feishuAccount: this.deps.feishuAccount,
-        feishuConnection: this.deps.feishuConnection,
-        apiKey: this.deps.apiKey,
-        sealWebhookSecret: this.deps.sealWebhookSecret,
-        content: demoContent[language],
-        now,
-        progress: this.progress,
-        warn: this.deps.warn,
-      });
+        new Date(),
+      );
       await this.save({
         status: 'present',
         progress: 100,
@@ -434,6 +414,65 @@ export class SupportDemo {
         heartbeatAt: new Date(),
       }).catch(() => undefined);
     }
+  }
+
+  /**
+   * Imports content other than the shipped dataset at once, waiting for it and throwing what fails, without the
+   * dataset's state: for the replay command (`cli/commands/demo-replay.ts`), which imports part of the story into an
+   * installation of its own and records what the agents find there. Not for an installation people use.
+   */
+  async replay(input: {
+    actorId: string;
+    content: DemoContent;
+    now: Date;
+  }): Promise<void> {
+    await this.importContent(input.content, input.actorId, input.now);
+  }
+
+  private async importContent(
+    content: DemoContent,
+    actorId: string,
+    now: Date,
+  ): Promise<DemoAccount[]> {
+    let clock = new Date();
+    const runtime = createClockedLifecycleRuntime(
+      this.deps.database,
+      this.deps.parameters(),
+      () => clock,
+    );
+    return importDemo({
+      database: this.deps.database,
+      actorId,
+      runtime,
+      setClock: (at) => {
+        clock = at;
+      },
+      users: this.deps.users(),
+      accounts: this.deps.accounts(),
+      withoutRoles: this.deps.withoutRoles,
+      knowledge: this.deps.knowledge(),
+      startSource: this.deps.startSource,
+      issueConnectionId: this.deps.issueConnectionId,
+      briefSkillVersion: this.deps.briefSkillVersion,
+      githubConnection: this.deps.githubConnection,
+      linearConnection: this.deps.linearConnection,
+      jiraConnection: this.deps.jiraConnection,
+      studioConnection: this.deps.studioConnection,
+      discordAccount: this.deps.discordAccount,
+      discordConnection: this.deps.discordConnection,
+      slackAccount: this.deps.slackAccount,
+      slackConnection: this.deps.slackConnection,
+      chatConnections: this.deps.chatConnections,
+      feishuAccount: this.deps.feishuAccount,
+      feishuConnection: this.deps.feishuConnection,
+      apiKey: this.deps.apiKey,
+      sealWebhookSecret: this.deps.sealWebhookSecret,
+      content,
+      now,
+      basePath: this.deps.basePath?.(),
+      progress: this.progress,
+      warn: this.deps.warn,
+    });
   }
 
   /** A connection that did not come up says so on its own page; the dataset stands either way. */

@@ -9,7 +9,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 import { z } from 'zod';
 
 import { parseJson } from '../../support/ticket-rows.js';
-import { conversationOf, conversationText } from './summary.js';
+import { conversationOf, conversationText, laterThan } from './summary.js';
 import { InvalidModelOutput, jsonOf } from './triage.js';
 
 type GenerateRequest = Parameters<Agents['models']['gateway']['generate']>[0];
@@ -191,7 +191,7 @@ export async function nextStepSubject(
   const note = noteId
     ? await connection.query
         .selectFrom('ticketEntries')
-        .select('content')
+        .select(['content', 'at'])
         .where('id', '=', noteId)
         .executeTakeFirst()
     : undefined;
@@ -286,9 +286,16 @@ export async function nextStepSubject(
                   ? note.content.slice(0, NOTE_CHARACTERS)
                   : null,
               // Said since its note: what was found may no longer be where the ticket stands.
-              outdated: entries.some(
-                (entry) => noteId !== '' && String(entry.id) > noteId,
-              ),
+              outdated:
+                noteId !== '' &&
+                entries.some((entry) =>
+                  laterThan(entry, {
+                    id: noteId,
+                    at: note?.at,
+                    type: 'note',
+                    content: null,
+                  }),
+                ),
             },
           }
         : {}),

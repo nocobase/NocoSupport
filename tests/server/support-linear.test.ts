@@ -559,12 +559,12 @@ test("the demo's Linear connection plays Linear with its made-up team, and reads
   );
   expect((await send(lead, 'GET', '/supportLinear')).body.data).toMatchObject({
     demo: true,
-    login: 'demo@nocobase.demo.example',
+    login: 'demo@perchwood.demo.example',
   });
   expect(
     (await send(agent, 'GET', '/taskExternalContainers?platform=linear')).body
       .data,
-  ).toEqual([{ fullName: 'DEMO', name: 'NocoBase Demo', private: false }]);
+  ).toEqual([{ fullName: 'DEMO', name: 'Perchwood Demo', private: false }]);
   const opened = await send(lead, 'POST', '/tasks', {
     title: 'Export fails',
     ownerId: lead.user.id,

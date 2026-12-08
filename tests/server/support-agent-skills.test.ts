@@ -15,6 +15,7 @@ import {
   provisionSkills,
   evaluatedVersion,
   readSkill,
+  shippedVersion,
   SHIPPED_SKILLS,
 } from '../../server/providers/support-agents/skills.js';
 import { createStandaloneServer } from '../../server/standalone.js';
@@ -129,6 +130,10 @@ test('the shipped skills are in the library from the start, and a run follows th
     expect(row?.shippedHash).toBe(sha256(shipped));
   }
 
+  // Unedited, a skill runs as shipped: what was recorded from the shipped skill is as of the library's version.
+  expect(await shippedVersion('ticket-triage', { library, connection })).toBe(
+    (await readSkill('ticket-triage', { library, connection })).version,
+  );
   // Someone edits triage's method: the next run follows it, and records which version it was.
   const row = (await rowOf(app, 'ticket-triage'))!;
   const current = await library.get(row.skillId);
@@ -142,6 +147,10 @@ test('the shipped skills are in the library from the start, and a run follows th
     text: 'Mark every invoice question as low.',
     version: `v${current.version + 1}`,
   });
+  // Edited, it no longer runs as shipped, so nothing is taken as of its version.
+  expect(
+    await shippedVersion('ticket-triage', { library, connection }),
+  ).toBeNull();
 
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
   const lead = await person(testApp, admin, ['support-supervisor']);

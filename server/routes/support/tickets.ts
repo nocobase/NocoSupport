@@ -531,10 +531,12 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
         const byDue: Sort = (s) => [
           s.field('slaDueAt').asc().nullsLast(),
           s.field('createdAt').asc(),
+          s.field('number').asc(),
           s.field('id').asc(),
         ];
         const oldest: Sort = (s) => [
           s.field('createdAt').asc(),
+          s.field('number').asc(),
           s.field('id').asc(),
         ];
         const inOpen: Condition = (f) => f.string('status').eq('open');
@@ -597,7 +599,15 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
         buckets = [
           {
             where: within([]),
-            sort: (s) => [s.field(field)[query.order](), s.field('id').asc()],
+            // Tickets created in the same moment, as an import's can be, go by their numbers, which follow the
+            // order they were made in: never by id, which follows nothing a person sees.
+            sort: (s) => [
+              s.field(field)[query.order](),
+              ...(field === 'createdAt'
+                ? [s.field('number')[query.order]()]
+                : []),
+              s.field('id').asc(),
+            ],
           },
         ];
       }

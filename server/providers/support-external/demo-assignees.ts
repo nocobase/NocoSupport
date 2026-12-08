@@ -5,9 +5,9 @@ import type { IssueAssignee } from '@nocobase/app-plugin-issue-tracking/server';
  * demo's form offers someone to pick and nothing reaches a platform.
  */
 export const DEMO_ASSIGNEES: readonly IssueAssignee[] = [
-  { id: 'lin-hao', name: '林浩', detail: 'lin-hao@nocobase.demo.example' },
-  { id: 'zhou-yan', name: '周岩', detail: 'zhou-yan@nocobase.demo.example' },
-  { id: 'gu-ning', name: '顾宁', detail: 'gu-ning@nocobase.demo.example' },
+  { id: 'lin-hao', name: '林浩', detail: 'lin-hao@perchwood.demo.example' },
+  { id: 'zhou-yan', name: '周岩', detail: 'zhou-yan@perchwood.demo.example' },
+  { id: 'gu-ning', name: '顾宁', detail: 'gu-ning@perchwood.demo.example' },
 ];
 
 /** The name a demo issue shows for the person picked on the form, or nobody. */

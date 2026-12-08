@@ -528,12 +528,12 @@ test("the demo's Jira connection plays Jira with its made-up project", async ({
   );
   expect((await send(lead, 'GET', '/supportJira')).body.data).toMatchObject({
     demo: true,
-    site: 'https://nocobase-demo.atlassian.net',
+    site: 'https://perchwood-demo.atlassian.net',
   });
   expect(
     (await send(agent, 'GET', '/taskExternalContainers?platform=jira')).body
       .data,
-  ).toEqual([{ fullName: 'SUP', name: 'NocoBase Support', private: false }]);
+  ).toEqual([{ fullName: 'SUP', name: 'Perchwood Support', private: false }]);
   const opened = await send(lead, 'POST', '/tasks', {
     title: 'Export fails',
     ownerId: lead.user.id,

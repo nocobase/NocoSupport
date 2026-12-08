@@ -202,6 +202,25 @@ async function readOne(
 }
 
 /**
+ * The version an installation runs of a shipped skill when what it runs is what shipped, as a run's `skillVersion`
+ * names it; null when somebody has edited it. For what was recorded from a run of the shipped skill elsewhere (the demo's
+ * summaries), so it reads as written with the method this installation follows rather than out of date by its number.
+ */
+export async function shippedVersion(
+  name: ShippedSkill,
+  from?: {
+    readonly library: SkillLibrary | undefined;
+    readonly connection: DatabaseConnection;
+  },
+): Promise<string | null> {
+  const [current, file] = await Promise.all([
+    readOne(name, from),
+    shippedSkill(name),
+  ]);
+  return current.text === bodyOf(file.content) ? current.version : null;
+}
+
+/**
  * Puts each shipped skill into the library once, and brings one nobody has edited up to what this release ships. A
  * skill somebody edited, or added under the same name before, stays theirs; one deleted from the library stays deleted.
  * Each skill on its own: one that fails is left for the next start, and nothing here stops the application starting.

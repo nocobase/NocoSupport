@@ -25,7 +25,7 @@ export async function removeDemoTracker(
   tracked: readonly string[],
   platform: string,
   table: string,
-  login: string,
+  logins: readonly string[],
 ): Promise<void> {
   if (!tracked.length) return;
   const own = await connection.query
@@ -42,7 +42,8 @@ export async function removeDemoTracker(
     .where('id', '=', id)
     .where('platform', '=', platform)
     .executeTakeFirst();
-  if (!saved || identityLogin(saved.identity) !== login) return;
+  const login = saved ? identityLogin(saved.identity) : undefined;
+  if (!login || !logins.includes(login)) return;
   for (const other of ['connectionRuns', 'connectionWebhookEvents'])
     await connection.query
       .deleteFrom(other)

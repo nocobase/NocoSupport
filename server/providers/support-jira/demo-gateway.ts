@@ -21,12 +21,12 @@ import {
  */
 export const DEMO_JIRA_TOKEN = 'nocobase-demo-jira-credential';
 /** The account the demo connection says it is. */
-export const DEMO_JIRA_LOGIN = 'demo@nocobase.demo.example';
+export const DEMO_JIRA_LOGIN = 'demo@perchwood.demo.example';
 /** The made-up project the demo's Jira tasks are in and its new issues go to. */
 export const DEMO_JIRA_PROJECT = 'SUP';
 /** The made-up site it says it is on. */
-export const DEMO_JIRA_SITE = 'https://nocobase-demo.atlassian.net';
-const DEMO_PROJECT_NAME = 'NocoBase Support';
+export const DEMO_JIRA_SITE = 'https://perchwood-demo.atlassian.net';
+const DEMO_PROJECT_NAME = 'Perchwood Support';
 
 const notFound = (): JiraApiError => new JiraApiError(JIRA_NOT_FOUND, 404);
 

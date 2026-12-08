@@ -8,7 +8,7 @@ import {
   type TriageProposal,
 } from './agent-runs.js';
 import { slaSchedule } from './sla.js';
-import { slaRecordOf } from './ticket-rows.js';
+import { slaRecordOf, toDate } from './ticket-rows.js';
 import { appendEntry, slaPolicyFor, updateTicketIf } from './tickets.js';
 import type { Priority } from './values.js';
 
@@ -38,6 +38,14 @@ export async function applyTriage(
     readonly reason: string;
   },
   now: Date,
+  options: {
+    /**
+     * Apply it to a finished ticket too: the demo writes a triage that ran as the ticket came in after its story, when
+     * the ticket may be done already (2026-12-08: done demo tickets kept no tags and normal priority). A real run on a
+     * finished ticket changes nothing.
+     */
+    readonly whenDone?: boolean;
+  } = {},
 ): Promise<boolean> {
   const proposals = await triageProposals(connection, run, result);
   if (!proposals?.length) return false;
@@ -45,9 +53,15 @@ export async function applyTriage(
   const row = await connection
     .repository('tickets')
     .findOne({ filter: { id: ticketId } });
-  if (!row || row.status === 'done') return false;
+  if (!row || (row.status === 'done' && !options.whenDone)) return false;
 
-  const values: Record<string, unknown> = { updatedAt: now };
+  // Never earlier than it was: a triage the demo writes after the story, at the moment it ran as the ticket came in,
+  // leaves a finished ticket's last update where its story left it (2026-12-08: done demo tickets fell to the end of the
+  // recently updated, out of order).
+  const updated = toDate(row.updatedAt);
+  const values: Record<string, unknown> = {
+    updatedAt: updated && updated > now ? updated : now,
+  };
   const priority = proposals.find(
     (item): item is TriageProposal & { action: 'setPriority' } =>
       item.action === 'setPriority',

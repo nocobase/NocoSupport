@@ -22,14 +22,14 @@ import {
  */
 export const DEMO_STUDIO_TOKEN = 'nocobase-demo-studio-credential';
 /** The account the demo connection says it is. */
-export const DEMO_STUDIO_LOGIN = 'demo@nocobase.demo.example';
+export const DEMO_STUDIO_LOGIN = 'demo@perchwood.demo.example';
 /** The made-up project the demo's Studio tasks are in and its new issues go to, by its id. */
 export const DEMO_STUDIO_PROJECT = '100000000000001';
 /** Its issues' prefix. */
 export const DEMO_STUDIO_PREFIX = 'NB';
 /** The made-up server it says it is on. */
-export const DEMO_STUDIO_SERVER = 'https://studio.nocobase.demo.example/main';
-const DEMO_PROJECT_NAME = 'NocoBase';
+export const DEMO_STUDIO_SERVER = 'https://studio.perchwood.demo.example/main';
+const DEMO_PROJECT_NAME = 'Perchwood ERP';
 
 const notFound = (): StudioApiError =>
   new StudioApiError(STUDIO_NOT_FOUND, 404);

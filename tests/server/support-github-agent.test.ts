@@ -1370,6 +1370,65 @@ test("an investigation gives code at the customer's version when it is a tag, an
   });
 });
 
+test('the latest releases are given only when something ties them to the ticket', async () => {
+  const release = {
+    tag: 'v3.2.5',
+    name: 'v3.2.5',
+    publishedAt: '2026-11-20T00:00:00Z',
+    url: `${WEB}/noco/app/releases/tag/v3.2.5`,
+    notes: 'Fixes the scheduler.',
+  };
+  const reads = (tag: string | null) => {
+    const one = stubReads(tag);
+    one.searchCode = () => Promise.resolve([]);
+    one.changesSince = (repo, version) =>
+      Promise.resolve({
+        repo,
+        version: { asked: version, tag },
+        releases: [release],
+        commits: null,
+      });
+    return one;
+  };
+  const ask = (version: string | null) => ({
+    bug: true,
+    terms: ['print template rows'],
+    version,
+  });
+  // No version matching a tag, and no issue or code matched: nothing ties them, so none is given, still as checked.
+  const untied = await gatherGithub(reads(null), ask(null), '', WEB);
+  expect(untied.releases).toEqual([]);
+  expect(untied.checks).toContainEqual({
+    source: 'codeAndReleases',
+    status: 'checked',
+    count: 0,
+  });
+  // Since the customer's version, one may fix it in other words.
+  expect(
+    (await gatherGithub(reads('v3.2.3'), ask('3.2.3'), '', WEB)).releases,
+  ).toHaveLength(1);
+  // A matching issue ties them too.
+  const matched = reads(null);
+  matched.searchIssues = () =>
+    Promise.resolve([
+      {
+        ref: 'noco/app#1',
+        number: 1,
+        title: 'Detail rows missing in print',
+        state: 'open',
+        pull: false,
+        merged: false,
+        url: `${WEB}/noco/app/issues/1`,
+        updatedAt: '2026-11-20T00:00:00Z',
+        excerpt: null,
+      },
+    ]);
+  matched.readIssue = () => Promise.reject(new Error('unused'));
+  expect(
+    (await gatherGithub(matched, ask(null), '', WEB)).releases,
+  ).toHaveLength(1);
+});
+
 test('code is searched for the names the model gave, each in its own search, and their hits taken in turn', async () => {
   const reads = stubReads(null);
   const asked: string[] = [];
@@ -1468,11 +1527,32 @@ test("the demo's connection answers the agents with its made-up repository's fix
       spent += 1;
     },
   });
-  const hits = await demo.searchIssues('anything', [DEMO_GITHUB_REPO]);
-  expect(hits.map((hit) => hit.ref)).toEqual([
-    `${DEMO_GITHUB_REPO}#4821`,
-    `${DEMO_GITHUB_REPO}#4808`,
-  ]);
+  const hits = await demo.searchIssues('cron runs twice', [DEMO_GITHUB_REPO]);
+  expect(hits.map((hit) => hit.ref)).toEqual([`${DEMO_GITHUB_REPO}#4821`]);
+  expect(
+    (await demo.searchIssues('GPS drift', [DEMO_GITHUB_REPO])).map(
+      (hit) => hit.ref,
+    ),
+  ).toEqual([`${DEMO_GITHUB_REPO}#4808`]);
+  // A search finds what its words match, as GitHub's does: nothing for a ticket about something else.
+  expect(
+    await demo.searchIssues('print template detail rows', [DEMO_GITHUB_REPO]),
+  ).toEqual([]);
+  expect(await demo.searchCode('print template', [DEMO_GITHUB_REPO])).toEqual(
+    [],
+  );
+  // Every term must match: a search for a scheduled task's timezone does not find the duplicate-run issue.
+  expect(
+    await demo.searchIssues('scheduled task timezone', [DEMO_GITHUB_REPO]),
+  ).toEqual([]);
+  expect(
+    (
+      await demo.searchIssues(
+        'scheduled jobs fire twice after upgrading to 3.2.3',
+        [DEMO_GITHUB_REPO],
+      )
+    ).map((hit) => hit.ref),
+  ).toEqual([`${DEMO_GITHUB_REPO}#4821`]);
   expect(
     (await demo.issueThread({ repo: DEMO_GITHUB_REPO, number: 4821 }))
       .linkedPulls[0],
@@ -1493,5 +1573,5 @@ test("the demo's connection answers the agents with its made-up repository's fix
     code: 'GITHUB_NOT_FOUND',
   });
   // Each answer counts as a request would.
-  expect(spent).toBe(7);
+  expect(spent).toBe(12);
 });

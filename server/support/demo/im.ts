@@ -1,15 +1,24 @@
-// The demo dataset's chat groups: what a group channel stores when its bot is in a group, a customer opens a topic
-// there and the team answers, written on the story's clock. None of the groups is a real chat: each is tracked
-// (`messagingChats` in `supportDemoRecords`), so the channel asks nothing about it and records what is owed to it as
-// sent (the ticket handler's `offline`, `providers/support-im/ticket-handler.ts`).
+// The demo dataset's chats: what a group channel stores when its bot is in a group, a customer opens a topic there and
+// the team answers, and what a person channel (WeCom customer service, WhatsApp) stores when a customer writes to the
+// account or number, written on the story's clock. None of the chats is a real one: each is tracked (`messagingChats` in
+// `supportDemoRecords`), so the channel asks nothing about it and records what is owed to it as sent (the ticket
+// handler's `offline`, `providers/support-im/ticket-handler.ts`).
 
 import { randomUUID } from 'node:crypto';
 
 import type { DatabaseConnection } from '@nocobase/db';
 
+import { phoneDigits } from '@nocobase/app-plugin-whatsapp/server';
+
 import { demoDiscordId } from '../../providers/support-discord/demo-gateway.js';
 import { demoSlackTimestamp } from '../../providers/support-slack/demo-gateway.js';
 import { demoMessageId } from '../../providers/support-feishu/demo-gateway.js';
+import { demoTeamsActivityId } from '../../providers/support-teams/demo-gateway.js';
+import {
+  DEMO_WECHAT_KF_ID,
+  demoWechatMessageId,
+} from '../../providers/support-wechat/demo-gateway.js';
+import { demoWhatsappMessageId } from '../../providers/support-whatsapp/demo-gateway.js';
 import type { AckLanguage } from '../acknowledgements.js';
 import { imReply, readImAutoReplies } from '../im-auto-replies.js';
 import { chatText } from '../im-outbox.js';
@@ -31,6 +40,14 @@ const str = (value: unknown): string =>
     : typeof value === 'number'
       ? String(value)
       : '';
+
+/** A Teams thread's conversation id: the channel's, and its first message's activity id. */
+const TEAMS_THREAD = ';messageid=';
+/** Channels where a customer writes to an account or number alone: the customer is the chat. */
+const PERSON_CHANNELS: ReadonlySet<string> = new Set(['wechat', 'whatsapp']);
+
+const hex = (length: number): string =>
+  randomUUID().replaceAll('-', '').slice(0, length);
 
 /** A demo group as its tickets need it: where it is, and who in it is whom. */
 export interface DemoGroup {
@@ -59,22 +76,107 @@ const demoOpenId = (provider: DemoGroup['provider']): string =>
   provider === 'discord'
     ? demoDiscordId()
     : provider === 'slack'
-      ? `UDEMO${randomUUID().replaceAll('-', '').slice(0, 6).toUpperCase()}`
-      : `ou_demo_${randomUUID().replaceAll('-', '').slice(0, 24)}`;
-const messageIdFor = (group: DemoGroup): string =>
+      ? `UDEMO${hex(6).toUpperCase()}`
+      : provider === 'teams'
+        ? `29:demo${hex(24)}`
+        : provider === 'wechat'
+          ? `wmdemo${hex(22)}`
+          : provider === 'whatsapp'
+            ? `4477009${String(Date.now()).slice(-5)}`
+            : `ou_demo_${hex(24)}`;
+
+/** A made-up id in the channel's shape for a chat; a person channel's is its customer's. */
+const demoChatId = (provider: DemoGroup['provider']): string =>
+  provider === 'discord'
+    ? demoDiscordId()
+    : provider === 'slack'
+      ? `CDEMO${hex(6).toUpperCase()}`
+      : provider === 'teams'
+        ? `19:demo${hex(24)}@thread.tacv2`
+        : provider === 'wechat'
+          ? `${DEMO_WECHAT_KF_ID}:${demoOpenId('wechat')}`
+          : `oc_demo_${hex(24)}`;
+
+/** The id of a message that starts a thread: in Teams, the thread's conversation id. */
+const newRootId = (group: DemoGroup): string =>
+  group.provider === 'teams'
+    ? `${group.chatId}${TEAMS_THREAD}${demoTeamsActivityId()}`
+    : ownMessageId(group);
+
+/** A message's own id: in Teams, its thread's id and its activity id after a bar. */
+const messageIdIn = (group: DemoGroup, rootMessageId: string): string =>
+  group.provider === 'teams'
+    ? `${rootMessageId}|${demoTeamsActivityId()}`
+    : ownMessageId(group);
+
+/** The id of a thread's first message itself: in Teams, the thread's id and that message's activity id. */
+const openingIdOf = (group: DemoGroup, rootMessageId: string): string =>
+  group.provider === 'teams'
+    ? `${rootMessageId}|${rootMessageId.split(TEAMS_THREAD)[1]}`
+    : rootMessageId;
+
+/** An id as the platform gives a message, also one the bot sent. */
+const ownMessageId = (group: DemoGroup): string =>
   group.provider === 'slack'
     ? `${group.chatId}:${demoSlackTimestamp()}`
     : group.provider === 'discord'
       ? demoDiscordId()
-      : demoMessageId();
+      : group.provider === 'teams'
+        ? demoTeamsActivityId()
+        : group.provider === 'wechat'
+          ? demoWechatMessageId()
+          : group.provider === 'whatsapp'
+            ? demoWhatsappMessageId()
+            : demoMessageId();
 
-/** A text message as Feishu stores it. */
-const textContent = (group: DemoGroup, text: string): string =>
+/** How the channel names a text message's type. */
+const messageTypeOf = (group: DemoGroup): string =>
+  group.provider === 'discord'
+    ? '0'
+    : group.provider === 'slack' || group.provider === 'teams'
+      ? 'message'
+      : 'text';
+
+/** A text message as its channel stores it; in Teams with the bot's mention already taken out. */
+const textContent = (
+  group: DemoGroup,
+  text: string,
+  options: {
+    readonly senderName?: string;
+    readonly files?: readonly unknown[];
+  } = {},
+): string =>
   JSON.stringify(
     group.provider === 'feishu'
       ? { text }
-      : { text, fileCount: 0, files: [], names: {} },
+      : group.provider === 'wechat'
+        ? { type: 'text', text }
+        : group.provider === 'whatsapp'
+          ? { type: 'text', text, profileName: options.senderName }
+          : group.provider === 'teams'
+            ? {
+                text,
+                documents: [],
+                files: options.files ?? [],
+                fileCount: options.files?.length ?? 0,
+              }
+            : {
+                text,
+                names: {},
+                fileCount: options.files?.length ?? 0,
+                files: options.files ?? [],
+              },
   );
+
+/** A message's words with the bot's mention, where the channel keeps it in them. */
+const withMention = (mention: DemoMention | null | undefined, text: string) =>
+  mention?.key ? `${mention.key} ${text}` : text;
+
+/** A customer's WhatsApp number as WhatsApp gives it: digits with the country code (China's when the phone has none). */
+const waIdOf = (phone: unknown): string => {
+  const digits = phoneDigits(phone);
+  return /^1\d{10}$/u.test(digits) ? `86${digits}` : digits;
+};
 
 /**
  * Creates the dataset's groups: each bound one with its company, its members matched to their contacts as the channel
@@ -99,12 +201,12 @@ export async function createDemoGroups(
   const groups = new Map<string, DemoGroup>();
   const ago = (hours: number) => new Date(now.getTime() - hours * HOUR);
   for (const group of content.imGroups) {
+    const person = PERSON_CHANNELS.has(group.provider);
+    // A WhatsApp conversation is its customer's number.
     const chatId =
-      group.provider === 'discord'
-        ? demoDiscordId()
-        : group.provider === 'slack'
-          ? `CDEMO${randomUUID().replaceAll('-', '').slice(0, 6).toUpperCase()}`
-          : `oc_demo_${randomUUID().replaceAll('-', '').slice(0, 24)}`;
+      group.provider === 'whatsapp'
+        ? waIdOf(input.contacts.get(group.members[0] ?? '')?.phone)
+        : demoChatId(group.provider);
     const bot = input.bots[group.provider];
     // The bot was added a day before anything was asked in the group.
     const asked = [
@@ -117,9 +219,12 @@ export async function createDemoGroups(
     const company = group.company
       ? input.companies.get(group.company)
       : undefined;
-    const primary = group.members
-      .map((key) => input.contacts.get(key))
-      .find((contact) => contact?.primary);
+    // A person channel's chat is its customer's: they are its contact. A group's is its company's primary contact.
+    const primary = person
+      ? input.contacts.get(group.members[0] ?? '')
+      : group.members
+          .map((key) => input.contacts.get(key))
+          .find((contact) => contact?.primary);
     const id = randomUUID();
     await connection.query
       .insertInto('messagingChats')
@@ -147,9 +252,13 @@ export async function createDemoGroups(
     for (const key of group.members) {
       const contact = input.contacts.get(key);
       if (!contact) continue;
-      const senderId = demoOpenId(group.provider);
+      // In a person channel the customer writes as the chat itself: WeCom's user id or the WhatsApp number.
+      const senderId = person
+        ? chatId.slice(chatId.indexOf(':') + 1)
+        : demoOpenId(group.provider);
       senders.set(key, senderId);
-      if (company)
+      // A person channel names nobody but its customer, whom the chat's contact already is.
+      if (company && !person)
         await connection.query
           .insertInto('supportImPeople')
           .values({
@@ -166,12 +275,16 @@ export async function createDemoGroups(
       provider: group.provider,
       chatId,
       senders,
-      mention:
-        group.provider !== 'feishu'
-          ? { key: `<@${bot.openId}>`, openId: bot.openId, name: bot.name }
-          : group.topic
-            ? null
-            : { key: '@_user_1', openId: bot.openId, name: bot.name },
+      mention: person
+        ? null
+        : group.provider === 'teams'
+          ? // Teams marks the mention apart from the words, and the channel stores them without it.
+            { key: '', openId: bot.openId, name: bot.name }
+          : group.provider !== 'feishu'
+            ? { key: `<@${bot.openId}>`, openId: bot.openId, name: bot.name }
+            : group.topic
+              ? null
+              : { key: '@_user_1', openId: bot.openId, name: bot.name },
     };
     groups.set(group.key, demo);
     for (const said of group.waiting ?? [])
@@ -195,7 +308,8 @@ async function keptUnbound(
     readonly language: AckLanguage;
   },
 ): Promise<void> {
-  const messageId = messageIdFor(group);
+  const rootMessageId = newRootId(group);
+  const messageId = openingIdOf(group, rootMessageId);
   const mention = group.mention;
   await connection.query
     .insertInto('messagingInbound')
@@ -208,21 +322,15 @@ async function keptUnbound(
           ? `${group.chatId}:${messageId}`
           : messageId,
       chatId: group.chatId,
-      rootMessageId: messageId,
+      rootMessageId,
       senderId: demoOpenId(group.provider),
       senderName: said.name,
       fromOwnTenant: false,
       mentionsBot: Boolean(mention),
-      messageType:
-        group.provider === 'discord'
-          ? '0'
-          : group.provider === 'slack'
-            ? 'message'
-            : 'text',
-      content: textContent(
-        group,
-        mention ? `${mention.key} ${said.text}` : said.text,
-      ),
+      messageType: messageTypeOf(group),
+      content: textContent(group, withMention(mention, said.text), {
+        senderName: said.name,
+      }),
       mentions: group.provider === 'feishu' && mention ? [mention] : null,
       state: 'waiting',
       reason: 'GROUP_NOT_BOUND',
@@ -262,7 +370,7 @@ export async function openedInChat(
   },
 ): Promise<DemoChatThread> {
   const { group, ticketId, at } = input;
-  const rootMessageId = messageIdFor(group);
+  const rootMessageId = newRootId(group);
   await connection.query
     .insertInto('messagingThreads')
     .values({
@@ -277,7 +385,7 @@ export async function openedInChat(
     })
     .execute();
   await processedMessage(connection, group, {
-    messageId: rootMessageId,
+    messageId: openingIdOf(group, rootMessageId),
     rootMessageId,
     senderId: group.senders.get(input.contactKey) ?? demoOpenId(group.provider),
     senderName: input.contactName,
@@ -327,7 +435,7 @@ export async function saidInChat(
   },
 ): Promise<void> {
   await processedMessage(connection, thread.group, {
-    messageId: messageIdFor(thread.group),
+    messageId: messageIdIn(thread.group, thread.rootMessageId),
     rootMessageId: thread.rootMessageId,
     senderId:
       thread.group.senders.get(input.senderKey) ??
@@ -356,7 +464,7 @@ export async function repliedInChat(
   },
 ): Promise<void> {
   await processedMessage(connection, thread.group, {
-    messageId: messageIdFor(thread.group),
+    messageId: messageIdIn(thread.group, thread.rootMessageId),
     rootMessageId: thread.rootMessageId,
     senderId: demoOpenId(thread.group.provider),
     senderName: input.name,
@@ -433,28 +541,11 @@ async function processedMessage(
       senderName: message.senderName,
       fromOwnTenant: message.fromOwnTenant,
       mentionsBot: Boolean(message.mention),
-      messageType:
-        group.provider === 'discord'
-          ? '0'
-          : group.provider === 'slack'
-            ? 'message'
-            : 'text',
-      content:
-        group.provider !== 'feishu'
-          ? JSON.stringify({
-              text: message.mention
-                ? `${message.mention.key} ${message.text}`
-                : message.text,
-              names: {},
-              fileCount: message.files?.length ?? 0,
-              files: message.files ?? [],
-            })
-          : textContent(
-              group,
-              message.mention
-                ? `${message.mention.key} ${message.text}`
-                : message.text,
-            ),
+      messageType: messageTypeOf(group),
+      content: textContent(group, withMention(message.mention, message.text), {
+        senderName: message.senderName,
+        files: message.files,
+      }),
       mentions:
         group.provider === 'feishu' && message.mention
           ? [message.mention]
@@ -505,9 +596,34 @@ async function sentDelivery(
       attempts: failed ? ATTEMPTS : 1,
       nextAttemptAt: null,
       lastError: failed ? 'UNREACHABLE' : null,
-      sentMessageId: failed ? null : messageIdFor(group),
+      sentMessageId: failed ? null : ownMessageId(group),
       createdAt: delivery.at,
       sentAt: failed ? null : new Date(delivery.at.getTime() + 3 * SECOND),
     })
     .execute();
+}
+
+/** When the demo's chats of a channel were last written in by a customer, for its settings to say it was reached. */
+export async function lastDemoMessageAt(
+  connection: DatabaseConnection,
+  provider: DemoGroup['provider'],
+): Promise<Date | null> {
+  const row = await connection.query
+    .selectFrom('messagingInbound as m')
+    .innerJoin('messagingChats as g', (join) =>
+      join
+        .onRef('g.platform', '=', 'm.platform')
+        .onRef('g.connectionId', '=', 'm.connectionId')
+        .onRef('g.chatId', '=', 'm.chatId'),
+    )
+    .innerJoin('supportDemoRecords as r', 'r.recordId', 'g.id')
+    .select('m.createdAt')
+    .where('r.collection', '=', 'messagingChats')
+    .where('m.platform', '=', provider)
+    .orderBy('m.createdAt', 'desc')
+    .limit(1)
+    .executeTakeFirst();
+  const at = row?.createdAt;
+  if (at instanceof Date) return at;
+  return typeof at === 'string' || typeof at === 'number' ? new Date(at) : null;
 }

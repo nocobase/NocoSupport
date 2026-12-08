@@ -1,0 +1,400 @@
+import path from 'node:path';
+import { existsSync } from 'node:fs';
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+
+import { AppCommand, CommandError } from '@nocobase/app-cli';
+import { databaseManagerToken, type DatabaseConnection } from '@nocobase/db';
+import { Flags } from '@oclif/core';
+
+import { supportDemoToken } from '../../server/providers/demo.js';
+import { supportAgentsToken } from '../../server/providers/support-agents.js';
+import { queueTicketAgentRuns } from '../../server/support/agent-runs.js';
+import zhCN from '../../server/support/demo/content/zh-CN.js';
+import {
+  storyBefore,
+  storyWithoutBrief,
+} from '../../server/support/demo/replay.js';
+import { readSetting, saveSetting } from '../../server/support/settings.js';
+import { sortableId } from '../../server/support/ticket-rows.js';
+
+const HOUR = 60 * 60 * 1000;
+/** How long the runs of one ticket may take before the replay gives up on them. */
+const RUNS_WAIT_MS = 15 * 60 * 1000;
+
+/**
+ * Records what the agents find on one demo ticket with a real model, for the story to carry it
+ * (`.agents/rules/demo-data.md`). It runs in an installation of its own, never one people use: start it with
+ * `APP_STORAGE_DIR` naming an empty directory whose database `db apply` has just created.
+ *
+ * `arrival` imports the story as it stood the moment the ticket came in, the ticket as its customer sent it, and
+ * lets triage, the look for the same problem and the investigation run on it as they would then. `brief` imports the
+ * whole story and asks for the ticket's summary with its next step. Either writes every run's result, process and the
+ * records' keys to `--out`, for a person to check before the story takes it.
+ */
+export default class DemoReplay extends AppCommand {
+  static override summary =
+    'Run the agents on one demo ticket as it came in, or for its summary, in an installation of its own';
+  static override description =
+    'Development only. Needs APP_STORAGE_DIR set to an empty directory with a freshly applied database; refuses the application’s own storage and any installation with tickets. Copies the named model service from the given database and calls that model: calls are charged by its service.';
+
+  static override flags = {
+    ticket: Flags.string({
+      description: 'The demo ticket, by its key in the story.',
+      required: true,
+    }),
+    phase: Flags.string({
+      description:
+        'arrival: triage, same problem and investigation as it came in; brief: its summary over the whole story.',
+      options: ['arrival', 'brief'],
+      required: true,
+    }),
+    model: Flags.string({
+      description: 'The model as service/model.',
+      required: true,
+    }),
+    'model-from': Flags.string({
+      description:
+        'The SQLite database to copy the model service from, read only; defaults to the application’s own.',
+    }),
+    out: Flags.string({
+      description: 'Where to write what the runs found, as JSON.',
+      required: true,
+    }),
+  };
+
+  override async run() {
+    const { flags } = await this.parse(DemoReplay);
+    const slash = flags.model.indexOf('/');
+    if (slash <= 0)
+      throw new CommandError('Name the model as service/model.', {
+        code: 'INVALID_MODEL',
+      });
+    const model = {
+      modelService: flags.model.slice(0, slash),
+      model: flags.model.slice(slash + 1),
+    };
+    const own = path.resolve(this.rootDir, 'storage');
+    const storage = process.env.APP_STORAGE_DIR
+      ? path.resolve(process.env.APP_STORAGE_DIR)
+      : null;
+    if (!storage || storage === own)
+      throw new CommandError(
+        'The replay runs only in an installation of its own.',
+        {
+          code: 'OWN_INSTALLATION_REQUIRED',
+          suggestions: [
+            'Set APP_STORAGE_DIR to an empty directory and run `pnpm nocobase db apply` with it first.',
+          ],
+        },
+      );
+    const from = path.resolve(
+      flags['model-from'] ?? path.join(own, 'database.sqlite'),
+    );
+    const replayDatabase = path.join(storage, 'database.sqlite');
+    if (!existsSync(replayDatabase))
+      throw new CommandError('The replay’s database has not been made.', {
+        code: 'DATABASE_MISSING',
+        suggestions: [
+          'Run `pnpm nocobase db apply` with the same APP_STORAGE_DIR first.',
+        ],
+      });
+    copyModelService(from, replayDatabase, model.modelService);
+    const found = await this.withApp(async ({ app }) => {
+      await app.start();
+      const database = app.container.resolve(databaseManagerToken);
+      const connection = database.connection();
+      const tickets = await connection.query
+        .selectFrom('tickets')
+        .select('id')
+        .limit(1)
+        .execute();
+      if (tickets.length)
+        throw new CommandError('This installation already has tickets.', {
+          code: 'INSTALLATION_NOT_EMPTY',
+        });
+      const actorId = await administrator(connection);
+      const story =
+        flags.phase === 'arrival'
+          ? storyBefore(zhCN, flags.ticket)
+          : { content: storyWithoutBrief(zhCN, flags.ticket), hoursAgo: 0 };
+      // Moved on by the ticket's own age, so it comes in now and the runs read the story as it stood then.
+      await app.container.resolve(supportDemoToken).replay({
+        actorId,
+        content: story.content,
+        now: new Date(Date.now() + story.hoursAgo * HOUR),
+      });
+      await turnAgentsOn(connection, model, actorId);
+      const target = zhCN.tickets.find((one) => one.key === flags.ticket)!;
+      const row = await connection.query
+        .selectFrom('tickets')
+        .select(['id', 'createdAt'])
+        .where('title', '=', target.title)
+        .executeTakeFirstOrThrow();
+      const ticketId = String(row.id);
+      if (flags.phase === 'arrival')
+        await queueTicketAgentRuns(connection, ticketId, new Date(), 'manual');
+      else await queueBrief(connection, ticketId, actorId);
+      const service = app.container.resolve(supportAgentsToken);
+      const deadline = Date.now() + RUNS_WAIT_MS;
+      while (await unfinished(connection, ticketId)) {
+        if (Date.now() > deadline)
+          throw new CommandError('The runs did not finish in time.', {
+            code: 'RUNS_TIMED_OUT',
+          });
+        await service.drain(new Date());
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+      }
+      return describe(connection, ticketId, new Date(String(row.createdAt)));
+    });
+    const { writeFile } = await import('node:fs/promises');
+    await writeFile(flags.out, `${JSON.stringify(found, null, 2)}\n`);
+    for (const run of found.runs)
+      this.log(`${run.capability}: ${run.status} (${run.model})`);
+    return { out: flags.out, runs: found.runs.length };
+  }
+}
+
+/**
+ * The model service, its sealed key with it, row for row as the database it is copied from keeps it, written into the
+ * replay's database before the application starts: its model services are read once, as it starts.
+ */
+function copyModelService(from: string, to: string, name: string): void {
+  const source = new DatabaseSync(from, { readOnly: true });
+  let row: Record<string, SQLInputValue> | undefined;
+  try {
+    row = source
+      .prepare('select * from ag_model_services where name = ?')
+      .get(name) as Record<string, SQLInputValue> | undefined;
+  } finally {
+    source.close();
+  }
+  if (!row)
+    throw new CommandError(`No model service is called ${name}.`, {
+      code: 'MODEL_SERVICE_NOT_FOUND',
+    });
+  const target = new DatabaseSync(to);
+  try {
+    const columns = Object.keys(row);
+    target.prepare('delete from ag_model_services where name = ?').run(name);
+    target
+      .prepare(
+        `insert into ag_model_services (${columns.join(', ')}) values (${columns.map(() => '?').join(', ')})`,
+      )
+      .run(...columns.map((column) => row[column]));
+  } finally {
+    target.close();
+  }
+}
+
+/** The installation's first account, which installing made its administrator. */
+async function administrator(connection: DatabaseConnection): Promise<string> {
+  const user = await connection.query
+    .selectFrom('user')
+    .select('id')
+    .orderBy('createdAt')
+    .executeTakeFirst();
+  if (!user)
+    throw new CommandError('This installation has no account.', {
+      code: 'NO_ACCOUNT',
+    });
+  return String(user.id);
+}
+
+/** Only what the replay records runs: nothing that writes to customers, and no weekly insight. */
+async function turnAgentsOn(
+  connection: DatabaseConnection,
+  model: { modelService: string; model: string },
+  actorId: string,
+): Promise<void> {
+  const current = await readSetting(connection, 'agent');
+  const saved = await saveSetting(
+    connection,
+    'agent',
+    {
+      ...current.values,
+      enabled: true,
+      model,
+      triage: 'auto',
+      grouping: 'suggest',
+      investigation: 'on',
+      nextStep: 'on',
+      customerAgent: 'off',
+      insights: 'off',
+      draft: 'off',
+      gapAdvice: 'off',
+      assistant: 'off',
+      translate: 'off',
+    },
+    current.version,
+    actorId,
+  );
+  if (saved === 'stale')
+    throw new CommandError('The Agent settings changed meanwhile.', {
+      code: 'SETTINGS_CHANGED',
+    });
+}
+
+/** Asked for as a person asks again on the ticket's page. */
+async function queueBrief(
+  connection: DatabaseConnection,
+  ticketId: string,
+  actorId: string,
+): Promise<void> {
+  const setting = await readSetting(connection, 'agent');
+  const now = new Date();
+  await connection.query
+    .insertInto('supportAgentRuns')
+    .values({
+      id: sortableId(),
+      capability: 'nextStep',
+      ticketId,
+      status: 'queued',
+      trigger: 'person',
+      settingVersion: setting.version,
+      authorizedById: actorId,
+      attempts: 0,
+      nextAttemptAt: now,
+      createdAt: now,
+    })
+    .execute();
+}
+
+async function unfinished(
+  connection: DatabaseConnection,
+  ticketId: string,
+): Promise<boolean> {
+  const row = await connection.query
+    .selectFrom('supportAgentRuns')
+    .select('id')
+    .where('ticketId', '=', ticketId)
+    .where('status', 'in', ['queued', 'running'])
+    .executeTakeFirst();
+  return row !== undefined;
+}
+
+const parsed = (value: unknown): unknown => {
+  if (typeof value !== 'string') return value ?? null;
+  try {
+    return JSON.parse(value) as unknown;
+  } catch {
+    return value;
+  }
+};
+
+/**
+ * Every run on the ticket with what it found, its process and how long after the ticket came in it finished, and the
+ * keys the story names this installation's tags, tickets and tasks by, so its ids can be read back into the story.
+ */
+async function describe(
+  connection: DatabaseConnection,
+  ticketId: string,
+  createdAt: Date,
+) {
+  const runs = await connection.query
+    .selectFrom('supportAgentRuns')
+    .selectAll()
+    .where('ticketId', '=', ticketId)
+    .orderBy('id')
+    .execute();
+  const tags = await connection.query
+    .selectFrom('tags')
+    .select(['id', 'name'])
+    .execute();
+  const tickets = await connection.query
+    .selectFrom('tickets')
+    .select(['id', 'number', 'title'])
+    .execute();
+  const tasks = await connection.query
+    .selectFrom('tasks')
+    .select(['id', 'number', 'title'])
+    .execute();
+  const tagKey = new Map(zhCN.tags.map((tag) => [tag.name, tag.key]));
+  const ticketKey = new Map(zhCN.tickets.map((one) => [one.title, one.key]));
+  const taskKey = new Map(zhCN.tasks.map((one) => [one.title, one.key]));
+  const keyOf = {
+    ticket: new Map(
+      tickets.map((one) => [String(one.id), ticketKey.get(String(one.title))]),
+    ),
+    task: new Map(
+      tasks.map((one) => [String(one.id), taskKey.get(String(one.title))]),
+    ),
+  };
+  const numberOf = {
+    ticket: new Map(
+      tickets.map((one) => [
+        Number(one.number),
+        ticketKey.get(String(one.title)),
+      ]),
+    ),
+    task: new Map(
+      tasks.map((one) => [Number(one.number), taskKey.get(String(one.title))]),
+    ),
+  };
+  // A note links what it cites by this installation's ids; a summary names it by number. Either is read back into
+  // the story's keys (`{{ticket:<key>}}`, `{{task:<key>}}`), which the import numbers and links as it numbers them.
+  const noteRefs = (note: string) =>
+    note.replace(
+      /\[[^\]]*\]\([^)]*\/(tickets\/everything|tasks\/mine)\/([\w-]+)\)/gu,
+      (link, page: string, id: string) => {
+        const kind = page === 'tasks/mine' ? 'task' : 'ticket';
+        const key = keyOf[kind].get(id);
+        return key ? `{{${kind}:${key}}}` : link;
+      },
+    );
+  const summaryRefs = (summary: string) =>
+    summary.replace(
+      /(?<![\w/#-])(#|T-)(\d+)(?!\d)/gu,
+      (ref, mark: string, number: string) => {
+        const kind = mark === '#' ? 'ticket' : 'task';
+        const key = numberOf[kind].get(Number(number));
+        return key ? `{{${kind}:${key}}}` : ref;
+      },
+    );
+  const recordable = (result: unknown) => {
+    const value = result as Record<string, unknown> | null;
+    if (typeof value?.note === 'string')
+      return { ...value, note: noteRefs(value.note) };
+    if (typeof value?.summary === 'string')
+      return { ...value, summary: summaryRefs(value.summary) };
+    return value;
+  };
+  return {
+    runs: runs.map((run) => ({
+      capability: String(run.capability),
+      status: String(run.status),
+      failureCode: run.failureCode ?? null,
+      model: `${String(run.modelService)}/${String(run.model)}`,
+      skillVersion: run.skillVersion ?? null,
+      attempts: Number(run.attempts),
+      hoursAfterCreated: run.finishedAt
+        ? (new Date(String(run.finishedAt)).getTime() - createdAt.getTime()) /
+          HOUR
+        : null,
+      result: parsed(run.result),
+      /** The result as the story records it: what it names, by the story's keys. */
+      recordable: recordable(parsed(run.result)),
+      trace: parsed(run.trace),
+    })),
+    tags: Object.fromEntries(
+      tags.map((tag) => [String(tag.id), tagKey.get(String(tag.name)) ?? null]),
+    ),
+    tickets: Object.fromEntries(
+      tickets.map((one) => [
+        String(one.id),
+        {
+          number: Number(one.number),
+          key: ticketKey.get(String(one.title)) ?? null,
+        },
+      ]),
+    ),
+    tasks: Object.fromEntries(
+      tasks.map((one) => [
+        String(one.id),
+        {
+          number: Number(one.number),
+          key: taskKey.get(String(one.title)) ?? null,
+        },
+      ]),
+    ),
+  };
+}
