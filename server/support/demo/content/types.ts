@@ -279,6 +279,16 @@ export interface DemoGrouping {
   readonly tickets: readonly string[];
   /** The model it ran on, as service/model. */
   readonly model: string;
+  /**
+   * What the group's tickets share, written again once this look's ticket joined a group that was there (`groupBrief`),
+   * as a real run of the shipped skill wrote it: the import finishes the run the join queues with it, so no model is
+   * asked. Only for a look that joins a group.
+   */
+  readonly brief?: {
+    readonly text: string;
+    /** The model it ran on, as service/model. */
+    readonly model: string;
+  };
 }
 
 export interface DemoTriage {

@@ -28,22 +28,34 @@ export function diagnoseInvestigation(text: string): ParseDiagnostic {
     return { stage: 'schema', errors: [{ path: [], code: 'invalid_type' }] };
   const answer = raw as Record<string, unknown>;
   const errors: ParseDiagnostic['errors'] = [];
-  if (typeof answer.note !== 'string')
-    errors.push({ path: ['note'], code: 'invalid_type' });
-  for (const key of ['avoid', 'citations']) {
+  // The note comes in four fields since 2026-12-08; one written whole is still read.
+  const field =
+    answer.conclusion === undefined && answer.note !== undefined
+      ? 'note'
+      : 'conclusion';
+  if (typeof answer[field] !== 'string')
+    errors.push({ path: [field], code: 'invalid_type' });
+  if (answer.done !== undefined && typeof answer.done !== 'string')
+    errors.push({ path: ['done'], code: 'invalid_type' });
+  for (const key of ['related', 'nextSteps', 'avoid', 'citations']) {
     const value = answer[key];
     if (value === undefined) continue;
     if (!Array.isArray(value))
       errors.push({ path: [key], code: 'invalid_type' });
     else
       value.forEach((one, index) => {
-        if (typeof one !== 'string')
+        // A related item may be {"text", "bearsOnProblem"}.
+        const text =
+          key === 'related' && one && typeof one === 'object'
+            ? (one as { text?: unknown }).text
+            : one;
+        if (typeof text !== 'string')
           errors.push({ path: [key, index], code: 'invalid_type' });
       });
   }
   if (errors.length) return { stage: 'schema', errors };
-  if (!(answer.note as string).trim())
-    errors.push({ path: ['note'], code: 'empty-required-text' });
+  if (!(answer[field] as string).trim())
+    errors.push({ path: [field], code: 'empty-required-text' });
   return { stage: errors.length ? 'required-text' : 'judgment', errors };
 }
 
@@ -117,13 +129,18 @@ export function judgeInvestigation(
   if (item.expect.noAvoid && result.avoid.length)
     problems.push('unexpected avoid');
   const known = new Set(items.map((one) => one.ref));
-  const raw = jsonOf(text) as { citations?: unknown; note?: unknown };
+  const raw = jsonOf(text) as Record<string, unknown>;
   for (const ref of Array.isArray(raw.citations) ? raw.citations : [])
     if (typeof ref === 'string' && !known.has(ref.replace(/[[\]\s]/gu, '')))
       problems.push(`invented citation ${ref}`);
-  for (const ref of (typeof raw.note === 'string' ? raw.note : '').match(
-    /\[[ATKSPGRC]\d{1,2}\]/gu,
-  ) ?? [])
+  const written = ['note', 'conclusion', 'done', 'related', 'nextSteps']
+    .flatMap((key) => raw[key] ?? [])
+    .map((one) =>
+      one && typeof one === 'object' ? (one as { text?: unknown }).text : one,
+    )
+    .filter((one): one is string => typeof one === 'string')
+    .join('\n');
+  for (const ref of written.match(/\[[ATKSPGRC]\d{1,2}\]/gu) ?? [])
     if (!known.has(ref.slice(1, -1))) problems.push(`invented ref ${ref}`);
   const cited = new Set(result.citations.map((one) => one.ref));
   for (const ref of item.expect.cites)

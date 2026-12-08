@@ -1209,7 +1209,7 @@ export class SupportAgentService {
         skillVersion: skill.version,
         sourceEntryId: subject.sourceEntryId,
         finish: async (tx, text) => {
-          const result = parseNextStep(text);
+          const result = parseNextStep(text, { done: subject.done });
           await this.finish(id, 'succeeded', null, result, tx);
           // The next step is said in the summary now: actions an earlier run proposed and nobody decided are set
           // aside, so the page shows none of them beside it.
@@ -1307,7 +1307,7 @@ export class SupportAgentService {
           }),
         };
       const looked = await this.gateway().generate({
-        ...queryRequest(subject.ticket),
+        ...queryRequest(subject.ticket, { language: team }),
         model,
         source: 'nocosupport.reply',
         maxOutputTokens: MOST_OUTPUT_TOKENS,
@@ -1635,8 +1635,8 @@ export class SupportAgentService {
       });
       const looked = await this.gateway().generate({
         ...(repos.length
-          ? investigationQueryRequest(subject.ticket, tags, background)
-          : queryRequest(subject.ticket, background)),
+          ? investigationQueryRequest(subject.ticket, tags, background, team)
+          : queryRequest(subject.ticket, { background, language: team })),
         model,
         source: 'nocosupport.investigation',
         maxOutputTokens: MOST_OUTPUT_TOKENS_INVESTIGATION,
@@ -1723,7 +1723,7 @@ export class SupportAgentService {
         skillVersion: skill.version,
         sourceEntryId: subject.sourceEntryId,
         finish: async (tx, text) => {
-          const result = parseInvestigation(text, items, checks);
+          const result = parseInvestigation(text, items, checks, team);
           // The note is the agent's, on the run's record; writing it starts nothing else.
           const entry = await appendEntry(tx, {
             ticketId,
@@ -1767,7 +1767,11 @@ export class SupportAgentService {
         : null;
       if (prepared && !occasion) return null;
       const looked = await this.gateway().generate({
-        ...queryRequest(subject.ticket, background, occasion?.settled),
+        ...queryRequest(subject.ticket, {
+          background,
+          settled: occasion?.settled,
+          language: team,
+        }),
         model,
         source: 'nocosupport.draft',
         maxOutputTokens: MOST_OUTPUT_TOKENS,

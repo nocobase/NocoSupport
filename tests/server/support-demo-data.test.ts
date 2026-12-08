@@ -22,6 +22,7 @@ import { knowledgeSourcesRuntime } from '../../server/providers/support-knowledg
 import { FetchRefused } from '../../server/support/knowledge-sources/fetch.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import zhCN from '../../server/support/demo/content/zh-CN.js';
+import type { DemoGrouping } from '../../server/support/demo/content/types.js';
 import {
   HELP_SPACE,
   INTERNAL_SPACE,
@@ -1329,9 +1330,13 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     skill: 'ticket-brief',
     skillVersion: briefed.brief!.skillVersion,
   });
-  // One fault three companies reported was found when the last of them came in: the three stand in one group, and
-  // each shows the other two with the tasks they are linked to.
-  const [grouping] = zhCN.groupings!;
+  // One fault three companies reported: the second found the first as it came in and started a group, the third
+  // joined it. The three stand in one group, and each shows the other two with the tasks they are linked to.
+  const [groupStart, grouping] = zhCN.groupings! as [
+    DemoGrouping,
+    DemoGrouping,
+  ];
+  expect(groupStart.tickets).toEqual(grouping.tickets.slice(0, 2));
   const groupedId = (key: string) =>
     listed.body.data.find(
       (t: Body) =>
@@ -1367,7 +1372,8 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   expect(await groupsOn('scheduleTwiceJinhe')).toMatchObject([
     {
       theme: grouping.theme,
-      reason: grouping.reason,
+      // The group keeps the reason of the look that started it: a look that joins places only its own ticket.
+      reason: groupStart.reason,
       // As the story says of it: the three describe the same distinctive symptom, so the card asks for no extra check.
       confidence: 'certain',
       others: 2,
@@ -1394,7 +1400,8 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
       ],
     },
   ]);
-  // The run behind it is the last ticket's, says what it found and keeps its process, as a real one does.
+  // The run behind the group is the second ticket's, which started it; the third's run joined it. Each says what it
+  // found and keeps its process, as a real one does.
   const groupingRun = await query()
     .selectFrom('supportAgentRuns')
     .selectAll()
@@ -1407,13 +1414,24 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   expect(groupingRun).toMatchObject({
     capability: 'grouping',
     status: 'succeeded',
-    ticketId: groupedId(grouping.tickets.at(-1)!),
+    ticketId: groupedId(groupStart.tickets.at(-1)!),
     trigger: 'ticketCreated',
   });
   expect(JSON.parse(String(groupingRun.result))).toEqual({
+    theme: groupStart.theme,
+    tickets: 1,
+    added: 2,
+  });
+  const joiningRun = await query()
+    .selectFrom('supportAgentRuns')
+    .selectAll()
+    .where('capability', '=', 'grouping')
+    .where('ticketId', '=', groupedId(grouping.tickets.at(-1)!))
+    .executeTakeFirstOrThrow();
+  expect(joiningRun).toMatchObject({ status: 'succeeded' });
+  expect(JSON.parse(String(joiningRun.result))).toMatchObject({
     theme: grouping.theme,
     tickets: 2,
-    added: 3,
   });
   expect(JSON.parse(String(groupingRun.trace))).toMatchObject({
     instruction: { skill: 'ticket-grouping', skillVersion: 'v1' },
@@ -1435,10 +1453,10 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
       .map((one) => one.ticket.title)
       .sort(),
   );
-  // Overdue by days: three, whenever it is imported.
+  // Overdue by days: four, whenever it is imported, since its triage made it high.
   expect((await timersOf('dataMigration')).resolution).toMatchObject({
     state: 'breached',
-    remainingMinutes: expect.closeTo(-72 * 60, -1),
+    remainingMinutes: expect.closeTo(-96 * 60, -1),
   });
 
   // The demo's mailbox and its mail: every way mail waits for a person, is processed or is set aside.
@@ -1982,12 +2000,49 @@ test('reimport enables the same demo accounts after removal', async ({
       updatedAt: new Date(),
     })
     .execute();
+  // With the agents turned on, a look that joins a group queues its description to be written again: the import
+  // finishes that run with what the story recorded, asking no model.
+  const agentRow = await query()
+    .selectFrom('supportSettings')
+    .select('values')
+    .where('key', '=', 'agent')
+    .executeTakeFirstOrThrow();
+  await query()
+    .updateTable('supportSettings')
+    .set({
+      values: JSON.stringify({
+        ...JSON.parse(String(agentRow.values)),
+        enabled: true,
+      }),
+    })
+    .where('key', '=', 'agent')
+    .execute();
   // Importing again enables the same accounts.
   expect(
     (await send(lead, 'POST', '/demoData/import', { language: 'zh-CN' }))
       .status,
   ).toBe(202);
   await demo.idle();
+  const joining = zhCN.groupings!.at(-1)!;
+  const briefRuns = await query()
+    .selectFrom('supportAgentRuns')
+    .select(['status', 'sourceEntryId', 'result'])
+    .where('capability', '=', 'groupBrief')
+    .execute();
+  expect(briefRuns).toHaveLength(1);
+  expect(briefRuns[0].status).toBe('succeeded');
+  expect(JSON.parse(String(briefRuns[0].result))).toMatchObject({
+    tickets: joining.tickets.length,
+    written: true,
+    text: joining.brief!.text,
+  });
+  expect(
+    await query()
+      .selectFrom('supportAgentGroups')
+      .select(['theme', 'reason'])
+      .where('id', '=', String(briefRuns[0].sourceEntryId))
+      .executeTakeFirst(),
+  ).toEqual({ theme: joining.theme, reason: joining.brief!.text });
   const reimported = (await send(lead, 'GET', '/demoData')).body.data;
   expect(reimported.error).toBeNull();
   expect(reimported.status).toBe('present');
@@ -2022,5 +2077,13 @@ test('reimport enables the same demo accounts after removal', async ({
   expect((await send(lead, 'POST', '/demoData/clear', {})).status).toBe(202);
   await demo.idle();
   expect((await docsSources()).map((row) => row.id)).toEqual([kept]);
+  // The description's run is of no one ticket, and goes with the dataset all the same.
+  expect(
+    await query()
+      .selectFrom('supportAgentRuns')
+      .select('id')
+      .where('capability', '=', 'groupBrief')
+      .execute(),
+  ).toEqual([]);
   expect((await send(lead, 'GET', '/demoData')).body.data.status).toBe('none');
 });

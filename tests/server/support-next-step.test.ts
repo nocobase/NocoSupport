@@ -6,6 +6,7 @@ import {
   type NextStepState,
   parseNextStep,
 } from '../../server/providers/support-agents/next-step.js';
+import { withoutNextSteps } from '../../server/providers/support-agents/investigation.js';
 
 const state = (overrides: Partial<NextStepState> = {}): NextStepState => ({
   ticket: { title: '导入失败', status: '新建' },
@@ -43,6 +44,56 @@ describe('next step', () => {
     expect(() => parseNextStep('{"actions": []}')).toThrow();
     expect(() => parseNextStep('{"summary": ""}')).toThrow();
     expect(() => parseNextStep('{"steps": 3}')).toThrow();
+  });
+
+  it('reads an outdated investigation without the next steps it suggested then', () => {
+    const note =
+      '### 结论与状态\n原因未明。\n\n### 已做的工作\n暂无。\n\n### 建议下一步\n1. 请客户提供版本号。';
+    expect(withoutNextSteps(note)).toBe(
+      '### 结论与状态\n原因未明。\n\n### 已做的工作\n暂无。',
+    );
+    expect(
+      withoutNextSteps(
+        '### Conclusion and status\nKnown.\n\n### Suggested next steps\n1. Ask.',
+      ),
+    ).toBe('### Conclusion and status\nKnown.');
+    expect(withoutNextSteps('A note without headings.')).toBe(
+      'A note without headings.',
+    );
+  });
+
+  it('takes the next step off a finished ticket’s summary', () => {
+    const answer = (summary: string) => JSON.stringify({ summary });
+    expect(
+      parseNextStep(
+        answer('改回官方地址后通知已恢复，工单已解决。下一步：无需操作。'),
+        {
+          done: true,
+        },
+      ),
+    ).toEqual({ summary: '改回官方地址后通知已恢复，工单已解决。' });
+    expect(
+      parseNextStep(
+        answer('Restored after the restart. Next: nothing to do.'),
+        {
+          done: true,
+        },
+      ),
+    ).toEqual({ summary: 'Restored after the restart.' });
+    // An open ticket keeps it, and a summary that is nothing but a step is kept rather than emptied.
+    expect(parseNextStep(answer('缺日志。下一步：请客户发截图。'))).toEqual({
+      summary: '缺日志。下一步：请客户发截图。',
+    });
+    // A Chinese summary's step is found by "下一步：", whichever label it was written with; Japanese keeps "Next:".
+    expect(parseNextStep(answer('缺日志。Next: 请客户发截图。'))).toEqual({
+      summary: '缺日志。下一步：请客户发截图。',
+    });
+    expect(parseNextStep(answer('ログが必要です。Next: 確認する。'))).toEqual({
+      summary: 'ログが必要です。Next: 確認する。',
+    });
+    expect(parseNextStep(answer('下一步：关闭。'), { done: true })).toEqual({
+      summary: '下一步：关闭。',
+    });
   });
 
   it('judges the next step from the summary’s last sentence, and a finished ticket by having none', () => {

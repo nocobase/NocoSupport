@@ -30,7 +30,7 @@ Say only what the ticket says. When something is unknown, leave it out rather th
 
 ## The next step
 
-Name the one thing to do next, or two when they go together, such as answering the customer while a task is worked on. Name it concretely: what to ask for, which task to follow, what the reply has to explain. Say nothing about a next step when the ticket is finished (`done`): only where it stood is wanted.
+Name the one thing to do next, or two when they go together, such as answering the customer while a task is worked on. Name it concretely: what to ask for, which task to follow, what the reply has to explain. When the ticket is finished (`done`), whoever closed it, write only the first sentence: what the customer needed and how it ended, nothing as waiting on anyone, and no next step, not even that nothing is left to do.
 
 These are the things the team can do on a ticket:
 
@@ -47,9 +47,9 @@ These are the things the team can do on a ticket:
 
 `investigation` is what a colleague's investigation of this ticket concluded: the `note` it left, whose first section is its conclusion, and `avoid`, what it found the team should not do. It looked things up that the conversation does not show, so build on it rather than judging the ticket afresh.
 
-- Let the summary agree with what it found. When its note suggests what to do next, that is the next step.
+- Let the summary agree with what it found. When its note suggests what to do next and it is not `outdated`, that is the next step.
 - Never suggest what `avoid` says not to do. When it says not to ask the customer again for something, do not suggest asking for it.
-- When it is `outdated`, more was said after its note. What was said since comes first; what it found still holds where nothing said since contradicts it.
+- When it is `outdated`, more was said after its note. What was said since comes first; what it found still holds where nothing said since contradicts it. Its next steps were what to do then: one the team has since done, such as asking the customer for something, is not the next step again, and when the ticket now waits on the customer (`waitingOnCustomer`) for what they said they would send, the next step is to wait for it.
 
 ## When other tickets report the same problem
 

@@ -27,6 +27,11 @@ import {
   type GithubMaterial,
 } from './investigation-github.js';
 import { InvalidModelOutput, jsonOf } from './triage.js';
+import {
+  type AckLanguage,
+  ackLanguageOf,
+} from '../../support/acknowledgements.js';
+import { wordsLanguage } from '../../support/im-auto-replies.js';
 
 type GenerateRequest = Parameters<Agents['models']['gateway']['generate']>[0];
 
@@ -127,10 +132,11 @@ const RULES = `Rules that always hold:
 - Keep the note to about 500 Chinese characters or 300 English words, and "avoid" to at most three mistakes the team or a reply could plausibly make here: never a topic nobody raised, never a next step restated in the negative.
 - When an article gives the team's own way of handling this problem, such as a runbook, the next steps follow it first and cite it, its workaround included; a step you worked out yourself comes after it.
 - In the next steps, call an article Related information already names by a short name, such as "the runbook", without its ref or title again, and say in the step itself what it says to do, its workaround included, in a few words: an internal article may have no link to open.
-- Related information holds at most about five items, each bearing on this ticket's problem. Leave out every record you would call unrelated, ruled out or about another problem, from GitHub too: never list one only to say so. When nothing bears on it, leave the Related information section out, heading included: the first section already says nothing was found. When the ticket was looked into before, hold the earlier note and its "avoid" to these rules as if they were new: keep nothing only because it was written.
+- Related information holds at most about five items, each bearing on this ticket's problem. Leave out every record you would call unrelated, ruled out or about another problem, from GitHub too: never list one only to say so. An article that only names the product, the feature or the topic, and says nothing of how this problem arises or is handled, is not related: never list one to say what it does not cover. When nothing bears on it, "related" is empty: the conclusion already says nothing was found. Give each item as {"text": string, "bearsOnProblem": boolean}: "bearsOnProblem" is false for one that is unrelated, ruled out, about another problem or that does not say how this problem arises or is handled, and such an item is not shown. When the ticket was looked into before, hold the earlier note and its "avoid" to these rules as if they were new: keep nothing only because it was written.
 - Write for colleagues. This note is never sent to the customer.
+- The note's four sections are four fields, and its headings are added for you: write no heading, no section of your own and no list marker. "conclusion" is Conclusion and status, "done" What has been done, "related" the items of Related information, one per entry with its text in "text", and "nextSteps" the Suggested next steps, one per entry. Anything else you would add belongs in one of them or nowhere.
 
-Answer with one JSON object and nothing else: {"avoid": string[], "note": string, "citations": string[]}`;
+Answer with one JSON object and nothing else: {"conclusion": string, "done": string, "related": [{"text": string, "bearsOnProblem": boolean}], "nextSteps": string[], "avoid": string[], "citations": string[]}`;
 
 /** Added only when GitHub was read, so an investigation without it is asked as before. */
 const GITHUB_RULES = `Rules for what came from GitHub ("github"):
@@ -149,10 +155,158 @@ const SAME_PROBLEM_RULES = `Rules for "sameProblem":
 - Its "tasks" are tasks those tickets are linked to and this ticket is not, each with where it stands. Refer to one only by its "ref", such as [P1]. Never say this ticket is linked to it, and never state as a fact that it covers this ticket: say that the tickets reporting the same problem are linked to it, for a colleague to decide.`;
 
 const Answer = z.object({
+  conclusion: z.string().optional(),
+  done: z.string().optional(),
+  // An item the model itself says does not bear on the problem is dropped (since 2026-12-08): told to leave such items
+  // out, it listed them anyway with "unrelated to this problem" in their text, a third of the notes of #41 to #80.
+  related: z
+    .array(
+      z.union([
+        z.string(),
+        z.object({
+          text: z.string(),
+          bearsOnProblem: z.boolean().optional(),
+        }),
+      ]),
+    )
+    .optional(),
+  nextSteps: z.array(z.string()).optional(),
+  // A note written whole, as answers were asked for before 2026-12-08, is still read.
+  note: z.string().optional(),
   avoid: z.array(z.string()).optional(),
-  note: z.string(),
   citations: z.array(z.string()).optional(),
 });
+
+// The note's headings, in the team's language: written by code since 2026-12-08, because a note the model wrote whole
+// named its sections a dozen ways and added sections of its own ("next step (continued)") however the skill asked.
+// Kept here as a reply's reference labels are, for the twelve languages a reply is kept in; any other reads the English.
+const NOTE_HEADINGS: Record<
+  AckLanguage,
+  readonly [string, string, string, string]
+> = {
+  'zh-CN': ['结论与状态', '已做的工作', '相关信息', '建议下一步'],
+  'zh-TW': ['結論與狀態', '已做的工作', '相關資訊', '建議下一步'],
+  'ja-JP': ['結論と状況', 'これまでの対応', '関連情報', '次の対応案'],
+  'ko-KR': ['결론 및 상태', '지금까지 한 일', '관련 정보', '다음 단계 제안'],
+  'en-US': [
+    'Conclusion and status',
+    'What has been done',
+    'Related information',
+    'Suggested next steps',
+  ],
+  'es-ES': [
+    'Conclusión y estado',
+    'Lo que se ha hecho',
+    'Información relacionada',
+    'Siguientes pasos sugeridos',
+  ],
+  'pt-BR': [
+    'Conclusão e status',
+    'O que já foi feito',
+    'Informações relacionadas',
+    'Próximos passos sugeridos',
+  ],
+  'fr-FR': [
+    'Conclusion et état',
+    'Ce qui a été fait',
+    'Informations liées',
+    'Prochaines étapes suggérées',
+  ],
+  'de-DE': [
+    'Fazit und Stand',
+    'Bisher erledigt',
+    'Zugehörige Informationen',
+    'Vorgeschlagene nächste Schritte',
+  ],
+  'vi-VN': [
+    'Kết luận và tình trạng',
+    'Những gì đã làm',
+    'Thông tin liên quan',
+    'Bước tiếp theo đề xuất',
+  ],
+  'id-ID': [
+    'Kesimpulan dan status',
+    'Yang sudah dilakukan',
+    'Informasi terkait',
+    'Langkah berikutnya yang disarankan',
+  ],
+  'ru-RU': [
+    'Вывод и статус',
+    'Что уже сделано',
+    'Связанная информация',
+    'Предлагаемые следующие шаги',
+  ],
+};
+
+/**
+ * The note up to its suggested next steps, for a summary written after more was said: those steps were what to do then,
+ * and a summary handed them kept repeating them, such as asking the customer again for what the team had since asked.
+ */
+export function withoutNextSteps(note: string): string {
+  const headings = new Set(
+    Object.values(NOTE_HEADINGS).map((names) => names[3]),
+  );
+  const lines = note.split('\n');
+  const at = lines.findIndex((line) => {
+    const heading = /^#{2,4}\s+(.+?)\s*$/u.exec(line);
+    return Boolean(heading && headings.has(heading[1]!));
+  });
+  return at < 0 ? note : lines.slice(0, at).join('\n').trimEnd();
+}
+
+/** A field's words without headings or list markers the model wrote into them anyway. */
+const plainLines = (text: string): string[] =>
+  text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith('#'))
+    .map((line) => line.replace(/^(?:[-*•]|\d+[.、)])\s+/u, '').trim())
+    .filter(Boolean);
+
+/**
+ * The note from its four fields, under headings in `language`, the team's, or else the language the conclusion is
+ * written in: Related information only when it has items, the next steps numbered, most useful first.
+ */
+export function composeInvestigationNote(
+  answer: {
+    readonly conclusion: string;
+    readonly done?: string;
+    readonly related?: readonly (
+      string | { readonly text: string; readonly bearsOnProblem?: boolean }
+    )[];
+    readonly nextSteps?: readonly string[];
+  },
+  language: string | null = null,
+): string {
+  const [conclusion, done, related, next] =
+    NOTE_HEADINGS[
+      ackLanguageOf(language) ?? wordsLanguage(answer.conclusion) ?? 'en-US'
+    ];
+  const relatedItems = (answer.related ?? [])
+    .flatMap((item) =>
+      typeof item === 'string'
+        ? [item]
+        : item.bearsOnProblem === false
+          ? []
+          : [item.text],
+    )
+    .flatMap(plainLines);
+  const steps = (answer.nextSteps ?? []).flatMap(plainLines);
+  return [
+    `### ${conclusion}\n${plainLines(answer.conclusion).join('\n')}`,
+    `### ${done}\n${plainLines(answer.done ?? '').join('\n')}`,
+    ...(relatedItems.length
+      ? [
+          `### ${related}\n${relatedItems.map((item) => `- ${item}`).join('\n')}`,
+        ]
+      : []),
+    ...(steps.length
+      ? [
+          `### ${next}\n${steps.map((step, index) => `${index + 1}. ${step}`).join('\n')}`,
+        ]
+      : []),
+  ].join('\n\n');
+}
 
 /** What was gathered for the model, and what the note may link. */
 export interface InvestigationMaterial {
@@ -796,11 +950,16 @@ export function parseInvestigation(
   text: string,
   items: readonly InvestigationItem[],
   sources: readonly SourceCheck[],
+  language: string | null = null,
 ): InvestigationResult {
   const parsed = Answer.safeParse(jsonOf(text));
   if (!parsed.success)
     throw new InvalidModelOutput('The answer has the wrong shape.');
-  const note = renderInvestigationNote(parsed.data.note.trim(), items).slice(
+  const { conclusion } = parsed.data;
+  const written = conclusion?.trim()
+    ? composeInvestigationNote({ ...parsed.data, conclusion }, language)
+    : (parsed.data.note ?? '');
+  const note = renderInvestigationNote(written.trim(), items).slice(
     0,
     NOTE_CHARACTERS,
   );

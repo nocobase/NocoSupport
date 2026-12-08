@@ -19,6 +19,7 @@ import type {
   GithubIssueHit,
   GithubThread,
 } from '@nocobase/app-plugin-github/server';
+import { termLanguage } from './draft.js';
 import { backgroundContext } from './request-system.js';
 import { InvalidModelOutput, jsonOf } from './triage.js';
 
@@ -59,10 +60,10 @@ export interface GithubCheck {
   readonly count?: number;
 }
 
-const QUERY_RULES = `A colleague will pick up a new ticket. Decide what to look up first: in the knowledge base, and, when the ticket reports a bug, on GitHub.
+const queryRules = (language?: string): string => `A colleague will pick up a new ticket. Decide what to look up first: in the knowledge base, and, when the ticket reports a bug, on GitHub.
 
 Rules that always hold:
-- Give up to ${MOST_QUERIES} short search terms for the knowledge base, of one to four words, the words an article would use, in the language of the ticket. The search matches words as written, and an article may name the same thing with another verb ("runs twice", "triggers twice", "duplicate"): make one term only the one or two words that name the feature or the thing that fails, with no verb, so an article is found whatever it calls what went wrong.
+- Give up to ${MOST_QUERIES} short search terms for the knowledge base, of one to four words, the words an article would use, ${termLanguage(language)}. The search matches words as written, and an article may name the same thing with another verb ("runs twice", "triggers twice", "duplicate"): make one term only the one or two words that name the feature or the thing that fails, with no verb, so an article is found whatever it calls what went wrong. The search splits a term into words at spaces and finds text holding every word, anywhere: in a language written without spaces, such as Chinese or Japanese, put a space between the words of a term ("达梦 数据库", not "达梦数据库"), or it is found only where it is written exactly so.
 - "github.bug" is true only when the customer reports the product not working as it should (an error, a crash, wrong behaviour), judged from the ticket and its tags; false for questions, requests, billing or accounts.
 - When it is a bug, give up to ${MOST_TERMS} "github.terms" to search issues and code with: an error message or code exactly as the customer quoted it, or two to four English words a developer would use. Otherwise give none.
 - When it is a bug, also give up to ${MOST_CODE_TERMS} "github.code" to search the source code with: one name each, as it would be written in code, a word a developer would name the failing feature's code with, such as "scheduler", "cron" or "export" for a problem with scheduled tasks or exports. Name the feature itself, never a word found in code everywhere ("lock", "error", "handler", "util"). Never guess a class or function name from memory: an older version's name is likely gone. Take an exact name only from the ticket, such as one in a stack trace. Never a sentence or a description of the problem: code holds names, not descriptions. Otherwise give none.
@@ -97,9 +98,11 @@ export function investigationQueryRequest(
   ticket: string,
   tags: readonly string[],
   background = '',
+  /** The team's working language, which the knowledge base is written in. */
+  language?: string,
 ): Pick<GenerateRequest, 'system' | 'prompt'> {
   return {
-    system: QUERY_RULES + backgroundContext(background),
+    system: queryRules(language) + backgroundContext(background),
     prompt: JSON.stringify({
       ...(JSON.parse(ticket) as Record<string, unknown>),
       tags,

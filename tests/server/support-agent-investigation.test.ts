@@ -15,6 +15,7 @@ import { LEASE_RENEW_MS } from '../../server/providers/support-agents/service.js
 import {
   investigationMaterial,
   investigationRequest,
+  parseInvestigation,
   renderInvestigationNote,
 } from '../../server/providers/support-agents/investigation.js';
 import { createStandaloneServer } from '../../server/standalone.js';
@@ -394,6 +395,24 @@ test('an investigation reads as whoever turned it on, writes one internal note w
       changes: [...changes],
       customerVisible: false,
     });
+  // The support the customer bought that the ticket is handled under.
+  const now = new Date().toISOString();
+  await db(app)
+    .query.insertInto('services')
+    .values({
+      id: 'service-enterprise',
+      name: 'Enterprise priority support',
+      description: 'Bought with the Enterprise edition',
+      targets: JSON.stringify({}),
+      createdAt: now,
+      updatedAt: now,
+    })
+    .execute();
+  await db(app)
+    .query.updateTable('tickets')
+    .set({ serviceId: 'service-enterprise' })
+    .where('id', '=', ticketId)
+    .execute();
   model.script = [
     { text: JSON.stringify({ queries: ['E701'] }) },
     investigationAnswer(
@@ -450,6 +469,18 @@ test('an investigation reads as whoever turned it on, writes one internal note w
   expect(asked).not.toContain('noLinkedIssue');
   expect(asked).not.toContain('notLooked');
   expect(asked).toContain('noAgentRepos');
+  // What the customer bought is read with the ticket, so the edition it names is not asked for.
+  expect(asked).toContain('Enterprise priority support');
+  expect(asked).toContain('Bought with the Enterprise edition');
+  // What to look up is asked in the team's language, which the knowledge base is written in, whatever the ticket's.
+  const lookedUp = JSON.stringify(
+    model.requests.find((request) =>
+      JSON.stringify(request.messages).includes('Decide what to look up'),
+    )?.messages,
+  );
+  expect(lookedUp).toContain(
+    "the team's language, which the knowledge base is written in",
+  );
 
   // One internal note, the agent's, on the run's record.
   const entries = (await send(agent, 'GET', `/tickets/${ticketId}/entries`))
@@ -910,6 +941,50 @@ test('a note links only what it was given', () => {
   ).toBe(
     'See “Article” and [#12 Other](/tickets/everything/t1), “Article”; x [y](/tickets/everything/t1) `https://evil.example` T9',
   );
+});
+
+test('the note is put together from its fields, under headings in the team language', () => {
+  const items = [{ ref: 'A1', title: '排查手册', url: null }];
+  const answer = (extra: Record<string, unknown>) =>
+    JSON.stringify({
+      conclusion: '客户需要恢复同步，手册已覆盖。',
+      done: '客户已重启服务。',
+      nextSteps: [
+        '- 按手册 [A1] 检查连接池',
+        '### 建议下一步（续）',
+        '2. 再确认日志',
+      ],
+      citations: ['A1'],
+      ...extra,
+    });
+  // Headings and list markers the model wrote anyway are dropped; a section with nothing in it is left out.
+  expect(
+    parseInvestigation(answer({ related: [] }), items, [], 'zh-CN').note,
+  ).toBe(
+    '### 结论与状态\n客户需要恢复同步，手册已覆盖。\n\n### 已做的工作\n客户已重启服务。\n\n### 建议下一步\n1. 按手册 “排查手册” 检查连接池\n2. 再确认日志',
+  );
+  expect(
+    parseInvestigation(answer({ related: ['[A1] 给出办法'] }), items, [], 'en')
+      .note,
+  ).toContain(
+    '### Related information\n- “排查手册” 给出办法\n\n### Suggested next steps',
+  );
+  // An item the model marks as not bearing on the problem is not shown, and with none left the section goes.
+  expect(
+    parseInvestigation(
+      answer({
+        related: [{ text: '[A1] 与本问题无关', bearsOnProblem: false }],
+      }),
+      items,
+      [],
+      'zh-CN',
+    ).note,
+  ).not.toContain('相关信息');
+  // A note written whole, as before, is still read.
+  expect(
+    parseInvestigation(JSON.stringify({ note: '### 结论\n旧格式' }), items, [])
+      .note,
+  ).toBe('### 结论\n旧格式');
 });
 
 test('links standing side by side are separated in the language of the note', () => {

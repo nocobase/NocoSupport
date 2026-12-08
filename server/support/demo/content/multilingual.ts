@@ -17,8 +17,9 @@ export const multilingualTickets: readonly DemoTicket[] = [
       title: 'CSV 导出中的日文列名乱码',
       text: '将订单列表导出为 CSV 并用 Excel 打开后，日文列名出现乱码。可以帮忙检查字符编码设置吗？',
     },
+    // As the customer sent it, normal and untagged: its triage (`triages` below) sets the priority and tags.
     priority: 'normal',
-    tags: ['modeling'],
+    tags: [],
     owner: 'agentB',
     createdBy: 'agentB',
     createdHoursAgo: 216,
@@ -44,6 +45,66 @@ export const multilingualTickets: readonly DemoTicket[] = [
           '我们正在排查 Excel 导入时的字符编码，确认后会在此话题中告知。',
       },
     ],
+    // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
+    // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
+    // 2026-12-08): its triage, set on it by the agent itself, its look for the same problem, which found none, and
+    // its investigation.
+    triages: [
+      {
+        at: 0.0032,
+        priority: 'normal',
+        tags: ['modeling'],
+        reason:
+          '客户反馈订单列表导出 CSV 用 Excel 打开时日文列名乱码，询问是否需要确认字符编码设置，属于单据字段与导入导出的问题，按一位用户受影响处理为普通优先。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+    ],
+    noSimilar: {
+      at: 0.0042,
+      compared: ['englishCurrencyExport', 'importDateCheck', 'formInvoiceExport', 'spanishDateFilter', 'logExportGap', 'bulkImport', 'inspectionField', 'contractUnique', 'reportPrint', 'auditExport', 'formDeviceImport', 'signaturePrint', 'refundProcess', 'englishSlowBookings', 'batchQueryDuplicates', 'pointsRule', 'photoUpload', 'promoSync', 'complianceReport', 'dingtalkNotice', 'germanRoleAccess', 'ldapDepartment', 'resaleQuestion', 'teacherReset', 'russianBackup', 'pdfHeader', 'v2License', 'englishApiKeyRotation', 'damengMigration', 'storageSwitch', 'englishHeicPhotos', 'formUpgradeQuote', 'stationScope', 'approvalNotify', 'englishIframeSignIn', 'campusIsolation', 'agentTaskStuck', 'formLoginLocked', 'wecomSso', 'ldapDisabled'],
+      model: 'ollama/deepseek-v4.1-flash',
+      skillVersion: 'v1',
+    },
+    investigation: {
+      at: 0.0058,
+      avoid: [
+        '不要在未确认部署方式和版本前，让客户按某一代产品的操作步骤修改编码设置。',
+        '不要承诺具体的修复或解决时间。',
+      ],
+      note: [
+        '### 结论与状态',
+        '客户需要确认注单导出 CSV 的字符编码设置，以解决用 Excel 打开时日文列名乱码的问题。知识库、其他工单与 GitHub 均未找到相关记录，原因尚未确认。',
+        '',
+        '### 已做的工作',
+        '客户尚未做任何处理，团队也还没有采取行动。',
+        '',
+        '### 建议下一步',
+        '1. 向客户确认部署方式（云版或私有部署）与当前版本号，据此排查导出编码设置。',
+        '2. 请客户提供导出的 CSV 文件或用 Excel 打开时的截图，以便复现乱码情况。',
+      ].join('\n'),
+      sources: [
+        { source: 'ticket', status: 'checked' },
+        { source: 'companyTickets', status: 'checked' },
+        { source: 'sameProblem', status: 'checked', count: 0 },
+        { source: 'knowledge', status: 'checked', count: 0 },
+        { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+        { source: 'externalIssues', status: 'skipped', reason: 'noLinkedTask' },
+        { source: 'githubIssues', status: 'checked', count: 0 },
+        { source: 'codeAndReleases', status: 'checked', count: 0 },
+      ],
+      model: 'ollama/deepseek-v4.1-flash',
+      skillVersion: 'v1',
+    },
+    // What a real run of the shipped brief skill wrote over this ticket's whole timeline, replayed in an
+    // installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-08, skill v1).
+    brief: {
+      at: 3.3,
+      summary:
+        '客户导出 CSV 用 Excel 打开时日文列名乱码，需确认编码设置，现等团队答复。下一步：回复客户，说明已确认的编码设置，或请其提供部署方式与版本号。',
+      model: 'ollama/deepseek-v4.1-flash',
+      skillVersion: 'v1',
+    },
   },
   {
     key: 'koreanNotifications',
@@ -59,8 +120,9 @@ export const multilingualTickets: readonly DemoTicket[] = [
       title: '审批完成通知未送达',
       text: '测试环境中审批已完成，但负责人没有收到通知。应该查看哪些日志？',
     },
+    // As the customer sent it, normal and untagged: its triage (`triages` below) sets the priority and tags.
     priority: 'normal',
-    tags: ['workflow'],
+    tags: [],
     owner: 'agentA',
     createdBy: 'agentA',
     // Opened last week; the customer followed up yesterday, so waiting has not already reached auto-close.
@@ -87,6 +149,73 @@ export const multilingualTickets: readonly DemoTicket[] = [
       },
       { at: 171.1, kind: 'pause', substatus: 'waitingCustomer' },
     ],
+    // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
+    // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
+    // 2026-12-08): its triage, set on it by the agent itself, its look for the same problem, which found none, though it was not sure of some, and
+    // its investigation.
+    triages: [
+      {
+        at: 0.0056,
+        priority: 'normal',
+        tags: ['workflow'],
+        reason:
+          '客户反馈测试环境中审批已完成但负责人收不到通知，询问应查看哪些日志，属于审批流通知问题，且影响仅限测试环境一人排查，定为中优先级。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+    ],
+    noSimilar: {
+      at: 0.0075,
+      compared: ['leaseReminder', 'signaturePrint', 'pointsRule', 'dingtalkNotice', 'approvalNotify', 'scheduleTimezone', 'smtpAuth', 'trainingSlides', 'tokenLifetime', 'ipAllowlist', 'partnerField', 'gpsDrift', 'excelEncoding', 'japaneseExport', 'auditExport', 'englishCurrencyExport', 'formDeviceImport', 'refundProcess', 'englishSlowBookings', 'batchQueryDuplicates', 'importDateCheck', 'formInvoiceExport', 'photoUpload', 'promoSync', 'complianceReport', 'spanishDateFilter', 'germanRoleAccess', 'ldapDepartment', 'resaleQuestion', 'logExportGap', 'teacherReset', 'bulkImport', 'russianBackup', 'pdfHeader', 'v2License', 'englishApiKeyRotation', 'inspectionField', 'damengMigration', 'storageSwitch', 'englishHeicPhotos'],
+      model: 'ollama/deepseek-v4.1-flash',
+      skillVersion: 'v1',
+      unsure: {
+        tickets: ['approvalNotify'],
+        reason:
+          '两张工单均为审批通过后指定接收人未收到通知；#20 已查明为收件人取错并修复，可作参考。',
+        theme: '审批通过后通知未送达',
+      },
+    },
+    investigation: {
+      at: 0.0091,
+      avoid: [
+        '不要把尚未证实的通知链路故障说成已知问题或给出修复时间。',
+        '不要只让客户查日志却不说明需要哪些环境与配置信息。',
+        '不要因客户未说版本就直接假设为云版或某一代产品。',
+      ],
+      note: [
+        '### 结论与状态',
+        '客户在测试环境中审批已完成，但审批人收不到通知，想知道应查哪些日志。现有材料未找到同类问题、相关文章或代码线索，原因尚未确认。',
+        '',
+        '### 已做的工作',
+        '客户尚未尝试任何操作；团队也还没有处理记录。',
+        '',
+        '### 建议下一步',
+        '1. 向客户索取测试环境的部署方式、版本号，以及审批流配置和通知方式，并附上触发一次审批后的服务端日志。',
+        '2. 按日志排查通知发送环节（消息队列、邮件或站内信通道）是否报错；目前没有对应文章或已知问题可依据，排查结论待补。',
+      ].join('\n'),
+      sources: [
+        { source: 'ticket', status: 'checked' },
+        { source: 'companyTickets', status: 'checked' },
+        { source: 'sameProblem', status: 'checked', count: 0 },
+        { source: 'knowledge', status: 'checked', count: 0 },
+        { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+        { source: 'externalIssues', status: 'skipped', reason: 'noLinkedTask' },
+        { source: 'githubIssues', status: 'checked', count: 0 },
+        { source: 'codeAndReleases', status: 'checked', count: 0 },
+      ],
+      model: 'ollama/deepseek-v4.1-flash',
+      skillVersion: 'v1',
+    },
+    // What a real run of the shipped brief skill wrote over this ticket's whole timeline, replayed in an
+    // installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-08, skill v1).
+    brief: {
+      at: 171.4,
+      summary:
+        '客户在测试环境审批完成后收不到通知，问该查哪些日志；团队已请其提供账号，客户称由负责人确认后再发，现等客户回复。下一步：等客户发来账号信息，再索要部署方式、版本号、通知配置和触发审批后的服务端日志。',
+      model: 'ollama/deepseek-v4.1-flash',
+      skillVersion: 'v1',
+    },
   },
   {
     key: 'spanishDateFilter',
@@ -101,8 +230,9 @@ export const multilingualTickets: readonly DemoTicket[] = [
       title: '日期筛选遗漏最后一天的订单',
       text: '筛选本周订单时，周日下午的订单没有显示。这会与时区有关吗？',
     },
+    // As the customer sent it, normal and untagged: its triage (`triages` below) sets the priority and tags.
     priority: 'normal',
-    tags: ['modeling'],
+    tags: [],
     owner: 'agentB',
     createdBy: 'agentB',
     createdHoursAgo: 264,
@@ -130,6 +260,65 @@ export const multilingualTickets: readonly DemoTicket[] = [
       },
       { at: 3.1, kind: 'complete', substatus: 'resolved' },
     ],
+    // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
+    // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
+    // 2026-12-08): its triage, set on it by the agent itself, its look for the same problem, which found none, and
+    // its investigation.
+    triages: [
+      {
+        at: 0.0022,
+        priority: 'normal',
+        tags: ['modeling'],
+        reason:
+          '客户反映按周筛选订单时漏掉周日下午的单据，并怀疑与时区有关，属于单个数据筛选/字段问题，可用手动核对等变通方式，按正常处理。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+    ],
+    noSimilar: {
+      at: 0.0033,
+      compared: ['bulkImport', 'inspectionField', 'contractUnique', 'reportPrint', 'sdkLargeUpload', 'oracleTimeout', 'dingtalkNotice', 'germanRoleAccess', 'ldapDepartment', 'resaleQuestion', 'logExportGap', 'teacherReset', 'russianBackup', 'pdfHeader', 'v2License', 'englishApiKeyRotation', 'damengMigration', 'storageSwitch', 'englishHeicPhotos', 'formUpgradeQuote', 'stationScope', 'approvalNotify', 'englishIframeSignIn', 'campusIsolation', 'agentTaskStuck', 'formLoginLocked', 'wecomSso', 'ldapDisabled', 'scheduleTimezone', 'upgradeGate', 'offlineUpgrade', 'qrPrint', 'smtpAuth', 'storeScope', 'studioForClient', 'studioOnboarding', 'printTemplate'],
+      model: 'ollama/deepseek-v4.1-flash',
+      skillVersion: 'v1',
+    },
+    investigation: {
+      at: 0.0047,
+      avoid: [
+
+      ],
+      note: [
+        '### 结论与状态',
+        '客户希望周日下午的订单能在按周筛选时出现；目前无同类工单、无相关任务，也无 GitHub 问题、发布或代码可参照，原因尚未确认。',
+        '',
+        '### 已做的工作',
+        '客户尚未尝试其他操作；团队也还没有做任何处理。',
+        '',
+        '### 建议下一步',
+        '先向客户确认部署方式与版本号，并请其提供筛选的具体日期范围与一条缺失订单的编号，以便复现。',
+        '按专业版技术支持在工作日的远程方式跟进该问题。',
+      ].join('\n'),
+      sources: [
+        { source: 'ticket', status: 'checked' },
+        { source: 'companyTickets', status: 'checked' },
+        { source: 'sameProblem', status: 'checked', count: 0 },
+        { source: 'knowledge', status: 'checked', count: 2 },
+        { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+        { source: 'externalIssues', status: 'skipped', reason: 'noLinkedTask' },
+        { source: 'githubIssues', status: 'checked', count: 0 },
+        { source: 'codeAndReleases', status: 'checked', count: 0 },
+      ],
+      model: 'ollama/deepseek-v4.1-flash',
+      skillVersion: 'v1',
+    },
+    // What a real run of the shipped brief skill wrote over this ticket's whole timeline, replayed in an
+    // installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-08, skill v1).
+    brief: {
+      at: 3.4,
+      summary:
+        '客户按周筛选订单时周日订单缺失，已自行发现是结束界限设在周日00:00并解决。工单已解决，无需下一步。',
+      model: 'ollama/deepseek-v4.1-flash',
+      skillVersion: 'v1',
+    },
   },
   {
     key: 'germanRoleAccess',
@@ -145,8 +334,9 @@ export const multilingualTickets: readonly DemoTicket[] = [
       title: '额外角色意外扩大订单可见范围',
       text: '分配第二个角色后，一位同事能看到超出预期的订单。可以协助检查继承的权限吗？',
     },
+    // As the customer sent it, normal and untagged: its triage (`triages` below) sets the priority and tags.
     priority: 'normal',
-    tags: ['permission'],
+    tags: [],
     owner: null,
     createdBy: 'agentA',
     createdHoursAgo: 288,
@@ -173,6 +363,71 @@ export const multilingualTickets: readonly DemoTicket[] = [
         original: '我们正在检查相关授权，并准备调整建议。',
       },
     ],
+    // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
+    // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
+    // 2026-12-08): its triage, set on it by the agent itself, its look for the same problem, which found none, and
+    // its investigation.
+    triages: [
+      {
+        at: 0.0024,
+        priority: 'normal',
+        tags: ['permission'],
+        reason:
+          '客户为一名员工分配第二个角色后，该员工看到超出预期的订单，请求协助检查继承的权限；这属于角色与数据范围权限问题，仅一人受影响且无业务中断迹象。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+    ],
+    noSimilar: {
+      at: 0.0032,
+      compared: ['stationScope', 'campusIsolation', 'ldapDisabled', 'storeScope', 'ldapDepartment', 'resaleQuestion', 'logExportGap', 'teacherReset', 'bulkImport', 'russianBackup', 'pdfHeader', 'v2License', 'englishApiKeyRotation', 'inspectionField', 'damengMigration', 'storageSwitch', 'englishHeicPhotos', 'formUpgradeQuote', 'contractUnique', 'approvalNotify', 'englishIframeSignIn', 'agentTaskStuck', 'reportPrint', 'formLoginLocked', 'wecomSso', 'scheduleTimezone', 'upgradeGate', 'offlineUpgrade', 'qrPrint', 'smtpAuth', 'sdkLargeUpload', 'studioForClient', 'oracleTimeout', 'studioOnboarding', 'printTemplate', 'migrationPlan'],
+      model: 'ollama/deepseek-v4.1-flash',
+      skillVersion: 'v1',
+    },
+    investigation: {
+      at: 0.0045,
+      avoid: [
+        '不要因为客户没有说明部署方式或版本，就先索要这些信息再回答；这是权限设置问题，文章已给出做法。',
+        '不要把“多个角色权限取并集”当成缺陷或承诺修复。',
+        '不要承诺首次响应或解决的具体时间。',
+      ],
+      note: [
+        '### 结论与状态',
+        '客户需要确认新分配的第二角色是否让该员工获得了额外可见的订单；这属于多角色权限取并集的正常现象，可用字段权限文章中的方法排查并调整。',
+        '',
+        '### 已做的工作',
+        '客户尚未做任何排查；团队也尚无动作。',
+        '',
+        '### 相关信息',
+        '- “如何设置字段权限：让某个角色看不到或不能导出指定字段” 说明一个用户有多个角色时权限取并集，需检查该员工是否被同时分配了能查看这些订单的角色，并可按角色设置字段权限。',
+        '',
+        '### 建议下一步',
+        '- 按上述字段权限文章确认该员工被分配的全部角色，判断哪个角色带来了额外可见的订单。',
+        '- 按文章步骤在“角色与权限”中为该角色取消对应单据或字段的查看权限并保存，保存后立即生效。',
+        '- 如需进一步核对，请客户提供该员工当前的角色列表和看到的额外订单示例。',
+      ].join('\n'),
+      sources: [
+        { source: 'ticket', status: 'checked' },
+        { source: 'companyTickets', status: 'checked' },
+        { source: 'sameProblem', status: 'checked', count: 0 },
+        { source: 'knowledge', status: 'checked', count: 2 },
+        { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+        { source: 'externalIssues', status: 'skipped', reason: 'noLinkedTask' },
+        { source: 'githubIssues', status: 'skipped', reason: 'notBug' },
+        { source: 'codeAndReleases', status: 'skipped', reason: 'notBug' },
+      ],
+      model: 'ollama/deepseek-v4.1-flash',
+      skillVersion: 'v1',
+    },
+    // What a real run of the shipped brief skill wrote over this ticket's whole timeline, replayed in an
+    // installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-08, skill v1).
+    brief: {
+      at: 3.3,
+      summary:
+        '客户要保留两个角色并调整权限，团队答应给出调整方案，目前等团队回复。下一步：回复说明按角色调整字段权限的做法，并请客户提供角色列表和多余订单示例。',
+      model: 'ollama/deepseek-v4.1-flash',
+      skillVersion: 'v1',
+    },
   },
   {
     key: 'russianBackup',
@@ -188,8 +443,9 @@ export const multilingualTickets: readonly DemoTicket[] = [
       title: '升级前需要检查备份',
       text: '我们计划升级栖木 ERP 测试环境。如何确认数据库和文件备份可以用于恢复？',
     },
-    priority: 'low',
-    tags: ['deploy'],
+    // As the customer sent it, normal and untagged: its triage (`triages` below) sets the priority and tags.
+    priority: 'normal',
+    tags: [],
     owner: 'agentB',
     createdBy: 'agentB',
     createdHoursAgo: 312,
@@ -215,6 +471,71 @@ export const multilingualTickets: readonly DemoTicket[] = [
       },
       { at: 3.1, kind: 'complete', substatus: 'closed' },
     ],
+    // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
+    // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
+    // 2026-12-08): its triage, set on it by the agent itself, its look for the same problem, which found none, and
+    // its investigation.
+    triages: [
+      {
+        at: 0.003,
+        priority: 'low',
+        tags: ['deploy'],
+        reason:
+          '客户询问在升级前如何验证数据库和文件的备份可用于恢复，属于安装部署与升级方面的咨询，因此优先级为低。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+    ],
+    noSimilar: {
+      at: 0.0048,
+      compared: ['damengMigration', 'storageSwitch', 'upgradeGate', 'offlineUpgrade', 'migrationPlan', 'pdfHeader', 'v2License', 'englishApiKeyRotation', 'inspectionField', 'englishHeicPhotos', 'formUpgradeQuote', 'stationScope', 'contractUnique', 'approvalNotify', 'englishIframeSignIn', 'campusIsolation', 'agentTaskStuck', 'reportPrint', 'formLoginLocked', 'wecomSso', 'ldapDisabled', 'scheduleTimezone', 'qrPrint', 'smtpAuth', 'storeScope', 'sdkLargeUpload', 'studioForClient', 'oracleTimeout', 'studioOnboarding', 'printTemplate'],
+      model: 'ollama/deepseek-v4.1-flash',
+      skillVersion: 'v1',
+    },
+    investigation: {
+      at: 0.0066,
+      avoid: [
+        '不要因为这是测试环境的备份验证就跳过完整备份三项内容的要求。',
+        '不要承诺具体何时完成校验或升级；本工单为低优先级，服务说明只给了首次响应时限。',
+        '不要凭猜测说备份可用；未经恢复演练验证前，不能保证可以恢复。',
+      ],
+      note: [
+        '### 结论与状态',
+        '客户想知道升级前如何确认数据库和文件的备份可用于恢复，这属于私有部署版的标准备份与恢复流程，知识库文章已覆盖。请按备份与恢复文章指导客户在测试环境做恢复演练。',
+        '',
+        '### 已做的工作',
+        '客户尚未尝试任何操作，团队也还没有做任何处理。',
+        '',
+        '### 相关信息',
+        '- “私有部署版的备份与恢复” 说明了完整备份包含数据库、附件目录和配置文件三部分，并建议每季度在测试环境做一次恢复演练，以确认备份可用。',
+        '- “内网（离线）环境的部署、升级与授权激活” 要求在升级前按备份与恢复文章做好完整备份，先在测试环境升级并验证，然后再升级正式环境。',
+        '',
+        '### 建议下一步',
+        '1. 按备份与恢复文章，向客户说明完整备份的三项内容，并建议在测试环境做一次恢复演练，演练时先停止服务，再恢复数据库和附件目录，然后启动核对。',
+        '2. 按内网部署升级文章，提醒客户升级前完成完整备份，并先在测试环境验证。',
+      ].join('\n'),
+      sources: [
+        { source: 'ticket', status: 'checked' },
+        { source: 'companyTickets', status: 'checked' },
+        { source: 'sameProblem', status: 'checked', count: 0 },
+        { source: 'knowledge', status: 'checked', count: 4 },
+        { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+        { source: 'externalIssues', status: 'skipped', reason: 'noLinkedTask' },
+        { source: 'githubIssues', status: 'skipped', reason: 'notBug' },
+        { source: 'codeAndReleases', status: 'skipped', reason: 'notBug' },
+      ],
+      model: 'ollama/deepseek-v4.1-flash',
+      skillVersion: 'v1',
+    },
+    // What a real run of the shipped brief skill wrote over this ticket's whole timeline, replayed in an
+    // installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-08, skill v1).
+    brief: {
+      at: 3.4,
+      summary:
+        '客户已成功完成备份恢复演练并说明无需进一步帮助，工单已关闭。',
+      model: 'ollama/deepseek-v4.1-flash',
+      skillVersion: 'v1',
+    },
   },
   {
     key: 'englishCurrencyExport',
@@ -230,8 +551,9 @@ export const multilingualTickets: readonly DemoTicket[] = [
       title: '采购订单导出缺少新元订单的币种',
       text: '把采购订单导出到 Excel 时，金额列有数据，但所有以新元下单的订单币种都是空的。新加坡的财务团队对账需要这一列。是少了什么设置吗？',
     },
+    // As the customer sent it, normal and untagged: its triage (`triages` below) sets the priority and tags.
     priority: 'normal',
-    tags: ['modeling'],
+    tags: [],
     owner: 'agentA',
     createdBy: 'agentA',
     createdHoursAgo: 228,
@@ -258,6 +580,66 @@ export const multilingualTickets: readonly DemoTicket[] = [
           '我们复现了这个问题：通过新加坡导入创建的订单把币种存在另一个字段里，导出暂时没有读取它。我们正在准备修复，会在这个话题里同步进展。',
       },
     ],
+    // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
+    // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
+    // 2026-12-08): its triage, set on it by the agent itself, its look for the same problem, which found none, and
+    // its investigation.
+    triages: [
+      {
+        at: 0.0027,
+        priority: 'normal',
+        tags: ['modeling'],
+        reason:
+          '客户反馈导出采购订单时，SGD 订单的币别列为空，属于单据字段与导入导出问题，影响一个团队使用但有导出外的方式核对，按“一般”处理。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+    ],
+    noSimilar: {
+      at: 0.0035,
+      compared: ['importDateCheck', 'formInvoiceExport', 'spanishDateFilter', 'logExportGap', 'bulkImport', 'inspectionField', 'contractUnique', 'reportPrint', 'formDeviceImport', 'signaturePrint', 'refundProcess', 'englishSlowBookings', 'batchQueryDuplicates', 'pointsRule', 'photoUpload', 'promoSync', 'complianceReport', 'dingtalkNotice', 'germanRoleAccess', 'ldapDepartment', 'resaleQuestion', 'teacherReset', 'russianBackup', 'pdfHeader', 'v2License', 'englishApiKeyRotation', 'damengMigration', 'storageSwitch', 'englishHeicPhotos', 'formUpgradeQuote', 'stationScope', 'approvalNotify', 'englishIframeSignIn', 'campusIsolation', 'agentTaskStuck', 'formLoginLocked', 'wecomSso', 'ldapDisabled', 'scheduleTimezone', 'upgradeGate'],
+      model: 'ollama/deepseek-v4.1-flash',
+      skillVersion: 'v1',
+    },
+    investigation: {
+      at: 0.0048,
+      avoid: [
+        '不要把采购订单导出缺少币种断定成产品缺陷或承诺修复时间。',
+        '不要向客户索要其已购买的服务版本，工单里已有服务信息。',
+      ],
+      note: [
+        '### 结论与状态',
+        '客户需要采购订单导出 Excel 时带上 SGD 订单的币种，以便新加坡财务对账。现有材料未找到该问题的已知原因、相关工单或文章，排查尚无结论。',
+        '',
+        '### 已做的工作',
+        '客户尚未说明自己已做过什么尝试，目前团队也还没有任何处理记录。',
+        '',
+        '### 建议下一步',
+        '1. 向客户确认使用的是云版还是私有部署版、栖木 ERP 的版本号，以及导出操作路径，并索取一份不含敏感数据的导出样例与对应订单号，用于复现币种为空的现象。',
+        '2. 按复现结果检查币种字段在采购订单与导出模板之间的映射配置，确认是否为该客户环境中的配置差异。',
+      ].join('\n'),
+      sources: [
+        { source: 'ticket', status: 'checked' },
+        { source: 'companyTickets', status: 'checked' },
+        { source: 'sameProblem', status: 'checked', count: 0 },
+        { source: 'knowledge', status: 'checked', count: 0 },
+        { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+        { source: 'externalIssues', status: 'skipped', reason: 'noLinkedTask' },
+        { source: 'githubIssues', status: 'checked', count: 0 },
+        { source: 'codeAndReleases', status: 'checked', count: 0 },
+      ],
+      model: 'ollama/deepseek-v4.1-flash',
+      skillVersion: 'v1',
+    },
+    // What a real run of the shipped brief skill wrote over this ticket's whole timeline, replayed in an
+    // installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-08, skill v1).
+    brief: {
+      at: 4.3,
+      summary:
+        '客户需要采购订单导出 Excel 时带上 SGD 订单的币种以便对账；团队已回复称正在准备修复，尚未告知版本或时间。下一步：开任务跟进修复并回复客户。',
+      model: 'ollama/deepseek-v4.1-flash',
+      skillVersion: 'v1',
+    },
   },
   {
     key: 'englishApiKeyRotation',
@@ -272,8 +654,9 @@ export const multilingualTickets: readonly DemoTicket[] = [
       title: '轮换 API 密钥后集成返回 401',
       text: '我们的质量系统每小时调用一次你们的 API。昨天新建了一个 API 密钥并删除了旧的，之后每次调用都返回 401 Unauthorized。集成里已经填了新密钥，还需要检查什么？',
     },
-    priority: 'high',
-    tags: ['auth'],
+    // As the customer sent it, normal and untagged: its triage (`triages` below) sets the priority and tags.
+    priority: 'normal',
+    tags: [],
     owner: 'agentB',
     createdBy: 'agentB',
     createdHoursAgo: 336,
@@ -301,6 +684,66 @@ export const multilingualTickets: readonly DemoTicket[] = [
       },
       { at: 6.1, kind: 'complete', substatus: 'resolved' },
     ],
+    // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
+    // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
+    // 2026-12-08): its triage, set on it by the agent itself, its look for the same problem, which found none, and
+    // its investigation.
+    triages: [
+      {
+        at: 0.0026,
+        priority: 'normal',
+        tags: ['auth', 'datasource'],
+        reason:
+          '客户轮换 API Key 后外部质量系统的接口调用全部返回 401，属于认证登录与系统对接问题，目前描述的是单个集成受影响且有可排查的途径。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+    ],
+    noSimilar: {
+      at: 0.0031,
+      compared: ['englishIframeSignIn', 'formLoginLocked', 'wecomSso', 'ldapDisabled', 'oracleTimeout', 'inspectionField', 'damengMigration', 'storageSwitch', 'englishHeicPhotos', 'formUpgradeQuote', 'stationScope', 'contractUnique', 'approvalNotify', 'campusIsolation', 'agentTaskStuck', 'reportPrint', 'scheduleTimezone', 'upgradeGate', 'offlineUpgrade', 'qrPrint', 'smtpAuth', 'storeScope', 'sdkLargeUpload', 'studioForClient', 'studioOnboarding', 'printTemplate', 'migrationPlan'],
+      model: 'ollama/deepseek-v4.1-flash',
+      skillVersion: 'v1',
+    },
+    investigation: {
+      at: 0.0043,
+      avoid: [
+        '不要向客户索要其已说明的部署方式或版本号。',
+        '不要承诺具体修复时间；客户只说每小时轮询失败，并未给出等待时限。',
+      ],
+      note: [
+        '### 结论与状态',
+        '客户希望新 API 密钥能正常调用接口，目前尚未定位原因，也还没有可以给出的排查结论。',
+        '',
+        '### 已做的工作',
+        '客户已自行创建新密钥、删除旧密钥并在集成中替换为新的密钥。团队尚未做任何处理。',
+        '',
+        '### 建议下一步',
+        '1. 请客户确认新密钥已启用且具备调用该接口所需的权限，并核对集成中是否留有旧密钥的缓存或重复配置。',
+        '2. 请客户提供一次完整请求的时间、请求地址与返回内容，以便进一步排查。',
+      ].join('\n'),
+      sources: [
+        { source: 'ticket', status: 'checked' },
+        { source: 'companyTickets', status: 'checked' },
+        { source: 'sameProblem', status: 'checked', count: 0 },
+        { source: 'knowledge', status: 'checked', count: 0 },
+        { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+        { source: 'externalIssues', status: 'skipped', reason: 'noLinkedTask' },
+        { source: 'githubIssues', status: 'skipped', reason: 'notBug' },
+        { source: 'codeAndReleases', status: 'skipped', reason: 'notBug' },
+      ],
+      model: 'ollama/deepseek-v4.1-flash',
+      skillVersion: 'v1',
+    },
+    // What a real run of the shipped brief skill wrote over this ticket's whole timeline, replayed in an
+    // installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-08, skill v1).
+    brief: {
+      at: 6.4,
+      summary:
+        '客户换新 API 密钥后调用返回 401，已于重启集成后恢复正常，工单已完结。',
+      model: 'ollama/deepseek-v4.1-flash',
+      skillVersion: 'v1',
+    },
   },
   {
     key: 'englishSlowBookings',
@@ -316,8 +759,9 @@ export const multilingualTickets: readonly DemoTicket[] = [
       title: '预订列表打开超过十秒',
       text: '我们的预订列表现在大约有 20 万条记录，前台打开列表或修改日期筛选要十几秒。怎样才能更快？',
     },
+    // As the customer sent it, normal and untagged: its triage (`triages` below) sets the priority and tags.
     priority: 'normal',
-    tags: ['performance'],
+    tags: [],
     owner: null,
     createdBy: 'agentA',
     // Asked for the slow query two days ago, still waiting, so waiting has not reached auto-close.
@@ -345,6 +789,70 @@ export const multilingualTickets: readonly DemoTicket[] = [
       },
       { at: 191.1, kind: 'pause', substatus: 'waitingCustomer' },
     ],
+    // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
+    // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
+    // 2026-12-08): its triage, set on it by the agent itself, its look for the same problem, which found none, and
+    // its investigation.
+    triages: [
+      {
+        at: 0.0047,
+        priority: 'normal',
+        tags: ['performance'],
+        reason:
+          '客户反馈预订列表约20万条记录，打开或切换日期筛选要十秒以上，属于页面慢的性能问题；描述只涉及前台使用体验，未说明多人无法工作，按一般处理。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+    ],
+    noSimilar: {
+      at: 0.0057,
+      compared: ['promoSync', 'sdkLargeUpload', 'oracleTimeout', 'batchQueryDuplicates', 'pointsRule', 'importDateCheck', 'formInvoiceExport', 'photoUpload', 'complianceReport', 'spanishDateFilter', 'dingtalkNotice', 'germanRoleAccess', 'ldapDepartment', 'resaleQuestion', 'logExportGap', 'teacherReset', 'bulkImport', 'russianBackup', 'pdfHeader', 'v2License', 'englishApiKeyRotation', 'inspectionField', 'damengMigration', 'storageSwitch', 'englishHeicPhotos', 'formUpgradeQuote', 'stationScope', 'contractUnique', 'approvalNotify', 'englishIframeSignIn', 'campusIsolation', 'agentTaskStuck', 'reportPrint', 'formLoginLocked', 'wecomSso', 'ldapDisabled', 'scheduleTimezone', 'upgradeGate', 'offlineUpgrade', 'qrPrint'],
+      model: 'ollama/deepseek-v4.1-flash',
+      skillVersion: 'v1',
+    },
+    investigation: {
+      at: 0.0071,
+      avoid: [
+        '不要承诺任何响应或解决时限，本工单属标准版咨询，无时效承诺。',
+        '不要在未确认部署方式与版本前给出两代产品混用的操作步骤。',
+      ],
+      note: [
+        '### 结论与状态',
+        '客户希望加快大数据量下的预订列表打开与日期筛选速度；团队已有针对大表页面慢的排查手册，可按其步骤定位并处理。',
+        '',
+        '### 已做的工作',
+        '客户尚未尝试任何处理；团队这边暂无动作。',
+        '',
+        '### 相关信息',
+        '- “排查手册：大表页面慢” 内部排查手册，给出了大表页面慢的排查顺序与常见原因（无索引筛选/排序、默认排序、加载过多关联字段、自动刷新频繁）及对应处理，包括加索引、改默认排序、减少关联字段、调低刷新频率，以及高并发下的资源与连接池检查。',
+        '',
+        '### 建议下一步',
+        '1. 按排查手册先向客户确认具体页面、默认筛选与排序、慢的时段，并请其 DBA 提供慢查询日志。',
+        '2. 根据手册建议为常用筛选和排序字段加索引、调整默认排序、减少默认加载字段；涉及锁表的变更安排在变更窗口。',
+        '3. 若高峰期整体超时，按手册检查容器资源与数据库连接池（只读副本、多实例属企业版功能）。',
+      ].join('\n'),
+      sources: [
+        { source: 'ticket', status: 'checked' },
+        { source: 'companyTickets', status: 'checked' },
+        { source: 'sameProblem', status: 'checked', count: 0 },
+        { source: 'knowledge', status: 'checked', count: 1 },
+        { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+        { source: 'externalIssues', status: 'skipped', reason: 'noLinkedTask' },
+        { source: 'githubIssues', status: 'skipped', reason: 'notBug' },
+        { source: 'codeAndReleases', status: 'skipped', reason: 'notBug' },
+      ],
+      model: 'ollama/deepseek-v4.1-flash',
+      skillVersion: 'v1',
+    },
+    // What a real run of the shipped brief skill wrote over this ticket's whole timeline, replayed in an
+    // installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-08, skill v1).
+    brief: {
+      at: 191.4,
+      summary:
+        '客户要优化大表预订列表的打开与日期筛选速度，正等其开发人员休假回来提供慢查询日志。下一步：等客户发来日志后再按排查手册处理。',
+      model: 'ollama/deepseek-v4.1-flash',
+      skillVersion: 'v1',
+    },
   },
   {
     key: 'englishHeicPhotos',
@@ -360,8 +868,9 @@ export const multilingualTickets: readonly DemoTicket[] = [
       title: 'iPhone 拍摄的现场照片无法预览',
       text: '海外项目的现场工程师用 iPhone 上传巡检照片，文件能上传，但预览是空白的，只能下载。安卓手机拍的照片正常。',
     },
-    priority: 'low',
-    tags: ['plugin'],
+    // As the customer sent it, normal and untagged: its triage (`triages` below) sets the priority and tags.
+    priority: 'normal',
+    tags: [],
     owner: 'agentB',
     createdBy: 'agentB',
     createdHoursAgo: 408,
@@ -389,6 +898,67 @@ export const multilingualTickets: readonly DemoTicket[] = [
       },
       { at: 5.1, kind: 'complete', substatus: 'closed' },
     ],
+    // What real runs of the shipped skills found on this ticket as it came in, replayed in an installation of its own
+    // holding only what the story had by then (`pnpm nocobase app demo-replay`; Ollama deepseek-v4.1-flash,
+    // 2026-12-08): its triage, set on it by the agent itself, its look for the same problem, which found none, and
+    // its investigation.
+    triages: [
+      {
+        at: 0.0026,
+        priority: 'normal',
+        tags: ['studio'],
+        reason:
+          '客户反馈 iPhone 上传的巡检照片可以上传但预览空白，安卓手机正常，这属于栖木 App 移动端照片预览问题；目前只是海外现场工程师受影响且有下载查看的绕行方式，按正常处理。',
+        model: 'ollama/deepseek-v4.1-flash',
+        skillVersion: 'v1',
+      },
+    ],
+    noSimilar: {
+      at: 0.0031,
+      compared: ['agentTaskStuck', 'studioOnboarding', 'formUpgradeQuote', 'stationScope', 'contractUnique', 'approvalNotify', 'englishIframeSignIn', 'campusIsolation', 'reportPrint', 'formLoginLocked', 'wecomSso', 'ldapDisabled', 'scheduleTimezone', 'upgradeGate', 'offlineUpgrade', 'qrPrint', 'smtpAuth', 'storeScope', 'sdkLargeUpload', 'studioForClient', 'oracleTimeout', 'printTemplate', 'migrationPlan'],
+      model: 'ollama/deepseek-v4.1-flash',
+      skillVersion: 'v1',
+    },
+    investigation: {
+      at: 0.0044,
+      avoid: [
+        '不要因为客户未说明版本或部署方式就断定这是产品缺陷。',
+        '不要承诺修复时间或升级到某个版本可解决。',
+        '不要把 Android 正常当作已排除移动端整体问题的依据，也别据此让客户改用 Android。',
+      ],
+      note: [
+        '### 结论与状态',
+        '客户需要 iPhone 上传的巡检照片能正常预览；目前上传正常但预览空白，尚无相关记录或任务，原因未确认。',
+        '',
+        '### 已做的工作',
+        '客户已确认 iPhone 上传的文件能传上去、只能下载，Android 手机上传的照片正常；团队方面暂无动作。',
+        '',
+        '### 建议下一步',
+        '1. 向客户确认部署方式（云版或私有部署）与栖木 ERP 版本，以便按对应版本排查。',
+        '2. 请客户提供一张预览空白的照片文件及其上传时间，便于复现。',
+      ].join('\n'),
+      sources: [
+        { source: 'ticket', status: 'checked' },
+        { source: 'companyTickets', status: 'checked' },
+        { source: 'sameProblem', status: 'checked', count: 0 },
+        { source: 'knowledge', status: 'checked', count: 0 },
+        { source: 'tasks', status: 'skipped', reason: 'noLinkedTask' },
+        { source: 'externalIssues', status: 'skipped', reason: 'noLinkedTask' },
+        { source: 'githubIssues', status: 'checked', count: 0 },
+        { source: 'codeAndReleases', status: 'checked', count: 0 },
+      ],
+      model: 'ollama/deepseek-v4.1-flash',
+      skillVersion: 'v1',
+    },
+    // What a real run of the shipped brief skill wrote over this ticket's whole timeline, replayed in an
+    // installation of its own holding the whole story (Ollama deepseek-v4.1-flash, 2026-12-08, skill v1).
+    brief: {
+      at: 5.4,
+      summary:
+        '客户反映 iPhone 上传的巡检照片预览空白，改为兼容格式后已恢复正常并确认关闭。',
+      model: 'ollama/deepseek-v4.1-flash',
+      skillVersion: 'v1',
+    },
   },
   {
     key: 'englishIframeSignIn',

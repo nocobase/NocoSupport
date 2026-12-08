@@ -52,7 +52,11 @@ import { storeCompanyLogo } from '../files.js';
 import { recordEndedNextResponse } from '../next-responses.js';
 import { slaOnCustomerMessage, slaOnReply, slaSchedule } from '../sla.js';
 import { appendTaskEntry, createTask } from '../tasks.js';
-import { writeMaybeSame, writeSimilarOutcome } from '../agent-runs.js';
+import {
+  IN_GROUP,
+  writeMaybeSame,
+  writeSimilarOutcome,
+} from '../agent-runs.js';
 import { type AgentTrace, traceRead } from '../agent-trace.js';
 import { applyTriage } from '../triage-apply.js';
 import {
@@ -2436,6 +2440,7 @@ async function recordNoSimilar(
 
 /** The version of the grouping skill the story's grouping followed when it was recorded from a real run. */
 const GROUPING_SKILL_VERSION = 'v1';
+const GROUP_BRIEF_SKILL_VERSION = 'v1';
 
 /**
  * A look for the same problem that ran on a demo ticket, as a finished run: the last ticket of the story's grouping,
@@ -2528,6 +2533,87 @@ async function recordGrouping(
     .where('id', '=', runId)
     .execute();
   await track(connection, 'supportAgentRuns', [runId]);
+  if (written) await recordGroupBrief(connection, written.groupId, grouping);
+}
+
+/**
+ * A look that joins a group that was there queues the group's description to be written again (`queueGroupBrief`).
+ * The demo asks no model: that run is finished here with what a real run of the shipped skill wrote, as the run
+ * finishes it, and tracked, since it is of no one ticket. Where the story recorded none, it is not left waiting.
+ */
+async function recordGroupBrief(
+  connection: DatabaseConnection,
+  groupId: string,
+  grouping: DemoGrouping,
+): Promise<void> {
+  const queued = await connection.query
+    .selectFrom('supportAgentRuns')
+    .select(['id', 'createdAt'])
+    .where('capability', '=', 'groupBrief')
+    .where('sourceEntryId', '=', groupId)
+    .where('status', '=', 'queued')
+    .execute();
+  if (!queued.length) return;
+  const ids = queued.map((run) => str(run.id));
+  if (!grouping.brief) {
+    await connection.query
+      .deleteFrom('supportAgentRuns')
+      .where('id', 'in', ids)
+      .execute();
+    return;
+  }
+  const standing = await connection.query
+    .selectFrom('supportAgentSuggestions')
+    .select('ticketId')
+    .where('action', '=', 'linkTask')
+    .where('value', '=', groupId)
+    .where('status', 'in', [...IN_GROUP])
+    .orderBy('createdAt')
+    .execute();
+  const ticketIds = [...new Set(standing.map((one) => str(one.ticketId)))];
+  const slash = grouping.brief.model.indexOf('/');
+  const at = queued[0].createdAt;
+  const trace: AgentTrace = {
+    instruction: {
+      skill: 'group-brief',
+      skillVersion: GROUP_BRIEF_SKILL_VERSION,
+      settingVersion: (await readSetting(connection, 'agent')).version,
+      backgroundIncluded: false,
+      inputs: { ticketIds },
+    },
+    steps: [],
+  };
+  traceRead(
+    trace,
+    'read_recent_tickets',
+    ticketIds.map((id) => ({ type: 'ticket' as const, id })),
+  );
+  await connection.query
+    .updateTable('supportAgentGroups')
+    .set({ reason: grouping.brief.text })
+    .where('id', '=', groupId)
+    .execute();
+  await connection.query
+    .updateTable('supportAgentRuns')
+    .set({
+      status: 'succeeded',
+      modelService: grouping.brief.model.slice(0, slash),
+      model: grouping.brief.model.slice(slash + 1),
+      skillVersion: GROUP_BRIEF_SKILL_VERSION,
+      attempts: 1,
+      result: JSON.stringify({
+        groupId,
+        tickets: ticketIds.length,
+        written: true,
+        text: grouping.brief.text,
+      }),
+      trace: JSON.stringify(trace),
+      startedAt: at,
+      finishedAt: at,
+    })
+    .where('id', 'in', ids)
+    .execute();
+  await track(connection, 'supportAgentRuns', ids);
 }
 
 /** One step of a ticket's story, written as the entries route and the lifecycle routes write it. */
