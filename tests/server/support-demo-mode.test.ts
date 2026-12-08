@@ -121,6 +121,16 @@ test('Demo Mode imports, refuses writes and clears the support dataset', async (
   expect(edit.status).toBe(400);
   expect(JSON.stringify(edit.body)).toContain('DEMO_READ_ONLY');
 
+  // The Knowledge page's index status is a read, though the knowledge plugin takes its indexing lock with a write.
+  for (const scope of ['help', 'internal']) {
+    const index = await send(
+      admin,
+      'GET',
+      `/knowledge/indexing?scope=${scope}&scopeId=`,
+    );
+    expect(index.status).toBe(200);
+  }
+
   const cleared = await send(admin, 'POST', '/demoMode/data/clear');
   expect(cleared.status).toBeLessThan(300);
   const afterClear = await settled(admin);

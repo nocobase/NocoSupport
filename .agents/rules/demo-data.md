@@ -2,7 +2,7 @@
 
 Settings → Demo data (`/settings/demo-data`, `client/pages/support/demo-data/index.tsx`) lets an administrator import a demo dataset into an ordinary installation and remove it again. It is a product feature, not a seed.
 
-A public demo deployment, such as the online demos at `/support/` on the Solution demo Studios, runs Demo Mode instead. Demo Mode is the `@nocobase/app-plugin-demo-mode` plugin, switched on by `NOCOBASE_DEMO_MODE=true`.
+A public demo deployment, such as the online demos at `/support/` on the Solution demo Studios, runs Demo Mode instead. Demo Mode is the `@nocobase/app-plugin-demo-mode` plugin, switched on by `NOCOBASE_DEMO_MODE=true`. `server/config/demo-mode.ts` adds `kbIndexingSettings` to the collections a visitor may write, since the knowledge plugin takes its indexing lock with a write even to read the Knowledge page's index status; `tests/server/support-demo-mode.test.ts` reads that status in Demo Mode. Setting `NOCOBASE_DEMO_WRITABLE_COLLECTIONS` on a deployment replaces the list, so name it there too.
 
 - The plugin generates, clears and resets this same dataset. `server/providers/support-demo-mode.ts` registers it, and the work goes through `importForDemoMode` and `clearForDemoMode` in `server/support/demo/service.ts`. They wait for the run and throw what fails, and they keep `supportDemoState` in step, so the application's own status agrees with the plugin's.
 - The plugin refuses visitors' writes, and the header's Demo mode menu lets anyone enter any enabled account.
