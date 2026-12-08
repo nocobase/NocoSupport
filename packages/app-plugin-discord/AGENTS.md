@@ -157,7 +157,7 @@ The application must explicitly provide required shared server peers in its prod
 
 Status: draft for review, incubated in NocoSupport. Change it here first, then in the code.
 
-Discord as a platform. It depends on `@nocobase/app-plugin-connections`, `@nocobase/app-plugin-messaging` and `@nocobase/app-plugin-notification`, and writes only what is particular to Discord. One connection is one identity: a bot, or one channel's webhook.
+Discord as a platform. It depends on `@nocobase/app-plugin-connections`, `@nocobase/app-plugin-messaging` and `@nocobase/app-plugin-notification`, and writes only what is particular to Discord. One connection is one bot.
 
 ### Connection
 
@@ -166,7 +166,6 @@ Discord as a platform. It depends on `@nocobase/app-plugin-connections`, `@nocob
 - `start` and `stop`: open and close the Gateway connection for each enabled connection, with reconnect and resume. Guild and channel events keep known chats' names current and remove chats whose channel or server is deleted.
 - Capability `messaging` (on for a new connection): two-way chat. Switched off, `start` opens no Gateway connection, and messaging drops what arrives and fails what is owed (`MESSAGING_OFF`). The test asks for the Message Content intent only with it on.
 - Capability `notifications` (on for a new connection, and for one never switched, since nothing posts until a business names it as a target): the `discord` notification channel type may post through the bot. The invite link adds View Channel, Send Messages and Embed Links for it.
-- Registers the `discord-webhook` connection platform: secret field `webhookUrl`, a Discord webhook address (or one under `discord.apiUrl`); no settings, no capabilities. `test` reads the webhook with its address and keeps `{ name, channelId, guildId }` and `channelName` and `guildName`, read through an enabled `discord` bot connection in the same server (null when none can read the channel; the test does not fail over it). The card shows `Captain Hook · #general`. It can only post notifications.
 - Configuration `discord.apiUrl` (another API address, for tests) and `discord.gateway` (`DISCORD_GATEWAY`; off on a process that should not receive events).
 
 ### Messaging
@@ -179,8 +178,8 @@ Discord as a platform. It depends on `@nocobase/app-plugin-connections`, `@nocob
 ### Notifications
 
 - Registers the notification channel type `discord` (`DiscordNotificationChannel`) from the provider's `boot()`, when the notification plugin is registered. An application configures one channel, `discord: { type: discord }`; each message names its connection, so where a notification goes is the business's choice.
-- Message `{ connectionId, channelId?, title, content?, url?, label?, color? }`, one recipient: `channelId` is required for a bot connection and refused for a webhook connection. It posts one embed (title up to 256 characters, `content` as its description up to 4096, cut with an ellipsis; `label` as the line above the title, `color` as its side color, an RGB integer) mentioning nobody.
-- Classifies Discord's answer: 2xx accepted; 429 retried on the same channel after Retry-After; 401, 403, 404 and other 4xx failed for good; 5xx and a lost answer `submission_unknown`. A missing, disabled or non-Discord connection, a bot with `notifications` off or no token, or a misplaced `channelId` fail for good without asking Discord. No error names a token or a webhook address.
+- Message `{ connectionId, channelId, title, content?, url?, label?, color? }`, one recipient: the channel the bot posts in. It posts one embed (title up to 256 characters, `content` as its description up to 4096, cut with an ellipsis; `label` as the line above the title, `color` as its side color, an RGB integer) mentioning nobody.
+- Classifies Discord's answer: 2xx accepted; 429 retried on the same channel after Retry-After; 401, 403, 404 and other 4xx failed for good; 5xx and a lost answer `submission_unknown`. A missing, disabled or non-Discord connection, a bot with `notifications` off or no token fail for good without asking Discord. No error names a token.
 - `GET /api/discord/connections/{connectionId}/channels`, behind the `connections` settings item `read`, and `discordToken.postableChannels(connectionId)`: a bot connection's text and announcement channels where it may view, send and embed links, grouped by server. Refused with `NOTIFICATIONS_OFF` while the capability is off.
 
 ### Other uses
@@ -189,7 +188,7 @@ Discord as a platform. It depends on `@nocobase/app-plugin-connections`, `@nocob
 
 ### Client
 
-The connection settings form: bot token (write-only), staff role ids, and the setup steps for the Discord developer portal, which follow the switches. It registers a line under the `messaging` and `notifications` switches (`capabilityDescriptions`). The Discord Webhook form: the webhook address (write-only, required) and where Discord gives it; its card's Webhook line is the webhook's name. Its card's Bot line (`describeIdentity`) is the bot's name and how many servers the last test found it in, such as `NocoSupport · 3 servers`. Both forms name the `discord` family (titled Discord), so while neither is connected the Connections page shows one Discord card whose Connect asks for a bot or a webhook, and once one is connected the other has no card; a Discord connection's card and page are titled Discord, the description under the title saying bot or webhook.
+The connection settings form: bot token (write-only), staff role ids, and the setup steps for the Discord developer portal, which follow the switches. It registers a line under the `messaging` and `notifications` switches (`capabilityDescriptions`). Its card's Bot line (`describeIdentity`) is the bot's name and how many servers the last test found it in, such as `NocoSupport · 3 servers`. Its title is Discord, the description under it saying it is a bot.
 
 ### Not in this plugin
 

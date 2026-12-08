@@ -34,7 +34,6 @@ function booted(withNotifications: boolean) {
     () =>
       ({
         platform: () => ({ id: 'discord' }),
-        webhookPlatform: () => ({ id: 'discord-webhook' }),
       }) as unknown as DefaultDiscordService,
   );
   if (withNotifications)
@@ -59,11 +58,11 @@ describe('@nocobase/app-plugin-discord', () => {
     expect(defineDiscordConfig()).toBeDefined();
   });
 
-  it('registers the bot and webhook platforms, and the notification channel type where notifications are', async () => {
+  it('registers the Discord platform, and the notification channel type where notifications are', async () => {
     for (const withNotifications of [true, false]) {
       const { container, platforms, types } = booted(withNotifications);
       await new DiscordProvider({ container } as never).boot();
-      expect(platforms).toEqual(['discord', 'discord-webhook']);
+      expect(platforms).toEqual(['discord']);
       expect(types).toEqual(
         withNotifications ? [DiscordNotificationChannel] : [],
       );

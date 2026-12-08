@@ -1,7 +1,6 @@
-/** The plugin's translation namespace and the platform ids its server registers. */
+/** The plugin's translation namespace and the platform id its server registers. */
 export const DISCORD_NS = '@nocobase/app-plugin-discord';
 export const DISCORD_PLATFORM = 'discord';
-export const DISCORD_WEBHOOK_PLATFORM = 'discord-webhook';
 
 /**
  * What the bot needs in a channel for chat: View Channel, Send Messages, Create Public Threads, Send Messages in

@@ -4,11 +4,8 @@ const zhTW: DiscordResource = {
   messaging: {
     thread: '討論串',
   },
-  family: {
-    title: 'Discord',
-  },
   connection: {
-    title: 'Discord 機器人',
+    title: 'Discord',
     account: '機器人',
     description: 'Discord 機器人：用戶在頻道裡 @機器人，在它開的討論串裡溝通。',
     servers_one: '{{count}} 個伺服器',
@@ -17,18 +14,6 @@ const zhTW: DiscordResource = {
   capabilities: {
     messaging: '接收 @機器人的訊息，並在討論串裡回覆。',
     notifications: '在伺服器的頻道發送通知。',
-  },
-  webhook: {
-    title: 'Discord Webhook',
-    account: 'Webhook',
-    description: 'Discord 頻道的 Webhook：通知發到這個頻道。',
-    capability: '往這個 Webhook 所在的頻道發送通知。',
-    url: 'Webhook 網址',
-    setup: {
-      open: '在 Discord 開啟頻道的「編輯頻道 › 整合 › Webhook」。',
-      create: '點「新 Webhook」，再點「複製 Webhook 網址」。',
-      save: '貼到這裡並儲存，儲存時會自動向 Discord 核對。',
-    },
   },
   setup: {
     create:

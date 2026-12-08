@@ -26,19 +26,19 @@ const bot = {
   platform: 'discord',
   name: 'discord',
   account: 'NocoSupport',
-  channelName: null as string | null,
   enabled: true,
   usable: true,
 };
+// A second Discord bot, posting alerts.
 const hook = {
   id: 'hook',
-  platform: 'discord-webhook',
-  name: 'discord-webhook',
+  platform: 'discord',
+  name: 'discord',
   account: 'Alerts',
-  channelName: null as string | null,
   enabled: true,
   usable: true,
 };
+const ALERTS = '100000000000000003';
 const rule = (
   id: string,
   connection: typeof bot,
@@ -84,6 +84,19 @@ const api = vi.fn((call: ApiCall) => {
         },
       ],
     };
+  if (
+    call.method === 'GET' &&
+    call.path === 'channelNotificationConnections/hook/channels'
+  )
+    return {
+      data: [
+        {
+          serverId: 's-2',
+          serverName: 'Alerts',
+          channels: [{ id: ALERTS, name: 'alerts' }],
+        },
+      ],
+    };
   if (call.method === 'POST' && call.path === 'channelNotificationRules')
     return postRule(call);
   const one = /^channelNotificationRules\/([^/]+)$/u.exec(call.path)?.[1];
@@ -114,7 +127,7 @@ function Pages() {
 /** The platforms' connection forms, as the Discord plugin registers them: only their logo matters here. */
 function forms(): DefaultConnectionFormRegistry {
   const registry = new DefaultConnectionFormRegistry();
-  for (const id of ['discord', 'discord-webhook'])
+  for (const id of ['discord'])
     registry.register({
       id,
       title: id,
@@ -124,6 +137,18 @@ function forms(): DefaultConnectionFormRegistry {
       Form: () => null,
     });
   return registry;
+}
+
+/** Picks a channel in the rule form once the connection's channels are read. */
+async function chooseChannel(dialog: HTMLElement, name: string): Promise<void> {
+  const channel = within(dialog).getByRole('combobox', {
+    name: new RegExp(copy.form.channel, 'u'),
+  });
+  await waitFor(() =>
+    expect(channel.hasAttribute('data-disabled')).toBe(false),
+  );
+  await userEvent.click(channel);
+  await userEvent.click(await screen.findByRole('option', { name }));
 }
 
 function render(route: string, grants: Grants = supervisor) {
@@ -149,29 +174,24 @@ describe('channel notifications', () => {
   it('lists each rule with its event, connection and channel', async () => {
     rules = [
       rule('r-1', bot, '100000000000000001'),
-      rule('r-2', hook, null),
-      rule('r-3', { ...hook, id: 'named', channelName: 'alerts' }, null),
+      rule('r-2', hook, ALERTS),
+      // An older rule made through a Discord webhook, which named no channel.
+      rule('r-3', hook, null),
     ];
     await render('/settings/channel-notifications');
 
     const table = await screen.findByRole('table');
-    // The bot's channel by its name, read from the connection; a webhook's by the name its test found, or as its own
-    // channel when it found none.
+    // Each bot's channel by its name, read from the connection; none for the older rule.
     expect(await within(table).findByText('#support')).toBeTruthy();
-    expect(within(table).getByText(copy.webhookChannel)).toBeTruthy();
-    expect(within(table).getByText('#alerts')).toBeTruthy();
+    expect(await within(table).findByText('#alerts')).toBeTruthy();
+    expect(within(table).getByText('—')).toBeTruthy();
     expect(within(table).getAllByText(copy.events.ticketCreated)).toHaveLength(
       3,
     );
     expect(within(table).getByText('NocoSupport')).toBeTruthy();
-    expect(
-      within(table).getAllByText(copy.platforms['discord-webhook']),
-    ).toHaveLength(2);
+    expect(within(table).getAllByText('Alerts')).toHaveLength(2);
     // Each connection with its platform's logo.
-    expect(within(table).getByTestId('logo-discord')).toBeTruthy();
-    expect(within(table).getAllByTestId('logo-discord-webhook')).toHaveLength(
-      2,
-    );
+    expect(within(table).getAllByTestId('logo-discord')).toHaveLength(3);
     expect(screen.getAllByRole('switch')).toHaveLength(3);
     expect(
       screen.getByRole('button', {
@@ -183,7 +203,7 @@ describe('channel notifications', () => {
   it('shows an unassigned rule with its minutes', async () => {
     rules = [
       {
-        ...rule('r-1', hook, null),
+        ...rule('r-1', hook, ALERTS),
         event: 'ticketUnassigned',
         delayMinutes: 30,
       },
@@ -218,62 +238,13 @@ describe('channel notifications', () => {
     expect(screen.queryByRole('button', { name: copy.add })).toBeNull();
   });
 
-  it('adds a rule for a webhook connection, which takes no channel', async () => {
-    let sent: unknown;
-    postRule = (call) => {
-      sent = call.json;
-      rules = [rule('r-new', hook, null)];
-      return Response.json({ data: rules[0] }, { status: 201 });
-    };
-    await render('/settings/channel-notifications/new');
-
-    const dialog = await screen.findByRole('dialog', { name: copy.newTitle });
-    expect(within(dialog).getByText(copy.events.ticketCreated)).toBeTruthy();
-    await userEvent.click(
-      await within(dialog).findByRole('combobox', {
-        name: new RegExp(copy.form.connection, 'u'),
-      }),
-    );
-    await userEvent.click(
-      await screen.findByRole('option', {
-        name: `Alerts · ${copy.platforms['discord-webhook']}`,
-      }),
-    );
-    expect(await within(dialog).findByText(copy.form.webhookHint)).toBeTruthy();
-    // No channel to choose for a webhook: its own is shown, read-only, here without a name its test could find.
-    expect(
-      within(dialog).queryByRole('combobox', {
-        name: new RegExp(copy.form.channel, 'u'),
-      }),
-    ).toBeNull();
-    const channel = within(dialog).getByRole<HTMLInputElement>('textbox', {
-      name: copy.form.channel,
-    });
-    expect([channel.value, channel.disabled]).toEqual([
-      copy.webhookChannel,
-      true,
-    ]);
-
-    await userEvent.click(
-      screen.getByRole('button', { name: enUS.actions.create }),
-    );
-    await waitFor(() =>
-      expect(sent).toEqual({
-        event: 'ticketCreated',
-        connectionId: 'hook',
-        channelId: null,
-      }),
-    );
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  });
-
   it('adds an unassigned rule with the minutes it waits', async () => {
     let sent: unknown;
     postRule = (call) => {
       sent = call.json;
       rules = [
         {
-          ...rule('r-new', hook, null),
+          ...rule('r-new', hook, ALERTS),
           event: 'ticketUnassigned',
           delayMinutes: 45,
         },
@@ -315,9 +286,10 @@ describe('channel notifications', () => {
     );
     await userEvent.click(
       await screen.findByRole('option', {
-        name: `Alerts · ${copy.platforms['discord-webhook']}`,
+        name: `Alerts · ${copy.platforms.discord}`,
       }),
     );
+    await chooseChannel(dialog, '#alerts');
 
     // Out of range: said before anything is sent.
     await userEvent.clear(minutes);
@@ -340,7 +312,7 @@ describe('channel notifications', () => {
         event: 'ticketUnassigned',
         delayMinutes: 45,
         connectionId: 'hook',
-        channelId: null,
+        channelId: ALERTS,
       }),
     );
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -451,12 +423,12 @@ describe('channel notifications', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
-  it('moves a rule to a webhook connection, which takes no channel', async () => {
+  it('moves a rule to another bot, in one of its channels', async () => {
     rules = [rule('r-1', bot, '100000000000000001')];
     let sent: unknown;
     patchRule = (call) => {
       sent = call.json;
-      return { data: rule('r-1', hook, null) };
+      return { data: rule('r-1', hook, ALERTS) };
     };
     await render('/settings/channel-notifications/r-1/edit');
     const dialog = await screen.findByRole('dialog', { name: copy.editTitle });
@@ -467,15 +439,16 @@ describe('channel notifications', () => {
     );
     await userEvent.click(
       await screen.findByRole('option', {
-        name: `Alerts · ${copy.platforms['discord-webhook']}`,
+        name: `Alerts · ${copy.platforms.discord}`,
       }),
     );
+    await chooseChannel(dialog, '#alerts');
     expect(within(dialog).getByText(copy.form.privateHint)).toBeTruthy();
     await userEvent.click(
       screen.getByRole('button', { name: enUS.actions.save }),
     );
     await waitFor(() =>
-      expect(sent).toEqual({ connectionId: 'hook', channelId: null }),
+      expect(sent).toEqual({ connectionId: 'hook', channelId: ALERTS }),
     );
   });
 

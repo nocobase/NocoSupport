@@ -39,8 +39,6 @@ export const FEISHU_NOTIFICATION_CHANNEL = 'feishu';
 export const SLACK_NOTIFICATION_CHANNEL = 'slack';
 /** A Discord bot connection: it posts in the channel a rule names, once its `notifications` capability is on. */
 export const DISCORD_BOT_PLATFORM = 'discord';
-/** A Discord channel webhook connection: it posts in its own channel, so a rule names none. */
-export const DISCORD_WEBHOOK_PLATFORM = 'discord-webhook';
 /** A Feishu connection: its bot posts in the group a rule names, once its `notifications` capability is on. */
 export const FEISHU_PLATFORM = 'feishu';
 /** A Slack connection: its bot posts in the channel a rule names, once its `notifications` capability is on. */
@@ -50,7 +48,6 @@ export const NOTIFICATIONS_CAPABILITY = 'notifications';
 /** The connection platforms a rule can post through. */
 export const CHANNEL_NOTIFICATION_PLATFORMS = [
   DISCORD_BOT_PLATFORM,
-  DISCORD_WEBHOOK_PLATFORM,
   FEISHU_PLATFORM,
   SLACK_PLATFORM,
 ] as const;
@@ -79,7 +76,7 @@ const CONTENT_MAX = 500;
  */
 export interface DiscordNotificationMessage {
   readonly connectionId: string;
-  /** A Discord or Slack bot's channel or a Feishu group; none for a Discord webhook connection. */
+  /** A Discord or Slack bot's channel or a Feishu group. */
   readonly channelId?: string;
   readonly title: string;
   readonly content?: string;

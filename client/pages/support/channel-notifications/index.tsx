@@ -142,8 +142,9 @@ function useChannelNames(
 
 /**
  * Route `/settings/channel-notifications`: which team chat channels new tickets, SLA breaches and tickets nobody has
- * taken are posted to. Each rule is an event and a target, a Discord or Slack bot's channel, a Feishu bot's group or a Discord webhook's own; it is switched on and off in place, sends a test
- * from its menu, and is added (`new`) or moved to another target (`:ruleId/edit`) in a dialog over the list.
+ * taken are posted to. Each rule is an event and a target, a Discord or Slack bot's channel or a Feishu bot's group; it
+ * is switched on and off in place, sends a test from its menu, and is added (`new`) or moved to another target
+ * (`:ruleId/edit`) in a dialog over the list.
  */
 export default function ChannelNotificationsPage(): ReactElement {
   const { t } = useTranslation();
@@ -193,12 +194,10 @@ export default function ChannelNotificationsPage(): ReactElement {
             rule.channelId,
             channelNames.get(rule.channelId) ?? rule.channelId,
           )
-        : rule.connection?.channelName
-          ? `#${rule.connection.channelName}`
-          : t('channelNotifications.webhookChannel'),
-    [channelNames, t],
+        : (rule.connection?.name ?? rule.connectionId),
+    [channelNames],
   );
-  /** A rule as its messages name it: the channel, and for a webhook its connection. */
+  /** A rule as its messages name it: the channel, and for an older rule without one its connection. */
   const ruleName = useCallback(
     (rule: ChannelNotificationRule): string =>
       rule.channelId || !rule.connection
@@ -375,14 +374,12 @@ export default function ChannelNotificationsPage(): ReactElement {
           choosesChannel(row.original.connection?.platform) &&
           !namesSettled.has(row.original.connectionId) ? (
             <Skeleton className='h-4 w-24' />
-          ) : row.original.channelId || row.original.connection?.channelName ? (
+          ) : row.original.channelId ? (
             <span className='max-w-64 truncate'>
               {targetName(row.original)}
             </span>
           ) : (
-            <span className='text-muted-foreground'>
-              {t('channelNotifications.webhookChannel')}
-            </span>
+            <span className='text-muted-foreground'>—</span>
           ),
       },
       {

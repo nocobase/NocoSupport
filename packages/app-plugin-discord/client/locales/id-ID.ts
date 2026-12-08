@@ -4,11 +4,8 @@ const idID: DiscordResource = {
   messaging: {
     thread: 'Thread',
   },
-  family: {
-    title: 'Discord',
-  },
   connection: {
-    title: 'Bot Discord',
+    title: 'Discord',
     account: 'Bot',
     description:
       'Bot Discord: pengguna menyebut bot di sebuah kanal dan berbincang di utas yang dibukanya.',
@@ -18,18 +15,6 @@ const idID: DiscordResource = {
   capabilities: {
     messaging: 'Menerima pesan yang menyebut bot, dan membalas di utasnya.',
     notifications: 'Mengirim notifikasi ke kanal server.',
-  },
-  webhook: {
-    title: 'Discord Webhook',
-    account: 'Webhook',
-    description: 'Webhook kanal Discord: notifikasi diposting di kanal itu.',
-    capability: 'Mengirim notifikasi ke kanal webhook.',
-    url: 'URL webhook',
-    setup: {
-      open: 'Di Discord, buka Edit Kanal › Integrasi › Webhook pada kanal itu.',
-      create: 'Pilih Webhook Baru, lalu Salin URL Webhook.',
-      save: 'Tempel di sini lalu simpan; saat disimpan, URL diperiksa ke Discord.',
-    },
   },
   setup: {
     create:

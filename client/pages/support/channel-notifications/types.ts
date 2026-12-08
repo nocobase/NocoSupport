@@ -1,7 +1,6 @@
 // The channel notification rules as server/routes/support/channel-notifications.ts answers them.
 
-export type ChannelNotificationPlatform =
-  'discord' | 'discord-webhook' | 'feishu' | 'slack';
+export type ChannelNotificationPlatform = 'discord' | 'feishu' | 'slack';
 
 /** Whether a connection posts where the rule chooses: a Discord or Slack bot's channel, or a Feishu bot's group. */
 export const choosesChannel = (
@@ -30,8 +29,6 @@ export interface ChannelNotificationConnection {
   readonly name: string;
   /** Who it posts as, as its last test found it; null before a test. */
   readonly account: string | null;
-  /** A webhook connection's channel by name, as its last test found it; null otherwise or when unknown. */
-  readonly channelName: string | null;
   readonly enabled: boolean;
   /** Whether it can post now: enabled and, for a bot, with notifications switched on. */
   readonly usable: boolean;
@@ -41,7 +38,7 @@ export interface ChannelNotificationRule {
   readonly id: string;
   readonly event: ChannelNotificationEvent;
   readonly connectionId: string;
-  /** The Discord or Slack channel or Feishu group a bot posts in; null for a Discord webhook, which posts in its own. */
+  /** The Discord or Slack channel or Feishu group the bot posts in; null only for an older Discord webhook rule. */
   readonly channelId: string | null;
   /** For `ticketUnassigned`: how many minutes after a ticket is created it is posted without an owner; else null. */
   readonly delayMinutes: number | null;

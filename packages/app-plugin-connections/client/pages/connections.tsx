@@ -923,7 +923,7 @@ function PlatformCard({
 }
 
 /**
- * The platforms of one family not yet connected, such as a Discord bot and a Discord channel's webhook: one card named
+ * The platforms of one family not yet connected, such as a chat service's bot and a channel's webhook: one card named
  * for the service, with every purpose its ways serve, whose Connect asks which way before opening that platform's
  * connect page. Each way in the menu says what it is for, so the choice reads without knowing the platforms.
  */

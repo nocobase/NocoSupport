@@ -4,11 +4,8 @@ const jaJP: DiscordResource = {
   messaging: {
     thread: 'スレッド',
   },
-  family: {
-    title: 'Discord',
-  },
   connection: {
-    title: 'Discord ボット',
+    title: 'Discord',
     account: 'ボット',
     description:
       'Discord ボット：ユーザーはチャンネルでボットにメンションし、ボットが開いたスレッドでやり取りします。',
@@ -18,20 +15,6 @@ const jaJP: DiscordResource = {
   capabilities: {
     messaging: 'ボットへのメンションを受け取り、そのスレッドで返信します。',
     notifications: 'サーバーのチャンネルに通知を投稿します。',
-  },
-  webhook: {
-    title: 'Discord Webhook',
-    account: 'Webhook',
-    description:
-      'Discord チャンネルの Webhook：通知はそのチャンネルに投稿されます。',
-    capability: 'Webhook のチャンネルに通知を投稿します。',
-    url: 'Webhook URL',
-    setup: {
-      open: 'Discord でチャンネルの「チャンネルの編集 › 連携サービス › ウェブフック」を開きます。',
-      create:
-        '「新しいウェブフック」を選び、「ウェブフックURLをコピー」を選びます。',
-      save: 'ここに貼り付けて保存します。保存時に Discord に自動で確認します。',
-    },
   },
   setup: {
     create:

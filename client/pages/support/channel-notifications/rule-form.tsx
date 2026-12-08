@@ -6,7 +6,6 @@ import { type ReactElement, useEffect, useState } from 'react';
 import { Link, useOutletContext } from 'react-router';
 
 import { Button } from '#components/ui/button';
-import { Input } from '#components/ui/input';
 import {
   Field,
   FieldDescription,
@@ -177,9 +176,9 @@ function useServers(connection: ChannelNotificationConnection | undefined): {
 
 /**
  * The event (a new ticket, an SLA breach, or a ticket nobody has taken after the minutes typed), a connection that can
- * post (a Discord bot with notifications on, or a Discord webhook) and for a bot the channel, from the servers it is
- * in. With `rule` it starts from the rule as it is and saves with `PATCH`, sending the event and the minutes only when
- * they change; the rule's own connection stays a choice even when it can no longer post, so the server says why.
+ * post (a Discord, Feishu or Slack bot with notifications on) and the channel or group it posts in. With `rule` it starts
+ * from the rule as it is and saves with `PATCH`, sending the event and the minutes only when they change; the rule's own
+ * connection stays a choice even when it can no longer post, so the server says why.
  */
 export function RuleForm({
   formId,
@@ -342,7 +341,7 @@ export function RuleForm({
               ? (channelItems[json.channelId] ?? `#${json.channelId}`)
               : target
                 ? connectionLabel(target)
-                : t('channelNotifications.webhookChannel'),
+                : '',
           },
         ),
       });
@@ -556,28 +555,6 @@ export function RuleForm({
             ]}
           />
         </Field>
-
-        {connection?.platform === 'discord-webhook' ? (
-          // A webhook posts only in its own channel: shown, by the name its connection's test found, but not chosen.
-          <Field data-disabled>
-            <FieldLabel htmlFor={`${formId}-channel`}>
-              {t('channelNotifications.form.channel')}
-            </FieldLabel>
-            <Input
-              id={`${formId}-channel`}
-              disabled
-              value={
-                connection.channelName
-                  ? `#${connection.channelName}`
-                  : t('channelNotifications.webhookChannel')
-              }
-            />
-            <FieldDescription>
-              {t('channelNotifications.form.webhookHint')}
-            </FieldDescription>
-            {privateHint}
-          </Field>
-        ) : null}
 
         {isBot ? (
           <Field data-invalid={Boolean(errors.channel || serversMessage)}>

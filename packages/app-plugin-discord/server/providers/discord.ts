@@ -53,7 +53,6 @@ export class DiscordProvider extends ServiceProvider<AppPluginApplication> {
     const service = container.resolve(discordInternalToken);
     const platforms = container.resolve(connectionPlatformsToken);
     platforms.register(service.platform());
-    platforms.register(service.webhookPlatform());
     // The notification channel type, for an application that configures a `discord` channel. An application without
     // the notification plugin still has its connections.
     if (container.has(notificationExtensionRegistryToken))

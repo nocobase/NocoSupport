@@ -4,11 +4,8 @@ const koKR: DiscordResource = {
   messaging: {
     thread: '스레드',
   },
-  family: {
-    title: 'Discord',
-  },
   connection: {
-    title: 'Discord 봇',
+    title: 'Discord',
     account: '봇',
     description:
       'Discord 봇: 사용자이 채널에서 봇을 멘션하면 봇이 연 스레드에서 대화합니다.',
@@ -18,18 +15,6 @@ const koKR: DiscordResource = {
   capabilities: {
     messaging: '봇을 멘션한 메시지를 받고, 해당 스레드에서 답장합니다.',
     notifications: '서버의 채널에 알림을 게시합니다.',
-  },
-  webhook: {
-    title: 'Discord Webhook',
-    account: '웹훅',
-    description: 'Discord 채널의 웹훅: 알림이 그 채널에 게시됩니다.',
-    capability: '웹훅의 채널에 알림을 게시합니다.',
-    url: '웹훅 URL',
-    setup: {
-      open: "Discord에서 채널의 '채널 편집 › 연동 › 웹후크'를 여세요.",
-      create: "'새 웹후크'를 누른 뒤 '웹후크 URL 복사'를 누르세요.",
-      save: '여기에 붙여 넣고 저장하세요. 저장할 때 Discord에서 자동으로 확인합니다.',
-    },
   },
   setup: {
     create:

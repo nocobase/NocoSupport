@@ -4,11 +4,8 @@ const enUS = {
   messaging: {
     thread: 'Threads',
   },
-  family: {
-    title: 'Discord',
-  },
   connection: {
-    title: 'Discord Bot',
+    title: 'Discord',
     account: 'Bot',
     description:
       'A Discord bot: people mention it in a channel and talk in the thread it opens.',
@@ -19,19 +16,6 @@ const enUS = {
     messaging:
       'Receive messages that mention the bot, and reply in their thread.',
     notifications: "Post notifications to the server's channels.",
-  },
-  webhook: {
-    title: 'Discord Webhook',
-    account: 'Webhook',
-    description:
-      "A Discord channel's webhook: notifications are posted in that channel.",
-    capability: "Post notifications to the webhook's channel.",
-    url: 'Webhook URL',
-    setup: {
-      open: "In Discord, open the channel's Edit Channel › Integrations › Webhooks.",
-      create: 'Choose New Webhook, then Copy Webhook URL.',
-      save: 'Paste it here and save; saving checks it with Discord.',
-    },
   },
   setup: {
     create:

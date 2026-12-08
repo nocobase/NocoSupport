@@ -4,11 +4,8 @@ const frFR: DiscordResource = {
   messaging: {
     thread: 'Fils',
   },
-  family: {
-    title: 'Discord',
-  },
   connection: {
-    title: 'Bot Discord',
+    title: 'Discord',
     account: 'Bot',
     description:
       'Un bot Discord : les utilisateurs le mentionnent dans un salon et échangent dans le fil qu’il ouvre.',
@@ -20,19 +17,6 @@ const frFR: DiscordResource = {
     messaging:
       'Recevoir les messages qui mentionnent le bot et répondre dans leur fil.',
     notifications: 'Publier des notifications dans les salons du serveur.',
-  },
-  webhook: {
-    title: 'Discord Webhook',
-    account: 'Webhook',
-    description:
-      "Le webhook d'un salon Discord : les notifications sont publiées dans ce salon.",
-    capability: 'Publier des notifications dans le salon du webhook.',
-    url: 'URL du webhook',
-    setup: {
-      open: 'Dans Discord, ouvrez Modifier le salon › Intégrations › Webhooks.',
-      create: "Choisissez Nouveau webhook, puis Copier l'URL du webhook.",
-      save: "Collez-la ici et enregistrez ; l'enregistrement la vérifie auprès de Discord.",
-    },
   },
   setup: {
     create:

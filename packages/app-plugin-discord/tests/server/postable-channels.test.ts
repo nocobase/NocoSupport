@@ -179,7 +179,7 @@ test('refuses a connection that is not a bot, has notifications off or has no to
           error instanceof DiscordError ? error.code : String(error),
       );
   expect(await code(undefined)).toBe('CONNECTION_NOT_FOUND');
-  expect(await code(connection({ platform: 'discord-webhook' }))).toBe(
+  expect(await code(connection({ platform: 'slack' }))).toBe(
     'CONNECTION_NOT_FOUND',
   );
   expect(await code(connection({ capabilities: ['messaging'] }))).toBe(

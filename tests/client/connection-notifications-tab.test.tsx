@@ -148,16 +148,9 @@ it('retries a target’s failed deliveries for one who may manage notifications'
   expect(retried[0].json).toEqual({ reason: copy.retryReason });
 });
 
-it('reads a Discord bot’s channels and a webhook’s own channel', async () => {
+it('reads a Discord bot’s channels', async () => {
   await setup({ 'settings:notification': ['read'] }, connection('discord', {}));
   expect(await screen.findByText('#alerts · Acme')).toBeInTheDocument();
-  cleanup();
-
-  await setup(
-    { 'settings:notification': ['read'] },
-    connection('discord-webhook', { channelName: 'general' }),
-  );
-  expect(await screen.findByText('#general')).toBeInTheDocument();
 });
 
 it('says the log needs its own access, and asks nothing, without it', async () => {

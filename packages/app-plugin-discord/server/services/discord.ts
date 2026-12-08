@@ -1,7 +1,6 @@
 import {
   hasCapability,
   type ConnectionPlatform,
-  type ConnectionRecord,
   type ConnectionsService,
   type OpenConnection,
 } from '@nocobase/app-plugin-connections/server';
@@ -14,17 +13,13 @@ import type { DatabaseManager } from '@nocobase/db';
 import { z } from 'zod';
 
 import { DISCORD_PLATFORM, DiscordChannel } from '../channel.js';
-import {
-  DISCORD_WEBHOOK_PLATFORM,
-  NOTIFICATIONS_CAPABILITY,
-} from '../constants.js';
+import { NOTIFICATIONS_CAPABILITY } from '../constants.js';
 import { DiscordError } from '../errors.js';
 import {
   DiscordGateway,
   type DiscordBotIdentity,
   type DiscordPostableServer,
 } from '../gateway.js';
-import { parseWebhookUrl } from '../webhook.js';
 import type {
   DiscordBusiness,
   DiscordGatewayInput,
@@ -57,17 +52,6 @@ export const discordSettingsSchema: z.ZodType<Record<string, unknown>> =
   z.strictObject({
     staffRoleIds: z.array(z.string().regex(ROLE_ID)).max(50).default([]),
   });
-
-/** A webhook connection has no settings: everything it needs is its address. */
-export const discordWebhookSettingsSchema: z.ZodType<Record<string, unknown>> =
-  z.strictObject({});
-
-/** Discord's answer to reading a webhook with its token, of which only what says where it posts is kept. */
-interface DiscordWebhookObject {
-  readonly name?: string | null;
-  readonly channel_id?: string | null;
-  readonly guild_id?: string | null;
-}
 
 /** Whom a test of a connection found, kept as its identity. */
 export interface DiscordIdentity extends DiscordBotIdentity {
@@ -254,108 +238,5 @@ export class DefaultDiscordService implements DiscordService {
         return Promise.resolve();
       },
     };
-  }
-
-  /** The `discord-webhook` connection platform: one channel's webhook, which can only post notifications. */
-  webhookPlatform(): ConnectionPlatform {
-    return {
-      id: DISCORD_WEBHOOK_PLATFORM,
-      secretFields: ['webhookUrl'],
-      settingsSchema: discordWebhookSettingsSchema,
-      test: async (connection: OpenConnection) => {
-        const raw = connection.secrets.webhookUrl;
-        if (!raw)
-          throw new Error('WEBHOOK_URL_MISSING: Enter the webhook URL.');
-        const address = parseWebhookUrl(raw, this.deps.options.apiUrl);
-        if (!address)
-          throw new Error(
-            "WEBHOOK_URL_INVALID: Paste the webhook URL as Discord's Copy Webhook URL gives it, such as https://discord.com/api/webhooks/….",
-          );
-        // Discord answers a webhook's own address without any other credential. The address is never put in an error.
-        let response: Response;
-        try {
-          response = await fetch(address.url, {
-            redirect: 'manual',
-            signal: AbortSignal.timeout(15_000),
-          });
-        } catch {
-          throw new Error('UNREACHABLE: Discord could not be reached.');
-        }
-        if (response.status === 401 || response.status === 404) {
-          await response.body?.cancel();
-          throw new Error(
-            'WEBHOOK_NOT_FOUND: Discord does not know this webhook; it may have been deleted.',
-          );
-        }
-        if (!response.ok) {
-          await response.body?.cancel();
-          throw new Error(
-            `DISCORD_ERROR: Discord answered HTTP ${response.status}.`,
-          );
-        }
-        const webhook = (await response.json()) as DiscordWebhookObject;
-        const channelId = webhook.channel_id ?? null;
-        const guildId = webhook.guild_id ?? null;
-        const where =
-          channelId && guildId
-            ? await this.channelThroughBot(guildId, channelId)
-            : null;
-        return {
-          identity: {
-            name: webhook.name ?? null,
-            channelId,
-            guildId,
-            channelName: where?.channelName ?? null,
-            guildName: where?.guildName ?? null,
-          },
-        };
-      },
-    };
-  }
-
-  /**
-   * A webhook's channel and server by name, read through a bot connection in the same server: Discord tells a webhook's
-   * own address only the channel's id. Null when no enabled bot connection is in that server or none can read the
-   * channel; the test does not fail over it.
-   */
-  private async channelThroughBot(
-    guildId: string,
-    channelId: string,
-  ): Promise<{ channelName: string; guildName: string | null } | null> {
-    let bots: readonly ConnectionRecord[];
-    try {
-      bots = await this.deps.connections().list(DISCORD_PLATFORM);
-    } catch {
-      return null;
-    }
-    for (const bot of bots) {
-      if (!bot.enabled) continue;
-      const servers = bot.identity?.servers;
-      const server = Array.isArray(servers)
-        ? (servers as { id?: unknown; name?: unknown }[]).find(
-            (one) => one.id === guildId,
-          )
-        : undefined;
-      // A bot whose servers are known and do not include this one cannot read the channel.
-      if (Array.isArray(servers) && !server) continue;
-      try {
-        const open = await this.deps.connections().open(bot.id);
-        const botToken = open?.secrets.botToken;
-        if (!botToken) continue;
-        const channel = await this.gatewayFor({
-          connectionId: bot.id,
-          botToken,
-          name: bot.name,
-        }).channel(channelId);
-        if (channel.guildId !== guildId || !channel.name) continue;
-        return {
-          channelName: channel.name,
-          guildName: typeof server?.name === 'string' ? server.name : null,
-        };
-      } catch {
-        // This bot cannot read it; another may.
-      }
-    }
-    return null;
   }
 }

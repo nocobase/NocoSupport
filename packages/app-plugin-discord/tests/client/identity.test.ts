@@ -3,10 +3,7 @@ import { createTestI18nRuntime } from '@nocobase/i18n/testing';
 import { describe, expect, it } from 'vitest';
 
 import { DISCORD_NS } from '../../client/constants.js';
-import {
-  describeDiscordIdentity,
-  describeDiscordWebhookIdentity,
-} from '../../client/identity.js';
+import { describeDiscordIdentity } from '../../client/identity.js';
 import locales from '../../client/locales/index.js';
 
 /** A connection whose last test kept `identity`, with `settings`. */
@@ -83,29 +80,5 @@ describe('Discord identity line', () => {
     ).toBe('NocoSupport');
     expect(describeDiscordIdentity(connection({ servers: [] }), en)).toBeNull();
     expect(describeDiscordIdentity(connection(null), en)).toBeNull();
-  });
-
-  it("names a webhook connection's webhook and its channel, and nothing before a test", async () => {
-    const en = await translator();
-    expect(
-      describeDiscordWebhookIdentity(
-        connection({
-          name: ' Release notes ',
-          channelId: '100000000000000013',
-          guildId: '100000000000000014',
-        }),
-        en,
-      ),
-    ).toBe('Release notes');
-    expect(
-      describeDiscordWebhookIdentity(
-        connection({ name: 'Captain Hook', channelName: 'general' }),
-        en,
-      ),
-    ).toBe('Captain Hook · #general');
-    expect(
-      describeDiscordWebhookIdentity(connection({ name: null }), en),
-    ).toBeNull();
-    expect(describeDiscordWebhookIdentity(connection(null), en)).toBeNull();
   });
 });

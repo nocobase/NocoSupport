@@ -4,11 +4,8 @@ const esES: DiscordResource = {
   messaging: {
     thread: 'Hilos',
   },
-  family: {
-    title: 'Discord',
-  },
   connection: {
-    title: 'Bot de Discord',
+    title: 'Discord',
     account: 'Bot',
     description:
       'Un bot de Discord: los usuarios lo mencionan en un canal y conversan en el hilo que abre.',
@@ -20,19 +17,6 @@ const esES: DiscordResource = {
     messaging:
       'Recibir los mensajes que mencionan al bot y responder en su hilo.',
     notifications: 'Publicar notificaciones en los canales del servidor.',
-  },
-  webhook: {
-    title: 'Discord Webhook',
-    account: 'Webhook',
-    description:
-      'El webhook de un canal de Discord: las notificaciones se publican en ese canal.',
-    capability: 'Publicar notificaciones en el canal del webhook.',
-    url: 'URL del webhook',
-    setup: {
-      open: 'En Discord, abre Editar canal › Integraciones › Webhooks del canal.',
-      create: 'Elige Nuevo webhook y después Copiar URL del webhook.',
-      save: 'Pégala aquí y guarda; al guardar se comprueba con Discord.',
-    },
   },
   setup: {
     create:

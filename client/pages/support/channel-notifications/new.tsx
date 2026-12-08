@@ -11,8 +11,8 @@ const FORM_ID = 'channel-notification-new-form';
 
 /**
  * Route `/settings/channel-notifications/new`: a new rule in a dialog over the list. The event (a new ticket, an SLA
- * breach, or a ticket nobody has taken after the minutes it names), a connection that can post (a Discord bot with notifications on, or a Discord webhook), and for a bot the
- * channel, from the servers it is in.
+ * breach, or a ticket nobody has taken after the minutes it names), a connection that can post (a Discord, Feishu or
+ * Slack bot with notifications on), and the channel or group it posts in.
  */
 export default function NewChannelNotificationPage(): ReactElement {
   const { t } = useTranslation();

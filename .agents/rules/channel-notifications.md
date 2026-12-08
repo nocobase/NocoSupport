@@ -18,13 +18,14 @@ was created; 5 to 1440, required for this event and null for the others, `UNASSI
   `channelId` (`oc_…`, `FEISHU_CHAT_ID`; migration `202612070040_widen_support_channel_notification_channel` widened the
   column to 64 for it),
 - a Slack connection (platform `slack`) with its `notifications` capability switched on, and the channel it posts in as
-  `channelId` (`C…` or `G…`, `SLACK_CHANNEL_ID`), or
-- a Discord channel webhook connection (platform `discord-webhook`), which posts in its own channel: `channelId` is null.
-  The list names that channel from the connection's `channelName` (its identity, as its last test read it through a bot
-  in the same server; the connection views carry it), or says "the webhook's channel" without one.
+  `channelId` (`C…` or `G…`, `SLACK_CHANNEL_ID`).
+
+The Discord plugin no longer has a channel webhook platform (`discord-webhook`). A rule made through one has a null
+`channelId` and a connection whose platform is no longer registered: the list shows it with a dash for its channel, and
+a create or a move refuses that connection (`CONNECTION_NOT_SUPPORTED`).
 
 The same event and target are stored once: a unique constraint on `(event, connectionId, channelId)`, and a check in the
-routes for the webhook case, whose null `channelId` the constraint does not compare. A duplicate answers 409
+routes for an older rule's null `channelId`, which the constraint does not compare. A duplicate answers 409
 `CHANNEL_NOTIFICATION_RULE_EXISTS`. The rules of a deleted connection are removed by
 `server/providers/support-channel-notifications.ts`.
 
@@ -109,7 +110,7 @@ A connection's own page (System settings › Connections) has a Notifications ca
 whose form names the `notifications` purpose: `client/components/connection-notifications-tab.tsx`, registered on
 `connectionTabsToken` in `client/service-provider.ts`, since neither the Connections plugin nor the notification plugin
 offers one. It lists the targets the connection posted to, read from the platform (`targetsOf()`: a Feishu bot's groups
-and a Slack bot's channels from its last test, a Discord bot's channels, a Discord webhook's own channel), counts each target's deliveries through
+and a Slack bot's channels from its last test, a Discord bot's channels), counts each target's deliveries through
 the notification log API by its `recipientKey`, retries the failed ones and links to the log; it needs the
 `notification` settings item, `read` to show and `manage` to retry. A new platform adds its targets to `targetsOf()`.
 

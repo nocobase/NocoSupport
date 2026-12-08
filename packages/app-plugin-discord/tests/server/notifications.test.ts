@@ -18,11 +18,9 @@ import {
 } from '../helpers/fake-endpoint.js';
 
 // The `discord` notification channel type against a local stand-in for Discord: what it accepts, the request it sends
-// through a bot connection and through a webhook connection, and how it classifies each answer.
+// through a bot connection, and how it classifies each answer.
 
 const CHANNEL = '100000000000000011';
-const WEBHOOK_ID = '100000000000000012';
-const WEBHOOK_TOKEN = 'webhook-token-abcdefghijklmnop';
 const BOT_TOKEN = 'bot-token-secret';
 
 let discord: FakeEndpoint;
@@ -81,18 +79,11 @@ function channel(saved: readonly OpenConnection[]) {
   );
 }
 
-/** The connections a message may name; the webhook's address is under the stand-in's API, as `discord.apiUrl` allows. */
+/** The connections a message may name. */
 const saved = (): OpenConnection[] => [
   connection('bot'),
   connection('quiet', { capabilities: ['messaging'] }),
   connection('off', { enabled: false }),
-  connection('hook', {
-    platform: 'discord-webhook',
-    capabilities: [],
-    secrets: {
-      webhookUrl: `${discord.api}/webhooks/${WEBHOOK_ID}/${WEBHOOK_TOKEN}`,
-    },
-  }),
   connection('github', { platform: 'github' }),
 ];
 
@@ -138,18 +129,13 @@ describe('Discord notification channel', () => {
       },
       recipients: [{ connectionId: 'bot', channelId: CHANNEL }],
     });
-    expect(
-      instance.validateMessage({ connectionId: 'hook', title: 'Hi' }),
-    ).toEqual({
-      message: { connectionId: 'hook', title: 'Hi' },
-      recipients: [{ connectionId: 'hook' }],
-    });
     for (const invalid of [
       null,
       { title: 'No connection' },
       { connectionId: 'bot' },
       { connectionId: 'bot', title: ' ' },
       { connectionId: 'bot', title: 'Hi', to: 'someone' },
+      { connectionId: 'bot', title: 'Hi' },
       { connectionId: 'bot', title: 'Hi', channelId: 'general' },
       { connectionId: 'bot', title: 'Hi', url: 'javascript:alert(1)' },
       { connectionId: 'bot', title: 'Hi', content: 3 },
@@ -220,25 +206,6 @@ describe('Discord notification channel', () => {
     expect(String(Reflect.get(Object(request.body), 'nonce'))).toHaveLength(25);
   });
 
-  it('posts through a webhook connection to its address, waiting for the message, without a token header', async () => {
-    discord.answers.push({ status: 200, body: { id: 'm-2' } });
-    expect(await send({ connectionId: 'hook', title: 'Release 1.2' })).toEqual({
-      status: 'accepted',
-      providerMessageId: 'm-2',
-    });
-    const [request] = discord.requests;
-    expect(request).toMatchObject({
-      method: 'POST',
-      path: `/api/webhooks/${WEBHOOK_ID}/${WEBHOOK_TOKEN}`,
-      query: 'wait=true',
-      body: {
-        embeds: [{ title: 'Release 1.2' }],
-        allowed_mentions: { parse: [] },
-      },
-    });
-    expect(request.headers.authorization).toBeUndefined();
-  });
-
   it('retries a rate limit after the wait Discord asks, gives up on refusals, and leaves a server error unknown', async () => {
     const bot = { connectionId: 'bot', channelId: CHANNEL, title: 'Hi' };
     discord.answers.push({
@@ -268,31 +235,25 @@ describe('Discord notification channel', () => {
     });
     discord.answers.push({
       status: 404,
-      body: { message: 'Unknown Webhook', code: 10015 },
+      body: { message: 'Unknown Channel', code: 10003 },
     });
-    expect(await send({ connectionId: 'hook', title: 'Hi' })).toMatchObject({
+    expect(await send(bot)).toMatchObject({
       status: 'failed',
       disposition: 'never',
-      error: { code: '10015', category: 'configuration' },
+      error: { code: '10003', category: 'configuration' },
     });
     discord.answers.push({ status: 502, body: {} });
     expect(await send(bot)).toMatchObject({
       status: 'submission_unknown',
       error: { category: 'provider' },
     });
-    // No error carries the token or the webhook's address.
+    // No error carries the token.
     discord.answers.push({
       status: 401,
       body: { message: '401: Unauthorized' },
     });
-    const results = [
-      refused,
-      await send({ connectionId: 'hook', title: 'Hi' }),
-    ];
-    for (const result of results) {
+    for (const result of [refused, await send(bot)])
       expect(JSON.stringify(result)).not.toContain(BOT_TOKEN);
-      expect(JSON.stringify(result)).not.toContain(WEBHOOK_TOKEN);
-    }
   });
 
   it('fails for good, without asking Discord, when the connection cannot post', async () => {
@@ -308,11 +269,6 @@ describe('Discord notification channel', () => {
       [
         { connectionId: 'quiet', channelId: CHANNEL, title: 'Hi' },
         'NOTIFICATIONS_OFF',
-      ],
-      [{ connectionId: 'bot', title: 'Hi' }, 'CHANNEL_REQUIRED'],
-      [
-        { connectionId: 'hook', channelId: CHANNEL, title: 'Hi' },
-        'CHANNEL_NOT_ALLOWED',
       ],
       [
         { connectionId: 'github', channelId: CHANNEL, title: 'Hi' },

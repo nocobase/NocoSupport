@@ -28,7 +28,6 @@ const pushRule = (platform: string, enabled: boolean) => ({
     platform,
     name: platform,
     account: null,
-    channelName: null,
     enabled: true,
     usable: true,
   },
@@ -42,7 +41,7 @@ async function setup(
   grants: Grants,
   rules: readonly ReturnType<typeof pushRule>[] = [
     pushRule('discord', true),
-    pushRule('discord-webhook', true),
+    pushRule('slack', true),
     pushRule('feishu', false),
   ],
 ) {

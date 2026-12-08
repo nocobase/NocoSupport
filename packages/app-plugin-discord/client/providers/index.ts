@@ -6,27 +6,10 @@ import { ServiceProvider } from '@nocobase/service-provider';
 
 import { DiscordConnectionForm } from '../components/connection-form.js';
 import { DiscordMark } from '../components/mark.js';
-import { DiscordWebhookConnectionForm } from '../components/webhook-form.js';
-import {
-  DISCORD_NS,
-  DISCORD_PLATFORM,
-  DISCORD_WEBHOOK_PLATFORM,
-} from '../constants.js';
-import {
-  describeDiscordIdentity,
-  describeDiscordWebhookIdentity,
-} from '../identity.js';
+import { DISCORD_NS, DISCORD_PLATFORM } from '../constants.js';
+import { describeDiscordIdentity } from '../identity.js';
 
-/** The bot and a channel's webhook are two ways of connecting Discord: not yet connected, they are one Discord card. */
-const DISCORD_FAMILY = {
-  id: 'discord',
-  title: { key: 'family.title', ns: DISCORD_NS },
-} as const;
-
-/**
- * Adds the Discord bot and Discord webhook connection forms to the Connections page, and tells messaging what Discord
- * calls a thread.
- */
+/** Adds the Discord connection form to the Connections page, and tells messaging what Discord calls a thread. */
 export class DiscordFormProvider extends ServiceProvider<ClientApplication> {
   public readonly name: string = '@nocobase/app-plugin-discord/client';
 
@@ -50,25 +33,6 @@ export class DiscordFormProvider extends ServiceProvider<ClientApplication> {
       // Messages are pushed over the Gateway; nothing is scheduled, so there are no runs to show but tests.
       runs: false,
       defaultSettings: { staffRoleIds: [] },
-      family: DISCORD_FAMILY,
-    });
-    this.app.container.resolve(connectionFormsToken).register({
-      id: DISCORD_WEBHOOK_PLATFORM,
-      title: { key: 'webhook.title', ns: DISCORD_NS },
-      description: { key: 'webhook.description', ns: DISCORD_NS },
-      Form: DiscordWebhookConnectionForm,
-      icon: DiscordMark,
-      // A channel webhook can only post; it declares no capabilities to switch, so the page shows this one as always on.
-      purposes: ['notifications'],
-      capabilityDescriptions: {
-        notifications: { key: 'webhook.capability', ns: DISCORD_NS },
-      },
-      account: { key: 'webhook.account', ns: DISCORD_NS },
-      family: DISCORD_FAMILY,
-      describeIdentity: describeDiscordWebhookIdentity,
-      // Nothing is scheduled: its only runs would be tests.
-      runs: false,
-      defaultSettings: {},
     });
     this.app.container.resolve(messagingPlatformsToken).register({
       platform: DISCORD_PLATFORM,

@@ -5439,8 +5439,8 @@ const zhCN: AppResource = {
     eventWithDelay: '{{event}}（{{minutes}} 分钟）',
     platforms: {
       discord: 'Discord 机器人',
-      'discord-webhook': 'Discord Webhook',
       feishu: '飞书机器人',
+      slack: 'Slack 机器人',
     },
     columns: {
       event: '事件',
@@ -5448,7 +5448,6 @@ const zhCN: AppResource = {
       channel: '发到',
       enabled: '启用',
     },
-    webhookChannel: 'Webhook 的频道',
     connectionGone: '连接已删除',
     rowActions: '{{name}} 的操作',
     enableRule: '发到 {{name}}',
@@ -5499,12 +5498,10 @@ const zhCN: AppResource = {
       noGroups: '机器人还不在任何群里。请在飞书群设置的“群机器人”里添加它。',
       groupPrivateHint:
         '请选只有团队成员的群，否则群里的客户也会看到这些通知。',
-      webhookHint:
-        'Webhook 只能发到创建它时选的频道；要换频道，请在 Discord 里另建一个 Webhook。',
       privateHint:
         '请选只有团队能看到的频道，否则频道里的客户也会看到这些通知。',
       noConnections:
-        '还没有能发通知的连接。请连接一个 Discord 或飞书机器人并开启它的通知，或者添加一个 Discord Webhook。',
+        '还没有能发通知的连接。请连接一个 Discord、飞书或 Slack 机器人并开启它的通知。',
       openConnections: '打开连接',
       exists: '这个事件已经会发到这里。',
       created: '通知会发到 {{name}}',

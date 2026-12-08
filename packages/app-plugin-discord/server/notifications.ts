@@ -1,5 +1,5 @@
-// The `discord` notification channel type: one notification posted as an embed, through a bot connection into a
-// channel the message names, or through a channel webhook connection into its channel.
+// The `discord` notification channel type: one notification posted as an embed, through a bot connection into the
+// channel the message names.
 
 import { createHash } from 'node:crypto';
 
@@ -19,20 +19,15 @@ import type {
 } from '@nocobase/app-plugin-notification';
 
 import { DISCORD_PLATFORM } from './channel.js';
-import {
-  DISCORD_NS,
-  DISCORD_WEBHOOK_PLATFORM,
-  NOTIFICATIONS_CAPABILITY,
-} from './constants.js';
+import { DISCORD_NS, NOTIFICATIONS_CAPABILITY } from './constants.js';
 import { discordInternalToken } from './internal.js';
-import { parseWebhookUrl } from './webhook.js';
 
 /** What a notification to Discord says, and where it goes. */
 export interface DiscordNotificationMessage {
-  /** A `discord` (bot) or `discord-webhook` connection. */
+  /** A `discord` (bot) connection. */
   readonly connectionId: string;
-  /** The channel a bot connection posts in; required for a bot connection, refused for a webhook connection. */
-  readonly channelId?: string;
+  /** The channel the bot posts in. */
+  readonly channelId: string;
   /** The embed's title, cut to 256 characters. */
   readonly title: string;
   /** The embed's text, cut to 4096 characters. */
@@ -45,16 +40,16 @@ export interface DiscordNotificationMessage {
   readonly color?: number;
 }
 
-/** The one recipient of a notification to Discord: the connection, and the channel for a bot connection. */
+/** The one recipient of a notification to Discord: the connection, and the channel it posts in. */
 export interface DiscordNotificationRecipient {
   readonly connectionId: string;
-  readonly channelId?: string;
+  readonly channelId: string;
 }
 
 /** What is posted: the embed, and where. Holds no credential; the connection is opened when it is sent. */
 export interface DiscordPreparedNotification {
   readonly connectionId: string;
-  readonly channelId?: string;
+  readonly channelId: string;
   readonly embed: {
     readonly title: string;
     readonly description?: string;
@@ -167,11 +162,10 @@ export class DiscordNotificationChannel implements ChannelInstance<
       value;
     if (typeof connectionId !== 'string' || !connectionId.trim())
       throw new Error('A Discord message needs its connectionId.');
-    if (
-      channelId !== undefined &&
-      (typeof channelId !== 'string' || !SNOWFLAKE.test(channelId))
-    )
-      throw new Error('A Discord channelId is 17 to 20 digits.');
+    if (typeof channelId !== 'string' || !SNOWFLAKE.test(channelId))
+      throw new Error(
+        'A Discord message needs its channelId, 17 to 20 digits.',
+      );
     if (typeof title !== 'string' || !title.trim())
       throw new Error('A Discord message needs a title.');
     if (content !== undefined && typeof content !== 'string')
@@ -197,7 +191,7 @@ export class DiscordNotificationChannel implements ChannelInstance<
       throw new Error('A Discord message color is an RGB integer.');
     const message: DiscordNotificationMessage = {
       connectionId: connectionId.trim(),
-      ...(channelId === undefined ? {} : { channelId }),
+      channelId,
       title: title.trim(),
       ...(typeof content === 'string' && content.trim()
         ? { content: content.trim() }
@@ -211,17 +205,14 @@ export class DiscordNotificationChannel implements ChannelInstance<
     return {
       message,
       recipients: [
-        {
-          connectionId: message.connectionId,
-          ...(message.channelId ? { channelId: message.channelId } : {}),
-        },
+        { connectionId: message.connectionId, channelId: message.channelId },
       ],
     };
   }
 
-  /** The delivery log files a notification under its channel, or its connection for a webhook. */
+  /** The delivery log files a notification under its channel. */
   recipientKey(recipient: DiscordNotificationRecipient): string {
-    return recipient.channelId ?? recipient.connectionId;
+    return recipient.channelId;
   }
 
   prepare({
@@ -232,7 +223,7 @@ export class DiscordNotificationChannel implements ChannelInstance<
   >): Promise<DiscordPreparedNotification> {
     return Promise.resolve({
       connectionId: message.connectionId,
-      ...(message.channelId ? { channelId: message.channelId } : {}),
+      channelId: message.channelId,
       embed: {
         title: truncate(message.title, TITLE_LENGTH),
         ...(message.content
@@ -277,69 +268,40 @@ export class DiscordNotificationChannel implements ChannelInstance<
         'The Discord connection is disabled.',
         'configuration',
       );
-    const body = {
-      embeds: [message.embed],
-      allowed_mentions: { parse: [] },
-    };
-    if (connection.platform === DISCORD_PLATFORM) {
-      if (!message.channelId)
-        return failed(
-          'CHANNEL_REQUIRED',
-          'A bot connection posts in the channel the message names.',
-          'configuration',
-        );
-      if (!hasCapability(connection, NOTIFICATIONS_CAPABILITY))
-        return failed(
-          'NOTIFICATIONS_OFF',
-          'Notifications are switched off on the Discord connection.',
-          'configuration',
-        );
-      const botToken = connection.secrets.botToken;
-      if (!botToken)
-        return failed(
-          'BOT_TOKEN_MISSING',
-          'The Discord connection has no bot token.',
-          'configuration',
-        );
-      const api = (service.apiUrl ?? DISCORD_API).replace(/\/+$/u, '');
-      return post(
-        `${api}/v10/channels/${message.channelId}/messages`,
-        {
-          ...body,
-          // A repeat of the same delivery within Discord's few minutes returns the first message.
-          nonce: createHash('sha256')
-            .update(deliveryId)
-            .digest('base64url')
-            .slice(0, NONCE_LENGTH),
-          enforce_nonce: true,
-        },
-        { authorization: `Bot ${botToken}` },
-        signal,
+    if (connection.platform !== DISCORD_PLATFORM)
+      return failed(
+        'CONNECTION_NOT_DISCORD',
+        'The connection is not a Discord connection.',
+        'configuration',
       );
-    }
-    if (connection.platform === DISCORD_WEBHOOK_PLATFORM) {
-      if (message.channelId)
-        return failed(
-          'CHANNEL_NOT_ALLOWED',
-          'A webhook connection posts only in its own channel.',
-          'configuration',
-        );
-      const address = parseWebhookUrl(
-        connection.secrets.webhookUrl,
-        service.apiUrl,
+    if (!hasCapability(connection, NOTIFICATIONS_CAPABILITY))
+      return failed(
+        'NOTIFICATIONS_OFF',
+        'Notifications are switched off on the Discord connection.',
+        'configuration',
       );
-      if (!address)
-        return failed(
-          'WEBHOOK_URL_INVALID',
-          'The Discord connection has no valid webhook URL.',
-          'configuration',
-        );
-      return post(`${address.url}?wait=true`, body, {}, signal);
-    }
-    return failed(
-      'CONNECTION_NOT_DISCORD',
-      'The connection is not a Discord connection.',
-      'configuration',
+    const botToken = connection.secrets.botToken;
+    if (!botToken)
+      return failed(
+        'BOT_TOKEN_MISSING',
+        'The Discord connection has no bot token.',
+        'configuration',
+      );
+    const api = (service.apiUrl ?? DISCORD_API).replace(/\/+$/u, '');
+    return post(
+      `${api}/v10/channels/${message.channelId}/messages`,
+      {
+        embeds: [message.embed],
+        allowed_mentions: { parse: [] },
+        // A repeat of the same delivery within Discord's few minutes returns the first message.
+        nonce: createHash('sha256')
+          .update(deliveryId)
+          .digest('base64url')
+          .slice(0, NONCE_LENGTH),
+        enforce_nonce: true,
+      },
+      { authorization: `Bot ${botToken}` },
+      signal,
     );
   }
 }
@@ -408,7 +370,7 @@ async function post(
     };
   if (status === 401 || status === 403)
     return failed(code, message, 'authentication');
-  // A missing channel or webhook, or a redirect, which a Discord address never answers.
+  // A missing channel, or a redirect, which Discord's API never answers.
   if (status === 404 || status < 400)
     return failed(code, message, 'configuration');
   return failed(code, message, 'content');

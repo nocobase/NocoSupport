@@ -4,11 +4,8 @@ const ptBR: DiscordResource = {
   messaging: {
     thread: 'Tópicos',
   },
-  family: {
-    title: 'Discord',
-  },
   connection: {
-    title: 'Bot do Discord',
+    title: 'Discord',
     account: 'Bot',
     description:
       'Um bot do Discord: os usuários o mencionam em um canal e conversam na thread que ele abre.',
@@ -20,19 +17,6 @@ const ptBR: DiscordResource = {
     messaging:
       'Receber as mensagens que mencionam o bot e responder na thread delas.',
     notifications: 'Publicar notificações nos canais do servidor.',
-  },
-  webhook: {
-    title: 'Discord Webhook',
-    account: 'Webhook',
-    description:
-      'O webhook de um canal do Discord: as notificações são publicadas nesse canal.',
-    capability: 'Publicar notificações no canal do webhook.',
-    url: 'URL do webhook',
-    setup: {
-      open: 'No Discord, abra Editar canal › Integrações › Webhooks do canal.',
-      create: 'Escolha Novo webhook e depois Copiar URL do webhook.',
-      save: 'Cole aqui e salve; ao salvar, ela é verificada com o Discord.',
-    },
   },
   setup: {
     create:

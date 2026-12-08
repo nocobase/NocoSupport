@@ -5756,8 +5756,8 @@ const enUS = {
     eventWithDelay: '{{event}} ({{minutes}} min)',
     platforms: {
       discord: 'Discord bot',
-      'discord-webhook': 'Discord webhook',
       feishu: 'Feishu bot',
+      slack: 'Slack bot',
     },
     columns: {
       event: 'Event',
@@ -5765,7 +5765,6 @@ const enUS = {
       channel: 'Posts to',
       enabled: 'Enabled',
     },
-    webhookChannel: "The webhook's channel",
     connectionGone: 'Connection deleted',
     rowActions: 'Actions for {{name}}',
     enableRule: 'Post to {{name}}',
@@ -5819,12 +5818,10 @@ const enUS = {
         'The bot is not in any group yet. Add it in the Feishu group’s settings under Bots.',
       groupPrivateHint:
         'Use a group of your team only: customers in it would see these notices too.',
-      webhookHint:
-        'A webhook posts only in the channel it was created for; to post elsewhere, create another webhook in Discord.',
       privateHint:
         'Use a channel only your team can see: customers in it would see these notices too.',
       noConnections:
-        'No connection can post notifications yet. Connect a Discord or Feishu bot and switch on its notifications, or add a Discord webhook.',
+        'No connection can post notifications yet. Connect a Discord, Feishu or Slack bot and switch on its notifications.',
       openConnections: 'Open connections',
       exists: 'This event is already posted there.',
       created: 'Notifications will be posted to {{name}}',

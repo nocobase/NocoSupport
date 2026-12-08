@@ -61,6 +61,8 @@ const BOT_CHANNEL = '100000000000000001';
 const OTHER_CHANNEL = '100000000000000002';
 const FEISHU_GROUP = 'oc_0123456789abcdef0123456789abcdef';
 const SLACK_CHANNEL = 'C0123456789';
+/** The channel the second Discord bot posts in. */
+const HOOK_CHANNEL = '100000000000000003';
 
 const operationKey = () => `${Date.now()}.${randomUUID()}`;
 
@@ -141,9 +143,8 @@ function connection(
 const CONNECTIONS = [
   connection('bot', 'discord'),
   connection('quiet-bot', 'discord', { capabilities: [] }),
-  connection('hook', 'discord-webhook', {
-    identity: { name: 'Alerts', channelName: 'alerts' },
-  }),
+  // A second Discord bot, posting alerts.
+  connection('hook', 'discord', { identity: { name: 'Alerts' } }),
   connection('feishu', 'feishu'),
   connection('slack', 'slack'),
   connection('teams', 'teams'),
@@ -282,7 +283,7 @@ describe('a new ticket as a channel shows it', () => {
     });
   });
 
-  it('names no channel for a webhook, no link without an address, and cuts long text', () => {
+  it('names no channel for an older rule without one, no link without an address, and cuts long text', () => {
     const message = ticketCreatedMessage(
       { ...ticket, title: 'x'.repeat(300), description: 'y'.repeat(600) },
       { connectionId: 'hook', channelId: null },
@@ -403,7 +404,7 @@ test('the rules are a supervisor’s settings: listed, added, checked, changed, 
     'NOTIFICATIONS_OFF',
   ]);
   expect(
-    (await send(lead, 'GET', '/channelNotificationConnections/hook/channels'))
+    (await send(lead, 'GET', '/channelNotificationConnections/teams/channels'))
       .body.error.reason,
   ).toBe('CONNECTION_NOT_SUPPORTED');
 
@@ -443,11 +444,6 @@ test('the rules are a supervisor’s settings: listed, added, checked, changed, 
       'NOTIFICATIONS_OFF',
     ],
     [{ connectionId: 'bot' }, 400, 'CHANNEL_REQUIRED'],
-    [
-      { connectionId: 'hook', channelId: BOT_CHANNEL },
-      400,
-      'CHANNEL_NOT_ALLOWED',
-    ],
   ] as const) {
     const refused = await add(body);
     expect({
@@ -475,17 +471,23 @@ test('the rules are a supervisor’s settings: listed, added, checked, changed, 
       id: 'bot',
       platform: 'discord',
       account: 'bot bot',
-      channelName: null,
     },
   });
-  const hook = await add({ connectionId: 'hook', enabled: false });
+  const hook = await add({
+    connectionId: 'hook',
+    channelId: HOOK_CHANNEL,
+    enabled: false,
+  });
   expect(hook.status).toBe(201);
-  expect(hook.body.data).toMatchObject({ channelId: null, enabled: false });
+  expect(hook.body.data).toMatchObject({
+    channelId: HOOK_CHANNEL,
+    enabled: false,
+  });
 
-  // The same target once, a webhook's (no channel) included.
+  // The same target once.
   for (const body of [
     { connectionId: 'bot', channelId: BOT_CHANNEL },
-    { connectionId: 'hook' },
+    { connectionId: 'hook', channelId: HOOK_CHANNEL },
   ]) {
     const again = await add(body);
     expect([again.status, again.body.error.reason]).toEqual([
@@ -505,19 +507,6 @@ test('the rules are a supervisor’s settings: listed, added, checked, changed, 
     409,
     'CHANNEL_NOTIFICATION_RULE_EXISTS',
   ]);
-  expect(
-    (
-      await send(
-        lead,
-        'PATCH',
-        `/channelNotificationRules/${hook.body.data.id}`,
-        {
-          channelId: BOT_CHANNEL,
-        },
-      )
-    ).body.error.reason,
-  ).toBe('CHANNEL_NOT_ALLOWED');
-
   // Switched in place; a read-only person sees the list but cannot change it.
   const on = await send(
     lead,
@@ -561,9 +550,10 @@ test('the rules are a supervisor’s settings: listed, added, checked, changed, 
     status: 'failed',
     error: { message: 'Notification Channel "discord" is not enabled.' },
   });
-  expect(sent.mock.calls[1]![0].messages.discord).not.toHaveProperty(
-    'channelId',
-  );
+  expect(sent.mock.calls[1]![0].messages.discord).toMatchObject({
+    connectionId: 'hook',
+    channelId: HOOK_CHANNEL,
+  });
 
   // Deleted once.
   const path = `/channelNotificationRules/${other.body.data.id}`;
@@ -585,7 +575,7 @@ test('a rule moves to another connection or channel, checked as on create', asyn
     return added.body.data as Body;
   };
   const bot = await add({ connectionId: 'bot', channelId: BOT_CHANNEL });
-  const hook = await add({ connectionId: 'hook' });
+  const hook = await add({ connectionId: 'hook', channelId: HOOK_CHANNEL });
   const path = `/channelNotificationRules/${bot.id}`;
   const change = (body: Body, rulePath = path) =>
     send(lead, 'PATCH', rulePath, body);
@@ -611,12 +601,10 @@ test('a rule moves to another connection or channel, checked as on create', asyn
       'CONNECTION_NOT_SUPPORTED',
     ],
     [{ connectionId: 'quiet-bot' }, 400, 'NOTIFICATIONS_OFF'],
-    // A webhook takes no channel: the rule's own is not carried over.
-    [{ connectionId: 'hook' }, 400, 'CHANNEL_NOT_ALLOWED'],
     [{ channelId: null }, 400, 'CHANNEL_REQUIRED'],
-    // The webhook already has a rule for the event (a null channel the unique constraint does not compare).
+    // The second bot's channel already has a rule for the event.
     [
-      { connectionId: 'hook', channelId: null },
+      { connectionId: 'hook', channelId: HOOK_CHANNEL },
       409,
       'CHANNEL_NOTIFICATION_RULE_EXISTS',
     ],
@@ -647,7 +635,7 @@ test('a rule moves to another connection or channel, checked as on create', asyn
   const same = await change({ connectionId: 'bot', channelId: BOT_CHANNEL });
   expect(same.status).toBe(200);
 
-  // A bot's rule moves to another channel, then to a webhook; the webhook's rule to a bot's channel.
+  // A bot's rule moves to another channel, then to the second bot; the second bot's rule to the first's channel.
   const channel = await change({ channelId: OTHER_CHANNEL });
   expect([channel.status, channel.body.data.channelId]).toEqual([
     200,
@@ -667,19 +655,17 @@ test('a rule moves to another connection or channel, checked as on create', asyn
     409,
     'CHANNEL_NOTIFICATION_RULE_EXISTS',
   ]);
-  const toHook = await change({ connectionId: 'hook', channelId: null });
+  const toHook = await change({
+    connectionId: 'hook',
+    channelId: HOOK_CHANNEL,
+  });
   expect(toHook.status).toBe(200);
   expect(toHook.body.data).toMatchObject({
     event: 'ticketCreated',
     connectionId: 'hook',
-    channelId: null,
+    channelId: HOOK_CHANNEL,
     enabled: true,
-    connection: {
-      id: 'hook',
-      platform: 'discord-webhook',
-      account: 'Alerts',
-      channelName: 'alerts',
-    },
+    connection: { id: 'hook', platform: 'discord', account: 'Alerts' },
   });
   // Switching it does not check the target again.
   const off = await change({ enabled: false });
@@ -702,6 +688,7 @@ test('a new ticket is posted once per enabled rule after it commits, and never f
   const hook = (
     await send(lead, 'POST', '/channelNotificationRules', {
       connectionId: 'hook',
+      channelId: HOOK_CHANNEL,
     })
   ).body.data;
   const group = (
@@ -876,25 +863,57 @@ test('an SLA or unassigned rule names its event, and only an unassigned one its 
   const add = (body: Body) =>
     send(lead, 'POST', '/channelNotificationRules', body);
   for (const [body, reason] of [
-    [{ event: 'ticketUnassigned', connectionId: 'hook' }, 'DELAY_REQUIRED'],
     [
-      { event: 'ticketUnassigned', connectionId: 'hook', delayMinutes: null },
+      {
+        event: 'ticketUnassigned',
+        connectionId: 'hook',
+        channelId: HOOK_CHANNEL,
+      },
       'DELAY_REQUIRED',
     ],
     [
-      { event: 'ticketUnassigned', connectionId: 'hook', delayMinutes: 4 },
+      {
+        event: 'ticketUnassigned',
+        connectionId: 'hook',
+        channelId: HOOK_CHANNEL,
+        delayMinutes: null,
+      },
+      'DELAY_REQUIRED',
+    ],
+    [
+      {
+        event: 'ticketUnassigned',
+        connectionId: 'hook',
+        channelId: HOOK_CHANNEL,
+        delayMinutes: 4,
+      },
       'DELAY_OUT_OF_RANGE',
     ],
     [
-      { event: 'ticketUnassigned', connectionId: 'hook', delayMinutes: 1441 },
+      {
+        event: 'ticketUnassigned',
+        connectionId: 'hook',
+        channelId: HOOK_CHANNEL,
+        delayMinutes: 1441,
+      },
       'DELAY_OUT_OF_RANGE',
     ],
     [
-      { event: 'ticketCreated', connectionId: 'hook', delayMinutes: 30 },
+      {
+        event: 'ticketCreated',
+        connectionId: 'hook',
+        channelId: HOOK_CHANNEL,
+        delayMinutes: 30,
+      },
       'DELAY_NOT_ALLOWED',
     ],
     [
-      { event: 'ticketSlaBreached', connectionId: 'hook', delayMinutes: 30 },
+      {
+        event: 'ticketSlaBreached',
+        connectionId: 'hook',
+        channelId: HOOK_CHANNEL,
+        delayMinutes: 30,
+      },
       'DELAY_NOT_ALLOWED',
     ],
   ] as const) {
@@ -906,20 +925,26 @@ test('an SLA or unassigned rule names its event, and only an unassigned one its 
     }).toEqual({ body, status: 400, reason });
   }
   for (const body of [
-    { event: 'ticketUnassigned', connectionId: 'hook', delayMinutes: 30.5 },
-    { event: 'ticketAssigned', connectionId: 'hook' },
+    {
+      event: 'ticketUnassigned',
+      connectionId: 'hook',
+      channelId: HOOK_CHANNEL,
+      delayMinutes: 30.5,
+    },
+    { event: 'ticketAssigned', connectionId: 'hook', channelId: HOOK_CHANNEL },
   ])
     expect((await add(body)).status).toBe(400);
 
   const unassigned = await rule(lead, {
     event: 'ticketUnassigned',
     connectionId: 'hook',
+    channelId: HOOK_CHANNEL,
     delayMinutes: 30,
   });
   expect(unassigned).toMatchObject({
     event: 'ticketUnassigned',
     delayMinutes: 30,
-    channelId: null,
+    channelId: HOOK_CHANNEL,
   });
   const sla = await rule(lead, {
     event: 'ticketSlaBreached',
@@ -927,8 +952,11 @@ test('an SLA or unassigned rule names its event, and only an unassigned one its 
     channelId: BOT_CHANNEL,
   });
   expect(sla).toMatchObject({ event: 'ticketSlaBreached', delayMinutes: null });
-  // Each event once per target: the same webhook may post new tickets too.
-  const created = await rule(lead, { connectionId: 'hook' });
+  // Each event once per target: the same channel may post new tickets too.
+  const created = await rule(lead, {
+    connectionId: 'hook',
+    channelId: HOOK_CHANNEL,
+  });
   expect(created).toMatchObject({ event: 'ticketCreated', delayMinutes: null });
   const list = await send(lead, 'GET', '/channelNotificationRules');
   expect(
@@ -947,7 +975,7 @@ test('an SLA or unassigned rule names its event, and only an unassigned one its 
     [sla, { event: 'ticketUnassigned' }, 400, 'DELAY_REQUIRED'],
     [unassigned, { delayMinutes: 2 }, 400, 'DELAY_OUT_OF_RANGE'],
     [unassigned, { delayMinutes: null }, 400, 'DELAY_REQUIRED'],
-    // The webhook already posts new tickets.
+    // The channel already posts new tickets.
     [
       unassigned,
       { event: 'ticketCreated' },
@@ -1046,6 +1074,7 @@ test('an SLA breach is posted once per timer, due time and rule, owned or not, w
   const hook = await rule(lead, {
     event: 'ticketSlaBreached',
     connectionId: 'hook',
+    channelId: HOOK_CHANNEL,
   });
   const off = await rule(lead, {
     event: 'ticketSlaBreached',
@@ -1186,6 +1215,7 @@ test('a ticket still without an owner is posted once after the rule’s minutes,
   const unassigned = await rule(lead, {
     event: 'ticketUnassigned',
     connectionId: 'hook',
+    channelId: HOOK_CHANNEL,
     delayMinutes: 30,
   });
   // Nothing to do without a rule for these events: no SLA rule here, so no breach is posted.
@@ -1222,6 +1252,7 @@ test('a ticket still without an owner is posted once after the rule’s minutes,
     messages: {
       discord: {
         connectionId: 'hook',
+        channelId: HOOK_CHANNEL,
         title: `#${waiting.number} 等人认领`,
         content: '创建 30 分钟后仍无人认领',
         label: `无人认领 · ${w.company.name} · 韩梅梅`,
@@ -1229,7 +1260,6 @@ test('a ticket still without an owner is posted once after the rule’s minutes,
       },
     },
   });
-  expect(message.messages.discord).not.toHaveProperty('channelId');
   await sweep(app, new Date(createdAt + 40 * MINUTE));
   await sweep(app, new Date(createdAt + 3 * HOUR));
   expect(posted()).toHaveLength(1);
@@ -1246,6 +1276,7 @@ test('a ticket still without an owner is posted once after the rule’s minutes,
   const again = await rule(lead, {
     event: 'ticketUnassigned',
     connectionId: 'hook',
+    channelId: HOOK_CHANNEL,
     delayMinutes: 30,
   });
   await sweep(app, new Date(createdAt + 35 * MINUTE));

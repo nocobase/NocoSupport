@@ -4,11 +4,8 @@ const viVN: DiscordResource = {
   messaging: {
     thread: 'Chủ đề',
   },
-  family: {
-    title: 'Discord',
-  },
   connection: {
-    title: 'Bot Discord',
+    title: 'Discord',
     account: 'Bot',
     description:
       'Bot Discord: người dùng nhắc đến bot trong một kênh và trao đổi trong luồng bot mở.',
@@ -18,19 +15,6 @@ const viVN: DiscordResource = {
   capabilities: {
     messaging: 'Nhận tin nhắn nhắc đến bot và trả lời trong luồng của chúng.',
     notifications: 'Đăng thông báo vào các kênh của máy chủ.',
-  },
-  webhook: {
-    title: 'Discord Webhook',
-    account: 'Webhook',
-    description:
-      'Webhook của một kênh Discord: thông báo được đăng vào kênh đó.',
-    capability: 'Đăng thông báo vào kênh của webhook.',
-    url: 'URL webhook',
-    setup: {
-      open: 'Trong Discord, mở Chỉnh sửa kênh › Tích hợp › Webhook của kênh.',
-      create: 'Chọn Webhook mới, rồi Sao chép URL webhook.',
-      save: 'Dán vào đây rồi lưu; khi lưu, URL sẽ được kiểm tra với Discord.',
-    },
   },
   setup: {
     create:

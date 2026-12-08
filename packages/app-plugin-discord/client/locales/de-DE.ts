@@ -4,11 +4,8 @@ const deDE: DiscordResource = {
   messaging: {
     thread: 'Threads',
   },
-  family: {
-    title: 'Discord',
-  },
   connection: {
-    title: 'Discord-Bot',
+    title: 'Discord',
     account: 'Bot',
     description:
       'Ein Discord-Bot: Nutzer erwähnen ihn in einem Kanal und schreiben in dem Thread weiter, den er öffnet.',
@@ -19,19 +16,6 @@ const deDE: DiscordResource = {
     messaging:
       'Nachrichten empfangen, die den Bot erwähnen, und in ihrem Thread antworten.',
     notifications: 'Benachrichtigungen in den Kanälen des Servers posten.',
-  },
-  webhook: {
-    title: 'Discord Webhook',
-    account: 'Webhook',
-    description:
-      'Der Webhook eines Discord-Kanals: Benachrichtigungen erscheinen in diesem Kanal.',
-    capability: 'Benachrichtigungen im Kanal des Webhooks posten.',
-    url: 'Webhook-URL',
-    setup: {
-      open: 'Öffnen Sie in Discord beim Kanal „Kanal bearbeiten › Integrationen › Webhooks“.',
-      create: 'Wählen Sie „Neuer Webhook“ und dann „Webhook-URL kopieren“.',
-      save: 'URL hier einfügen und speichern; beim Speichern wird sie bei Discord geprüft.',
-    },
   },
   setup: {
     create:

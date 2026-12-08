@@ -4,11 +4,8 @@ const zhCN: DiscordResource = {
   messaging: {
     thread: '子区',
   },
-  family: {
-    title: 'Discord',
-  },
   connection: {
-    title: 'Discord 机器人',
+    title: 'Discord',
     account: '机器人',
     description: 'Discord 机器人：用户在频道里 @机器人，在它开的子区里沟通。',
     servers_one: '{{count}} 个服务器',
@@ -17,18 +14,6 @@ const zhCN: DiscordResource = {
   capabilities: {
     messaging: '接收 @机器人的消息，并在子区里回复。',
     notifications: '往服务器的频道发送通知。',
-  },
-  webhook: {
-    title: 'Discord Webhook',
-    account: 'Webhook',
-    description: 'Discord 频道的 Webhook：通知发到这个频道。',
-    capability: '往这个 Webhook 所在的频道发送通知。',
-    url: 'Webhook 地址',
-    setup: {
-      open: '在 Discord 里打开频道的“编辑频道 › 整合 › Webhook”。',
-      create: '点“新 Webhook”，再点“复制 Webhook URL”。',
-      save: '粘贴到这里并保存，保存时会自动向 Discord 核对。',
-    },
   },
   setup: {
     create:

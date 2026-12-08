@@ -4,11 +4,8 @@ const ruRU: DiscordResource = {
   messaging: {
     thread: 'Ветки',
   },
-  family: {
-    title: 'Discord',
-  },
   connection: {
-    title: 'Бот Discord',
+    title: 'Discord',
     account: 'Бот',
     description:
       'Бот Discord: пользователи упоминают его в канале и общаются в ветке, которую он открывает.',
@@ -20,19 +17,6 @@ const ruRU: DiscordResource = {
   capabilities: {
     messaging: 'Получать сообщения с упоминанием бота и отвечать в их ветке.',
     notifications: 'Публиковать уведомления в каналах сервера.',
-  },
-  webhook: {
-    title: 'Discord Webhook',
-    account: 'Вебхук',
-    description:
-      'Вебхук канала Discord: уведомления публикуются в этом канале.',
-    capability: 'Публиковать уведомления в канале вебхука.',
-    url: 'URL вебхука',
-    setup: {
-      open: 'В Discord откройте у канала «Настроить канал › Интеграция › Вебхуки».',
-      create: 'Нажмите «Новый вебхук», затем «Копировать URL вебхука».',
-      save: 'Вставьте его сюда и сохраните; при сохранении он проверяется в Discord.',
-    },
   },
   setup: {
     create:
