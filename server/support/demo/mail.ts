@@ -21,7 +21,7 @@ import type {
   DemoTicket,
   StaffKey,
 } from './content/index.js';
-import { completeAcks } from '../acknowledgements.js';
+import { type AckLanguage, completeAcks } from '../acknowledgements.js';
 import { mailSearchText } from '../mail-search.js';
 import { track } from './records.js';
 
@@ -166,6 +166,8 @@ export async function openedByMail(
     entryId: string;
     at: Date;
     claimedById: string | null;
+    /** The dataset's language: a customer's mail with none of its own is acknowledged in it. */
+    language: AckLanguage;
   },
 ): Promise<DemoThread> {
   const { mailbox } = input;
@@ -201,7 +203,7 @@ export async function openedByMail(
     key: `ack:${rowId}`,
     // Use the shipped acknowledgement in the customer's language, without a model.
     text: completeAcks('mail', mailbox.acks)[
-      input.ticket.language ?? 'zh-CN'
+      input.ticket.language ?? input.language
     ].replaceAll('{{number}}', String(input.number)),
     at: new Date(input.at.getTime() + 60_000),
     to: input.contact,
@@ -224,6 +226,8 @@ export async function openedByForm(
     contact: Row;
     at: Date;
     decidedById: string | null;
+    /** The dataset's language, which its customers write the form in. */
+    language: AckLanguage;
   },
 ): Promise<DemoThread> {
   const { mailbox, ticket } = input;
@@ -262,7 +266,7 @@ export async function openedByForm(
     entryId: null,
     key: `ack:form:${requestId}`,
     // The form's own acknowledgement, in the demo's own language, as its customers write.
-    text: completeAcks('webForm', {})['zh-CN'].replaceAll(
+    text: completeAcks('webForm', {})[input.language].replaceAll(
       '{{number}}',
       String(input.number),
     ),

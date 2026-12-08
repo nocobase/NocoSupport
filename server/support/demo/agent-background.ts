@@ -12,7 +12,9 @@ const LEGACY_DEMO_AGENT_NAME = 'Noco';
 
 /**
  * Fills the demo's Agent settings, each only where it is empty: the background, and the sender name. Whitespace and
- * every other setting belong to the administrator. One save, recorded as one version.
+ * every other setting belong to the administrator, except the working language, which becomes the dataset's: the
+ * story's team writes in it, so what its customers write is translated into it and the agents write the team's text in
+ * it. Removal leaves the language as it is. One save, recorded as one version.
  */
 export async function importAgentBackground(
   connection: DatabaseConnection,
@@ -25,9 +27,11 @@ export async function importAgentBackground(
     values.background = demoAgentBackground[language];
   if (values.customerAgentName === '')
     values.customerAgentName = DEMO_AGENT_NAME;
+  values.workingLanguage = language;
   if (
     values.background === current.values.background &&
-    values.customerAgentName === current.values.customerAgentName
+    values.customerAgentName === current.values.customerAgentName &&
+    values.workingLanguage === current.values.workingLanguage
   )
     return 'unchanged';
   return saveSetting(connection, 'agent', values, current.version, actorId);

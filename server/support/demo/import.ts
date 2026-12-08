@@ -1887,6 +1887,7 @@ async function createDemoTicket(
       entryId: str(first.id),
       at: created,
       claimedById: ticket.claimedBy ? userOf(ticket.claimedBy) : null,
+      language: context.content.language,
     });
     refs.threads.set(ticket.key, thread);
   } else if (ticket.source === 'form') {
@@ -1899,6 +1900,7 @@ async function createDemoTicket(
       contact,
       at: created,
       decidedById: ticket.claimedBy ? userOf(ticket.claimedBy) : null,
+      language: context.content.language,
     });
     refs.threads.set(ticket.key, thread);
   }

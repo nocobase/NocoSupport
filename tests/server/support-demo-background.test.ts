@@ -52,6 +52,8 @@ for (const language of ['zh-CN', 'en-US'] as const) {
       ...values,
       background: text,
       customerAgentName: DEMO_AGENT_NAME,
+      // The dataset's team writes in its language.
+      workingLanguage: language,
     };
     expect(await importAgentBackground(connection, language, 'importer')).toBe(
       'saved',
@@ -65,10 +67,12 @@ for (const language of ['zh-CN', 'en-US'] as const) {
       'unchanged',
     );
     expect(await clearAgentBackground(connection, 'remover')).toBe('saved');
+    // Removal empties what the demo filled and leaves the working language.
+    const cleared = { ...values, workingLanguage: language };
     expect(await readSetting(connection, 'agent')).toMatchObject({
       version: 3,
       updatedById: 'remover',
-      values,
+      values: cleared,
     });
     expect(await clearAgentBackground(connection, 'remover')).toBe('unchanged');
     const history = await settingHistory(connection, 'agent');
@@ -76,7 +80,7 @@ for (const language of ['zh-CN', 'en-US'] as const) {
     expect(history[0]).toMatchObject({
       actorId: 'remover',
       previous: filled,
-      values,
+      values: cleared,
     });
     expect(history[1]).toMatchObject({
       actorId: 'importer',

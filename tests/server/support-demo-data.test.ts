@@ -193,7 +193,7 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   expect(empty.status).toBe(200);
   expect(empty.body.data).toMatchObject({
     status: 'none',
-    languages: ['zh-CN'],
+    languages: ['zh-CN', 'en-US'],
     counts: { companies: 0, tickets: 0 },
     accounts: [],
   });

@@ -363,7 +363,9 @@ function InstallationDemoData(): ReactElement {
                   onValueChange={(value) => value && setLanguage(String(value))}
                 >
                   <SelectTrigger className='w-40'>
-                    <SelectValue />
+                    <SelectValue>
+                      {(value: string) => t(`demoData.languages.${value}`)}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     {languages.map((value) => (

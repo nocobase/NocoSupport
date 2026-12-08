@@ -1,12 +1,12 @@
-// The shape of the demo dataset's content, one file per language (`zh-CN.ts`; `en-US.ts` is to be added and must
-// tell the same story: the same keys, relations and timing, translated). Times are hours relative to the import, so
+// The shape of the demo dataset's content, one file per language (`zh-CN.ts`, and `en-US.ts`, which tells the same
+// story: the same keys, relations and timing, translated). Times are hours relative to the import, so
 // SLA timers, due dates and service terms look alive whenever it is imported.
 
 import type { AckLanguage } from '../../acknowledgements.js';
 import type { SourceCheck } from '../../../providers/support-agents/investigation.js';
 import type { Priority, TagColor } from '../../values.js';
 
-export const DEMO_LANGUAGES = ['zh-CN'] as const;
+export const DEMO_LANGUAGES = ['zh-CN', 'en-US'] as const;
 export type DemoLanguage = (typeof DEMO_LANGUAGES)[number];
 
 /** The demo's colleagues: one supervisor and two agents, each a demo account. */
