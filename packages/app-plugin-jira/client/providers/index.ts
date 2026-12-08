@@ -23,6 +23,10 @@ export class JiraFormProvider extends ServiceProvider<ClientApplication> {
       icon: JiraMark,
       // What an application does with this connection: following issues, through issue tracking.
       purposes: ['issues'],
+      // Jira calls them work items: its tag and its switch say so.
+      purposeTitles: {
+        issues: { key: 'purposes.issues', ns: JIRA_NS },
+      },
       // What the capability the server side declares lets the application do, under its switch.
       capabilityDescriptions: {
         issues: { key: 'capabilities.issues', ns: JIRA_NS },

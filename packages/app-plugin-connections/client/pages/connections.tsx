@@ -417,7 +417,14 @@ const PURPOSES = new Set([
   'notifications',
 ]);
 
-function purposeLabel(t: T, purpose: string): string {
+/** A purpose's name: the platform's own where its form gives one (Jira's work items for `issues`), else this plugin's. */
+function purposeLabel(
+  t: T,
+  purpose: string,
+  form: ConnectionFormDefinition | undefined,
+): string {
+  const own = form?.purposeTitles?.[purpose];
+  if (own) return t(own.key, { ns: own.ns });
   return PURPOSES.has(purpose) ? t(`purposes.${purpose}`) : purpose;
 }
 
@@ -447,9 +454,12 @@ function missingOf(connection: ConnectionView): ReadonlySet<string> {
 /** What a platform's connection is for, as quiet tags at the top right of its card; one lacking a permission is marked. */
 function PurposeTags({
   purposes,
+  form,
   missing,
 }: {
   readonly purposes: readonly string[] | undefined;
+  /** The platform's form, for its own names of the purposes. */
+  readonly form: ConnectionFormDefinition | undefined;
   readonly missing?: ReadonlySet<string>;
 }): ReactElement | null {
   const { t } = useTranslation(CONNECTIONS_NS);
@@ -464,7 +474,7 @@ function PurposeTags({
             className='inline-flex h-6 items-center gap-1 rounded-md bg-destructive/10 px-2 text-xs whitespace-nowrap text-destructive dark:bg-destructive/20'
           >
             <TriangleAlertIcon aria-hidden className='size-3' />
-            {purposeLabel(t, purpose)}
+            {purposeLabel(t, purpose, form)}
             <span className='sr-only'>{t('capabilities.missingTag')}</span>
           </span>
         ) : (
@@ -472,7 +482,7 @@ function PurposeTags({
             key={purpose}
             className='inline-flex h-6 items-center rounded-md bg-muted px-2 text-xs whitespace-nowrap text-muted-foreground'
           >
-            {purposeLabel(t, purpose)}
+            {purposeLabel(t, purpose, form)}
           </span>
         ),
       )}
@@ -513,6 +523,7 @@ function useConnectionTest(
   const { t } = useTranslation(CONNECTIONS_NS);
   const api = useApiClient();
   const toaster = useToaster();
+  const form = useService(connectionFormsToken).get(connection.platform);
   const [testing, setTesting] = useState(false);
   async function test(): Promise<void> {
     setTesting(true);
@@ -535,7 +546,7 @@ function useConnectionTest(
           type: 'warning',
           title: t('test.capabilitiesMissing'),
           description: [...missing]
-            .map((id) => purposeLabel(t, id))
+            .map((id) => purposeLabel(t, id, form))
             .join(t('capabilities.separator')),
         });
       else if (data.state === 'succeeded')
@@ -625,6 +636,7 @@ function ConnectionCard({
         </span>
         <PurposeTags
           purposes={tagsOf(connection, form, declared)}
+          form={form}
           missing={missingOf(connection)}
         />
       </div>
@@ -690,7 +702,7 @@ function PlatformCard({
         <span className='flex min-h-9 min-w-0 flex-1 items-center truncate font-medium'>
           {platformTitle}
         </span>
-        <PurposeTags purposes={form.purposes} />
+        <PurposeTags purposes={form.purposes} form={form} />
       </div>
       <dl className='grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm'>
         <dt className='flex h-6 items-center text-muted-foreground'>
@@ -1349,7 +1361,7 @@ function PlatformHeader({
           <h1 className='min-w-0 truncate text-xl font-semibold'>
             {platformTitle}
           </h1>
-          <PurposeTags purposes={purposes} missing={missing} />
+          <PurposeTags purposes={purposes} form={form} missing={missing} />
         </div>
       </div>
       {/* What the platform is, from the page's edge rather than under the name. */}
@@ -1493,7 +1505,7 @@ function ConnectionEditor({
             type: 'warning',
             title: t('form.savedCapabilitiesMissing'),
             description: [...missing]
-              .map((id) => purposeLabel(t, id))
+              .map((id) => purposeLabel(t, id, form))
               .join(t('capabilities.separator')),
           });
         else if (outcome.state === 'succeeded')
@@ -1707,7 +1719,7 @@ function CapabilitySwitches({
               {/* The name and its switch on one line, the switch at the end where a settings row puts it. */}
               <div className='flex items-center justify-between gap-3'>
                 <Label htmlFor={switchId} className='text-sm'>
-                  {purposeLabel(t, id)}
+                  {purposeLabel(t, id, form)}
                 </Label>
                 <Switch
                   id={switchId}
@@ -1773,10 +1785,14 @@ function FixedCapabilities({
             >
               <div className='flex items-center justify-between gap-3'>
                 <span className='text-sm font-medium'>
-                  {purposeLabel(t, id)}
+                  {purposeLabel(t, id, form)}
                 </span>
                 {switches ? (
-                  <Switch checked disabled aria-label={purposeLabel(t, id)} />
+                  <Switch
+                    checked
+                    disabled
+                    aria-label={purposeLabel(t, id, form)}
+                  />
                 ) : null}
               </div>
               {description ? (
@@ -1824,7 +1840,7 @@ function CapabilityList({
                 className='flex flex-col gap-1 rounded-md border p-3'
               >
                 <span className='text-sm font-medium'>
-                  {purposeLabel(t, id)}
+                  {purposeLabel(t, id, form)}
                 </span>
                 {description ? (
                   <span className='text-xs text-muted-foreground'>

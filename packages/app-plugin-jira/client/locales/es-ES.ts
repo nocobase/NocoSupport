@@ -6,6 +6,9 @@ const esES: JiraResource = {
     description:
       'Elementos de trabajo de Jira Cloud que los registros pueden seguir: el resumen, la descripción y el estado de cada uno se leen de Jira.',
   },
+  purposes: {
+    issues: 'Elementos de trabajo',
+  },
   capabilities: {
     issues: 'Seguir elementos de trabajo y abrir otros nuevos en un proyecto.',
   },

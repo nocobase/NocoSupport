@@ -59,6 +59,11 @@ export interface ConnectionFormDefinition {
    */
   readonly purposes?: readonly string[];
   /**
+   * The platform's own name for a purpose, where it calls the thing otherwise, such as Jira's work items for `issues`:
+   * used on its card's tags, its capability switches and its messages in place of this plugin's name.
+   */
+  readonly purposeTitles?: Readonly<Record<string, ConnectionFormTitle>>;
+  /**
    * One line for each capability the platform's server side declares, shown under its switch: what switching it on
    * lets the application do. Its title is the purpose's.
    */

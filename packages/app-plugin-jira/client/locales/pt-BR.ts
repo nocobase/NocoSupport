@@ -6,6 +6,9 @@ const ptBR: JiraResource = {
     description:
       'Itens de trabalho do Jira Cloud que os registros podem acompanhar: o resumo, a descrição e o status de cada um são lidos do Jira.',
   },
+  purposes: {
+    issues: 'Itens de trabalho',
+  },
   capabilities: {
     issues: 'Acompanhar itens de trabalho e abrir novos em um projeto.',
   },

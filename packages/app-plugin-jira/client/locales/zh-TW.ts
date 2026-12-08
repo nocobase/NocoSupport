@@ -6,6 +6,9 @@ const zhTW: JiraResource = {
     description:
       '記錄可以跟隨的 Jira Cloud 工作項目：摘要、描述和狀態都從 Jira 讀取。',
   },
+  purposes: {
+    issues: '工作項目',
+  },
   capabilities: {
     issues: '追蹤工作項目的變化，並在專案中新建工作項目。',
   },

@@ -6,6 +6,9 @@ const deDE: JiraResource = {
     description:
       'Jira-Cloud-Arbeitselemente, denen Datensätze folgen können: Zusammenfassung, Beschreibung und Status werden jeweils aus Jira gelesen.',
   },
+  purposes: {
+    issues: 'Arbeitselemente',
+  },
   capabilities: {
     issues: 'Arbeitselemente verfolgen und neue in einem Projekt anlegen.',
   },

@@ -6,6 +6,9 @@ const idID: JiraResource = {
     description:
       'Item kerja Jira Cloud yang dapat diikuti oleh catatan: ringkasan, deskripsi, dan status masing-masing dibaca dari Jira.',
   },
+  purposes: {
+    issues: 'Item kerja',
+  },
   capabilities: {
     issues: 'Mengikuti item kerja dan membuat item kerja baru di proyek.',
   },

@@ -6,6 +6,9 @@ const enUS = {
     description:
       'Jira Cloud work items that records can follow: each one’s summary, description and status are read from Jira.',
   },
+  purposes: {
+    issues: 'Work items',
+  },
   capabilities: {
     issues: 'Follow work items and open new ones in a project.',
   },

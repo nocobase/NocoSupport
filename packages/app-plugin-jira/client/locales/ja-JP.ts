@@ -6,6 +6,9 @@ const jaJP: JiraResource = {
     description:
       'レコードが追跡できる Jira Cloud の作業項目。要約、説明、ステータスは Jira から読み取ります。',
   },
+  purposes: {
+    issues: '作業項目',
+  },
   capabilities: {
     issues: '作業項目の変化を追い、プロジェクトに新しい作業項目を作成します。',
   },

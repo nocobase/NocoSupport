@@ -185,7 +185,7 @@ Jira Cloud as an issue tracker. It depends on `@nocobase/app-plugin-connections`
 
 ### Client
 
-The connection form on System settings › Integrations › Connections: the site and email, the API token and the webhook secret (write-only; the secret offers Generate), with the setup steps and the connection's webhook address. It registers a line under the capability's switch (`capabilityDescriptions`). Its card's Account line (`describeIdentity`) is the account the last test found and the site's host, such as `agent@acme.com · acme.atlassian.net`.
+The connection form on System settings › Integrations › Connections: the site and email, the API token and the webhook secret (write-only; the secret offers Generate), with the setup steps and the connection's webhook address. It registers a line under the capability's switch (`capabilityDescriptions`) and names the `issues` capability Work items, as Jira does (`purposeTitles`), on its tag and switch. Its card's Account line (`describeIdentity`) is the account the last test found and the site's host, such as `agent@acme.com · acme.atlassian.net`.
 
 ### Not in this plugin
 

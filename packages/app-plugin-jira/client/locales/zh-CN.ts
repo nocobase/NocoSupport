@@ -6,6 +6,9 @@ const zhCN: JiraResource = {
     description:
       '记录可以跟随的 Jira Cloud 工作项：摘要、描述和状态都从 Jira 读取。',
   },
+  purposes: {
+    issues: '工作项',
+  },
   capabilities: {
     issues: '跟踪工作项的变化，并在项目里新建工作项。',
   },
