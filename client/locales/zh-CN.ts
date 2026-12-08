@@ -248,7 +248,7 @@ const zhCN: AppResource = {
       teams: 'Teams 频道',
     },
     connectionsNote: '这个连接及其凭据、测试和最近的运行记录也可以在这里查看：',
-    connectionsLink: '系统设置 › 连接 › 全部连接',
+    connectionsLink: '系统设置 › 连接',
     ackLine: '确认消息{{status}}',
     ackStatus: {
       pending: '发送中',
@@ -313,9 +313,9 @@ const zhCN: AppResource = {
     bindHintPerson: '这位客户发起的工单都属于这家公司，记在所选联系人名下。',
     contactHint: '只在识别不出是谁说话时使用，可以不填。',
     autoReplies: {
-      title: '自动回复',
-      hint: '机器人自动回复客户的消息。每段都有 12 种语言版本，按客户的语言发送，判断不出时用英文。',
-      ackEnabled: '新工单建好后在话题里确认',
+      title: '固定回复',
+      hint: '机器人在特定时候发给客户的固定内容。每段都有 12 种语言版本，按客户的语言发送，判断不出时用英文。',
+      ackEnabled: '发送建单确认',
       ack: '建单确认',
       ackHint: '新工单建好后发送。{{number}} 会替换成工单编号。',
       unbound: '尚未确认身份',
@@ -1994,7 +1994,7 @@ const zhCN: AppResource = {
   },
   acknowledgements: {
     language: '语言',
-    translateOthers: '以{{language}}为准翻译其他语言',
+    translateOthers: '翻译成其他语言',
     translateOthersHint:
       '把这份内容翻译成其他 11 种语言，替换它们现在的内容；保存后生效。',
     translated: '已按{{language}}翻译其他语言，保存后生效。',
@@ -2822,7 +2822,6 @@ const zhCN: AppResource = {
     changePassword: '修改密码',
     channels: '渠道',
     connections: '连接',
-    allConnections: '全部连接',
     connectionDetail: '连接详情',
     connectPlatform: '连接平台',
     feishuGroups: '飞书 / Lark',
@@ -5760,11 +5759,13 @@ const zhCN: AppResource = {
       contacts: '联系人',
     },
   },
-  // The Connections plugin's page sits in the Connections module beside its overview (`client/routes.ts`), which already
-  // has the plain name.
+  // The Connections plugin's page is Support's Connections page (`client/routes.ts`), grouped by what a connection is
+  // for, so it says so.
   overrides: {
     '@nocobase/app-plugin-connections': {
-      page: { title: '全部连接' },
+      page: {
+        description: '支持系统和外部系统之间的所有连接，按用途分组。',
+      },
     },
   },
 };

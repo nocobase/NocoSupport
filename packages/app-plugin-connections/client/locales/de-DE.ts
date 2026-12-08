@@ -18,6 +18,7 @@ const deDE: ConnectionsResource = {
     loadFailed: 'Die Verbindungen konnten nicht geladen werden.',
     empty:
       'Noch keine Plattformen zum Verbinden. Sobald ein Plattform-Plugin wie Slack oder GitHub in der Anwendung registriert ist, erscheint es hier.',
+    otherGroup: 'Weitere',
     platformMissing: 'Plattform-Plugin nicht registriert',
   },
   actions: {

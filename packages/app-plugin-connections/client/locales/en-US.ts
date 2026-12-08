@@ -18,6 +18,7 @@ const enUS = {
     loadFailed: 'The connections could not be loaded.',
     empty:
       'No platforms to connect yet. Once a platform plugin such as Slack or GitHub is registered in the application, it appears here.',
+    otherGroup: 'Other',
     platformMissing: 'Platform plugin not registered',
   },
   actions: {

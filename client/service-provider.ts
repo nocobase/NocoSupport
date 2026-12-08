@@ -1,10 +1,101 @@
 import { ClientApplication, toasterToken } from '@nocobase/app-client';
 import type { ClientServiceProviderConstructor } from '@nocobase/app-client/plugins';
-import { connectionTabsToken } from '@nocobase/app-plugin-connections/client';
+import {
+  connectionsPageToken,
+  connectionTabsToken,
+} from '@nocobase/app-plugin-connections/client';
 import { ServiceProvider } from '@nocobase/service-provider';
+import { lazy } from 'react';
 
+import { ConnectionAutoRepliesTab } from './components/connection-auto-replies-tab.js';
 import { ConnectionNotificationsTab } from './components/connection-notifications-tab.js';
 import { createToaster } from './lib/toaster.js';
+
+/** One of Support's cards on the Connections page, loaded with the page. */
+const card = (
+  name:
+    | 'PortalCard'
+    | 'MailCard'
+    | 'FormCard'
+    | 'ApiCard'
+    | 'NotificationRulesCard'
+    | 'DocumentSourcesCard',
+) =>
+  lazy(() =>
+    import('./pages/support/connections/cards.js').then((module) => ({
+      default: module[name],
+    })),
+  );
+
+/**
+ * System settings › Connections, the Connections plugin's page, grouped by what a connection is for: where tickets come
+ * from, the team chats ticket events are posted to, the systems tasks follow, and what the agents read. Beside the
+ * connections each group holds, Support adds cards for what it connects that is not a connection platform. The group ids
+ * are the anchors old links use (`pages/support/connections/legacy.tsx`).
+ */
+function registerConnectionGroups(app: ClientApplication): void {
+  const page = app.container.resolve(connectionsPageToken);
+  const title = (key: string) => ({ key, ns: 'nocosupport' });
+  page.addGroup({
+    id: 'channels',
+    title: title('connections.groups.channels.title'),
+    description: title('connections.groups.channels.description'),
+    purposes: ['messaging'],
+  });
+  page.addGroup({
+    id: 'notifications',
+    title: title('connections.groups.notifications.title'),
+    description: title('connections.groups.notifications.description'),
+    purposes: ['notifications'],
+  });
+  page.addGroup({
+    id: 'tasks',
+    title: title('connections.groups.tasks.title'),
+    description: title('connections.groups.tasks.description'),
+    purposes: ['issues', 'pullRequests'],
+  });
+  page.addGroup({
+    id: 'agent-read',
+    title: title('connections.groups.agentRead.title'),
+    description: title('connections.groups.agentRead.description'),
+    purposes: ['code'],
+  });
+  // The portal, mailboxes and the web form before the chat platforms, the API after them.
+  page.addCard({
+    id: 'nocosupport.portal',
+    group: 'channels',
+    position: 'start',
+    Component: card('PortalCard'),
+  });
+  page.addCard({
+    id: 'nocosupport.mail',
+    group: 'channels',
+    position: 'start',
+    Component: card('MailCard'),
+  });
+  page.addCard({
+    id: 'nocosupport.form',
+    group: 'channels',
+    position: 'start',
+    Component: card('FormCard'),
+  });
+  page.addCard({
+    id: 'nocosupport.api',
+    group: 'channels',
+    Component: card('ApiCard'),
+  });
+  page.addCard({
+    id: 'nocosupport.notificationRules',
+    group: 'notifications',
+    position: 'start',
+    Component: card('NotificationRulesCard'),
+  });
+  page.addCard({
+    id: 'nocosupport.documentSources',
+    group: 'agent-read',
+    Component: card('DocumentSourcesCard'),
+  });
+}
 
 export class DefaultClientServiceProvider extends ServiceProvider<ClientApplication> {
   public readonly name: string = 'nocosupport/client';
@@ -31,6 +122,15 @@ export class DefaultClientServiceProvider extends ServiceProvider<ClientApplicat
       purposes: ['notifications'],
       Component: ConnectionNotificationsTab,
     });
+    // What Support's bot says by itself on a chat platform, edited on the platform's own page before the Connections
+    // page opened the connection's page instead (see the component).
+    this.app.container.resolve(connectionTabsToken).register({
+      id: 'nocosupport.autoReplies',
+      title: { key: 'imChannel.autoReplies.title', ns: 'nocosupport' },
+      purposes: ['messaging'],
+      Component: ConnectionAutoRepliesTab,
+    });
+    registerConnectionGroups(this.app);
     return Promise.resolve();
   }
 

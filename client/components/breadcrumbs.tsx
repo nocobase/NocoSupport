@@ -151,11 +151,16 @@ export function Breadcrumbs({
           ...declared.slice(1),
         ]
       : declared;
-  const candidates = anchored
+  const leveled = anchored
     ? area && !startsAt(anchored, area)
       ? [area, ...anchored]
       : anchored
     : trail.flatMap(routeLevels);
+  // Application change: a module whose first page is named as the module (Connections, the Connections plugin's page)
+  // is one level, not two; of two neighbours with one name the deeper one stays, with the page's destination.
+  const candidates = leveled.filter(
+    (level, index) => leveled[index + 1]?.label !== level.label,
+  );
 
   // An untitled detail still has a parent while its record is loading or unavailable.
   const leaf = trail.at(-1);

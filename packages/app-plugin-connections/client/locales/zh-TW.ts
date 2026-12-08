@@ -16,6 +16,7 @@ const zhTW: ConnectionsResource = {
     loadFailed: '無法載入連線。',
     empty:
       '尚無可連線的平台。平台外掛（如 Slack、GitHub）在應用中註冊後，會出現在這裡。',
+    otherGroup: '其他',
     platformMissing: '平台外掛未註冊',
   },
   actions: {

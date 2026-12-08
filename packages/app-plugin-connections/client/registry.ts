@@ -197,3 +197,84 @@ export const connectionTabsToken: ServiceToken<ConnectionTabRegistry> =
   createServiceToken<ConnectionTabRegistry>(
     '@nocobase/app-plugin-connections/client/tabs',
   );
+
+/**
+ * A heading on the Connections page that gathers what serves one purpose, such as where an application's work comes
+ * from. Without any group the page shows one list of every connection.
+ */
+export interface ConnectionGroupDefinition {
+  /** Unique among groups; also the section's anchor, so `#<id>` in the page's address scrolls to it. */
+  readonly id: string;
+  readonly title: ConnectionFormTitle;
+  readonly description?: ConnectionFormTitle;
+  /**
+   * The purposes whose connections and unconnected platforms it holds: a connection's switched-on capabilities, or its
+   * form's `purposes` where the platform declares none. One with purposes in two groups, such as a bot that chats and
+   * posts notifications, has a card in each.
+   */
+  readonly purposes: readonly string[];
+}
+
+/**
+ * A card an application adds to a group, for something it connects that is not a connection platform, such as a
+ * mailbox or a public form. Its component renders one `ConnectionsPageCard`, or nothing for a viewer who may not see it;
+ * a group with no card to show is left out.
+ */
+export interface ConnectionCardDefinition {
+  /** Unique among cards. */
+  readonly id: string;
+  /** The group it belongs to. */
+  readonly group: string;
+  /** Before the group's connections, or after them, the default. Cards on one side keep the order they were added in. */
+  readonly position?: 'start' | 'end';
+  /** May be `lazy()`: the page waits for it without holding up the other cards. */
+  readonly Component: ComponentType;
+}
+
+export interface ConnectionsPageRegistry {
+  addGroup(definition: ConnectionGroupDefinition): void;
+  addCard(definition: ConnectionCardDefinition): void;
+  /** The groups, in the order they were added. */
+  groups(): readonly ConnectionGroupDefinition[];
+  /** A group's cards, in the order they were added. */
+  cards(group: string): readonly ConnectionCardDefinition[];
+}
+
+export class DefaultConnectionsPageRegistry implements ConnectionsPageRegistry {
+  private readonly groupMap = new Map<string, ConnectionGroupDefinition>();
+  private readonly cardMap = new Map<string, ConnectionCardDefinition>();
+
+  public addGroup(definition: ConnectionGroupDefinition): void {
+    if (this.groupMap.has(definition.id))
+      throw new Error(
+        `A connections group "${definition.id}" is already registered.`,
+      );
+    this.groupMap.set(definition.id, definition);
+  }
+
+  public addCard(definition: ConnectionCardDefinition): void {
+    if (this.cardMap.has(definition.id))
+      throw new Error(
+        `A connections card "${definition.id}" is already registered.`,
+      );
+    this.cardMap.set(definition.id, definition);
+  }
+
+  public groups(): readonly ConnectionGroupDefinition[] {
+    return [...this.groupMap.values()];
+  }
+
+  public cards(group: string): readonly ConnectionCardDefinition[] {
+    return [...this.cardMap.values()].filter((card) => card.group === group);
+  }
+}
+
+/**
+ * The client registry of the Connections page's groups and the cards an application adds to them. An application or
+ * plugin resolves it in its client ServiceProvider's `boot()`; this plugin binds it in `register()`, so it is there by
+ * then.
+ */
+export const connectionsPageToken: ServiceToken<ConnectionsPageRegistry> =
+  createServiceToken<ConnectionsPageRegistry>(
+    '@nocobase/app-plugin-connections/client/page',
+  );

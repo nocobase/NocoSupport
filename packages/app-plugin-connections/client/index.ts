@@ -17,9 +17,14 @@ export {
 } from './pages/connections.js';
 export {
   connectionFormsToken,
+  connectionsPageToken,
   connectionTabsToken,
   DefaultConnectionFormRegistry,
+  DefaultConnectionsPageRegistry,
   DefaultConnectionTabRegistry,
+  type ConnectionCardDefinition,
+  type ConnectionGroupDefinition,
+  type ConnectionsPageRegistry,
   type ConnectionTabDefinition,
   type ConnectionTabProps,
   type ConnectionTabRegistry,
@@ -43,6 +48,10 @@ export {
   type ConnectionSetupStepsProps,
 } from './components/setup-steps.js';
 export { linkWithin } from './components/link-within.js';
+export {
+  ConnectionsPageCard,
+  type ConnectionsPageCardProps,
+} from './components/page-card.js';
 export { CONNECTIONS_NS } from './constants.js';
 export type {
   ConnectionPlatformView,

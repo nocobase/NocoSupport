@@ -272,7 +272,7 @@ const enUS = {
     },
     connectionsNote:
       'This connection, its credentials, its test and its recent runs are also on',
-    connectionsLink: 'System settings › Connections › All connections',
+    connectionsLink: 'System settings › Connections',
     ackLine: 'Confirmation {{status}}',
     ackStatus: {
       pending: 'being sent',
@@ -339,9 +339,9 @@ const enUS = {
     contactHint:
       'Used only when the channel cannot say who wrote; may be left empty.',
     autoReplies: {
-      title: 'Automatic replies',
-      hint: 'Messages the bot sends customers automatically. Each comes in twelve languages and goes out in the customer’s, or in English when that cannot be told.',
-      ackEnabled: 'Confirm a new ticket in its thread',
+      title: 'Preset replies',
+      hint: 'Fixed messages the bot sends customers at set moments. Each comes in twelve languages and goes out in the customer’s, or in English when that cannot be told.',
+      ackEnabled: 'Send the new ticket confirmation',
       ack: 'New ticket confirmation',
       ackHint:
         'Sent when a ticket is opened. {{number}} becomes the ticket number.',
@@ -2104,7 +2104,7 @@ const enUS = {
   },
   acknowledgements: {
     language: 'Language',
-    translateOthers: 'Translate the others from {{language}}',
+    translateOthers: 'Translate to other languages',
     translateOthersHint:
       'Translates this text into the other 11 languages, replacing what they say now; saved with the form.',
     translated:
@@ -3004,7 +3004,6 @@ const enUS = {
     changePassword: 'Change password',
     channels: 'Channels',
     connections: 'Connections',
-    allConnections: 'All connections',
     connectionDetail: 'Connection',
     connectPlatform: 'Connect a platform',
     feishuGroups: 'Feishu / Lark',
@@ -6097,11 +6096,14 @@ const enUS = {
       contacts: 'Contacts',
     },
   },
-  // The Connections plugin's page sits in the Connections module beside its overview (`client/routes.ts`), which already
-  // has the plain name.
+  // The Connections plugin's page is Support's Connections page (`client/routes.ts`), grouped by what a connection is
+  // for, so it says so.
   overrides: {
     '@nocobase/app-plugin-connections': {
-      page: { title: 'All connections' },
+      page: {
+        description:
+          'Everything that joins the support system to another one, grouped by what it is for.',
+      },
     },
   },
 };

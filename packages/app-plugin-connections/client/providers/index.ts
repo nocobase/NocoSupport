@@ -8,8 +8,10 @@ import { ServiceProvider } from '@nocobase/service-provider';
 import type { ConnectionsClientOptions } from '../options.js';
 import {
   connectionFormsToken,
+  connectionsPageToken,
   connectionTabsToken,
   DefaultConnectionFormRegistry,
+  DefaultConnectionsPageRegistry,
   DefaultConnectionTabRegistry,
 } from '../registry.js';
 
@@ -34,6 +36,10 @@ export class ConnectionFormsProvider extends ServiceProvider<ClientApplication> 
     this.app.container.singleton(
       connectionTabsToken,
       () => new DefaultConnectionTabRegistry(),
+    );
+    this.app.container.singleton(
+      connectionsPageToken,
+      () => new DefaultConnectionsPageRegistry(),
     );
   }
 }

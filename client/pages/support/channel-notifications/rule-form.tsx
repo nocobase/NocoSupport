@@ -398,7 +398,7 @@ export function RuleForm({
         </p>
         <Button
           variant='outline'
-          render={<Link to='/settings/platform-connections' />}
+          render={<Link to='/settings/connections' />}
           nativeButton={false}
         >
           {t('channelNotifications.form.openConnections')}

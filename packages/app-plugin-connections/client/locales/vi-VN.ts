@@ -18,6 +18,7 @@ const viVN: ConnectionsResource = {
     loadFailed: 'Không thể tải các kết nối.',
     empty:
       'Chưa có nền tảng nào để kết nối. Khi một plugin nền tảng như Slack hoặc GitHub được đăng ký trong ứng dụng, nó sẽ xuất hiện ở đây.',
+    otherGroup: 'Khác',
     platformMissing: 'Plugin của nền tảng chưa được đăng ký',
   },
   actions: {

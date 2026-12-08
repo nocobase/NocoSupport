@@ -18,7 +18,7 @@ export function ConnectionsNote(): ReactElement | null {
     <p className='text-sm text-muted-foreground'>
       {t('imChannel.connectionsNote')}{' '}
       <Link
-        to='/settings/platform-connections'
+        to='/settings/connections'
         className='text-primary underline-offset-4 hover:underline'
       >
         {t('imChannel.connectionsLink')}

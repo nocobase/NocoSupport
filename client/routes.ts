@@ -1,6 +1,5 @@
 import {
   BookOpenText,
-  Cable,
   Bot,
   Building2,
   CircleHelp,
@@ -1381,29 +1380,19 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
     breadcrumb: { title: 'navigation.connections' },
     children: [
       {
-        // Asks for no permission of its own: it shows the connections the viewer may read, and the menu leaves it out
-        // for one who may read none (`overviewGroupNavigation`).
-        name: 'supportConnectionsOverview',
-        path: '/connections',
-        auth: 'required',
-        authz: 'skip',
-        navigation: { title: 'navigation.connections', icon: Waypoints },
-        componentLoader: () => import('./pages/support/connections/index.js'),
-      },
-      {
-        // Every connection to an external platform, whatever it is for: its state, last error, runs and test. The
+        // Every connection to an external platform and what else Support connects, grouped by what it is for: the
         // Connections plugin's page, routed here rather than in the plugin's own Integrations category
-        // (`connections({ routes: false })` in client/plugins.ts), so System settings has one Connections entry. It keeps
-        // the plugin's route name, address and settings item.
+        // (`connections({ routes: false })` in client/plugins.ts), so System settings has one Connections entry. The
+        // groups and Support's own cards in them are registered in client/service-provider.ts. It keeps the plugin's
+        // route name and settings item; its address before (`/platform-connections`) redirects here.
         name: 'connectionsSettings',
-        path: '/platform-connections',
+        path: '/connections',
         auth: 'required',
         authz: {
           resource: { type: 'settings', id: 'connections' },
           action: 'read',
         },
-        navigation: { title: 'navigation.allConnections', icon: Cable },
-        breadcrumb: { title: 'navigation.allConnections' },
+        navigation: { title: 'navigation.connections', icon: Waypoints },
         componentLoader: () =>
           import('@nocobase/app-plugin-connections/client').then((module) => ({
             default: module.ConnectionsPage,
@@ -1782,6 +1771,27 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
     auth: 'required',
     authz: 'skip',
     componentLoader: () => import('./pages/support/connections/legacy.js'),
+  },
+  {
+    // The Connections plugin's page and the pages over it at their address before they became the Connections page.
+    parent: 'settingsBusiness',
+    name: 'supportPlatformConnections',
+    path: '/platform-connections',
+    auth: 'required',
+    authz: 'skip',
+    componentLoader: () => import('./pages/support/connections/legacy.js'),
+    children: [
+      {
+        name: 'supportPlatformConnectionsConnect',
+        path: 'connect/:platform',
+        componentLoader: () => import('./pages/support/connections/legacy.js'),
+      },
+      {
+        name: 'supportPlatformConnectionsDetail',
+        path: ':connectionId',
+        componentLoader: () => import('./pages/support/connections/legacy.js'),
+      },
+    ],
   },
   {
     parent: 'settingsBusiness',

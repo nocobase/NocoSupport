@@ -227,18 +227,8 @@ describe('app client routes', () => {
       ...['assignmentRules', 'assignmentRulesNew', 'assignmentRulesEdit'].map(
         (name) => ({ name, authorizedAs: 'settings:support.assignmentRules' }),
       ),
-      // Channel notifications: read opens it, update the dialogs that add and edit a rule.
-      ...[
-        'channelNotifications',
-        'channelNotificationsNew',
-        'channelNotificationsEdit',
-      ].map((name) => ({
-        name,
-        authorizedAs: 'settings:support.channelNotifications',
-      })),
-      // Settings → Connections: the overview shows what each connection's own grant allows, and asks for none itself.
-      { name: 'supportConnectionsOverview', authorizedAs: null },
-      // The Connections plugin's page, routed by the application (`connections({ routes: false })`).
+      // Settings → Connections: the Connections plugin's page, routed by the application (`connections({ routes: false })`),
+      // with Support's groups and cards.
       ...[
         'connectionsSettings',
         'connectionsSettingsConnect',
@@ -286,8 +276,23 @@ describe('app client routes', () => {
       { name: 'supportLinear', authorizedAs: 'settings:support.linear' },
       { name: 'supportJira', authorizedAs: 'settings:support.jira' },
       { name: 'supportStudio', authorizedAs: 'settings:support.studio' },
+      // Channel notifications: read opens it, update the dialogs that add and edit a rule.
+      ...[
+        'channelNotifications',
+        'channelNotificationsNew',
+        'channelNotificationsEdit',
+      ].map((name) => ({
+        name,
+        authorizedAs: 'settings:support.channelNotifications',
+      })),
       // The two overviews Connections replaced: each only leads to it.
       { name: 'supportChannelsOverview', authorizedAs: null },
+      // The Connections plugin's page at its address before it became Connections: redirects, and asks for nothing.
+      ...[
+        'supportPlatformConnections',
+        'supportPlatformConnectionsConnect',
+        'supportPlatformConnectionsDetail',
+      ].map((name) => ({ name, authorizedAs: null })),
       { name: 'supportIntegrationsOverview', authorizedAs: null },
       // The old address of Agent settings, which redirects to it and leaves the check to it.
       { name: 'supportAgentLegacy', authorizedAs: null },

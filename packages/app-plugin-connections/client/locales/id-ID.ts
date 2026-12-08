@@ -18,6 +18,7 @@ const idID: ConnectionsResource = {
     loadFailed: 'Koneksi tidak dapat dimuat.',
     empty:
       'Belum ada platform untuk dihubungkan. Setelah plugin platform seperti Slack atau GitHub didaftarkan di aplikasi, platform itu muncul di sini.',
+    otherGroup: 'Lainnya',
     platformMissing: 'Plugin platform belum terdaftar',
   },
   actions: {

@@ -14,9 +14,15 @@ import { type ReactElement, useState } from 'react';
 import { Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import type { ClientApplication } from '@nocobase/app-client';
+import { defineClientPlugin } from '@nocobase/app-client/plugins';
+import { ServiceProvider } from '@nocobase/service-provider';
+
 import connections, {
   CONNECTIONS_NS,
   ConnectionSecretInput,
+  ConnectionsPageCard,
+  connectionsPageToken,
   connectionTabsToken,
   type ConnectionFormProps,
   type ConnectionView,
@@ -770,6 +776,96 @@ describe('Connections settings page', () => {
       await (await cards()).findByText('Not connected'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Connect/ })).toBeNull();
+  });
+
+  it('places cards under the groups an application registers, with its own cards and the rest under Other', async () => {
+    grants.manage = true;
+    // An application registering its groups and a card, as it would from its client ServiceProvider.
+    class PageProvider extends ServiceProvider<ClientApplication> {
+      public override boot(): Promise<void> {
+        const page = this.app.container.resolve(connectionsPageToken);
+        page.addGroup({
+          id: 'chats',
+          title: { key: 'navigation.integrations', ns: CONNECTIONS_NS },
+          purposes: ['messaging'],
+        });
+        page.addGroup({
+          id: 'mail',
+          title: { key: 'navigation.connectPlatform', ns: CONNECTIONS_NS },
+          purposes: ['mail'],
+        });
+        page.addCard({
+          id: 'app.form',
+          group: 'chats',
+          position: 'start',
+          Component: () => <ConnectionsPageCard icon='F' title='Web form' />,
+        });
+        // Renders nothing for this viewer, so its group is left out.
+        page.addCard({
+          id: 'app.mailbox',
+          group: 'mail',
+          Component: () => null,
+        });
+        return Promise.resolve();
+      }
+    }
+    const app = defineClientPlugin({
+      packageName: 'test-app',
+      serviceProviders: [PageProvider],
+    });
+    await renderWithApp(<ConnectionsPage />, {
+      namespace: CONNECTIONS_NS,
+      plugins: [
+        connections({
+          forms: [
+            {
+              id: 'fake',
+              title: { key: 'navigation.connections', ns: CONNECTIONS_NS },
+              purposes: ['messaging'],
+              Form: FakeForm,
+            },
+            {
+              id: 'tracker',
+              title: { key: 'actions.runs', ns: CONNECTIONS_NS },
+              purposes: ['issues'],
+              Form: FakeForm,
+            },
+          ],
+        }),
+        app(),
+      ],
+      fetch: answerApi((call) =>
+        call.path === 'connections'
+          ? { data: [connection], meta: { total: 1 } }
+          : call.path === 'connections/platforms'
+            ? {
+                data: ['fake', 'tracker'].map((id) => ({
+                  id,
+                  secretFields: ['token'],
+                  webhook: false,
+                  longLived: false,
+                })),
+                meta: { total: 2 },
+              }
+            : new Response(null, { status: 404 }),
+      ),
+    });
+    const chats = within(
+      await screen.findByRole('region', { name: 'Integrations' }),
+    );
+    // The application's card first, then the connection whose purpose the group names.
+    await waitFor(() =>
+      expect(
+        chats.getAllByRole('listitem').map((item) => item.textContent),
+      ).toEqual(['FWeb form', expect.stringMatching(/^CConnections/u)]),
+    );
+    // A platform no group takes is under Other.
+    const other = within(screen.getByRole('region', { name: 'Other' }));
+    expect(other.getByText('Not connected')).toBeInTheDocument();
+    // A group whose only card renders nothing has no card, and its styles hide it while it has none.
+    const mail = document.getElementById('mail')!;
+    expect(mail).toHaveClass('hidden', 'has-[li]:flex');
+    expect(within(mail).queryAllByRole('listitem')).toHaveLength(0);
   });
 
   it('says to register a platform plugin when there is none to connect', async () => {

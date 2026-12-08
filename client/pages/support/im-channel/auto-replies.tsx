@@ -1,23 +1,18 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
-import { useTranslation } from '@nocobase/i18n/client';
+import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useState } from 'react';
 
 import { markFormSaved } from '#components/discard-guard';
 import { Button } from '#components/ui/button';
-import {
-  Field,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from '#components/ui/field';
+import { FieldError, FieldGroup } from '#components/ui/field';
 import { Spinner } from '#components/ui/spinner';
 import { Switch } from '#components/ui/switch';
 import { useListData } from '#hooks/use-list-data';
 
-import { AckEditor, type AckTexts } from '../ack-editor.js';
+import { AckEditor, AckLanguagePicker, type AckTexts } from '../ack-editor.js';
 import { statusOf } from '../errors.js';
 import { LoadError } from '../load-error.js';
-import { settingsCard, twoColumnFields } from '../settings-layout.js';
+import { settingsCard } from '../settings-layout.js';
 import { TableSkeleton } from '../skeletons.js';
 
 type ReplyText = 'ack' | 'unbound' | 'filesNotSent';
@@ -36,6 +31,7 @@ export function ImAutoRepliesSection({
   channel,
   personal = false,
   editable,
+  inTab = false,
 }: {
   /** The channel's path under the API, such as `supportFeishu`. */
   readonly base: string;
@@ -44,9 +40,30 @@ export function ImAutoRepliesSection({
   /** One customer writing alone, who is told they are waiting to be recognised (WhatsApp, WeChat). */
   readonly personal?: boolean;
   readonly editable: boolean;
+  /**
+   * In a tab of a connection's page, which draws the card and names it in the tab: the form alone, with no heading or
+   * line above it, since each text's language picker already shows it is kept in each language.
+   */
+  readonly inTab?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const request = useListData<{ data: AutoReplies }>(`${base}/autoReplies`);
+  const body = request.error ? (
+    <LoadError error={request.error} onRetry={request.reload} />
+  ) : request.data ? (
+    <AutoRepliesForm
+      key={request.revision}
+      replies={request.data.data}
+      base={base}
+      channel={channel}
+      personal={personal}
+      editable={editable}
+      onSaved={request.reload}
+    />
+  ) : (
+    <TableSkeleton />
+  );
+  if (inTab) return body;
   return (
     <section className={settingsCard}>
       <div className='flex flex-col gap-1.5'>
@@ -57,21 +74,7 @@ export function ImAutoRepliesSection({
           {t('imChannel.autoReplies.hint')}
         </p>
       </div>
-      {request.error ? (
-        <LoadError error={request.error} onRetry={request.reload} />
-      ) : request.data ? (
-        <AutoRepliesForm
-          key={request.revision}
-          replies={request.data.data}
-          base={base}
-          channel={channel}
-          personal={personal}
-          editable={editable}
-          onSaved={request.reload}
-        />
-      ) : (
-        <TableSkeleton />
-      )}
+      {body}
     </section>
   );
 }
@@ -96,6 +99,11 @@ function AutoRepliesForm({
   const toaster = useToaster();
   const [ackEnabled, setAckEnabled] = useState(replies.ackEnabled);
   const [texts, setTexts] = useState(replies.texts);
+  // One language for every text, opened on the reader's own, Chinese or else English: they are one set, read together.
+  const { locale } = useLocale();
+  const [language, setLanguage] = useState(
+    locale.startsWith('zh') ? 'zh-CN' : 'en-US',
+  );
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const shown: readonly ReplyText[] = [
@@ -136,18 +144,12 @@ function AutoRepliesForm({
         if (!busy) void save(event.currentTarget);
       }}
     >
-      <FieldGroup className={twoColumnFields}>
-        <Field orientation='horizontal'>
-          <Switch
-            id={`${channel}-ack-enabled`}
-            disabled={!editable}
-            checked={ackEnabled}
-            onCheckedChange={setAckEnabled}
-          />
-          <FieldLabel htmlFor={`${channel}-ack-enabled`}>
-            {t('imChannel.autoReplies.ackEnabled')}
-          </FieldLabel>
-        </Field>
+      <FieldGroup>
+        <AckLanguagePicker
+          id={`${channel}-replies-language`}
+          value={language}
+          onChange={setLanguage}
+        />
         {shown.map((text) => (
           <AckEditor
             key={text}
@@ -159,8 +161,20 @@ function AutoRepliesForm({
               count: '{{count}}',
             })}
             rows={3}
+            language={language}
             texts={texts[text]}
             disabled={!editable || (text === 'ack' && !ackEnabled)}
+            // Only the new ticket confirmation can be turned off, so its switch sits in its own label.
+            toggle={
+              text === 'ack' ? (
+                <Switch
+                  aria-label={t('imChannel.autoReplies.ackEnabled')}
+                  disabled={!editable}
+                  checked={ackEnabled}
+                  onCheckedChange={setAckEnabled}
+                />
+              ) : undefined
+            }
             onChange={(next) =>
               setTexts((current) => ({ ...current, [text]: next }))
             }

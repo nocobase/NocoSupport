@@ -1,5 +1,6 @@
 import { copyText, useApiClient, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
+import { ConnectionsPageCard } from '@nocobase/app-plugin-connections/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { CopyIcon } from 'lucide-react';
 import { type ReactElement, type ReactNode, useState } from 'react';
@@ -7,19 +8,14 @@ import { Link, useHref } from 'react-router';
 
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
-import { Card } from '#components/ui/card';
 import { SentenceGap } from '#components/sentence-gap';
 import { useListData } from '#hooks/use-list-data';
 
 import { ImpactPriorityDialog } from './impact-priority.js';
 
-import type { ChannelAccess } from '../connections/access.js';
-import { connectionCards } from '../connections/layout.js';
-
 import type { ApiClient } from '../api-clients/types.js';
 import { ConfirmSwitch } from '../confirm-switch.js';
 import { statusOf } from '../errors.js';
-import type { ImGroup } from '../im-channel/types.js';
 import type { Mailbox } from '../mail/types.js';
 import { TicketChannelIcon } from '../tickets/channel.js';
 import type { TicketSource } from '../tickets/types.js';
@@ -68,29 +64,24 @@ function ChannelCard({
 }): ReactElement {
   const { t } = useTranslation();
   return (
-    <li>
-      <Card className='h-full gap-3 px-4'>
-        <div className='flex items-center gap-3'>
-          <span className='flex size-10 shrink-0 items-center justify-center rounded-lg border bg-background'>
-            <TicketChannelIcon source={source} className='size-5' colored />
-          </span>
-          <span className='min-w-0 truncate font-medium'>
-            {t(`tickets.source.${source}`)}
-          </span>
-          <span className='ml-auto flex shrink-0 items-center gap-2'>
-            {status ? (
-              <StatusBadge tone={STATUS_TONE[status]} size='sm'>
-                {t(`channels.status.${status}`)}
-              </StatusBadge>
-            ) : null}
-            {actions}
-          </span>
-        </div>
-        <p className='text-sm text-muted-foreground'>{description}</p>
-        {facts}
-        {children}
-      </Card>
-    </li>
+    <ConnectionsPageCard
+      icon={<TicketChannelIcon source={source} className='size-5' colored />}
+      title={t(`tickets.source.${source}`)}
+      aside={
+        <span className='flex min-h-9 shrink-0 items-center gap-2'>
+          {status ? (
+            <StatusBadge tone={STATUS_TONE[status]} size='sm'>
+              {t(`channels.status.${status}`)}
+            </StatusBadge>
+          ) : null}
+          {actions}
+        </span>
+      }
+    >
+      <p className='text-sm text-muted-foreground'>{description}</p>
+      {facts}
+      {children}
+    </ConnectionsPageCard>
   );
 }
 
@@ -183,7 +174,7 @@ interface PortalSetting {
  * settings, as the portal's other global setting does: without them the card still gives the address, and says nothing
  * of the state.
  */
-function PortalChannel({
+export function PortalChannel({
   canRead,
 }: {
   readonly canRead: boolean;
@@ -294,7 +285,7 @@ function PortalChannel({
   );
 }
 
-function MailChannel(): ReactElement {
+export function MailChannel(): ReactElement {
   const { t } = useTranslation();
   const editable = useCan({
     resource: { type: 'settings', id: 'support.mailboxes' },
@@ -336,71 +327,8 @@ interface WebForm {
   readonly mailboxId: string | null;
 }
 
-/** A group channel: its connection's state, and how many of its groups are bound to a company. */
-function ImChannel({
-  source,
-}: {
-  readonly source:
-    'feishu' | 'slack' | 'whatsapp' | 'discord' | 'teams' | 'wechat';
-}): ReactElement {
-  const { t } = useTranslation();
-  const editable = useCan({
-    resource: { type: 'settings', id: `support.${source}` },
-    action: 'update',
-  }).can;
-  const base = {
-    feishu: 'supportFeishu',
-    slack: 'supportSlack',
-    whatsapp: 'supportWhatsapp',
-    discord: 'supportDiscord',
-    teams: 'supportTeams',
-    wechat: 'supportWechat',
-  }[source];
-  const request = useListData<{
-    data: {
-      readonly configured: boolean;
-      readonly enabled: boolean;
-      readonly connection: { readonly state: string };
-    };
-  }>(base);
-  const groups = useListData<{ data: ImGroup[] }>(`${base}/groups`);
-  const app = request.data?.data;
-  const bound = groups.data?.data.filter((row) => row.company).length ?? 0;
-  const inUse = app?.configured && app.enabled;
-  // Whether it is connected, not only filled in: the label its page shows.
-  let status: ChannelStatus | undefined;
-  if (app)
-    status = !app.configured
-      ? 'notConfigured'
-      : !app.enabled
-        ? 'disabled'
-        : app.connection.state === 'connected'
-          ? 'connected'
-          : app.connection.state === 'connecting'
-            ? 'connecting'
-            : app.connection.state === 'error'
-              ? 'connectionFailed'
-              : 'configured';
-  return (
-    <ManagedChannel
-      source={source}
-      to={`/settings/${source}`}
-      editable={editable}
-      status={status}
-      description={t(`channels.${source}.description`)}
-      summary={
-        inUse && bound > 0
-          ? t(`channels.${source}.summary`, { count: bound })
-          : null
-      }
-      failed={Boolean(request.error) && !app}
-      onRetry={request.reload}
-    />
-  );
-}
-
 /** The public web form: open or not. It answers by email, so what it needs is a mailbox. */
-function FormChannel(): ReactElement {
+export function FormChannel(): ReactElement {
   const { t } = useTranslation();
   const editable = useCan({
     resource: { type: 'settings', id: 'support.webForm' },
@@ -431,7 +359,7 @@ function FormChannel(): ReactElement {
   );
 }
 
-function ApiChannel(): ReactElement {
+export function ApiChannel(): ReactElement {
   const { t } = useTranslation();
   const editable = useCan({
     resource: { type: 'settings', id: 'support.apiClients' },
@@ -457,34 +385,5 @@ function ApiChannel(): ReactElement {
       failed={Boolean(request.error) && !rows}
       onRetry={request.reload}
     />
-  );
-}
-
-/**
- * The channels group of the Connections page (`/settings/connections`): where a customer's ticket can come from. It
- * holds no setting of its own: each channel's card says how it stands and opens its page, under that page's own
- * permission. Entering a ticket by hand needs no setting and has no card.
- */
-export function ChannelsSection({
-  access,
-}: {
-  readonly access: ChannelAccess;
-}): ReactElement {
-  const { can } = access;
-  return (
-    <ul className={connectionCards}>
-      <PortalChannel canRead={can.portal} />
-      {can.mail ? <MailChannel /> : null}
-      {/* The web form after mail, which it answers through. */}
-      {can.form ? <FormChannel /> : null}
-      {can.slack ? <ImChannel source='slack' /> : null}
-      {can.whatsapp ? <ImChannel source='whatsapp' /> : null}
-      {can.discord ? <ImChannel source='discord' /> : null}
-      {can.teams ? <ImChannel source='teams' /> : null}
-      {/* Feishu and WeChat together. */}
-      {can.feishu ? <ImChannel source='feishu' /> : null}
-      {can.wechat ? <ImChannel source='wechat' /> : null}
-      {can.api ? <ApiChannel /> : null}
-    </ul>
   );
 }

@@ -174,12 +174,12 @@ it('sets what the bot says by itself, each text in the language picked, and turn
         }
       : undefined,
   );
-  expect(await screen.findByText('Automatic replies')).toBeTruthy();
+  expect(await screen.findByText('Preset replies')).toBeTruthy();
   // A group's bot never tells anyone they are not yet recognised.
   expect(screen.queryByText('Not yet recognised')).toBeNull();
   expect(screen.getByText('Attachments not sent')).toBeTruthy();
   await user.click(
-    screen.getByRole('switch', { name: 'Confirm a new ticket in its thread' }),
+    screen.getByRole('switch', { name: 'Send the new ticket confirmation' }),
   );
   await user.click(screen.getAllByRole('button', { name: 'Save' }).at(-1)!);
   await waitFor(() =>

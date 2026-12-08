@@ -18,6 +18,7 @@ const koKR: ConnectionsResource = {
     loadFailed: '연결을 불러오지 못했습니다.',
     empty:
       '아직 연결할 수 있는 플랫폼이 없습니다. Slack, GitHub 같은 플랫폼 플러그인을 애플리케이션에 등록하면 여기에 표시됩니다.',
+    otherGroup: '기타',
     platformMissing: '플랫폼 플러그인이 등록되지 않음',
   },
   actions: {

@@ -22,6 +22,7 @@ import {
 import {
   type ReactElement,
   type ReactNode,
+  Suspense,
   useCallback,
   useEffect,
   useId,
@@ -32,6 +33,7 @@ import {
 import {
   Link,
   Outlet,
+  useLocation,
   useNavigate,
   useOutletContext,
   useParams,
@@ -59,11 +61,14 @@ import {
 } from '../components/ui/tabs.js';
 
 import { ConnectionCopyField } from '../components/copy-field.js';
+import { ConnectionsPageCard } from '../components/page-card.js';
 import { CONNECTIONS_NS, CONNECTIONS_SETTINGS } from '../constants.js';
 import {
   connectionFormsToken,
+  connectionsPageToken,
   connectionTabsToken,
   type ConnectionFormDefinition,
+  type ConnectionGroupDefinition,
   type ConnectionSecretsDraft,
 } from '../registry.js';
 import type {
@@ -243,6 +248,16 @@ export default function ConnectionsPage(): ReactElement {
   );
   const connections = useLoad(loadConnections);
   const platforms = useLoad(loadPlatforms);
+  const groups = useService(connectionsPageToken).groups();
+  // A link to a group (`#tasks`) lands on it once the cards are there to scroll to.
+  const { hash } = useLocation();
+  const loaded = Boolean(connections.data);
+  useEffect(() => {
+    if (!loaded || hash.length < 2) return;
+    document
+      .getElementById(decodeURIComponent(hash.slice(1)))
+      ?.scrollIntoView();
+  }, [hash, loaded]);
 
   // A platform can be connected when its server side is registered and a form for it is.
   const creatable = useMemo(
@@ -300,62 +315,172 @@ export default function ConnectionsPage(): ReactElement {
           <Loader2Icon className='size-4 animate-spin' />
           {t('page.loading')}
         </div>
-      ) : connections.data.data.length === 0 && unconnected.length === 0 ? (
+      ) : connections.data.data.length === 0 &&
+        unconnected.length === 0 &&
+        groups.length === 0 ? (
         <p className='rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground'>
           {t('page.empty')}
         </p>
       ) : (
-        <>
-          {/* One card per connection, at every width: a connection is read as a whole, not compared column by column. */}
-          <ul className='grid gap-3 sm:grid-cols-2 xl:grid-cols-3'>
-            {[
-              ...connections.data.data.map((connection) => ({
+        <ConnectionsList
+          groups={groups}
+          items={[
+            ...connections.data.data.map((connection) => {
+              const form = forms.get(connection.platform);
+              const declared = platforms.data?.data.find(
+                (platform) => platform.id === connection.platform,
+              )?.capabilities;
+              return {
+                key: connection.id,
                 platform: connection.platform,
-                card: (
+                purposes: tagsOf(connection, form, declared) ?? [],
+                render: () => (
                   <ConnectionCard
                     key={connection.id}
                     connection={connection}
-                    form={forms.get(connection.platform)}
-                    declared={
-                      platforms.data?.data.find(
-                        (platform) => platform.id === connection.platform,
-                      )?.capabilities
-                    }
+                    form={form}
+                    declared={declared}
                     platformTitle={titleOf(connection.platform)}
                     editable={manage.can}
                     to={encodeURIComponent(connection.id)}
                   />
                 ),
-              })),
-              ...unconnected.map((form) => ({
-                platform: form.id,
-                card: (
-                  <PlatformCard
-                    key={`platform:${form.id}`}
-                    form={form}
-                    platformTitle={titleOf(form.id)}
-                    editable={manage.can}
-                    to={`connect/${encodeURIComponent(form.id)}`}
-                  />
-                ),
-              })),
-            ]
-              // In the order the platforms' plugins are registered, a platform's
-              // connections together; a platform with no form here goes last. The sort is stable, so a
-              // platform's connections keep the server's order, oldest first.
-              .sort(
-                (left, right) =>
-                  orderOf(left.platform) - orderOf(right.platform),
-              )
-              .map((item) => item.card)}
-          </ul>
-        </>
+              };
+            }),
+            ...unconnected.map((form) => ({
+              key: `platform:${form.id}`,
+              platform: form.id,
+              purposes: form.purposes ?? [],
+              render: () => (
+                <PlatformCard
+                  key={`platform:${form.id}`}
+                  form={form}
+                  platformTitle={titleOf(form.id)}
+                  editable={manage.can}
+                  to={`connect/${encodeURIComponent(form.id)}`}
+                />
+              ),
+            })),
+          ]
+            // In the order the platforms' plugins are registered, a platform's
+            // connections together; a platform with no form here goes last. The sort is stable, so a
+            // platform's connections keep the server's order, oldest first.
+            .sort(
+              (left, right) => orderOf(left.platform) - orderOf(right.platform),
+            )}
+        />
       )}
       {/* A connection's page and a platform's connect page cover this one; they reload it when they change it. */}
       <Outlet
         context={{ reload: connections.reload } satisfies ConnectionsOutlet}
       />
     </div>
+  );
+}
+
+/** One card of the list: a connection or a platform to connect, with the purposes that place it in groups. */
+interface ListItem {
+  readonly key: string;
+  readonly platform: string;
+  readonly purposes: readonly string[];
+  readonly render: () => ReactElement;
+}
+
+/** The page's cards in one grid, at every width: a connection is read as a whole, not compared column by column. */
+const CARDS = 'grid gap-3 sm:grid-cols-2 xl:grid-cols-3';
+
+/**
+ * The cards, in one list, or under the groups registered through `connectionsPageToken`: each group holds the cards
+ * whose purposes it names, between the cards added to it, and those no group takes follow under Other. A group with
+ * nothing to show is left out.
+ */
+function ConnectionsList({
+  groups,
+  items,
+}: {
+  readonly groups: readonly ConnectionGroupDefinition[];
+  readonly items: readonly ListItem[];
+}): ReactElement {
+  const { t } = useTranslation(CONNECTIONS_NS);
+  const page = useService(connectionsPageToken);
+  if (groups.length === 0)
+    return <ul className={CARDS}>{items.map((item) => item.render())}</ul>;
+  const inGroup = (item: ListItem, group: ConnectionGroupDefinition) =>
+    item.purposes.some((purpose) => group.purposes.includes(purpose));
+  const others = items.filter(
+    (item) => !groups.some((group) => inGroup(item, group)),
+  );
+  return (
+    <div className='flex flex-col gap-10'>
+      {groups.map((group) => {
+        const cards = page.cards(group.id);
+        const added = (position: 'start' | 'end') =>
+          cards
+            .filter((card) => (card.position ?? 'end') === position)
+            .map(({ id, Component }) => (
+              // A card may be lazy, to load with the page rather than with the application.
+              <Suspense key={id} fallback={null}>
+                <Component />
+              </Suspense>
+            ));
+        return (
+          <ListGroup
+            key={group.id}
+            id={group.id}
+            title={t(group.title.key, { ns: group.title.ns })}
+            description={
+              group.description
+                ? t(group.description.key, { ns: group.description.ns })
+                : undefined
+            }
+          >
+            {added('start')}
+            {items
+              .filter((item) => inGroup(item, group))
+              .map((item) => item.render())}
+            {added('end')}
+          </ListGroup>
+        );
+      })}
+      {others.length > 0 ? (
+        <ListGroup id='other' title={t('page.otherGroup')}>
+          {others.map((item) => item.render())}
+        </ListGroup>
+      ) : null}
+    </div>
+  );
+}
+
+/** A group's heading, what it is for, and its cards; hidden while none of its cards renders. */
+function ListGroup({
+  id,
+  title,
+  description,
+  children,
+}: {
+  readonly id: string;
+  readonly title: string;
+  readonly description?: string;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <section
+      id={id}
+      aria-labelledby={`${id}-title`}
+      // A card an application adds may render nothing for this viewer, so whether the group has a card is known only
+      // once they render.
+      className='hidden scroll-mt-20 flex-col gap-4 has-[li]:flex'
+    >
+      <div className='flex flex-col gap-1'>
+        <h2 id={`${id}-title`} className='text-base font-medium'>
+          {title}
+        </h2>
+        {description ? (
+          <p className='text-sm text-muted-foreground'>{description}</p>
+        ) : null}
+      </div>
+      <ul className={CARDS}>{children}</ul>
+    </section>
   );
 }
 
@@ -621,25 +746,26 @@ function ConnectionCard({
   const account = accountOf(connection, form, t);
 
   return (
-    <li className='flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-4 text-card-foreground'>
-      <div className='flex items-start gap-3'>
-        <PlatformMark definition={form} title={platformTitle} />
-        <span className='flex min-h-9 min-w-0 flex-1 items-center'>
-          <span className='max-w-full truncate font-medium'>
-            {platformTitle}
-            {connection.platformRegistered ? null : (
-              <span className='ml-2 text-xs font-normal text-muted-foreground'>
-                {t('page.platformMissing')}
-              </span>
-            )}
-          </span>
-        </span>
+    <ConnectionsPageCard
+      icon={markOf(form, platformTitle)}
+      title={
+        <>
+          {platformTitle}
+          {connection.platformRegistered ? null : (
+            <span className='ml-2 text-xs font-normal text-muted-foreground'>
+              {t('page.platformMissing')}
+            </span>
+          )}
+        </>
+      }
+      aside={
         <PurposeTags
           purposes={tagsOf(connection, form, declared)}
           form={form}
           missing={missingOf(connection)}
         />
-      </div>
+      }
+    >
       <dl className='grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm'>
         <dt className='flex h-6 items-center text-muted-foreground'>
           {t('columns.state')}
@@ -677,7 +803,7 @@ function ConnectionCard({
       >
         {editable ? t('actions.manage') : t('actions.view')}
       </Button>
-    </li>
+    </ConnectionsPageCard>
   );
 }
 
@@ -696,14 +822,12 @@ function PlatformCard({
 }): ReactElement {
   const { t } = useTranslation(CONNECTIONS_NS);
   return (
-    <li className='flex min-w-0 flex-col gap-3 rounded-lg border border-dashed bg-card p-4 text-card-foreground'>
-      <div className='flex items-start gap-3'>
-        <PlatformMark definition={form} title={platformTitle} />
-        <span className='flex min-h-9 min-w-0 flex-1 items-center truncate font-medium'>
-          {platformTitle}
-        </span>
-        <PurposeTags purposes={form.purposes} form={form} />
-      </div>
+    <ConnectionsPageCard
+      dashed
+      icon={markOf(form, platformTitle)}
+      title={platformTitle}
+      aside={<PurposeTags purposes={form.purposes} form={form} />}
+    >
       <dl className='grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm'>
         <dt className='flex h-6 items-center text-muted-foreground'>
           {t('columns.state')}
@@ -724,7 +848,7 @@ function PlatformCard({
           {t('actions.connect')}
         </Button>
       ) : null}
-    </li>
+    </ConnectionsPageCard>
   );
 }
 
@@ -1865,15 +1989,23 @@ function PlatformMark({
   readonly definition: ConnectionFormDefinition | undefined;
   readonly title: string;
 }): ReactElement {
-  const Icon = definition?.icon;
   return (
     <span
       aria-hidden
       className='flex size-9 shrink-0 items-center justify-center rounded-md border bg-background text-sm font-medium text-foreground'
     >
-      {Icon ? <Icon className='size-5' /> : title.slice(0, 1).toUpperCase()}
+      {markOf(definition, title)}
     </span>
   );
+}
+
+/** A platform's mark inside its square: its icon, or the first letter of its title without one. */
+function markOf(
+  definition: ConnectionFormDefinition | undefined,
+  title: string,
+): ReactNode {
+  const Icon = definition?.icon;
+  return Icon ? <Icon className='size-5' /> : title.slice(0, 1).toUpperCase();
 }
 
 /** The settings issues the server answered, keyed `settings.<path>`, with a summary for the form. */

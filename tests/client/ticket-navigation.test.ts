@@ -200,9 +200,13 @@ describe('connections in the sidebar', () => {
           navigation: { title: 'navigation.connections' },
           children: [
             route({
-              name: 'supportConnectionsOverview',
+              name: 'connectionsSettings',
               path: '/settings/connections',
               componentLoader: page,
+              authz: {
+                resource: { type: 'settings', id: 'connections' },
+                action: 'read',
+              },
               navigation: { title: 'navigation.connections' },
             }),
             route({
@@ -243,6 +247,7 @@ describe('connections in the sidebar', () => {
   const api = 'app:/settings/api-access:supportApiClients';
   const mail = 'app:/settings/support-mailboxes:supportMailboxes';
   const github = 'app:/settings/integrations/github:supportGithub';
+  const overview = 'app:/settings/connections:connectionsSettings';
 
   it('is one entry opening the overview, lit on a channel page and on an integration page alike', () => {
     const entry = buildRouteNavigation(connectionRoutes, new Set())[0]
@@ -259,10 +264,10 @@ describe('connections in the sidebar', () => {
       );
   });
 
-  it('stays for someone who may read one connection, whatever it is for', () => {
+  it('stays for someone who may read the Connections page, whatever else they may read', () => {
     for (const denied of [
       [api, mail],
-      [api, github],
+      [api, mail, github],
     ])
       expect(
         buildRouteNavigation(connectionRoutes, new Set(denied))[0]?.children[0]
@@ -270,9 +275,12 @@ describe('connections in the sidebar', () => {
       ).toBe('/settings/connections');
   });
 
-  it('goes for someone who may read none, with a group it leaves empty', () => {
+  it('goes for someone who may not read the Connections page, with a group it leaves empty', () => {
     expect(
-      buildRouteNavigation(connectionRoutes, new Set([api, mail, github])),
+      buildRouteNavigation(
+        connectionRoutes,
+        new Set([overview, api, mail, github]),
+      ),
     ).toEqual([]);
   });
 });

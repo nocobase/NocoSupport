@@ -355,7 +355,7 @@ export function ticketTagNavigation(
 
 /** Groups shown as one entry that opens their overview: Connections. */
 const OVERVIEW_GROUPS: Readonly<Record<string, string>> = {
-  supportConnections: 'supportConnectionsOverview',
+  supportConnections: 'connectionsSettings',
 };
 
 /**
@@ -373,9 +373,9 @@ export function overviewRoute(
 }
 
 /**
- * Connections as one entry that opens its overview and stays lit on each of its pages. The overview
- * asks for no permission of its own, so it is what the other pages' permissions leave that decides: with none of them
- * the entry goes, and a group left with nothing goes with it.
+ * Connections as one entry that opens its overview and stays lit on each of its pages. The overview (the Connections
+ * plugin's page) asks for the `connections` settings item's `read`: without it the entry goes, and a group left with
+ * nothing goes with it.
  */
 export function overviewGroupNavigation(
   items: readonly RouteNavigationItem[],
@@ -393,7 +393,7 @@ export function overviewGroupNavigation(
     const overview = item.children.find(
       (child) => child.route.name === overviewName,
     );
-    if (!overview || item.children.length === 1) return [];
+    if (!overview) return [];
     return [
       {
         route: {

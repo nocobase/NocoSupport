@@ -18,6 +18,7 @@ const frFR: ConnectionsResource = {
     loadFailed: 'Impossible de charger les connexions.',
     empty:
       'Aucune plateforme à connecter pour le moment. Une fois qu’un plugin de plateforme, comme Slack ou GitHub, est enregistré dans l’application, il apparaît ici.',
+    otherGroup: 'Autres',
     platformMissing: 'Plugin de la plateforme non enregistré',
   },
   actions: {

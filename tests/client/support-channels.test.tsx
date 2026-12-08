@@ -1,7 +1,3 @@
-import {
-  PageBreadcrumbProvider,
-  usePageBreadcrumbLevels,
-} from '@nocobase/app-client';
 import type { ApiCall } from '@nocobase/app-testing/client';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -9,7 +5,12 @@ import { Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
-import ConnectionsPage from '../../client/pages/support/connections/index.js';
+import {
+  ApiCard,
+  FormCard,
+  MailCard,
+  PortalCard,
+} from '../../client/pages/support/connections/cards.js';
 import { renderSupport, type Grants } from '../helpers/support-client.js';
 
 afterEach(cleanup);
@@ -33,6 +34,19 @@ const both: Grants = {
   'settings:support.mailboxes': ['read'],
   'settings:support.apiClients': ['read'],
 };
+
+// Support's cards in the Connections page's ticket channels group (`client/service-provider.ts`); the page itself, its
+// groups and the chat platforms' cards are the Connections plugin's, tested there.
+function ChannelCards() {
+  return (
+    <ul>
+      <PortalCard />
+      <MailCard />
+      <FormCard />
+      <ApiCard />
+    </ul>
+  );
+}
 
 async function setup(
   grants: Grants,
@@ -142,7 +156,7 @@ async function setup(
   });
   await renderSupport(
     <Routes>
-      <Route path='/settings/connections' element={<ConnectionsPage />} />
+      <Route path='/settings/connections' element={<ChannelCards />} />
       <Route path='*' element={null} />
     </Routes>,
     { route: '/settings/connections', grants, api },
@@ -380,62 +394,6 @@ it('shows the portal state but no switch to who may only read it', async () => {
   expect(within(row).queryByRole('switch')).toBeNull();
 });
 
-it('shows Feishu by its own item: how many groups are bound, and a connection in trouble', async () => {
-  await setup(
-    { 'settings:support.feishu': ['read', 'update'] },
-    {
-      feishu: () => ({
-        data: {
-          ...feishuApp,
-          connection: { state: 'error', error: 'BAD_APP' },
-        },
-      }),
-    },
-  );
-  const row = (await screen.findByText(enUS.tickets.source.feishu)).closest(
-    'li',
-  )!;
-  // Whether it is connected, not only filled in.
-  expect(
-    await within(row).findByText(copy.status.connectionFailed),
-  ).toBeInTheDocument();
-  // On its own card it wears its own colours.
-  expect(row.querySelector('svg [fill="#3370FF"]')).not.toBeNull();
-  expect(
-    await within(row).findByText(
-      copy.feishu.summary_one.replace('{{count}}', '1'),
-    ),
-  ).toBeInTheDocument();
-  expect(
-    within(row).getByRole('button', {
-      name: `${copy.manage} ${enUS.tickets.source.feishu}`,
-    }),
-  ).toBeInTheDocument();
-  expect(screen.queryByText(enUS.tickets.source.email)).toBeNull();
-});
-
-it('shows Slack by its own item: how many channels are bound', async () => {
-  await setup({ 'settings:support.slack': ['read', 'update'] });
-  const row = (await screen.findByText(enUS.tickets.source.slack)).closest(
-    'li',
-  )!;
-  expect(row.querySelector('svg [fill="#E01E5A"]')).not.toBeNull();
-  expect(
-    await within(row).findByText(copy.status.connected),
-  ).toBeInTheDocument();
-  expect(
-    await within(row).findByText(
-      copy.slack.summary_one.replace('{{count}}', '1'),
-    ),
-  ).toBeInTheDocument();
-  expect(
-    within(row).getByRole('button', {
-      name: `${copy.manage} ${enUS.tickets.source.slack}`,
-    }),
-  ).toBeInTheDocument();
-  expect(screen.queryByText(enUS.tickets.source.feishu)).toBeNull();
-});
-
 it('shows the web form by its own item: open, with a way to manage it', async () => {
   await setup({ 'settings:support.webForm': ['read', 'update'] });
   const row = (await screen.findByText(enUS.tickets.source.form)).closest(
@@ -448,86 +406,6 @@ it('shows the web form by its own item: open, with a way to manage it', async ()
     within(row).getByRole('button', {
       name: `${copy.manage} ${enUS.tickets.source.form}`,
     }),
-  ).toBeInTheDocument();
-});
-
-it('shows WeChat by its own item: how many customers are bound', async () => {
-  await setup({ 'settings:support.wechat': ['read', 'update'] });
-  const row = (await screen.findByText(enUS.tickets.source.wechat)).closest(
-    'li',
-  )!;
-  expect(row.querySelector('svg [fill="#07C160"]')).not.toBeNull();
-  expect(
-    await within(row).findByText(
-      copy.wechat.summary_one.replace('{{count}}', '1'),
-    ),
-  ).toBeInTheDocument();
-});
-
-it('shows Teams by its own item: how many channels are bound', async () => {
-  await setup({ 'settings:support.teams': ['read', 'update'] });
-  const row = (await screen.findByText(enUS.tickets.source.teams)).closest(
-    'li',
-  )!;
-  expect(row.querySelector('svg [fill="#4B53BC"]')).not.toBeNull();
-  expect(
-    await within(row).findByText(
-      copy.teams.summary_one.replace('{{count}}', '1'),
-    ),
-  ).toBeInTheDocument();
-});
-
-it('shows Discord by its own item: how many channels are bound', async () => {
-  await setup({ 'settings:support.discord': ['read', 'update'] });
-  const row = (await screen.findByText(enUS.tickets.source.discord)).closest(
-    'li',
-  )!;
-  expect(row.querySelector('svg [fill="#5865F2"]')).not.toBeNull();
-  expect(
-    await within(row).findByText(
-      copy.discord.summary_one.replace('{{count}}', '1'),
-    ),
-  ).toBeInTheDocument();
-  expect(
-    within(row).getByRole('button', {
-      name: `${copy.manage} ${enUS.tickets.source.discord}`,
-    }),
-  ).toBeInTheDocument();
-});
-
-it('shows WhatsApp by its own item: how many customers are matched', async () => {
-  await setup({ 'settings:support.whatsapp': ['read', 'update'] });
-  const row = (await screen.findByText(enUS.tickets.source.whatsapp)).closest(
-    'li',
-  )!;
-  // On its own card it wears its own colour.
-  expect(row.querySelector('svg [fill="#25D366"]')).not.toBeNull();
-  expect(
-    await within(row).findByText(
-      copy.whatsapp.summary_one.replace('{{count}}', '1'),
-    ),
-  ).toBeInTheDocument();
-});
-
-it('offers to set Feishu up when it has no app, with nothing to say of its connection', async () => {
-  await setup(
-    { 'settings:support.feishu': ['read', 'update'] },
-    {
-      feishu: () => ({
-        data: {
-          ...feishuApp,
-          configured: false,
-          enabled: false,
-          connection: { state: 'off', error: null },
-        },
-      }),
-    },
-  );
-  const action = await screen.findByRole('button', {
-    name: `${copy.setUp} ${enUS.tickets.source.feishu}`,
-  });
-  expect(
-    within(action.closest('li')!).getByText(copy.status.notConfigured),
   ).toBeInTheDocument();
 });
 
@@ -544,37 +422,19 @@ it('calls a channel whose every mailbox is off disabled, not missing', async () 
   ).toBeInTheDocument();
 });
 
-it('declares the channels as the one level of its trail, under System settings', async () => {
-  // The route trail would name them twice: their group and its overview both stand for them. A declared trail replaces
-  // the route's, so it starts with System settings itself.
-  function Trail() {
-    const levels = usePageBreadcrumbLevels();
-    return <p data-testid='trail'>{levels?.map((l) => l.label).join(' / ')}</p>;
-  }
-  await renderSupport(
-    <PageBreadcrumbProvider>
-      <Trail />
-      <ConnectionsPage />
-    </PageBreadcrumbProvider>,
-    {
-      route: '/settings/connections',
-      grants: both,
-      api: () => ({ data: [] }),
-    },
-  );
-  await waitFor(() =>
-    expect(screen.getByTestId('trail').textContent).toBe(
-      `${enUS.settings.title} / ${enUS.navigation.connections}`,
-    ),
-  );
-});
-
-it('refuses someone who may read no channel', async () => {
+it('shows someone who may read no channel only the portal address, and asks nothing of the rest', async () => {
   const api = await setup({});
   expect(
-    await screen.findByRole('heading', { name: 'Access denied' }),
+    await screen.findByText(enUS.tickets.source.portal),
   ).toBeInTheDocument();
+  expect(screen.getAllByRole('listitem')).toHaveLength(1);
   expect(
-    api.mock.calls.some(([call]) => call.path === 'supportApiClients'),
+    api.mock.calls.some(([call]) =>
+      [
+        'supportApiClients',
+        'supportMailboxes',
+        'supportSettings/webForm',
+      ].includes(call.path),
+    ),
   ).toBe(false);
 });

@@ -105,7 +105,7 @@ The Connections page (`/settings/connections`) has a Notifications group, shown 
 (`useNotificationAccess()` in `client/pages/support/connections/access.ts`): one card per platform with how many of its
 rules are on (or that they are all off, or that it has none), opening the push settings.
 
-A connection's own page (System settings › Connections › All connections) has a Notifications card for every platform
+A connection's own page (System settings › Connections) has a Notifications card for every platform
 whose form names the `notifications` purpose: `client/components/connection-notifications-tab.tsx`, registered on
 `connectionTabsToken` in `client/service-provider.ts`, since neither the Connections plugin nor the notification plugin
 offers one. It lists the targets the connection posted to, read from the platform (`targetsOf()`: a Feishu bot's groups

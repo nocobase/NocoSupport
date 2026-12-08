@@ -357,7 +357,7 @@ describe('channel notifications', () => {
       within(dialog)
         .getByRole('button', { name: copy.form.openConnections })
         .getAttribute('href'),
-    ).toMatch(/\/settings\/platform-connections$/u);
+    ).toMatch(/\/settings\/connections$/u);
     expect(
       screen.queryByRole('button', { name: enUS.actions.create }),
     ).toBeNull();

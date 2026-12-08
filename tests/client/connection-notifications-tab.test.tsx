@@ -107,7 +107,7 @@ async function setup(grants: Grants, view: ConnectionView = feishu) {
   });
   await renderSupport(
     <ConnectionNotificationsTab connection={view} editable />,
-    { route: '/settings/platform-connections/connection-1', grants, api },
+    { route: '/settings/connections/connection-1', grants, api },
   );
   return api;
 }

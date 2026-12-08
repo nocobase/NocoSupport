@@ -18,6 +18,7 @@ const ptBR: ConnectionsResource = {
     loadFailed: 'Não foi possível carregar as conexões.',
     empty:
       'Ainda não há plataformas para conectar. Quando um plugin de plataforma, como Slack ou GitHub, for registrado na aplicação, ele aparecerá aqui.',
+    otherGroup: 'Outras',
     platformMissing: 'Plugin da plataforma não registrado',
   },
   actions: {
