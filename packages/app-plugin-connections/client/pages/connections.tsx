@@ -744,6 +744,35 @@ export function ConnectionConnectPage(): ReactElement {
   );
   const platforms = useLoad(loadPlatforms);
   const form = forms.get(platform);
+  const declared =
+    platforms.data?.data.find((item) => item.id === platform)?.capabilities ??
+    [];
+  // The tabs the connection's page will have once it is saved: a section for each purpose switched on by default, in
+  // the order of the switches, then Runs.
+  const defaults = declared.length
+    ? declared.filter((item) => item.default).map((item) => item.id)
+    : (form?.purposes ?? []);
+  const sections = useService(connectionTabsToken).for(form);
+  const laterTabs = [
+    ...sections
+      .map((tab) => ({
+        tab,
+        rank: Math.min(
+          ...tab.purposes
+            .map((purpose) => defaults.indexOf(purpose))
+            .filter((index) => index >= 0),
+        ),
+      }))
+      .filter(({ rank }) => Number.isFinite(rank))
+      .sort((a, b) => a.rank - b.rank)
+      .map(({ tab }) => ({
+        id: tab.id,
+        title: t(tab.title.key, { ns: tab.title.ns }),
+      })),
+    ...(form && form.runs !== false
+      ? [{ id: RUNS_TAB, title: t('detail.runs') }]
+      : []),
+  ];
   const platformTitle = form ? t(form.title.key, { ns: form.title.ns }) : null;
   usePlatformCrumb(
     useResolvedPath('../..', { relative: 'path' }).pathname,
@@ -779,20 +808,47 @@ export function ConnectionConnectPage(): ReactElement {
           enabled={enabled}
           connection={null}
           form={form}
-          declared={
-            platforms.data.data.find((item) => item.id === platform)
-              ?.capabilities ?? []
-          }
+          declared={declared}
+          // Laid out as a saved connection's page is: its state and the switch above the tabs, the form under the
+          // Connection tab, and the tabs a saved connection gains shown but not yet open.
           frame={(content, actions) => (
-            <DetailCard
-              title={t('detail.connection')}
-              end={
-                <EnabledSwitch checked={enabled} onCheckedChange={setEnabled} />
-              }
-              footer={actions}
-            >
-              {content}
-            </DetailCard>
+            <div className='flex flex-col gap-4'>
+              <div className='flex flex-wrap items-center gap-x-3 gap-y-1 text-sm'>
+                <StatusTag tone='none'>{t('state.notConnected')}</StatusTag>
+                <div className='ms-auto'>
+                  <EnabledSwitch
+                    checked={enabled}
+                    onCheckedChange={setEnabled}
+                  />
+                </div>
+              </div>
+              <Tabs value={CONNECTION_TAB} className='gap-4'>
+                <TabsList
+                  variant='line'
+                  className='h-auto max-w-full flex-wrap justify-start border-b pb-1'
+                >
+                  <TabsTrigger
+                    value={CONNECTION_TAB}
+                    className='flex-none px-2'
+                  >
+                    {t('detail.connection')}
+                  </TabsTrigger>
+                  {laterTabs.map((tab) => (
+                    <TabsTrigger
+                      key={tab.id}
+                      value={tab.id}
+                      disabled
+                      className='flex-none px-2'
+                    >
+                      {tab.title}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+                <TabsContent value={CONNECTION_TAB}>
+                  <DetailCard footer={actions}>{content}</DetailCard>
+                </TabsContent>
+              </Tabs>
+            </div>
           )}
           onCancel={() => void navigate('../..', { relative: 'path' })}
           // Once connected, the connection's own page shows how it stands and its runs.

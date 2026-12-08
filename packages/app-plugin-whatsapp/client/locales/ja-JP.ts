@@ -12,7 +12,7 @@ const jaJP: WhatsappResource = {
   },
   setup: {
     create:
-      'Meta の開発者ダッシュボードでビジネスアプリを作成し、WhatsApp を追加します：',
+      'Meta 開発者ダッシュボードでビジネスアプリを作成し、WhatsApp を追加します。',
     portal: 'Meta 開発者ダッシュボード',
     number:
       'WhatsApp › API Setup で電話番号 ID（電話番号そのものではありません）と WhatsApp ビジネスアカウント ID をコピーします。アカウント ID が未入力ならメッセージテンプレートは同期されません。',

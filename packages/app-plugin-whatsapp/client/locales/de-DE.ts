@@ -12,7 +12,7 @@ const deDE: WhatsappResource = {
   },
   setup: {
     create:
-      'Erstellen Sie im Meta-Entwicklerdashboard eine Business-App und fügen Sie WhatsApp hinzu:',
+      'Erstellen Sie im Meta-Entwicklerdashboard eine Business-App und fügen Sie WhatsApp hinzu.',
     portal: 'Meta-Entwicklerdashboard',
     number:
       'Kopieren Sie unter WhatsApp › API Setup die Telefonnummern-ID (nicht die Telefonnummer selbst) und die WhatsApp-Business-Konto-ID; ohne die Konto-ID werden keine Nachrichtenvorlagen kopiert.',

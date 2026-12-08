@@ -12,7 +12,7 @@ const esES: WhatsappResource = {
   },
   setup: {
     create:
-      'Crea una app de tipo Business en el panel de desarrolladores de Meta y añádele WhatsApp:',
+      'Crea una app de tipo Business en el panel de desarrolladores de Meta y añádele WhatsApp.',
     portal: 'Panel de desarrolladores de Meta',
     number:
       'En WhatsApp › API Setup, copia el ID del número de teléfono (no el número en sí) y el ID de la cuenta de WhatsApp Business; sin el ID de la cuenta no se copian plantillas de mensaje.',

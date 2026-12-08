@@ -16,7 +16,7 @@ const idID: FeishuResource = {
   },
   setup: {
     create:
-      'Buat aplikasi kustom di konsol pengembang dan tambahkan kemampuan bot:',
+      'Buat aplikasi kustom di konsol pengembang dan tambahkan kemampuan bot.',
     console: 'konsol pengembang',
     permissions:
       'Di Izin, tambahkan im:message.group_at_msg:readonly, im:message:send_as_bot, im:chat:readonly, im:message.group_msg, im:resource, dan im:message:readonly.',

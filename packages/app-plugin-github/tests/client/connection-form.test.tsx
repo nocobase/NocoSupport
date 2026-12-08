@@ -157,13 +157,10 @@ describe('GitHub connection form', () => {
       ]),
       { namespace: GITHUB_NS, plugins: [connections(), github()] },
     );
-    // Folded under its title and how many there are, since a token may reach a hundred.
+    // Open under its title and how many there are; a long list scrolls inside its box.
     const title = await screen.findByText('Repositories');
-    const list = title.closest('details');
-    expect(list).not.toHaveAttribute('open');
-    expect(list?.querySelector('summary')).toHaveTextContent('Repositories2');
-    fireEvent.click(title);
-    expect(list).toHaveAttribute('open');
+    expect(title).toHaveTextContent('Repositories2');
+    expect(title.closest('details')).toBeNull();
     // Grouped under their account, each by its own name with the full name on hover.
     expect(screen.getByRole('heading', { name: 'noco 2' })).toBeInTheDocument();
     expect(screen.getByText('app').closest('li')).toHaveAttribute(

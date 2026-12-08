@@ -14,7 +14,7 @@ const zhTW: FeishuResource = {
     notifications: '在機器人所在的群組裡發送通知卡片。',
   },
   setup: {
-    create: '在開發者後台建立企業自建應用，並新增機器人能力：',
+    create: '在開發者後台建立企業自建應用，並新增機器人能力。',
     console: '開發者後台',
     permissions:
       '在「權限管理」裡開通 im:message.group_at_msg:readonly、im:message:send_as_bot、im:chat:readonly、im:message.group_msg、im:resource 和 im:message:readonly。',

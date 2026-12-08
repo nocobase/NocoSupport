@@ -16,7 +16,7 @@ const viVN: FeishuResource = {
   },
   setup: {
     create:
-      'Tạo ứng dụng tùy chỉnh trong bảng điều khiển nhà phát triển và thêm khả năng bot:',
+      'Tạo ứng dụng tùy chỉnh trong bảng điều khiển nhà phát triển và thêm khả năng bot.',
     console: 'bảng điều khiển nhà phát triển',
     permissions:
       'Trong Quyền, thêm im:message.group_at_msg:readonly, im:message:send_as_bot, im:chat:readonly, im:message.group_msg, im:resource và im:message:readonly.',

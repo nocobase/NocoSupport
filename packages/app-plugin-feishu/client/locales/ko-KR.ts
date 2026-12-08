@@ -15,7 +15,7 @@ const koKR: FeishuResource = {
     notifications: '봇이 참여한 그룹에 알림 카드를 게시합니다.',
   },
   setup: {
-    create: '개발자 콘솔에서 사용자 지정 앱을 만들고 봇 기능을 추가합니다:',
+    create: '개발자 콘솔에서 사용자 지정 앱을 만들고 봇 기능을 추가합니다.',
     console: '개발자 콘솔',
     permissions:
       '권한 관리에서 im:message.group_at_msg:readonly, im:message:send_as_bot, im:chat:readonly, im:message.group_msg, im:resource, im:message:readonly를 추가합니다.',

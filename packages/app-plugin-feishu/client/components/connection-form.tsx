@@ -3,6 +3,7 @@ import {
   ConnectionRequiredMark,
   ConnectionSecretInput,
   ConnectionSetupSteps,
+  linkWithin,
 } from '@nocobase/app-plugin-connections/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
@@ -61,9 +62,8 @@ export function FeishuConnectionForm({
   errors,
   disabled,
 }: ConnectionFormProps): ReactElement {
-  const { t, i18n } = useTranslation(FEISHU_NS);
+  const { t } = useTranslation(FEISHU_NS);
   // Chinese and Japanese run a link straight on from the text; other languages put a space before it.
-  const gap = /^(zh|ja)\b/u.test(i18n.language) ? null : ' ';
   const domain = domainOf(settings);
   const appId = typeof settings.appId === 'string' ? settings.appId : '';
   const appIdError = errors['settings.appId'];
@@ -74,20 +74,13 @@ export function FeishuConnectionForm({
         <ol className='flex list-decimal flex-col gap-1 ps-5 text-sm text-muted-foreground'>
           {STEPS.map((step) => (
             <li key={step}>
-              {t(`setup.${step}`)}
-              {step === 'create' ? (
-                <>
-                  {gap}
-                  <a
-                    className='text-primary underline-offset-4 hover:underline'
-                    href={DEVELOPER_CONSOLES[domain]}
-                    target='_blank'
-                    rel='noreferrer'
-                  >
-                    {t('setup.console')}
-                  </a>
-                </>
-              ) : null}
+              {step === 'create'
+                ? linkWithin(
+                    t(`setup.${step}`),
+                    t('setup.console'),
+                    DEVELOPER_CONSOLES[domain],
+                  )
+                : t(`setup.${step}`)}
             </li>
           ))}
         </ol>
@@ -147,7 +140,14 @@ export function FeishuConnectionForm({
       {groups ? (
         // Where the bot is, as one block across the form's row.
         <Field className='col-span-full'>
-          <FieldLabel>{t('form.groups')}</FieldLabel>
+          <FieldLabel>
+            {t('form.groups')}
+            {groups.length > 0 ? (
+              <span className='font-normal text-muted-foreground tabular-nums'>
+                {groups.length}
+              </span>
+            ) : null}
+          </FieldLabel>
           {groups.length > 0 ? (
             <ul className='flex flex-wrap gap-2'>
               {groups.map((group) => (

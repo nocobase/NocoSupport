@@ -13,8 +13,8 @@ const frFR: WhatsappResource = {
   },
   setup: {
     create:
-      'Créez une application de type Business dans le tableau de bord développeurs de Meta et ajoutez-y WhatsApp :',
-    portal: 'Tableau de bord développeurs Meta',
+      'Créez une application de type Business dans le tableau de bord développeurs de Meta et ajoutez-y WhatsApp.',
+    portal: 'tableau de bord développeurs de Meta',
     number:
       'Dans WhatsApp › API Setup, copiez l’ID du numéro de téléphone (pas le numéro lui-même) et l’ID du compte WhatsApp Business ; sans l’ID du compte, aucun modèle de message n’est copié.',
     token:

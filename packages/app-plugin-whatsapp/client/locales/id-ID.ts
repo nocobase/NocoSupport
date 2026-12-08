@@ -13,7 +13,7 @@ const idID: WhatsappResource = {
   },
   setup: {
     create:
-      'Buat aplikasi jenis Business di dasbor pengembang Meta dan tambahkan WhatsApp:',
+      'Buat aplikasi jenis Business di dasbor pengembang Meta dan tambahkan WhatsApp.',
     portal: 'Dasbor pengembang Meta',
     number:
       'Di WhatsApp › API Setup, salin ID nomor telepon (bukan nomor teleponnya sendiri) dan ID akun WhatsApp Business; tanpa ID akun, tidak ada templat pesan yang disalin.',

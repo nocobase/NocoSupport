@@ -175,7 +175,14 @@ export function DiscordConnectionForm({
       {servers || invite ? (
         // Where the bot is and how to add it somewhere else, as one block across the form's row so the link shows whole.
         <Field className='col-span-full'>
-          <FieldLabel>{t(servers ? 'form.servers' : 'form.invite')}</FieldLabel>
+          <FieldLabel>
+            {t(servers ? 'form.servers' : 'form.invite')}
+            {servers && servers.length > 0 ? (
+              <span className='font-normal text-muted-foreground tabular-nums'>
+                {servers.length}
+              </span>
+            ) : null}
+          </FieldLabel>
           {servers ? (
             servers.length > 0 ? (
               <ul className='flex flex-wrap gap-2'>

@@ -161,7 +161,7 @@ WeChat customer service over WeCom's API as a platform. It depends on `@nocobase
 
 ### Connection
 
-- Registers the `wechat` connection platform: secret fields `appSecret` (the self-built app's secret), `callbackToken` and `encodingAesKey` (the callback's signature token and AES key, as set in the app's API receiving settings); settings `{ corpId }`.
+- Registers the `wechat` connection platform: secret fields `appSecret` (the self-built app's secret), `callbackToken` and `encodingAesKey` (the callback's signature token and AES key, as set in the app's API receiving settings; optional, since without callbacks the scheduled fetch still brings messages, up to ten minutes late); settings `{ corpId }`.
 - `test`: signs in with the Corp ID and secret and lists the customer service accounts; identity `{ corpId, accounts }`.
 - `webhook`: `verify` checks `msg_signature` over the token, timestamp, nonce and encrypted body, and decrypts it for the connection's Corp ID; it answers an empty body, which WeCom takes, and the event's `OpenKfId:Token` as its delivery id. `handle` decrypts the stored event and, for `kf_msg_or_event` on an enabled connection, fetches the account's messages with `sync_msg` from its cursor, with the callback's token.
 - WeCom also checks a callback address with a GET request (`echostr`). The connections webhook route takes only POST, so an App that connects WeCom answers that check at the address it gave WeCom with `wechatToken.verifyAddress(connectionId, query)` and forwards POSTs from the same address into `connectionsToken.receive`.
@@ -182,7 +182,7 @@ WeChat customer service over WeCom's API as a platform. It depends on `@nocobase
 
 ### Client
 
-The connection settings form: Corp ID, the secret, the callback token and key (write-only), and the setup steps for WeCom's admin console. It registers a line under the `messaging` switch (`capabilityDescriptions`). Its card's Organization line (`describeIdentity`) is the Corp ID and how many customer service accounts the last test found, such as `ww1234567890abcdef · 2 customer service accounts`.
+The connection settings form: Corp ID, the secret, the callback token and key (write-only, optional), and the setup steps for WeCom's admin console. It registers a line under the `messaging` switch (`capabilityDescriptions`). Its card's Organization line (`describeIdentity`) is the Corp ID and how many customer service accounts the last test found, such as `ww1234567890abcdef · 2 customer service accounts`.
 
 ### Not in this plugin
 

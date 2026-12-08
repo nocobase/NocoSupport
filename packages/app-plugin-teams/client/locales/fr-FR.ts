@@ -13,7 +13,7 @@ const frFR: TeamsResource = {
       'Recevoir les messages de canal qui mentionnent le bot et répondre dans leur fil.',
   },
   setup: {
-    create: 'Créez un Azure Bot à locataire unique dans le portail Azure :',
+    create: 'Créez un Azure Bot à locataire unique dans le portail Azure.',
     portal: 'Portail Azure',
     ids: 'Sur sa page Configuration, copiez le Microsoft App ID et l’App Tenant ID ; les membres non invités de ce locataire comptent comme vos propres collaborateurs.',
     secret:

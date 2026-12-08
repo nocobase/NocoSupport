@@ -12,7 +12,7 @@ const viVN: WhatsappResource = {
   },
   setup: {
     create:
-      'Tạo một ứng dụng loại Business trong bảng điều khiển nhà phát triển Meta và thêm WhatsApp:',
+      'Tạo một ứng dụng loại Business trong bảng điều khiển nhà phát triển Meta và thêm WhatsApp.',
     portal: 'Bảng điều khiển nhà phát triển Meta',
     number:
       'Trong WhatsApp › API Setup, sao chép ID số điện thoại (không phải chính số điện thoại) và ID tài khoản WhatsApp Business; không có ID tài khoản thì không sao chép mẫu tin nhắn nào.',

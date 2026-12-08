@@ -12,8 +12,8 @@ const ruRU: WhatsappResource = {
   },
   setup: {
     create:
-      'Создайте бизнес-приложение в панели разработчика Meta и добавьте в него WhatsApp:',
-    portal: 'Панель разработчика Meta',
+      'Создайте бизнес-приложение в панели разработчика Meta и добавьте в него WhatsApp.',
+    portal: 'панели разработчика Meta',
     number:
       'В разделе WhatsApp › API Setup скопируйте ID номера телефона (а не сам номер) и ID аккаунта WhatsApp Business; без ID аккаунта шаблоны сообщений не копируются.',
     token:

@@ -12,7 +12,7 @@ const zhTW: TeamsResource = {
     messaging: '接收頻道裡 @機器人的訊息，並在回覆串裡回覆。',
   },
   setup: {
-    create: '在 Azure 入口網站建立一個單一租用戶的 Azure Bot：',
+    create: '在 Azure 入口網站建立一個單一租用戶的 Azure Bot。',
     portal: 'Azure 入口網站',
     ids: '在它的「組態」頁複製 Microsoft App ID 和 App Tenant ID；該租用戶中的非來賓成員算作自己人。',
     secret: '在「管理密碼」裡新增一個用戶端密碼，複製它的值。',

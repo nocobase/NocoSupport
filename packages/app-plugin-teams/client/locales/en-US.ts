@@ -13,7 +13,7 @@ const enUS = {
       'Receive channel messages that mention the bot, and reply in their thread.',
   },
   setup: {
-    create: 'Create an Azure Bot, single-tenant, in the Azure portal:',
+    create: 'Create an Azure Bot, single-tenant, in the Azure portal.',
     portal: 'Azure portal',
     ids: 'From its Configuration page, copy the Microsoft App ID and the App Tenant ID; that tenant’s members who are not guests count as your own people.',
     secret: 'Under Manage Password, add a client secret and copy its value.',

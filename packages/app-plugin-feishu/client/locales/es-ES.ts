@@ -18,7 +18,7 @@ const esES: FeishuResource = {
   },
   setup: {
     create:
-      'Crea una app personalizada en la consola de desarrolladores y añade la capacidad de bot:',
+      'Crea una app personalizada en la consola de desarrolladores y añade la capacidad de bot.',
     console: 'consola de desarrolladores',
     permissions:
       'En Permisos, añade im:message.group_at_msg:readonly, im:message:send_as_bot, im:chat:readonly, im:message.group_msg, im:resource e im:message:readonly.',

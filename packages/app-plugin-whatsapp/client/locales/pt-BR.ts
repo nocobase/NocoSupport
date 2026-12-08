@@ -13,7 +13,7 @@ const ptBR: WhatsappResource = {
   },
   setup: {
     create:
-      'Crie um app do tipo Business no painel de desenvolvedores da Meta e adicione o WhatsApp:',
+      'Crie um app do tipo Business no painel de desenvolvedores da Meta e adicione o WhatsApp.',
     portal: 'Painel de desenvolvedores da Meta',
     number:
       'Em WhatsApp › API Setup, copie o ID do número de telefone (não o número em si) e o ID da conta do WhatsApp Business; sem o ID da conta, nenhum modelo de mensagem é copiado.',

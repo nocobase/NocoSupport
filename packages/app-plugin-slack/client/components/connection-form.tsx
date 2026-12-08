@@ -89,7 +89,14 @@ export function SlackConnectionForm({
       {channels ? (
         // Where the bot is, as one block across the form's row.
         <Field className='col-span-full'>
-          <FieldLabel>{t('form.channels')}</FieldLabel>
+          <FieldLabel>
+            {t('form.channels')}
+            {channels.length > 0 ? (
+              <span className='font-normal text-muted-foreground tabular-nums'>
+                {channels.length}
+              </span>
+            ) : null}
+          </FieldLabel>
           {channels.length > 0 ? (
             <ul className='flex flex-wrap gap-2'>
               {channels.map((channel) => {

@@ -13,7 +13,7 @@ const viVN: TeamsResource = {
       'Nhận tin nhắn kênh nhắc đến bot và trả lời trong luồng của chúng.',
   },
   setup: {
-    create: 'Tạo một Azure Bot đơn đối tượng thuê trong cổng Azure:',
+    create: 'Tạo một Azure Bot đơn đối tượng thuê trong cổng Azure.',
     portal: 'Cổng Azure',
     ids: 'Trên trang Configuration, sao chép Microsoft App ID và App Tenant ID; các thành viên không phải khách của đối tượng thuê này được tính là người của bạn.',
     secret:

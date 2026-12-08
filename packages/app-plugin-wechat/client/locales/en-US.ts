@@ -14,17 +14,19 @@ const enUS = {
       'Receive what customers write to your accounts in WeChat, and reply.',
   },
   setup: {
-    api: 'In WeCom’s admin console, open App Management → WeChat Customer Service, choose API, select a self-built app to call it and bind the accounts to connect.',
+    api: 'In the WeCom admin console, open App Management → WeChat Customer Service → API, choose the self-built app that may call it, then hand it the customer service accounts to connect.',
     console: 'WeCom admin console',
     corpId: 'Copy the Corp ID at the bottom of My Company → Company Info.',
     secret:
       'Open the app under App Management → Self-built and copy its Secret. Its visibility must include the colleagues who receive customers.',
     callback:
-      'Under the app’s Receive messages → API receiving settings, generate a Token and an EncodingAESKey and enter them here.',
+      'Optional: under the app’s Receive messages → API receiving settings, generate a Token and an EncodingAESKey and enter them here.',
     url: 'For the URL, give WeCom the address your application serves for it: WeCom checks the URL with a GET request, which the webhook address below does not answer.',
     ip: 'List this server’s public IP among the app’s trusted IPs, or calls fail with 60020.',
   },
   form: {
+    webhook:
+      'With it, customers’ new messages arrive within seconds; without it, they are fetched every 10 minutes.',
     corpId: 'Corp ID',
     appSecret: 'App secret',
     callbackToken: 'Callback token',

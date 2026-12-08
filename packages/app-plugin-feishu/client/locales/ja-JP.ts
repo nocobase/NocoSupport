@@ -16,7 +16,7 @@ const jaJP: FeishuResource = {
   },
   setup: {
     create:
-      '開発者コンソールでカスタムアプリを作成し、ボット機能を追加します：',
+      '開発者コンソールでカスタムアプリを作成し、ボット機能を追加します。',
     console: '開発者コンソール',
     permissions:
       '「権限管理」で im:message.group_at_msg:readonly、im:message:send_as_bot、im:chat:readonly、im:message.group_msg、im:resource、im:message:readonly を追加します。',

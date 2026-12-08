@@ -12,8 +12,8 @@ const enUS = {
   },
   setup: {
     create:
-      'Create a Business app in Meta’s developer dashboard and add WhatsApp to it:',
-    portal: 'Meta developer dashboard',
+      'Create a Business app in Meta’s developer dashboard and add WhatsApp to it.',
+    portal: 'Meta’s developer dashboard',
     number:
       'Under WhatsApp › API Setup, copy the phone number ID (not the phone number itself) and the WhatsApp Business Account ID; without the account ID, no message templates are copied.',
     token:

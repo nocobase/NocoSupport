@@ -42,6 +42,7 @@ export {
   ConnectionSetupSteps,
   type ConnectionSetupStepsProps,
 } from './components/setup-steps.js';
+export { linkWithin } from './components/link-within.js';
 export { CONNECTIONS_NS } from './constants.js';
 export type {
   ConnectionPlatformView,

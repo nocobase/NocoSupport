@@ -12,7 +12,7 @@ const zhCN: TeamsResource = {
     messaging: '接收频道里 @机器人的消息，并在回复串里回复。',
   },
   setup: {
-    create: '在 Azure 门户创建一个单租户的 Azure Bot：',
+    create: '在 Azure 门户创建一个单租户的 Azure Bot。',
     portal: 'Azure 门户',
     ids: '在它的“配置”页复制 Microsoft App ID 和 App Tenant ID；该租户中的非来宾成员算作自己人。',
     secret: '在“管理密码”里新建一个客户端密码，复制它的值。',

@@ -13,7 +13,7 @@ const esES: TeamsResource = {
       'Recibir los mensajes de canal que mencionan al bot y responder en su hilo.',
   },
   setup: {
-    create: 'Crea un Azure Bot de un solo inquilino en Azure Portal:',
+    create: 'Crea un Azure Bot de un solo inquilino en Azure Portal.',
     portal: 'Azure Portal',
     ids: 'En su página Configuración, copia el Microsoft App ID y el App Tenant ID; los miembros de ese inquilino que no son invitados cuentan como tu propia gente.',
     secret:

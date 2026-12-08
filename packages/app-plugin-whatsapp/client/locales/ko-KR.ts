@@ -12,7 +12,7 @@ const koKR: WhatsappResource = {
   },
   setup: {
     create:
-      'Meta 개발자 대시보드에서 비즈니스 앱을 만들고 WhatsApp을 추가합니다:',
+      'Meta 개발자 대시보드에서 비즈니스 앱을 만들고 WhatsApp을 추가합니다.',
     portal: 'Meta 개발자 대시보드',
     number:
       'WhatsApp › API Setup에서 전화번호 ID(전화번호 자체가 아님)와 WhatsApp 비즈니스 계정 ID를 복사합니다. 계정 ID를 비워 두면 메시지 템플릿이 복사되지 않습니다.',

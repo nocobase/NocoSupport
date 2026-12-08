@@ -3,6 +3,7 @@ import {
   ConnectionRequiredMark,
   ConnectionSecretInput,
   ConnectionSetupSteps,
+  linkWithin,
   ConnectionWebhookSection,
 } from '@nocobase/app-plugin-connections/client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -30,9 +31,8 @@ export function WechatConnectionForm({
   errors,
   disabled,
 }: ConnectionFormProps): ReactElement {
-  const { t, i18n } = useTranslation(WECHAT_NS);
+  const { t } = useTranslation(WECHAT_NS);
   // Chinese and Japanese run a link straight on from the text; other languages put a space before it.
-  const gap = /^(zh|ja)\b/u.test(i18n.language) ? null : ' ';
   const corpId = typeof settings.corpId === 'string' ? settings.corpId : '';
   const corpError = errors['settings.corpId'];
   return (
@@ -41,20 +41,13 @@ export function WechatConnectionForm({
         <ol className='flex list-decimal flex-col gap-1 ps-5 text-sm text-muted-foreground'>
           {STEPS.map((step) => (
             <li key={step}>
-              {t(`setup.${step}`)}
-              {step === 'api' ? (
-                <>
-                  {gap}
-                  <a
-                    className='text-primary underline-offset-4 hover:underline'
-                    href={ADMIN_CONSOLE}
-                    target='_blank'
-                    rel='noreferrer'
-                  >
-                    {t('setup.console')}
-                  </a>
-                </>
-              ) : null}
+              {step === 'api'
+                ? linkWithin(
+                    t(`setup.${step}`),
+                    t('setup.console'),
+                    ADMIN_CONSOLE,
+                  )
+                : t(`setup.${step}`)}
             </li>
           ))}
         </ol>
@@ -89,10 +82,10 @@ export function WechatConnectionForm({
       <ConnectionWebhookSection
         connection={connection}
         className='col-span-full'
+        description={t('form.webhook')}
       >
         <ConnectionSecretInput
           field='callbackToken'
-          required
           label={t('form.callbackToken')}
           secrets={secrets}
           secretsSet={secretsSet}
@@ -101,7 +94,6 @@ export function WechatConnectionForm({
         />
         <ConnectionSecretInput
           field='encodingAesKey'
-          required
           label={t('form.encodingAesKey')}
           secrets={secrets}
           secretsSet={secretsSet}

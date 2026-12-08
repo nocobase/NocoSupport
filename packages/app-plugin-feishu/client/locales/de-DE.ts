@@ -17,7 +17,7 @@ const deDE: FeishuResource = {
   },
   setup: {
     create:
-      'Lege in der Entwicklerkonsole eine eigene App an und füge die Bot-Funktion hinzu:',
+      'Lege in der Entwicklerkonsole eine eigene App an und füge die Bot-Funktion hinzu.',
     console: 'Entwicklerkonsole',
     permissions:
       'Füge unter Berechtigungen im:message.group_at_msg:readonly, im:message:send_as_bot, im:chat:readonly, im:message.group_msg, im:resource und im:message:readonly hinzu.',

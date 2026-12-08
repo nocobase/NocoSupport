@@ -18,8 +18,8 @@ const ruRU: FeishuResource = {
   },
   setup: {
     create:
-      'Создайте пользовательское приложение в консоли разработчика и добавьте возможность бота:',
-    console: 'консоль разработчика',
+      'Создайте пользовательское приложение в консоли разработчика и добавьте возможность бота.',
+    console: 'консоли разработчика',
     permissions:
       'В разделе разрешений добавьте im:message.group_at_msg:readonly, im:message:send_as_bot, im:chat:readonly, im:message.group_msg, im:resource и im:message:readonly.',
     credentials:

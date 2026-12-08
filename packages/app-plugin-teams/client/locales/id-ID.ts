@@ -13,7 +13,7 @@ const idID: TeamsResource = {
       'Menerima pesan kanal yang menyebut bot, dan membalas di utasnya.',
   },
   setup: {
-    create: 'Buat Azure Bot penyewa tunggal di portal Azure:',
+    create: 'Buat Azure Bot penyewa tunggal di portal Azure.',
     portal: 'Portal Azure',
     ids: 'Di halaman Configuration, salin Microsoft App ID dan App Tenant ID; anggota penyewa itu yang bukan tamu dihitung sebagai orang Anda sendiri.',
     secret: 'Di Manage Password, tambahkan client secret dan salin nilainya.',

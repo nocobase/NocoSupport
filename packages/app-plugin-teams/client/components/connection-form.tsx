@@ -3,6 +3,7 @@ import {
   ConnectionRequiredMark,
   ConnectionSecretInput,
   ConnectionSetupSteps,
+  linkWithin,
 } from '@nocobase/app-plugin-connections/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
@@ -37,9 +38,8 @@ export function TeamsConnectionForm({
   errors,
   disabled,
 }: ConnectionFormProps): ReactElement {
-  const { t, i18n } = useTranslation(TEAMS_NS);
+  const { t } = useTranslation(TEAMS_NS);
   // Chinese and Japanese run a link straight on from the text; other languages put a space before it.
-  const gap = /^(zh|ja)\b/u.test(i18n.language) ? null : ' ';
   const guidField = (key: 'appId' | 'tenantId') => {
     const value = text(settings[key]);
     const invalid = Boolean(value) && !GUID.test(value);
@@ -78,24 +78,21 @@ export function TeamsConnectionForm({
         <ol className='flex list-decimal flex-col gap-1 ps-5 text-sm text-muted-foreground'>
           {STEPS.map((step) => (
             <li key={step}>
-              {t(`setup.${step}`, {
-                endpoint: connection
-                  ? `/api/connections/${connection.id}/webhook`
-                  : t('setup.endpointLater'),
-              })}
-              {step === 'create' ? (
-                <>
-                  {gap}
-                  <a
-                    className='text-primary underline-offset-4 hover:underline'
-                    href={AZURE_PORTAL}
-                    target='_blank'
-                    rel='noreferrer'
-                  >
-                    {t('setup.portal')}
-                  </a>
-                </>
-              ) : null}
+              {step === 'create'
+                ? linkWithin(
+                    t(`setup.${step}`, {
+                      endpoint: connection
+                        ? `/api/connections/${connection.id}/webhook`
+                        : t('setup.endpointLater'),
+                    }),
+                    t('setup.portal'),
+                    AZURE_PORTAL,
+                  )
+                : t(`setup.${step}`, {
+                    endpoint: connection
+                      ? `/api/connections/${connection.id}/webhook`
+                      : t('setup.endpointLater'),
+                  })}
             </li>
           ))}
         </ol>
@@ -111,7 +108,11 @@ export function TeamsConnectionForm({
         onSecretsChange={onSecretsChange}
         disabled={disabled}
       />
-      <Field orientation='horizontal'>
+      {/* Beside the secret, level with its input box rather than in the middle of its label and box. */}
+      <Field
+        orientation='horizontal'
+        className='items-center md:h-8 md:self-end'
+      >
         <input
           id='teams-multi-tenant'
           type='checkbox'

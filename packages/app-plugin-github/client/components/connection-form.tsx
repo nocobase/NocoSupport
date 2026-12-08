@@ -5,7 +5,7 @@ import {
   ConnectionWebhookSection,
 } from '@nocobase/app-plugin-connections/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { BookIcon, ChevronRightIcon, LockIcon } from 'lucide-react';
+import { BookIcon, LockIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 
 import { Field, FieldGroup, FieldLabel } from './ui/field.js';
@@ -132,22 +132,19 @@ export function GithubConnectionForm({
         disabled={disabled}
       />
       {repositories ? (
-        // What the token reaches, as one block across the form's row, folded: a token may reach a hundred repositories.
+        // What the token reaches, as one block across the form's row, under its title and how many there are; a token may
+        // reach a hundred repositories, so the list scrolls inside its box.
         <Field className='col-span-full'>
           {repositories.length > 0 ? (
-            <details className='group/repositories'>
-              <summary className='flex w-fit cursor-pointer list-none items-center gap-1 rounded-sm text-sm font-medium outline-none select-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden'>
-                <ChevronRightIcon
-                  aria-hidden
-                  className='size-4 text-muted-foreground transition-transform group-open/repositories:rotate-90'
-                />
+            <>
+              <FieldLabel>
                 {t('form.repositories')}
                 <span className='font-normal text-muted-foreground tabular-nums'>
                   {repositories.length}
                 </span>
-              </summary>
+              </FieldLabel>
               {/* By account, the largest first, names A to Z; a long list scrolls inside its box. */}
-              <div className='mt-2 flex max-h-80 flex-col gap-3 overflow-y-auto rounded-md border p-3'>
+              <div className='flex max-h-80 flex-col gap-3 overflow-y-auto rounded-md border p-3'>
                 {byOwner(repositories).map(([owner, names]) => (
                   <section key={owner} className='flex flex-col gap-1.5'>
                     <h4 className='text-xs font-medium text-muted-foreground'>
@@ -181,7 +178,7 @@ export function GithubConnectionForm({
                   </section>
                 ))}
               </div>
-            </details>
+            </>
           ) : (
             <>
               <FieldLabel>{t('form.repositories')}</FieldLabel>

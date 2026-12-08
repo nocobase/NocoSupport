@@ -13,7 +13,7 @@ const jaJP: TeamsResource = {
       'チャネルでのボットへのメンションを受け取り、そのスレッドで返信します。',
   },
   setup: {
-    create: 'Azure portal でシングルテナントの Azure Bot を作成します：',
+    create: 'Azure portal でシングルテナントの Azure Bot を作成します。',
     portal: 'Azure portal',
     ids: 'その「構成」ページで Microsoft App ID と App Tenant ID をコピーします。このテナントのゲスト以外のメンバーは自社の人として扱われます。',
     secret:

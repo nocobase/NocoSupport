@@ -13,8 +13,8 @@ const ruRU: TeamsResource = {
       'Получать сообщения в каналах с упоминанием бота и отвечать в их ветке.',
   },
   setup: {
-    create: 'Создайте однотенантный Azure Bot на портале Azure:',
-    portal: 'Портал Azure',
+    create: 'Создайте однотенантный Azure Bot на портале Azure.',
+    portal: 'портале Azure',
     ids: 'На его странице Configuration скопируйте Microsoft App ID и App Tenant ID; участники этого клиента, не являющиеся гостями, считаются вашими сотрудниками.',
     secret:
       'В разделе Manage Password добавьте секрет клиента и скопируйте его значение.',

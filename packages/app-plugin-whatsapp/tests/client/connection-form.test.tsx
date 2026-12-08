@@ -67,7 +67,7 @@ describe('WhatsApp connection form', () => {
       { namespace: WHATSAPP_NS, plugins: [connections(), whatsapp()] },
     );
     expect(await screen.findByText('Access token')).toBeInTheDocument();
-    expect(screen.getByText('Meta developer dashboard')).toHaveAttribute(
+    expect(screen.getByText('Meta’s developer dashboard')).toHaveAttribute(
       'href',
       'https://developers.facebook.com/apps',
     );

@@ -11,7 +11,7 @@ const zhTW: WhatsappResource = {
     messaging: '接收傳到這個號碼的訊息，並用它回覆。',
   },
   setup: {
-    create: '在 Meta 開發者後台建立 Business 類型的應用程式，並加入 WhatsApp：',
+    create: '在 Meta 開發者後台建立 Business 類型的應用程式，並加入 WhatsApp。',
     portal: 'Meta 開發者後台',
     number:
       '在 WhatsApp › API Setup 頁複製電話號碼 ID（不是電話號碼本身）與 WhatsApp Business 帳號 ID；不填帳號 ID 則不同步訊息範本。',

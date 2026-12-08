@@ -11,7 +11,7 @@ const zhCN: WhatsappResource = {
     messaging: '接收发到这个号码的消息，并用它回复。',
   },
   setup: {
-    create: '在 Meta 开发者后台创建 Business 类型的应用，并添加 WhatsApp：',
+    create: '在 Meta 开发者后台创建 Business 类型的应用，并添加 WhatsApp。',
     portal: 'Meta 开发者后台',
     number:
       '在 WhatsApp › API Setup 页复制电话号码 ID（不是电话号码本身）和 WhatsApp Business 账户 ID；不填账户 ID 则不同步消息模板。',

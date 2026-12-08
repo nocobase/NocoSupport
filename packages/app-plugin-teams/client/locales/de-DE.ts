@@ -14,7 +14,7 @@ const deDE: TeamsResource = {
   },
   setup: {
     create:
-      'Erstellen Sie im Azure-Portal einen Azure Bot mit einem Mandanten:',
+      'Erstellen Sie im Azure-Portal einen Azure Bot mit einem Mandanten.',
     portal: 'Azure-Portal',
     ids: 'Kopieren Sie auf seiner Seite „Konfiguration“ die Microsoft App ID und die App Tenant ID; Mitglieder dieses Mandanten, die keine Gäste sind, gelten als Ihre eigenen Leute.',
     secret:

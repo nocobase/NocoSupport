@@ -13,7 +13,7 @@ const koKR: TeamsResource = {
       '채널에서 봇을 멘션한 메시지를 받고, 해당 스레드에서 답장합니다.',
   },
   setup: {
-    create: 'Azure portal에서 단일 테넌트 Azure Bot을 만듭니다:',
+    create: 'Azure portal에서 단일 테넌트 Azure Bot을 만듭니다.',
     portal: 'Azure portal',
     ids: '구성 페이지에서 Microsoft App ID와 App Tenant ID를 복사합니다. 이 테넌트에서 게스트가 아닌 구성원은 내부 직원으로 간주됩니다.',
     secret: '암호 관리에서 클라이언트 암호를 추가하고 그 값을 복사합니다.',

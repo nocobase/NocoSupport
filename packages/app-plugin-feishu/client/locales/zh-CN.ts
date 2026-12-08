@@ -14,7 +14,7 @@ const zhCN: FeishuResource = {
     notifications: '在机器人所在的群里发送通知卡片。',
   },
   setup: {
-    create: '在开发者后台创建企业自建应用，并添加机器人能力：',
+    create: '在开发者后台创建企业自建应用，并添加机器人能力。',
     console: '开发者后台',
     permissions:
       '在“权限管理”里开通 im:message.group_at_msg:readonly、im:message:send_as_bot、im:chat:readonly、im:message.group_msg、im:resource 和 im:message:readonly。',

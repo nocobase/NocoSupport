@@ -16,7 +16,7 @@ const enUS = {
   },
   setup: {
     create:
-      'Create a custom app in the developer console and add the bot capability:',
+      'Create a custom app in the developer console and add the bot capability.',
     console: 'developer console',
     permissions:
       'Under Permissions, add im:message.group_at_msg:readonly, im:message:send_as_bot, im:chat:readonly, im:message.group_msg, im:resource and im:message:readonly.',
