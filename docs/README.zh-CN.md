@@ -5,7 +5,7 @@
   </picture>
 </h1>
 
-<p align="center"><strong>每张工单，都有人回复、有人查清、有人跟到底。</strong></p>
+<p align="center"><strong>人和 Agent 协作的客户支持工单系统。</strong></p>
 
 <p align="center">开源 B2B 客户支持系统 · 基于 NocoBase 构建</p>
 

@@ -5,7 +5,7 @@
   </picture>
 </h1>
 
-<p align="center"><strong>Every ticket answered, looked into and followed through.</strong></p>
+<p align="center"><strong>The support ticketing system built for humans and agents.</strong></p>
 
 <p align="center">Open-source B2B customer support · Built on NocoBase</p>
 
