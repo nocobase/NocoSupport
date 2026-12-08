@@ -1,0 +1,74 @@
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="images/nocosupport-logo-dark.svg">
+    <img src="images/nocosupport-logo.svg" width="240" alt="NocoSupport">
+  </picture>
+</h1>
+
+<p align="center"><strong>Sistem tiket dukungan pelanggan untuk manusia dan agen.</strong></p>
+
+<p align="center">Dukungan pelanggan B2B sumber terbuka · Dibangun di atas NocoBase</p>
+
+<p align="center">
+  <a href="../LICENSE.txt"><img src="https://img.shields.io/badge/license-NocoBase-blue" alt="NocoBase License"></a>
+  <a href="https://www.nocobase.com"><img src="https://img.shields.io/badge/built%20on-NocoBase-1f6feb" alt="Built on NocoBase"></a>
+</p>
+
+<p align="center">
+  <a href="../README.MD">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja-JP.md">日本語</a> · <a href="README.ko-KR.md">한국어</a> · <a href="README.de-DE.md">Deutsch</a> · <a href="README.fr-FR.md">Français</a> · <a href="README.es-ES.md">Español</a> · <a href="README.pt-BR.md">Português</a> · <a href="README.ru-RU.md">Русский</a> · <strong>Bahasa Indonesia</strong> · <a href="README.vi-VN.md">Tiếng Việt</a>
+</p>
+
+NocoSupport adalah sistem dukungan pelanggan sumber terbuka untuk perusahaan yang pelanggannya adalah bisnis, dibangun di atas [NocoBase](https://www.nocobase.com). Tiket masuk dari email, portal tiket pelanggan, formulir web, sistem milik pelanggan Anda sendiri, dan aplikasi chat yang sudah mereka gunakan. Agen memilahnya, menelusuri setiap tiket, dan menyusun draf balasan. Tim Anda yang memutuskan apa yang dikirim, dan ketentuan layanan tiap pelanggan yang menentukan tenggat waktunya.
+
+## Fitur
+
+- **Semua saluran dalam satu linimasa.** Kotak surat dukungan (Gmail, Microsoft 365, atau server IMAP/SMTP apa pun), portal tiket pelanggan bawaan, formulir web, API untuk sistem milik pelanggan Anda, serta grup dan obrolan di Slack, Discord, Microsoft Teams, WhatsApp, Feishu / Lark, dan WeChat Customer Service. Setiap grup atau obrolan terikat pada satu perusahaan; setiap pesan masuk ke linimasa tiket, dan balasan kembali lewat jalur asalnya.
+- **Dipilah begitu tiba.** Tiket baru diberi tag dan prioritas, SLA-nya ditetapkan, dan diteruskan ke orang yang tepat menurut aturan penugasan Anda. Tiket tentang masalah yang sama dikelompokkan, sehingga satu jawaban sampai ke semuanya.
+- **Ditelusuri sebelum ada yang membukanya.** Agen membaca tiket, basis pengetahuan Anda, tiket serupa, dan, jika Anda izinkan, repositori GitHub Anda, lalu meninggalkan catatan berisi temuannya beserta sumbernya.
+- **Ringkasan dan langkah berikutnya.** Setiap tiket dibuka dengan inti persoalannya sejauh ini dan satu hal yang perlu dilakukan berikutnya, yang terus diperbarui seiring percakapan berjalan.
+- **Balasan disusun dari pengetahuan Anda.** Draf mengutip artikel yang dipakainya, dan tidak ada yang terkirim sampai seseorang mengirimnya. Aktifkan balasan otomatis untuk pertanyaan yang sudah dijawab basis pengetahuan Anda. Pesan dan balasan diterjemahkan dua arah, sehingga setiap pelanggan dijawab dalam bahasanya sendiri.
+- **Ketentuan layanan yang menentukan tenggat.** Katalog layanan memuat setiap layanan beserta jam kerjanya dan target respons pertama, respons berikutnya, dan penyelesaian per prioritas. Layanan sebuah perusahaan mengikuti masa berlakunya, tenggat setiap tiket dihitung dari sana, dan peringatan muncul sebelum terjadi pelanggaran.
+- **Pekerjaan di luar tiket.** Tugas untuk rekan kerja, persetujuan, dan tautan yang mengikuti issue di GitHub, Linear, Jira, dan NocoBase Studio: tiket menunggu apa yang dibutuhkannya dan berlanjut setelah selesai. Tiket baru, terlambat, dan belum ditugaskan dikirim ke saluran chat tim Anda.
+- **Pengetahuan yang terus bertambah.** Tulis artikel, impor dokumentasi produk Anda, dan terbitkan pusat bantuan untuk pelanggan. Wawasan mingguan merangkum apa yang ditanyakan pelanggan, dan celah pengetahuan menunjukkan apa yang tidak bisa dijawab agen.
+- **Dapat disesuaikan.** Metode setiap agen adalah keterampilan yang bisa Anda baca dan ubah, dengan evaluasi yang menunjukkan kinerjanya pada kasus nyata. Alur kerja, peran, dan izin Anda yang mengatur, dan kodenya terbuka, sehingga agen pemrograman bisa mengubah sisanya.
+- **Di-hosting sendiri.** Data Anda tetap di server Anda, dengan model pilihan Anda: DeepSeek, OpenAI, Claude, Gemini, Qwen, dan lainnya. 12 bahasa antarmuka.
+
+## Mulai cepat
+
+### 1. Instal
+
+**Dengan agen pemrograman.** Cara termudah. Buka Claude Code, Codex, atau Cursor di folder tempat NocoSupport akan diletakkan, lalu berikan ini:
+
+```text
+Install NocoSupport from https://github.com/nocobase/NocoSupport and start it, following its AGENTS.md and README.
+```
+
+**Secara manual.** Anda memerlukan Node.js 24 atau lebih baru dan pnpm 11 (`corepack enable`). Data disimpan dalam file SQLite secara default; PostgreSQL dan MySQL juga bisa dipakai.
+
+```bash
+git clone https://github.com/nocobase/NocoSupport.git
+cd NocoSupport
+pnpm install
+pnpm nocobase config init --dialect sqlite
+pnpm dev
+```
+
+Bahasa default adalah bahasa Inggris. Untuk menggantinya ke bahasa Indonesia, jalankan `pnpm nocobase config set i18n.defaultLocale=id-ID` sebelum `pnpm dev` yang pertama. Setiap orang juga bisa mengganti bahasanya sendiri di menu akun.
+
+### 2. Masuk
+
+Buka alamat `Local:` yang dicetak `pnpm dev`, biasanya `http://127.0.0.1:13000/main/`, lalu masuk sebagai `nocobase` dengan kata sandi `admin123`. Ganti kata sandi sebelum orang lain bisa mengakses aplikasi.
+
+### 3. Impor data demo
+
+Buka **Pengaturan sistem → Data demo**. Data ini berisi tim dukungan sebuah vendor perangkat lunak beserta perusahaan pelanggan dan kontaknya, layanan, tiket dari semua saluran, tugas, persetujuan, dan artikel pengetahuan, ditambah koneksi demo ke aplikasi chat yang tidak pernah terhubung ke platform sungguhan. Untuk saat ini ceritanya ditulis dalam bahasa Mandarin. Hapus di tempat yang sama saat Anda mulai memakainya sungguhan.
+
+### 4. Siapkan model AI
+
+Tambahkan layanan model beserta kuncinya di **Pengaturan sistem → AI → Model**, seperti DeepSeek, OpenAI, Claude, Gemini, atau Qwen. Agen memerlukannya; semua fitur lain berjalan tanpanya.
+
+Untuk konfigurasi, deployment, dan pengembangan, lihat [Developing NocoSupport](development.md) (bahasa Inggris).
+
+## Lisensi
+
+NocoSupport dibangun di atas NocoBase dan dirilis di bawah [Lisensi NocoBase](../LICENSE.txt).

@@ -3,7 +3,6 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
 import { type ReactElement, useState } from 'react';
-import { Outlet } from 'react-router';
 
 import { markFormSaved } from '#components/discard-guard';
 import { PageContainer } from '#components/page-container';
@@ -36,8 +35,8 @@ import {
   twoColumnFields,
   settingsPage,
 } from '../settings-layout.js';
-import { ImGroupsSection } from '../im-channel/groups-section.js';
-import type { ImGroup, ImOutletContext } from '../im-channel/types.js';
+import { ImGroupsElsewhere } from '../im-channel/groups-elsewhere.js';
+import { SETTINGS_IN_DRAWER } from '../channel-settings-drawer.js';
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
 import { TableSkeleton } from '../skeletons.js';
@@ -61,22 +60,25 @@ interface WhatsappApp {
   };
 }
 
-/** Route `/settings/whatsapp`: the number this deployment connects, and which customer is which contact. */
-export default function WhatsappPage(): ReactElement {
+/**
+ * Route `/settings/whatsapp`: the number this deployment connects. Which customer is which contact is daily work, on the channel's
+ * page under Support > Channels.
+ */
+export default function WhatsappPage({
+  inDrawer = false,
+}: {
+  /** Shown in a drawer over the channel's page under Support > Channels (`ChannelSettingsDrawer`). */
+  readonly inDrawer?: boolean;
+} = {}): ReactElement {
   const { t } = useTranslation();
   const can = useCan({
     resource: { type: 'settings', id: 'support.whatsapp' },
     action: 'update',
   });
   const app = useListData<{ data: WhatsappApp }>('supportWhatsapp');
-  const groups = useListData<{ data: ImGroup[] }>('supportWhatsapp/groups');
-  const context: ImOutletContext = {
-    reload: groups.reload,
-    groups: groups.data?.data,
-  };
   return (
     <>
-      <PageContainer className={settingsPage}>
+      <PageContainer className={inDrawer ? SETTINGS_IN_DRAWER : settingsPage}>
         <PageHeader
           compact
           media={<ChannelTile source='whatsapp' />}
@@ -112,14 +114,7 @@ export default function WhatsappPage(): ReactElement {
             onSynced={app.reload}
           />
         ) : null}
-        <ImGroupsSection
-          request={groups}
-          editable={can.can}
-          base='supportWhatsapp'
-          title={t('whatsapp.groups')}
-          hint={t('whatsapp.groupsHint')}
-          showKind={false}
-        />
+        <ImGroupsElsewhere provider='whatsapp' title={t('whatsapp.groups')} />
         <ImAutoRepliesSection
           base='supportWhatsapp'
           channel='whatsapp'
@@ -127,7 +122,6 @@ export default function WhatsappPage(): ReactElement {
           editable={can.can}
         />
       </PageContainer>
-      <Outlet context={context} />
     </>
   );
 }

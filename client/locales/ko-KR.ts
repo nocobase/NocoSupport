@@ -237,6 +237,8 @@ const koKR: AppResource = {
       slack: 'Slack 채널',
       discord: 'Discord 채널',
       teams: 'Teams 채널',
+      whatsapp: 'WhatsApp 고객',
+      wechat: 'WeChat 고객',
     },
     connectionsNote:
       '이 연결과 자격 증명, 테스트, 최근 실행은 다음에서도 볼 수 있습니다:',
@@ -276,6 +278,7 @@ const koKR: AppResource = {
       name: '이름',
       groupName: '그룹 이름',
       channelName: '채널 이름',
+      customer: '고객',
       kind: '유형',
       company: '회사',
       contact: '기본 연락처',
@@ -425,8 +428,6 @@ const koKR: AppResource = {
     lastWebhook: '마지막 수신: {{time}}',
     noWebhook: '아직 받은 전달이 없습니다',
     groups: '고객',
-    groupsHint:
-      '고객이 처음 메시지를 보내면 여기에 표시됩니다. 전화번호가 연락처 하나와 정확히 일치하면 자동으로 연결되고, 나머지는 연결된 뒤 티켓이 열립니다. 그 전의 메시지도 보관됩니다.',
     bind: '연결',
   },
   github: {
@@ -2020,8 +2021,6 @@ const koKR: AppResource = {
     accountsFailed: 'WeCom에서 계정을 읽지 못했습니다.',
     getLink: '링크 받기',
     groups: '고객',
-    groupsHint:
-      '고객이 처음 메시지를 보내면 여기에 표시됩니다. WeChat은 연락처와 일치시킬 정보를 주지 않으므로 각 고객을 회사와 연락처에 직접 연결하세요. 그때부터 티켓이 시작되며 그 전의 메시지도 보관됩니다.',
     bind: '연결',
   },
   apiClients: {
@@ -2708,6 +2707,8 @@ const koKR: AppResource = {
     slackGroups: 'Slack',
     discordGroups: 'Discord',
     teamsGroups: 'Teams',
+    whatsappGroups: 'WhatsApp',
+    wechatGroups: 'WeChat',
     integrations: '통합',
     agent: 'Agent',
     agentSettings: 'Agent',

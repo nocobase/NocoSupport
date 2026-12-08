@@ -244,6 +244,8 @@ const enUS = {
       slack: 'Slack channels',
       discord: 'Discord channels',
       teams: 'Teams channels',
+      whatsapp: 'WhatsApp customers',
+      wechat: 'WeChat customers',
     },
     connectionsNote:
       'This connection, its credentials, its test and its recent runs are also on',
@@ -280,6 +282,7 @@ const enUS = {
       name: 'Name',
       groupName: 'Group name',
       channelName: 'Channel name',
+      customer: 'Customer',
       kind: 'Type',
       company: 'Company',
       contact: 'Default contact',
@@ -431,8 +434,6 @@ const enUS = {
     lastWebhook: 'Last delivery: {{time}}',
     noWebhook: 'No delivery received yet',
     groups: 'Customers',
-    groupsHint:
-      'A customer appears here when they first write. One whose phone matches exactly one contact is bound by itself; the others open tickets once bound, and messages from before that are kept.',
     bind: 'Bind',
   },
   github: {
@@ -2077,8 +2078,6 @@ const enUS = {
     accountsFailed: 'The accounts could not be read from WeCom.',
     getLink: 'Get link',
     groups: 'Customers',
-    groupsHint:
-      'A customer appears here when they first write. WeChat says nothing that matches a contact, so bind each one to a company and contact by hand; tickets start then, and messages from before that are kept.',
     bind: 'Bind',
   },
   apiClients: {
@@ -2788,6 +2787,8 @@ const enUS = {
     slackGroups: 'Slack',
     discordGroups: 'Discord',
     teamsGroups: 'Teams',
+    whatsappGroups: 'WhatsApp',
+    wechatGroups: 'WeChat',
     integrations: 'Integrations',
     agent: 'Agent',
     agentSettings: 'Agent',

@@ -18,6 +18,7 @@ import {
   type ImGroup,
   type ImGroupProvider,
   type ImOutletContext,
+  PERSON_PROVIDERS,
 } from '../im-channel/types.js';
 
 /** Internal and external are Feishu's and Slack's: Discord and Teams channels have no such thing. */
@@ -27,8 +28,8 @@ const KIND_CHANNELS: ReadonlySet<ImGroupProvider> = new Set([
 ]);
 
 /**
- * Routes `/channel-groups/<channel>`: one group channel's groups (Feishu groups, or Slack, Discord or Teams channels) and
- * which company each is. Daily work, under Service > Channels beside the mail and the form requests, one entry per
+ * Routes `/channel-groups/<channel>`: one chat channel's groups (Feishu groups, or Slack, Discord or Teams channels; a
+ * WhatsApp or WeChat customer each) and which company each is. Daily work, under Support > Channels beside the mail and the form requests, one entry per
  * channel (`ChannelGroupsMenu` leaves out one not connected); connecting the channel stays in its settings.
  */
 export function ChannelGroupsPage({
@@ -88,11 +89,13 @@ export function ChannelGroupsPage({
           editable={can.can}
           base={base}
           showKind={showKind}
-          // Feishu's are groups; Slack's, Discord's and Teams' are channels.
+          // Feishu's are groups; Slack's, Discord's and Teams' are channels; WhatsApp's and WeChat's are customers.
           nameLabel={t(
-            provider === 'feishu'
-              ? 'imChannel.fields.groupName'
-              : 'imChannel.fields.channelName',
+            PERSON_PROVIDERS.has(provider)
+              ? 'imChannel.fields.customer'
+              : provider === 'feishu'
+                ? 'imChannel.fields.groupName'
+                : 'imChannel.fields.channelName',
           )}
           rows={filters.rows}
           filtered={filters.filtered}

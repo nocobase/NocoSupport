@@ -240,6 +240,8 @@ const viVN: AppResource = {
       slack: 'Kênh Slack',
       discord: 'Kênh Discord',
       teams: 'Kênh Teams',
+      whatsapp: 'Khách hàng WhatsApp',
+      wechat: 'Khách hàng WeChat',
     },
     connectionsNote:
       'Kết nối này, thông tin xác thực, kiểm tra và các lần chạy gần đây của nó cũng có trong',
@@ -280,6 +282,7 @@ const viVN: AppResource = {
       name: 'Tên',
       groupName: 'Tên nhóm',
       channelName: 'Tên kênh',
+      customer: 'Khách hàng',
       kind: 'Loại',
       company: 'Công ty',
       contact: 'Liên hệ mặc định',
@@ -430,8 +433,6 @@ const viVN: AppResource = {
     lastWebhook: 'Lần nhận gần nhất: {{time}}',
     noWebhook: 'Chưa nhận được lần gửi nào',
     groups: 'Khách hàng',
-    groupsHint:
-      'Khách hàng xuất hiện ở đây khi họ viết lần đầu. Người có số điện thoại khớp đúng một liên hệ sẽ được tự động liên kết; những người khác mở ticket sau khi được liên kết, và tin nhắn trước đó vẫn được giữ.',
     bind: 'Liên kết',
   },
   github: {
@@ -2048,8 +2049,6 @@ const viVN: AppResource = {
     accountsFailed: 'Không thể đọc các tài khoản từ WeCom.',
     getLink: 'Lấy liên kết',
     groups: 'Khách hàng',
-    groupsHint:
-      'Khách hàng xuất hiện ở đây khi nhắn tin lần đầu. WeChat không cung cấp thông tin nào khớp với một liên hệ, nên hãy gắn từng khách hàng với công ty và liên hệ thủ công; ticket bắt đầu từ lúc đó, và tin nhắn trước đó vẫn được giữ.',
     bind: 'Gắn',
   },
   apiClients: {
@@ -2742,6 +2741,8 @@ const viVN: AppResource = {
     slackGroups: 'Slack',
     discordGroups: 'Discord',
     teamsGroups: 'Teams',
+    whatsappGroups: 'WhatsApp',
+    wechatGroups: 'WeChat',
     integrations: 'Tích hợp',
     agent: 'Agent',
     agentSettings: 'Agent',

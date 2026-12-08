@@ -222,6 +222,8 @@ const zhCN: AppResource = {
       slack: 'Slack 频道',
       discord: 'Discord 频道',
       teams: 'Teams 频道',
+      whatsapp: 'WhatsApp 客户',
+      wechat: '微信客服客户',
     },
     connectionsNote: '这个连接及其凭据、测试和最近的运行记录也可以在这里查看：',
     connectionsLink: '系统设置 › 连接',
@@ -257,6 +259,7 @@ const zhCN: AppResource = {
       name: '名称',
       groupName: '群名称',
       channelName: '频道名称',
+      customer: '客户',
       kind: '类型',
       company: '公司',
       contact: '默认联系人',
@@ -397,8 +400,6 @@ const zhCN: AppResource = {
     lastWebhook: '最近收到推送：{{time}}',
     noWebhook: '还没有收到过推送',
     groups: '客户',
-    groupsHint:
-      '客户第一次发消息时出现在这里。手机号能唯一对应到联系人的会自动绑定，其余的绑定后才会建工单，绑定前的消息会保留。',
     bind: '绑定',
   },
   github: {
@@ -1961,8 +1962,6 @@ const zhCN: AppResource = {
     accountsFailed: '无法从企业微信读取客服账号。',
     getLink: '获取链接',
     groups: '客户',
-    groupsHint:
-      '客户第一次发消息后会出现在这里。微信不提供能对应联系人的信息，所以每位客户都要手动绑定公司和联系人，绑定后才开始建工单，绑定前的消息会保留。',
     bind: '绑定',
   },
   apiClients: {
@@ -2613,6 +2612,8 @@ const zhCN: AppResource = {
     slackGroups: 'Slack',
     discordGroups: 'Discord',
     teamsGroups: 'Teams',
+    whatsappGroups: 'WhatsApp',
+    wechatGroups: '微信客服',
     integrations: '集成',
     agent: 'Agent',
     agentSettings: 'Agent',

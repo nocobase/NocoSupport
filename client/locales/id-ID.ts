@@ -240,6 +240,8 @@ const idID: AppResource = {
       slack: 'Kanal Slack',
       discord: 'Kanal Discord',
       teams: 'Kanal Teams',
+      whatsapp: 'Pelanggan WhatsApp',
+      wechat: 'Pelanggan WeChat',
     },
     connectionsNote:
       'Koneksi ini, kredensialnya, pengujiannya, dan proses terbarunya juga ada di',
@@ -279,6 +281,7 @@ const idID: AppResource = {
       name: 'Nama',
       groupName: 'Nama grup',
       channelName: 'Nama kanal',
+      customer: 'Pelanggan',
       kind: 'Jenis',
       company: 'Perusahaan',
       contact: 'Kontak default',
@@ -431,8 +434,6 @@ const idID: AppResource = {
     lastWebhook: 'Pengiriman terakhir: {{time}}',
     noWebhook: 'Belum ada pengiriman yang diterima',
     groups: 'Pelanggan',
-    groupsHint:
-      'Pelanggan muncul di sini saat pertama kali menulis. Yang nomor teleponnya cocok dengan tepat satu kontak dikaitkan otomatis; yang lain membuka tiket setelah dikaitkan, dan pesan sebelumnya tetap disimpan.',
     bind: 'Kaitkan',
   },
   github: {
@@ -2068,8 +2069,6 @@ const idID: AppResource = {
     accountsFailed: 'Akun tidak dapat dibaca dari WeCom.',
     getLink: 'Ambil tautan',
     groups: 'Pelanggan',
-    groupsHint:
-      'Pelanggan muncul di sini saat pertama kali menulis. WeChat tidak memberikan apa pun yang cocok dengan kontak, jadi kaitkan masing-masing dengan perusahaan dan kontak secara manual; tiket dimulai sejak itu, dan pesan sebelumnya tetap disimpan.',
     bind: 'Kaitkan',
   },
   apiClients: {
@@ -2768,6 +2767,8 @@ const idID: AppResource = {
     slackGroups: 'Slack',
     discordGroups: 'Discord',
     teamsGroups: 'Teams',
+    whatsappGroups: 'WhatsApp',
+    wechatGroups: 'WeChat',
     integrations: 'Integrasi',
     agent: 'Agent',
     agentSettings: 'Agent',

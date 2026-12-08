@@ -46,14 +46,17 @@ import {
   FeishuGroupsMark,
   SlackGroupsMark,
   TeamsGroupsMark,
+  WechatGroupsMark,
+  WhatsappGroupsMark,
 } from './pages/support/channel-groups/marks.js';
+import type { ImGroupProvider } from './pages/support/im-channel/types.js';
 
 /**
  * One group channel's groups under Service > Channels: the page, a group's binding, and its company's and default
  * contact's drawers over it.
  */
 function channelGroupsRoute(
-  provider: 'feishu' | 'slack' | 'discord' | 'teams',
+  provider: ImGroupProvider,
   icon: NonNullable<AppClientRouteDefinition['navigation']>['icon'],
   componentLoader: () => Promise<{ default: () => ReactElement }>,
   settingsLoader: () => Promise<{ default: () => ReactElement }>,
@@ -1142,8 +1145,8 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
       },
     ],
   },
-  // Each group channel's groups (Feishu groups, Slack, Discord and Teams channels), one entry per channel under
-  // Service > Channels (`intakeNavigation`), the channel's mark as its icon; `ChannelGroupsMenu` leaves out a channel
+  // Each chat channel's groups (Feishu groups, Slack, Discord and Teams channels, WhatsApp and WeChat customers), one
+  // entry per channel under Support > Channels (`intakeNavigation`), the channel's mark as its icon; `ChannelGroupsMenu` leaves out a channel
   // that is neither connected nor has a group. Daily work, while each channel's connection stays in its settings; their
   // own item, `support.imGroups`, so binding groups can be given without the connection.
   channelGroupsRoute(
@@ -1169,6 +1172,19 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     TeamsGroupsMark,
     () => import('./pages/support/channel-groups/teams.js'),
     () => import('./pages/support/teams/settings-drawer.js'),
+  ),
+  // WhatsApp's and WeChat's customers, each standing as a group, bound to a company and contact the same way.
+  channelGroupsRoute(
+    'whatsapp',
+    WhatsappGroupsMark,
+    () => import('./pages/support/channel-groups/whatsapp.js'),
+    () => import('./pages/support/whatsapp/settings-drawer.js'),
+  ),
+  channelGroupsRoute(
+    'wechat',
+    WechatGroupsMark,
+    () => import('./pages/support/channel-groups/wechat.js'),
+    () => import('./pages/support/wechat/settings-drawer.js'),
   ),
 ]);
 
@@ -1444,7 +1460,8 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
         componentLoader: () => import('./pages/support/slack/index.js'),
       },
       {
-        // The WhatsApp number, and which customer is which contact: /settings/whatsapp.
+        // The WhatsApp number: /settings/whatsapp. Its customers are on its page under
+        // Support > Channels.
         name: 'supportWhatsapp',
         path: '/whatsapp',
         auth: 'required',
@@ -1454,37 +1471,6 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
         },
         navigation: { title: 'navigation.whatsapp', icon: MessageCircle },
         componentLoader: () => import('./pages/support/whatsapp/index.js'),
-        children: [
-          {
-            name: 'supportWhatsappGroupBinding',
-            path: 'groups/:groupId/binding',
-            authz: {
-              resource: { type: 'settings', id: 'support.whatsapp' },
-              action: 'update',
-            },
-            breadcrumb: { title: 'whatsapp.bind' },
-            componentLoader: () =>
-              import('./pages/support/whatsapp/binding.js'),
-          },
-          // A group's company in a drawer over the page, showing what its page shows.
-          {
-            name: 'supportWhatsappCompany',
-            path: 'companies/:companyId',
-            authz: 'skip',
-            componentLoader: () =>
-              import('./pages/support/contacts/company-drawer.js'),
-            children: companyTabRoutes('supportWhatsappCompany'),
-          },
-          // A group's default contact in a drawer over the page, as its company opens.
-          {
-            name: 'supportWhatsappContact',
-            path: 'contacts/:contactId',
-            authz: 'skip',
-            componentLoader: () =>
-              import('./pages/support/contacts/contact-drawer.js'),
-            children: contactTabRoutes('supportWhatsappContact'),
-          },
-        ],
       },
       {
         // The Discord bot, and which channel is which company: /settings/discord.
@@ -1511,7 +1497,8 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
         componentLoader: () => import('./pages/support/teams/index.js'),
       },
       {
-        // The WeChat customer service connection, and which customer is which contact: /settings/wechat.
+        // The WeChat customer service connection: /settings/wechat. Its customers are on its page under
+        // Support > Channels.
         name: 'supportWechat',
         path: '/wechat',
         auth: 'required',
@@ -1521,36 +1508,6 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
         },
         navigation: { title: 'navigation.wechat', icon: MessageCircle },
         componentLoader: () => import('./pages/support/wechat/index.js'),
-        children: [
-          {
-            name: 'supportWechatGroupBinding',
-            path: 'groups/:groupId/binding',
-            authz: {
-              resource: { type: 'settings', id: 'support.wechat' },
-              action: 'update',
-            },
-            breadcrumb: { title: 'wechat.bind' },
-            componentLoader: () => import('./pages/support/wechat/binding.js'),
-          },
-          // A group's company in a drawer over the page, showing what its page shows.
-          {
-            name: 'supportWechatCompany',
-            path: 'companies/:companyId',
-            authz: 'skip',
-            componentLoader: () =>
-              import('./pages/support/contacts/company-drawer.js'),
-            children: companyTabRoutes('supportWechatCompany'),
-          },
-          // A group's default contact in a drawer over the page, as its company opens.
-          {
-            name: 'supportWechatContact',
-            path: 'contacts/:contactId',
-            authz: 'skip',
-            componentLoader: () =>
-              import('./pages/support/contacts/contact-drawer.js'),
-            children: contactTabRoutes('supportWechatContact'),
-          },
-        ],
       },
       {
         // The public web form: whether it is open, and the mailbox that answers from it: /settings/web-form.

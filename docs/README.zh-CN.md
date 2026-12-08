@@ -15,14 +15,14 @@
 </p>
 
 <p align="center">
-  <a href="../README.MD">English</a> · <strong>简体中文</strong>
+  <a href="../README.MD">English</a> · <strong>简体中文</strong> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja-JP.md">日本語</a> · <a href="README.ko-KR.md">한국어</a> · <a href="README.de-DE.md">Deutsch</a> · <a href="README.fr-FR.md">Français</a> · <a href="README.es-ES.md">Español</a> · <a href="README.pt-BR.md">Português</a> · <a href="README.ru-RU.md">Русский</a> · <a href="README.id-ID.md">Bahasa Indonesia</a> · <a href="README.vi-VN.md">Tiếng Việt</a>
 </p>
 
 NocoSupport 是基于 [NocoBase](https://www.nocobase.com) 构建的开源客户支持系统，面向客户是企业的公司。工单来自邮件、客户工单门户、网页表单、客户自己的系统，以及客户本来就在用的聊天软件。Agent 负责分诊、调查、起草回复；发什么由你的团队决定，时限按每个客户买的服务来算。
 
 ## 功能
 
-- **所有渠道，一条时间线。** 支持邮箱（Gmail、Microsoft 365 或任意 IMAP/SMTP 服务器）、自带的客户工单门户、网页表单、供客户系统对接的 API，以及Slack、Discord、Microsoft Teams、WhatsApp、飞书和微信客服的群与会话。每个群或会话绑定到一家公司，每条消息都落在工单时间线上，回复从哪来就回哪去。
+- **所有渠道，一条时间线。** 支持邮箱（Gmail、Microsoft 365 或任意 IMAP/SMTP 服务器）、自带的客户工单门户、网页表单、供客户系统对接的 API，以及 Slack、Discord、Microsoft Teams、WhatsApp、飞书和微信客服的群与会话。每个群或会话绑定到一家公司，每条消息都落在工单时间线上，回复从哪来就回哪去。
 - **进来就分诊。** 新工单自动打标签、定优先级、算 SLA，并按分配规则交给对的人。同一问题的工单会归到一起，一次解答就能覆盖所有相关客户。
 - **还没人打开，调查已经做完。** Agent 阅读工单、知识库、相似工单，以及你授权的 GitHub 仓库，留下一条注明来源的调查笔记。
 - **摘要和下一步。** 每张工单打开就能看到目前的情况和接下来该做的一件事，并随对话更新。

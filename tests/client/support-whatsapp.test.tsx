@@ -127,12 +127,20 @@ it('shows what to paste into Meta’s dashboard, and says when Meta refuses', as
   ).not.toHaveProperty('accessToken');
 });
 
-it('lists customers with what waits, and shows nothing to someone who may only read', async () => {
+it('says where the customers are, and shows nothing to change to someone who may only read', async () => {
   const api = await setup(reader, connected, [customer]);
-  expect(await screen.findByText('Sam +447911123456')).toBeTruthy();
-  expect(screen.getByText('2 waiting for a binding')).toBeTruthy();
-  // Internal and external mean nothing for one person's number.
-  expect(screen.queryByText('Internal')).toBeNull();
+  expect(
+    await screen.findByText(
+      'Managed under Support > Channels > WhatsApp: bind each to a company, remove one, or retry what failed.',
+    ),
+  ).toBeTruthy();
+  expect(
+    screen
+      .getByRole('button', { name: 'Manage' })
+      .closest('a')
+      ?.getAttribute('href'),
+  ).toMatch(/\/channel-groups\/whatsapp$/u);
+  expect(screen.queryByText('Sam +447911123456')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Save and connect' })).toBeNull();
   expect(screen.queryByText('Webhook')).toBeNull();
   expect(

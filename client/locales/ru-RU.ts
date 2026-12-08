@@ -242,6 +242,8 @@ const ruRU: AppResource = {
       slack: 'Каналы Slack',
       discord: 'Каналы Discord',
       teams: 'Каналы Teams',
+      whatsapp: 'Клиенты WhatsApp',
+      wechat: 'Клиенты WeChat',
     },
     connectionsNote:
       'Это подключение, его учётные данные, проверка и последние запуски также находятся в разделе',
@@ -281,6 +283,7 @@ const ruRU: AppResource = {
       name: 'Название',
       groupName: 'Название группы',
       channelName: 'Название канала',
+      customer: 'Клиент',
       kind: 'Тип',
       company: 'Компания',
       contact: 'Контакт по умолчанию',
@@ -433,8 +436,6 @@ const ruRU: AppResource = {
     lastWebhook: 'Последняя доставка: {{time}}',
     noWebhook: 'Доставок пока не было',
     groups: 'Клиенты',
-    groupsHint:
-      'Клиент появляется здесь, когда пишет впервые. Если его телефон совпадает ровно с одним контактом, он привязывается сам; остальные открывают тикеты после привязки, а сообщения, отправленные до неё, сохраняются.',
     bind: 'Привязать',
   },
   github: {
@@ -2132,8 +2133,6 @@ const ruRU: AppResource = {
     accountsFailed: 'Не удалось прочитать аккаунты из WeCom.',
     getLink: 'Получить ссылку',
     groups: 'Клиенты',
-    groupsHint:
-      'Клиент появляется здесь, когда пишет впервые. WeChat не сообщает ничего, что позволяло бы сопоставить контакт, поэтому привязывайте каждого к компании и контакту вручную; тогда начинаются тикеты, а сообщения, отправленные до этого, сохраняются.',
     bind: 'Привязать',
   },
   apiClients: {
@@ -2866,6 +2865,8 @@ const ruRU: AppResource = {
     slackGroups: 'Slack',
     discordGroups: 'Discord',
     teamsGroups: 'Teams',
+    whatsappGroups: 'WhatsApp',
+    wechatGroups: 'WeChat',
     integrations: 'Интеграции',
     agent: 'Agent',
     agentSettings: 'Agent',

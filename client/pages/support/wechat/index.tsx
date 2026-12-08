@@ -2,7 +2,6 @@ import { ApiClientError, useApiClient, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useState } from 'react';
-import { Outlet } from 'react-router';
 
 import { markFormSaved } from '#components/discard-guard';
 import { PageContainer } from '#components/page-container';
@@ -32,8 +31,8 @@ import {
   twoColumnFields,
   settingsPage,
 } from '../settings-layout.js';
-import { ImGroupsSection } from '../im-channel/groups-section.js';
-import type { ImGroup, ImOutletContext } from '../im-channel/types.js';
+import { ImGroupsElsewhere } from '../im-channel/groups-elsewhere.js';
+import { SETTINGS_IN_DRAWER } from '../channel-settings-drawer.js';
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
 import { TableSkeleton } from '../skeletons.js';
@@ -50,23 +49,26 @@ interface WechatApp {
   readonly connection: { readonly state: string };
 }
 
-/** Route `/settings/wechat`: the app this deployment connects, and which customer is which contact. */
-export default function WechatPage(): ReactElement {
+/**
+ * Route `/settings/wechat`: the app this deployment connects. Which customer is which contact is daily work, on the channel's
+ * page under Support > Channels.
+ */
+export default function WechatPage({
+  inDrawer = false,
+}: {
+  /** Shown in a drawer over the channel's page under Support > Channels (`ChannelSettingsDrawer`). */
+  readonly inDrawer?: boolean;
+} = {}): ReactElement {
   const { t } = useTranslation();
   const can = useCan({
     resource: { type: 'settings', id: 'support.wechat' },
     action: 'update',
   });
   const app = useListData<{ data: WechatApp }>('supportWechat');
-  const groups = useListData<{ data: ImGroup[] }>('supportWechat/groups');
-  const context: ImOutletContext = {
-    reload: groups.reload,
-    groups: groups.data?.data,
-  };
   const current = app.data?.data;
   return (
     <>
-      <PageContainer className={settingsPage}>
+      <PageContainer className={inDrawer ? SETTINGS_IN_DRAWER : settingsPage}>
         <PageHeader
           compact
           media={<ChannelTile source='wechat' />}
@@ -98,14 +100,7 @@ export default function WechatPage(): ReactElement {
         ) : (
           <TableSkeleton />
         )}
-        <ImGroupsSection
-          request={groups}
-          editable={can.can}
-          base='supportWechat'
-          title={t('wechat.groups')}
-          hint={t('wechat.groupsHint')}
-          showKind={false}
-        />
+        <ImGroupsElsewhere provider='wechat' title={t('wechat.groups')} />
         <ImAutoRepliesSection
           base='supportWechat'
           channel='wechat'
@@ -113,7 +108,6 @@ export default function WechatPage(): ReactElement {
           editable={can.can}
         />
       </PageContainer>
-      <Outlet context={context} />
     </>
   );
 }

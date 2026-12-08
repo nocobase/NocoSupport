@@ -5,7 +5,6 @@ import { Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { ImReplyWindow } from '../../client/pages/support/im-channel/reply-window.js';
-import WechatBindingPage from '../../client/pages/support/wechat/binding.js';
 import WechatPage from '../../client/pages/support/wechat/index.js';
 import {
   apiError,
@@ -41,9 +40,7 @@ const setup = {
 function Pages() {
   return (
     <Routes>
-      <Route path='/settings/wechat' element={<WechatPage />}>
-        <Route path='groups/:groupId/binding' element={<WechatBindingPage />} />
-      </Route>
+      <Route path='/settings/wechat' element={<WechatPage />} />
     </Routes>
   );
 }

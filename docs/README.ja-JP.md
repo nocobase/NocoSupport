@@ -1,0 +1,74 @@
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="images/nocosupport-logo-dark.svg">
+    <img src="images/nocosupport-logo.svg" width="240" alt="NocoSupport">
+  </picture>
+</h1>
+
+<p align="center"><strong>人とエージェントが協働するサポートチケットシステム。</strong></p>
+
+<p align="center">オープンソースの B2B カスタマーサポート · NocoBase で構築</p>
+
+<p align="center">
+  <a href="../LICENSE.txt"><img src="https://img.shields.io/badge/license-NocoBase-blue" alt="NocoBase License"></a>
+  <a href="https://www.nocobase.com"><img src="https://img.shields.io/badge/built%20on-NocoBase-1f6feb" alt="Built on NocoBase"></a>
+</p>
+
+<p align="center">
+  <a href="../README.MD">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <strong>日本語</strong> · <a href="README.ko-KR.md">한국어</a> · <a href="README.de-DE.md">Deutsch</a> · <a href="README.fr-FR.md">Français</a> · <a href="README.es-ES.md">Español</a> · <a href="README.pt-BR.md">Português</a> · <a href="README.ru-RU.md">Русский</a> · <a href="README.id-ID.md">Bahasa Indonesia</a> · <a href="README.vi-VN.md">Tiếng Việt</a>
+</p>
+
+NocoSupport は [NocoBase](https://www.nocobase.com) で構築された、顧客が企業である会社のためのオープンソースのカスタマーサポートシステムです。チケットは、メール、顧客向けチケットポータル、Web フォーム、顧客自身のシステム、そして顧客が普段から使っているチャットアプリから届きます。エージェントがチケットを振り分け、一件ずつ調査し、返信を下書きします。何を送るかはチームが決め、期限は顧客ごとのサービス条件で決まります。
+
+## 機能
+
+- **すべてのチャネルを 1 本のタイムラインに。** サポート用メールボックス（Gmail、Microsoft 365、任意の IMAP/SMTP サーバー）、組み込みの顧客向けチケットポータル、Web フォーム、顧客のシステムからつなぐ API、そして Slack、Discord、Microsoft Teams、WhatsApp、Feishu / Lark、WeChat Customer Service のグループとチャット。グループやチャットはそれぞれ会社にひも付き、メッセージはすべてチケットのタイムラインに載り、返信は届いた経路で返されます。
+- **届いたらすぐトリアージ。** 新しいチケットにはタグと優先度が付き、SLA が設定され、割り当てルールに従って適切な担当者に渡ります。同じ問題のチケットはまとめられ、1 つの回答ですべてに届きます。
+- **誰かが開く前に調査済み。** エージェントがチケット、ナレッジベース、類似チケット、そして許可した範囲で GitHub リポジトリを読み、わかったことを出典付きのノートに残します。
+- **要約と次の一手。** どのチケットも、ここまでの経緯と次にやるべきことを 1 つ示して開き、会話が進むにつれて更新されます。
+- **ナレッジから返信を下書き。** 下書きは使った記事を引用し、誰かが送信するまで何も送られません。ナレッジベースですでに答えられる質問には自動返信をオンにできます。メッセージと返信は双方向に翻訳され、どの顧客にもその人の言語で答えます。
+- **サービス条件が期限を決める。** サービスカタログには、各サービスの営業時間と、優先度ごとの初回応答・次回応答・解決の目標が入っています。会社のサービスはその契約期間に従い、各チケットの期限はそこから計算され、違反の前に警告が出ます。
+- **チケットの外の仕事も。** 同僚へのタスク、承認、そして GitHub、Linear、Jira、NocoBase Studio の issue を追うリンク。チケットは必要なものを待ち、それが終われば再開します。新規、期限超過、未割り当てのチケットはチームのチャットチャネルに通知されます。
+- **育っていくナレッジ。** 記事を書き、製品ドキュメントを取り込み、顧客向けのヘルプセンターを公開できます。週次インサイトは顧客が何を尋ねたかをまとめ、ナレッジギャップはエージェントが答えられなかったことを示します。
+- **カスタマイズ可能。** 各エージェントの進め方は読んで編集できるスキルで、実際のケースでの出来を示す評価が付いています。ワークフロー、ロール、権限は自由に設定でき、ソースコードは公開されているので、それ以外はコーディングエージェントに変更させられます。
+- **セルフホスト。** データは自社のサーバーに置いたまま、モデルも自由に選べます：DeepSeek、OpenAI、Claude、Gemini、Qwen など。インターフェースは 12 言語に対応しています。
+
+## クイックスタート
+
+### 1. インストール
+
+**コーディングエージェントでインストール。** いちばん簡単な方法です。NocoSupport を置くフォルダで Claude Code、Codex または Cursor を開き、次のように伝えます。
+
+```text
+Install NocoSupport from https://github.com/nocobase/NocoSupport and start it, following its AGENTS.md and README.
+```
+
+**手動でインストール。** Node.js 24 以降と pnpm 11（`corepack enable`）が必要です。データは既定で SQLite ファイルに保存されます。PostgreSQL と MySQL も使えます。
+
+```bash
+git clone https://github.com/nocobase/NocoSupport.git
+cd NocoSupport
+pnpm install
+pnpm nocobase config init --dialect sqlite
+pnpm dev
+```
+
+既定の言語は英語です。日本語にするには、最初の `pnpm dev` の前に `pnpm nocobase config set i18n.defaultLocale=ja-JP` を実行します。各ユーザーはアカウントメニューで自分の言語を切り替えることもできます。
+
+### 2. サインイン
+
+`pnpm dev` が表示する `Local:` のアドレス（通常は `http://127.0.0.1:13000/main/`）を開き、ユーザー名 `nocobase`、パスワード `admin123` でサインインします。ほかの人がアプリケーションにアクセスできるようになる前に、パスワードを変更してください。
+
+### 3. デモデータをインポート
+
+**システム設定 → デモデータ** を開きます。ソフトウェアベンダーのサポートチームが、顧客企業と連絡先、サービス、すべてのチャネルからのチケット、タスク、承認、ナレッジ記事とともに入ります。チャットアプリへのデモ接続も含まれますが、実際のプラットフォームにはつながりません。ストーリーは今のところ中国語で書かれています。本番運用を始めるときは、同じ画面で削除してください。
+
+### 4. AI モデルを設定
+
+**システム設定 → AI → モデル** で、DeepSeek、OpenAI、Claude、Gemini、Qwen などのモデルサービスをキーとともに追加します。エージェントに必要です。それ以外の機能はなくても動きます。
+
+設定、デプロイ、開発については [Developing NocoSupport](development.md)（英語）を参照してください。
+
+## ライセンス
+
+NocoSupport は NocoBase で構築され、[NocoBase ライセンス](../LICENSE.txt)で公開されています。

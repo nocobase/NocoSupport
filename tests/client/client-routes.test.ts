@@ -160,23 +160,25 @@ describe('app client routes', () => {
       ].map((name) => ({ name, authorizedAs: 'settings:support.mailboxes' })),
       // Service → Channels: each group channel's groups, under their own item rather than each channel's, with a
       // group's company in a drawer over the page, as a company opens elsewhere.
-      ...['feishu', 'slack', 'discord', 'teams'].flatMap((channel) => [
-        ...[`${channel}Groups`, `${channel}GroupsBinding`].map((name) => ({
-          name,
-          authorizedAs: 'settings:support.imGroups',
-        })),
-        {
-          name: `${channel}GroupsSettings`,
-          authorizedAs: `settings:support.${channel}`,
-        },
-        ...[
-          `${channel}GroupsCompany`,
-          ...companyTabs(`${channel}GroupsCompany`),
-          // A group member's contact in a drawer, with the contact page's own tabs.
-          `${channel}GroupsContact`,
-          ...contactTabs(`${channel}GroupsContact`),
-        ].map((name) => ({ name, authorizedAs: null })),
-      ]),
+      ...['feishu', 'slack', 'discord', 'teams', 'whatsapp', 'wechat'].flatMap(
+        (channel) => [
+          ...[`${channel}Groups`, `${channel}GroupsBinding`].map((name) => ({
+            name,
+            authorizedAs: 'settings:support.imGroups',
+          })),
+          {
+            name: `${channel}GroupsSettings`,
+            authorizedAs: `settings:support.${channel}`,
+          },
+          ...[
+            `${channel}GroupsCompany`,
+            ...companyTabs(`${channel}GroupsCompany`),
+            // A group member's contact in a drawer, with the contact page's own tabs.
+            `${channel}GroupsContact`,
+            ...contactTabs(`${channel}GroupsContact`),
+          ].map((name) => ({ name, authorizedAs: null })),
+        ],
+      ),
       // Agent settings, first in the section.
       { name: 'supportAgent', authorizedAs: 'settings:support.agent' },
       // One capability's results taken apart, over the settings and read as they are.
@@ -236,28 +238,10 @@ describe('app client routes', () => {
       ].map((name) => ({ name, authorizedAs: 'settings:connections' })),
       { name: 'supportFeishu', authorizedAs: 'settings:support.feishu' },
       { name: 'supportSlack', authorizedAs: 'settings:support.slack' },
-      ...['supportWhatsapp', 'supportWhatsappGroupBinding'].map((name) => ({
-        name,
-        authorizedAs: 'settings:support.whatsapp',
-      })),
-      ...[
-        'supportWhatsappCompany',
-        ...companyTabs('supportWhatsappCompany'),
-        'supportWhatsappContact',
-        ...contactTabs('supportWhatsappContact'),
-      ].map((name) => ({ name, authorizedAs: null })),
+      { name: 'supportWhatsapp', authorizedAs: 'settings:support.whatsapp' },
       { name: 'supportDiscord', authorizedAs: 'settings:support.discord' },
       { name: 'supportTeams', authorizedAs: 'settings:support.teams' },
-      ...['supportWechat', 'supportWechatGroupBinding'].map((name) => ({
-        name,
-        authorizedAs: 'settings:support.wechat',
-      })),
-      ...[
-        'supportWechatCompany',
-        ...companyTabs('supportWechatCompany'),
-        'supportWechatContact',
-        ...contactTabs('supportWechatContact'),
-      ].map((name) => ({ name, authorizedAs: null })),
+      { name: 'supportWechat', authorizedAs: 'settings:support.wechat' },
       { name: 'supportWebForm', authorizedAs: 'settings:support.webForm' },
       ...[
         'supportApiClients',

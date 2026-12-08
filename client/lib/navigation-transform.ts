@@ -420,6 +420,8 @@ const INTAKE_ROUTES = [
   'slackGroups',
   'discordGroups',
   'teamsGroups',
+  'whatsappGroups',
+  'wechatGroups',
 ] as const;
 
 /**

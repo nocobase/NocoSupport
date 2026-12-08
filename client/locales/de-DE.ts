@@ -244,6 +244,8 @@ const deDE: AppResource = {
       slack: 'Slack-Kanäle',
       discord: 'Discord-Kanäle',
       teams: 'Teams-Kanäle',
+      whatsapp: 'WhatsApp-Kunden',
+      wechat: 'WeChat-Kunden',
     },
     connectionsNote:
       'Diese Verbindung, ihre Zugangsdaten, ihr Test und ihre letzten Läufe finden Sie auch unter',
@@ -283,6 +285,7 @@ const deDE: AppResource = {
       name: 'Name',
       groupName: 'Gruppenname',
       channelName: 'Kanalname',
+      customer: 'Kunde',
       kind: 'Typ',
       company: 'Unternehmen',
       contact: 'Standardkontakt',
@@ -435,8 +438,6 @@ const deDE: AppResource = {
     lastWebhook: 'Letzte Zustellung: {{time}}',
     noWebhook: 'Noch keine Zustellung empfangen',
     groups: 'Kunden',
-    groupsHint:
-      'Ein Kunde erscheint hier, wenn er zum ersten Mal schreibt. Passt seine Telefonnummer zu genau einem Kontakt, wird er automatisch zugeordnet; die anderen eröffnen Tickets, sobald sie zugeordnet sind, und frühere Nachrichten bleiben erhalten.',
     bind: 'Zuordnen',
   },
   github: {
@@ -2111,8 +2112,6 @@ const deDE: AppResource = {
     accountsFailed: 'Die Konten konnten nicht aus WeCom gelesen werden.',
     getLink: 'Link holen',
     groups: 'Kunden',
-    groupsHint:
-      'Ein Kunde erscheint hier, wenn er zum ersten Mal schreibt. WeChat liefert nichts, was zu einem Kontakt passt, ordnen Sie daher jeden manuell einem Unternehmen und Kontakt zu; ab dann entstehen Tickets, und frühere Nachrichten bleiben erhalten.',
     bind: 'Zuordnen',
   },
   apiClients: {
@@ -2832,6 +2831,8 @@ const deDE: AppResource = {
     slackGroups: 'Slack',
     discordGroups: 'Discord',
     teamsGroups: 'Teams',
+    whatsappGroups: 'WhatsApp',
+    wechatGroups: 'WeChat',
     integrations: 'Integrationen',
     agent: 'Agent',
     agentSettings: 'Agent',

@@ -8,6 +8,8 @@ import ChannelGroupBindingPage from '../../client/pages/support/channel-groups/b
 import FeishuGroupsPage from '../../client/pages/support/channel-groups/feishu.js';
 import SlackGroupsPage from '../../client/pages/support/channel-groups/slack.js';
 import DiscordGroupsPage from '../../client/pages/support/channel-groups/discord.js';
+import WechatGroupsPage from '../../client/pages/support/channel-groups/wechat.js';
+import WhatsappGroupsPage from '../../client/pages/support/channel-groups/whatsapp.js';
 import FeishuPage from '../../client/pages/support/feishu/index.js';
 import { renderSupport, type Grants } from '../helpers/support-client.js';
 
@@ -67,6 +69,12 @@ function Pages() {
       <Route path='/channel-groups/discord' element={<DiscordGroupsPage />}>
         {binding}
       </Route>
+      <Route path='/channel-groups/whatsapp' element={<WhatsappGroupsPage />}>
+        {binding}
+      </Route>
+      <Route path='/channel-groups/wechat' element={<WechatGroupsPage />}>
+        {binding}
+      </Route>
     </Routes>
   );
 }
@@ -80,9 +88,10 @@ async function setup(
   const api = vi.fn((call: ApiCall) => {
     const answer = respond?.(call);
     if (answer !== undefined) return answer;
-    const list = /^support(Feishu|Slack|Discord|Teams)\/groups$/.exec(
-      call.path,
-    );
+    const list =
+      /^support(Feishu|Slack|Discord|Teams|Whatsapp|Wechat)\/groups$/.exec(
+        call.path,
+      );
     if (call.method === 'GET' && list) {
       const rows = groups[list[1]!.toLowerCase()] ?? [];
       return { data: rows, meta: { total: rows.length } };
@@ -183,6 +192,70 @@ it('binds a Feishu group through Feishu’s own endpoint, and closes once saved'
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   const put = api.mock.calls.find(([call]) => call.method === 'PUT')![0];
   expect(put.path).toBe('supportFeishu/groups/group-1/binding');
+  expect(put.json).toEqual({ companyId: 'company-1', contactId: 'contact-1' });
+});
+
+it('lists WhatsApp’s customers on its own page, each one a customer rather than a group', async () => {
+  await setup(
+    reader,
+    {
+      whatsapp: [
+        {
+          ...discordChannel,
+          id: 'group-4',
+          chatId: '447911123456',
+          name: 'Sam +447911123456',
+          waiting: 2,
+        },
+      ],
+    },
+    '/channel-groups/whatsapp',
+  );
+  expect(
+    await screen.findByRole('heading', { name: 'WhatsApp customers' }),
+  ).toBeTruthy();
+  expect(await screen.findByText('Sam +447911123456')).toBeTruthy();
+  expect(screen.getByText('2 waiting for a binding')).toBeTruthy();
+  expect(screen.getByRole('columnheader', { name: 'Customer' })).toBeTruthy();
+  // Internal and external mean nothing for one person's number.
+  expect(screen.queryByText('Internal')).toBeNull();
+});
+
+it('binds a WeChat customer to a company and a contact, asking for both', async () => {
+  const user = userEvent.setup();
+  const customer = { ...discordChannel, id: 'group-5', name: 'Lin' };
+  const api = await setup(
+    manager,
+    { wechat: [customer] },
+    '/channel-groups/wechat/groups/group-5/binding',
+    (call) =>
+      call.method === 'PUT' &&
+      call.path === 'supportWechat/groups/group-5/binding'
+        ? {
+            data: {
+              ...customer,
+              company: { id: 'company-1', name: 'Acme', logo: null },
+              contact: { id: 'contact-1', name: 'Fay' },
+            },
+          }
+        : undefined,
+  );
+  const dialog = await screen.findByRole('dialog');
+  await user.click(within(dialog).getByRole('combobox', { name: /Company/ }));
+  await user.click(await screen.findByRole('option', { name: 'Acme' }));
+  await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+  expect(
+    await screen.findByText('Choose a contact of this company'),
+  ).toBeTruthy();
+  expect(api.mock.calls.some(([call]) => call.method === 'PUT')).toBe(false);
+  await user.click(
+    within(dialog).getByRole('combobox', { name: /Default contact/ }),
+  );
+  await user.click(await screen.findByRole('option', { name: 'Fay' }));
+  await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  const put = api.mock.calls.find(([call]) => call.method === 'PUT')![0];
+  expect(put.path).toBe('supportWechat/groups/group-5/binding');
   expect(put.json).toEqual({ companyId: 'company-1', contactId: 'contact-1' });
 });
 

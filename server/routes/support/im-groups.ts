@@ -226,8 +226,6 @@ export interface ImGroupRouteDeps {
   settings: string;
   service: () => MessagingChannel;
   tag: string;
-  /** Whether its groups are group chats, managed on the group chats page under `support.imGroups` as well. */
-  groupChats?: boolean;
 }
 
 export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
@@ -238,16 +236,12 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
   const tags = [deps.tag];
   const provider = () => deps.service().platform;
   const connectionId = () => deps.service().connectionId;
-  // The groups themselves are daily work: the channel's settings item or the group chats item admits it. A channel whose
-  // "groups" are people (WhatsApp, WeChat) keeps them under its settings item alone, as their page does.
+  // The groups themselves are daily work, on the channel's page under Support > Channels: the channel's settings item
+  // or the group chats item admits it. A person channel's (WhatsApp, WeChat) are its customers, managed the same way.
   const requireGroups = (action: 'read' | 'update') =>
-    deps.groupChats
-      ? requireAnySettings([settings, IM_GROUPS_SETTINGS], action)
-      : requireSettings(settings, action);
+    requireAnySettings([settings, IM_GROUPS_SETTINGS], action);
   const requires = (action: 'read' | 'update') =>
-    deps.groupChats
-      ? `Requires \`${settings}\` or \`${IM_GROUPS_SETTINGS}\` \`${action}\`.`
-      : `Requires \`${settings}\` \`${action}\`.`;
+    `Requires \`${settings}\` or \`${IM_GROUPS_SETTINGS}\` \`${action}\`.`;
 
   const groupView = async (row: Row) => {
     const companyId =

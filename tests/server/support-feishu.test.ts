@@ -1727,7 +1727,7 @@ test('handled messages go after a month; what still needs a person stays', async
   ).toEqual([]);
 });
 
-test('the group chats item manages the groups, without the connection or a person channel’s conversations', async ({
+test('the group chats item manages every chat channel’s groups, a person channel’s customers too, without the connection', async ({
   app,
   testApp,
 }) => {
@@ -1763,9 +1763,11 @@ test('the group chats item manages the groups, without the connection or a perso
       )
     ).status,
   ).toBe(204);
+  // A person channel's customers are bound on its page under Support > Channels too, without its connection.
   expect((await send(keeper, 'GET', '/supportWhatsapp/groups')).status).toBe(
-    403,
+    200,
   );
+  expect((await send(keeper, 'GET', '/supportWhatsapp')).status).toBe(403);
   const after = (await send(keeper, 'GET', '/supportFeishu/groups')).body
     .data as Body[];
   // The sidebar's entries: which group channels are in use, for whoever may read the groups.
@@ -1776,7 +1778,7 @@ test('the group chats item manages the groups, without the connection or a perso
   expect(channels.status).toBe(200);
   expect(
     (channels.body.data as Body[]).map(({ provider }) => provider),
-  ).toEqual(['feishu', 'slack', 'discord', 'teams']);
+  ).toEqual(['feishu', 'slack', 'discord', 'teams', 'whatsapp', 'wechat']);
   expect(
     (channels.body.data as Body[]).find(
       ({ provider }) => provider === 'feishu',

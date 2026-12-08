@@ -17,12 +17,17 @@ export interface ImGroup {
   readonly createdAt: string;
 }
 
-/** The channels whose groups are group chats, each with its groups page under Service > Channels. */
+/**
+ * The chat channels, each with its page under Support > Channels: the group chats' groups, and the person channels'
+ * customers, each of whom stands as a group.
+ */
 export const IM_GROUP_PROVIDERS = [
   'feishu',
   'slack',
   'discord',
   'teams',
+  'whatsapp',
+  'wechat',
 ] as const;
 export type ImGroupProvider = (typeof IM_GROUP_PROVIDERS)[number];
 /** Each one's path under the API. */
@@ -31,7 +36,14 @@ export const IM_GROUP_BASES: Record<ImGroupProvider, string> = {
   slack: 'supportSlack',
   discord: 'supportDiscord',
   teams: 'supportTeams',
+  whatsapp: 'supportWhatsapp',
+  wechat: 'supportWechat',
 };
+/** The channels where a customer talks to you alone: each "group" is one customer, bound to a company and contact. */
+export const PERSON_PROVIDERS: ReadonlySet<ImGroupProvider> = new Set([
+  'whatsapp',
+  'wechat',
+]);
 
 export interface ImOutletContext {
   readonly reload: () => void;

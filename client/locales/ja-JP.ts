@@ -242,6 +242,8 @@ const jaJP: AppResource = {
       slack: 'Slack チャンネル',
       discord: 'Discord チャンネル',
       teams: 'Teams チャンネル',
+      whatsapp: 'WhatsApp の顧客',
+      wechat: 'WeChat の顧客',
     },
     connectionsNote:
       'この接続、認証情報、テスト、最近の実行は次の場所にもあります：',
@@ -281,6 +283,7 @@ const jaJP: AppResource = {
       name: '名前',
       groupName: 'グループ名',
       channelName: 'チャンネル名',
+      customer: '顧客',
       kind: '種類',
       company: '会社',
       contact: '既定の連絡先',
@@ -432,8 +435,6 @@ const jaJP: AppResource = {
     lastWebhook: '最終受信：{{time}}',
     noWebhook: 'まだ何も受信していません',
     groups: '顧客',
-    groupsHint:
-      '顧客は初めて書き込んだときにここに表示されます。電話番号がちょうど 1 人の連絡先と一致する顧客は自動で紐付けられます。それ以外は紐付けるとチケットが作成され、それ以前のメッセージも保持されます。',
     bind: '紐付け',
   },
   github: {
@@ -2057,8 +2058,6 @@ const jaJP: AppResource = {
     accountsFailed: 'WeCom からアカウントを読み取れませんでした。',
     getLink: 'リンクを取得',
     groups: '顧客',
-    groupsHint:
-      '顧客は初めて書き込んだときにここに表示されます。WeChat からは連絡先と照合できる情報が得られないため、それぞれ手動で会社と連絡先に紐付けてください。紐付けた時点でチケットが作成され、それ以前のメッセージも保持されます。',
     bind: '紐付け',
   },
   apiClients: {
@@ -2764,6 +2763,8 @@ const jaJP: AppResource = {
     slackGroups: 'Slack',
     discordGroups: 'Discord',
     teamsGroups: 'Teams',
+    whatsappGroups: 'WhatsApp',
+    wechatGroups: 'WeChat',
     integrations: '連携',
     agent: 'エージェント',
     agentSettings: 'エージェント',

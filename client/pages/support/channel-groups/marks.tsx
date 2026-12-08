@@ -23,3 +23,11 @@ export function DiscordGroupsMark({ className }: MarkProps): ReactElement {
 export function TeamsGroupsMark({ className }: MarkProps): ReactElement {
   return <TicketChannelIcon source='teams' colored className={className} />;
 }
+
+export function WhatsappGroupsMark({ className }: MarkProps): ReactElement {
+  return <TicketChannelIcon source='whatsapp' colored className={className} />;
+}
+
+export function WechatGroupsMark({ className }: MarkProps): ReactElement {
+  return <TicketChannelIcon source='wechat' colored className={className} />;
+}

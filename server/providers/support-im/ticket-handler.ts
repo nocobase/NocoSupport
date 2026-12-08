@@ -133,9 +133,9 @@ async function teamLocale(connection: DatabaseConnection): Promise<string> {
 
 /**
  * Tells whoever may bind this channel's groups that a group waits for a company: once for the group, however many
- * messages wait in it. A group chat is bound on its channel's groups page, so it is those who hold `support.imGroups`
- * `update`; a person channel's conversation in its settings, so those who hold its settings' `update`. The
- * unrestricted administrators always.
+ * messages wait in it. Every channel's groups (a person channel's customers too) are bound on its page under
+ * Support > Channels, which `support.imGroups` `update` or the channel's own settings' `update` admits, so it is the
+ * holders of either. The unrestricted administrators always.
  */
 async function tellUnbound(
   connection: DatabaseConnection,
@@ -144,9 +144,7 @@ async function tellUnbound(
   groupName: string,
 ): Promise<void> {
   const provider = platformOf(channel);
-  const settings = channel.byPerson
-    ? IM_GROUPS_SETTINGS
-    : `support.${provider}`;
+  const settings = new Set([IM_GROUPS_SETTINGS, `support.${provider}`]);
   const sets = await connection.query
     .selectFrom('authorizationPermissionSets')
     .select(['key', 'grants'])
@@ -163,7 +161,7 @@ async function tellUnbound(
       return (list ?? []).some(
         (grant) =>
           grant.resource?.type === 'settings' &&
-          grant.resource.id === settings &&
+          settings.has(String(grant.resource.id)) &&
           (grant.actions ?? []).some((a) => a.action === 'update'),
       );
     })
@@ -186,9 +184,7 @@ async function tellUnbound(
       type: 'channelGroupUnbound' as const,
       subject: null,
       data: { group: groupName, channel: provider },
-      targetPath: channel.byPerson
-        ? `/channel-groups/${provider}`
-        : `/settings/${provider}`,
+      targetPath: `/channel-groups/${provider}`,
       params: { label: groupName },
     })),
   );

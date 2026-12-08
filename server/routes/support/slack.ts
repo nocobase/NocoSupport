@@ -237,7 +237,6 @@ export function slackRoutes(deps: SlackRouteDeps): Hono<SupportEnv> {
     imGroupRoutes({
       ...deps,
       base: 'supportSlack',
-      groupChats: true,
       operation: 'SupportSlack',
       settings: SLACK_SETTINGS,
       service: () => slack().channel(),

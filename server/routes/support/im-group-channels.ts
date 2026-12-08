@@ -11,16 +11,23 @@ import { supportChannelApp } from '../../support/channel-connection.js';
 import { IM_GROUPS_SETTINGS } from '../../support/resources.js';
 import { requireSettings, str, type SupportEnv } from './shared.js';
 
-// Which group channels have groups to manage, for the sidebar: each has its own entry under Service > Channels, shown
-// only for a channel that is connected or already has a group, with a count of the groups its page asks someone to deal
+// Which group channels have groups to manage, for the sidebar: each has its own entry under Support > Channels, shown
+// only for a channel that is connected or already has a group (for WhatsApp and WeChat, a customer who wrote), with a count of the groups its page asks someone to deal
 // with: a group not yet bound to a company, or one whose messages wait or failed. Answers no settings, so a holder of
 // the group chats item learns nothing of a connection beyond whether it is on.
 
 // Each is read from its connection (`supportChannelApp`).
-const GROUP_CHANNELS = ['feishu', 'slack', 'discord', 'teams'] as const;
+const GROUP_CHANNELS = [
+  'feishu',
+  'slack',
+  'discord',
+  'teams',
+  'whatsapp',
+  'wechat',
+] as const;
 
 const ChannelView = z.object({
-  provider: z.enum(['feishu', 'slack', 'discord', 'teams']),
+  provider: z.enum(GROUP_CHANNELS),
   connected: z.boolean().meta({ description: 'Saved and turned on.' }),
   groups: z.number().int().nonnegative(),
   pending: z.number().int().nonnegative().meta({
@@ -45,7 +52,7 @@ export function imGroupChannelRoutes(deps: {
       summary:
         'List the group channels, whether each has groups to manage, and what waits',
       operationId: 'listSupportImGroupChannels',
-      description: `Each of Feishu, Slack, Discord and Teams: whether it is connected, how many groups it has, and how many groups need someone: unbound, or with messages waiting or failed. Requires \`${IM_GROUPS_SETTINGS}\` \`read\`.`,
+      description: `Each of Feishu, Slack, Discord, Teams, WhatsApp and WeChat: whether it is connected, how many groups it has, and how many groups need someone: unbound, or with messages waiting or failed. Requires \`${IM_GROUPS_SETTINGS}\` \`read\`.`,
       responses: {
         '200': dataResponse(z.array(ChannelView)),
         ...apiErrorResponses,

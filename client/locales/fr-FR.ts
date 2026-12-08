@@ -244,6 +244,8 @@ const frFR: AppResource = {
       slack: 'Canaux Slack',
       discord: 'Canaux Discord',
       teams: 'Canaux Teams',
+      whatsapp: 'Clients WhatsApp',
+      wechat: 'Clients WeChat',
     },
     connectionsNote:
       'Cette connexion, ses identifiants, son test et ses exécutions récentes se trouvent aussi dans',
@@ -284,6 +286,7 @@ const frFR: AppResource = {
       name: 'Nom',
       groupName: 'Nom du groupe',
       channelName: 'Nom du canal',
+      customer: 'Client',
       kind: 'Type',
       company: 'Entreprise',
       contact: 'Contact par défaut',
@@ -438,8 +441,6 @@ const frFR: AppResource = {
     lastWebhook: 'Dernière livraison : {{time}}',
     noWebhook: 'Aucune livraison reçue pour l’instant',
     groups: 'Clients',
-    groupsHint:
-      'Un client apparaît ici dès son premier message. Celui dont le téléphone correspond à exactement un contact est associé automatiquement ; les autres ouvrent des tickets une fois associés, et les messages antérieurs sont conservés.',
     bind: 'Associer',
   },
   github: {
@@ -2101,8 +2102,6 @@ const frFR: AppResource = {
     accountsFailed: 'Impossible de lire les comptes depuis WeCom.',
     getLink: 'Obtenir le lien',
     groups: 'Clients',
-    groupsHint:
-      'Un client apparaît ici lors de son premier message. WeChat ne fournit rien qui corresponde à un contact : associez donc chacun à une entreprise et à un contact manuellement ; les tickets commencent alors, et les messages antérieurs sont conservés.',
     bind: 'Associer',
   },
   apiClients: {
@@ -2817,6 +2816,8 @@ const frFR: AppResource = {
     slackGroups: 'Slack',
     discordGroups: 'Discord',
     teamsGroups: 'Teams',
+    whatsappGroups: 'WhatsApp',
+    wechatGroups: 'WeChat',
     integrations: 'Intégrations',
     agent: 'Agent',
     agentSettings: 'Agent',
