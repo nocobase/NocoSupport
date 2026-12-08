@@ -1268,7 +1268,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
         summary: 'List the support mailboxes mail can be filtered by',
         operationId: 'listPendingSupportMailMailboxes',
         description:
-          'Each support mailbox by its address and the name it sends under, for whoever reads pending mail.',
+          'Each support mailbox by its address, the name it sends under and whether it receives, for whoever reads pending mail. The sidebar shows Mail only while one receives or mail waits.',
         responses: {
           '200': dataResponse(
             z.array(
@@ -1276,6 +1276,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
                 id: Id,
                 address: z.string(),
                 displayName: z.string(),
+                enabled: z.boolean(),
               }),
             ),
           ),
@@ -1285,7 +1286,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
       async (c) => {
         const rows = await root()
           .query.selectFrom('supportMailboxes')
-          .select(['id', 'address', 'displayName'])
+          .select(['id', 'address', 'displayName', 'enabled'])
           .orderBy('address')
           .execute();
         return c.json({
@@ -1293,6 +1294,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
             id: str(m.id),
             address: str(m.address),
             displayName: str(m.displayName),
+            enabled: Boolean(m.enabled),
           })),
         });
       },

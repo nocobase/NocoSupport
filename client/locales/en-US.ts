@@ -3853,6 +3853,7 @@ const enUS = {
         'slaDueAt:asc': 'SLA due soonest',
       },
       empty: 'No tickets here',
+      emptyHint: 'Tickets that match this view and its filters show up here.',
       more: 'Load more',
       moreFailed: 'More tickets could not be loaded.',
       changeOwner: 'Owner: {{name}}. Change owner',

@@ -762,6 +762,7 @@ test('ignored mail is listed apart, can be read, and comes back when processed a
     id: w.mailbox.id,
     address: w.mailboxAddress,
     displayName: 'Customer Support',
+    enabled: true,
   });
   expect(
     (await send(w.admin, 'GET', `/pendingMail/${person.id}`)).body.data.state,

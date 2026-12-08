@@ -3625,6 +3625,7 @@ const zhCN: AppResource = {
         'slaDueAt:asc': 'SLA 最先到期',
       },
       empty: '这里没有工单',
+      emptyHint: '符合这个视图和筛选条件的工单会显示在这里。',
       more: '加载更多',
       moreFailed: '更多工单没有加载出来。',
       changeOwner: '负责人：{{name}}。修改负责人',

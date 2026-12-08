@@ -522,6 +522,26 @@ export const supportWebFormRoutes: AppApiRouteContribution<Application> =
       },
     );
 
+    // Before `/formRequests/:id`, which would otherwise take `channel` for an id.
+    routes.get(
+      '/formRequests/channel',
+      permission('read'),
+      describeRoute({
+        tags,
+        summary: 'Say whether the web form is open',
+        operationId: 'readSupportFormRequestsChannel',
+        description: `Whether the web form is turned on, and nothing else of its settings, for whoever reads its requests: the sidebar shows Forms only while it is on or a request waits. Requires \`${FORM_REQUESTS_SETTINGS}\` \`read\`.`,
+        responses: {
+          '200': dataResponse(z.object({ enabled: z.boolean() })),
+          ...apiErrorResponses,
+        },
+      }),
+      async (c) => {
+        const { enabled } = (await readSetting(root(), 'webForm')).values;
+        return c.json({ data: { enabled: Boolean(enabled) } });
+      },
+    );
+
     routes.get(
       '/formRequests/:id',
       permission('read'),

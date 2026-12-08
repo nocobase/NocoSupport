@@ -28,6 +28,14 @@ import { QueueBar, QueueFoot } from './queue-bar.js';
 import { QueueOwner, QueueOwnerPicker } from './queue-owner.js';
 import { RelativeTime } from '../../relative-time.js';
 import { Hint } from '#components/hint';
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '#components/ui/empty';
+import { TicketIcon } from 'lucide-react';
 
 /** Whether a row is wholly shown in the nearest box that scrolls it; with nothing laid out, it is not. */
 function inSight(row: Element): boolean {
@@ -102,9 +110,18 @@ export function TicketQueue({
         <QueueBar tools={shownTools} currentId={currentId} />
       ) : null}
       {tickets.length === 0 ? (
-        <p className='px-4 py-6 text-center text-sm text-muted-foreground'>
-          {t('tickets.queue.empty')}
-        </p>
+        <Empty
+          role='status'
+          className={cn('rounded-none', beside ? 'px-4 py-10' : 'py-16')}
+        >
+          <EmptyHeader>
+            <EmptyMedia variant='icon'>
+              <TicketIcon aria-hidden='true' />
+            </EmptyMedia>
+            <EmptyTitle>{t('tickets.queue.empty')}</EmptyTitle>
+            <EmptyDescription>{t('tickets.queue.emptyHint')}</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : null}
       <ul className='flex flex-col'>
         {tickets.map((ticket) => {

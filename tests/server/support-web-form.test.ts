@@ -131,6 +131,7 @@ test('the form is closed until it has a mailbox, and only its managers open it',
   // Everything behind the public pair needs an account and the right to it.
   for (const path of [
     '/formRequests',
+    '/formRequests/channel',
     '/formRequests/x',
     '/supportWebForm/mailboxes',
     '/supportSettings/webForm',
@@ -141,8 +142,13 @@ test('the form is closed until it has a mailbox, and only its managers open it',
     403,
   );
   expect((await send(agent, 'GET', '/formRequests')).status).toBe(200);
+  // Whether the form is on, for the sidebar, to whoever reads its requests without its settings.
+  expect((await send(agent, 'GET', '/formRequests/channel')).body).toEqual({
+    data: { enabled: false },
+  });
   const nobody = await person(testApp, w.admin, []);
   expect((await send(nobody, 'GET', '/formRequests')).status).toBe(403);
+  expect((await send(nobody, 'GET', '/formRequests/channel')).status).toBe(403);
 
   const mailboxes = await send(w.admin, 'GET', '/supportWebForm/mailboxes');
   expect(mailboxes.body.data.map((m: { id: string }) => m.id)).toContain(
@@ -151,6 +157,9 @@ test('the form is closed until it has a mailbox, and only its managers open it',
   await openForm(w.admin, w.mailbox.id as string);
   expect(await (await request('/publicForm')).json()).toEqual({
     data: { open: true },
+  });
+  expect((await send(agent, 'GET', '/formRequests/channel')).body).toEqual({
+    data: { enabled: true },
   });
 
   // A mailbox turned off closes it again rather than taking requests nobody could answer.

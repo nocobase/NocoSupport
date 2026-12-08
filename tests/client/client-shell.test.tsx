@@ -170,6 +170,83 @@ describe('application shell', () => {
     ).toBeVisible();
   });
 
+  it('leaves out Mail and Forms while off with nothing waiting, and keeps them while on or something waits', async () => {
+    const support = createRoute(
+      'support',
+      '/support',
+      'required',
+      HomePage,
+      'application',
+      'Support',
+    );
+    const channels = (answers: Readonly<Record<string, unknown>>) => {
+      renderApplication(
+        '/',
+        true,
+        [
+          {
+            ...support,
+            path: '',
+            componentLoader: undefined,
+            children: [
+              createRoute(
+                'pendingMail',
+                '/pending-mail',
+                'required',
+                HomePage,
+                'application',
+                'Pending mail',
+              ),
+              createRoute(
+                'formRequests',
+                '/form-requests',
+                'required',
+                HomePage,
+                'application',
+                'Forms',
+              ),
+            ],
+          },
+        ],
+        { answers },
+      );
+    };
+    const user = userEvent.setup();
+
+    // No mailbox receives and no mail waits; the web form is on.
+    channels({
+      pendingMail: { data: [], meta: { total: 0 } },
+      'pendingMail/mailboxes': {
+        data: [{ id: 'm1', address: 'a@b.c', displayName: '', enabled: false }],
+      },
+      'formRequests/channel': { data: { enabled: true } },
+    });
+    await user.click(
+      await screen.findByRole('button', { name: 'navigation.channels' }),
+    );
+    expect(await screen.findByRole('link', { name: 'Forms' })).toBeVisible();
+    await waitFor(() =>
+      expect(screen.queryByRole('link', { name: /Pending mail/ })).toBeNull(),
+    );
+    cleanup();
+
+    // The web form is off with nothing waiting; mail waits though no mailbox receives.
+    channels({
+      pendingMail: { data: [], meta: { total: 2 } },
+      'pendingMail/mailboxes': { data: [] },
+      'formRequests/channel': { data: { enabled: false } },
+    });
+    await user.click(
+      await screen.findByRole('button', { name: 'navigation.channels · 2' }),
+    );
+    expect(
+      await screen.findByRole('link', { name: 'Pending mail · 2' }),
+    ).toBeVisible();
+    await waitFor(() =>
+      expect(screen.queryByRole('link', { name: 'Forms' })).toBeNull(),
+    );
+  });
+
   it('counts my unfinished tickets beside My tickets', async () => {
     renderApplication('/', true, [
       createRoute(
@@ -403,6 +480,8 @@ function renderApplication(
     readonly authorization?: Pick<AuthorizationClient, 'can'>;
     /** Signed in as a customer of the portal. */
     readonly customer?: boolean;
+    /** Answers by path, ahead of the ones below. */
+    readonly answers?: Readonly<Record<string, unknown>>;
   } = {},
 ): void {
   const clientRoutes = [
@@ -429,38 +508,40 @@ function renderApplication(
           query?: Readonly<Record<string, unknown>>;
         }) =>
           Promise.resolve(
-            path === 'approvals'
-              ? { data: [], meta: { total: 0 } }
-              : // Pending mail's count, beside its entry in the sidebar.
-                path === 'pendingMail'
-                ? { data: [], meta: { total: 3 } }
-                : // The tickets' counts: my unfinished tickets, and All tickets' views of work.
-                  path === 'tickets'
-                  ? {
-                      data: [],
-                      meta: { total: query?.view === 'mine' ? 7 : 0 },
-                    }
-                  : // Tasks' count: my tasks still to do.
-                    path === 'tasks'
-                    ? { data: [], meta: { total: 0 } }
-                    : // The group channels in use, each entry's count beside it: none here.
-                      path === 'supportImGroups/channels'
-                      ? { data: [] }
-                      : // Web form requests waiting, beside its entry: none.
-                        path === 'formRequests'
-                        ? { data: [], meta: { total: 0 } }
-                        : path === 'portal/session'
-                          ? { data: { portal: options.customer ?? false } }
-                          : // What the knowledge base could not answer and nobody has settled, beside its entry.
-                            path === 'supportKnowledgeGaps'
-                            ? { data: [], meta: { total: 2 } }
-                            : {
-                                data: {
-                                  fallback: false,
-                                  locale: 'en-US',
-                                  requestedLocale: 'en-US',
+            options.answers && path in options.answers
+              ? options.answers[path]
+              : path === 'approvals'
+                ? { data: [], meta: { total: 0 } }
+                : // Pending mail's count, beside its entry in the sidebar.
+                  path === 'pendingMail'
+                  ? { data: [], meta: { total: 3 } }
+                  : // The tickets' counts: my unfinished tickets, and All tickets' views of work.
+                    path === 'tickets'
+                    ? {
+                        data: [],
+                        meta: { total: query?.view === 'mine' ? 7 : 0 },
+                      }
+                    : // Tasks' count: my tasks still to do.
+                      path === 'tasks'
+                      ? { data: [], meta: { total: 0 } }
+                      : // The group channels in use, each entry's count beside it: none here.
+                        path === 'supportImGroups/channels'
+                        ? { data: [] }
+                        : // Web form requests waiting, beside its entry: none.
+                          path === 'formRequests'
+                          ? { data: [], meta: { total: 0 } }
+                          : path === 'portal/session'
+                            ? { data: { portal: options.customer ?? false } }
+                            : // What the knowledge base could not answer and nobody has settled, beside its entry.
+                              path === 'supportKnowledgeGaps'
+                              ? { data: [], meta: { total: 2 } }
+                              : {
+                                  data: {
+                                    fallback: false,
+                                    locale: 'en-US',
+                                    requestedLocale: 'en-US',
+                                  },
                                 },
-                              },
           ),
       ),
   };
