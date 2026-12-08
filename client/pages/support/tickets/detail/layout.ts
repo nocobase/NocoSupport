@@ -14,8 +14,10 @@ export const COLUMNS = `grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem
 // in full and Close: on a page it has `pt-4`, which in a drawer stood a little under those two.
 export const COLUMNS_IN_DRAWER =
   'grid items-start gap-6 lg:h-full lg:grid-cols-[minmax(0,1fr)_19rem] lg:grid-rows-[minmax(0,1fr)] lg:items-stretch lg:[&_.conversation-head]:pt-3.5';
-// Opened from a list, the list's tickets come first from xl up, against the page's left edge.
-export const QUEUE_COLUMNS = `grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[20rem_minmax(0,1fr)_19rem] ${FIXED_PAGE}`;
+// Opened from a list, the list's tickets come first from 74rem up (`BESIDE_QUEUE`), against the page's left edge. Below
+// xl the list and the side column are narrower, so the conversation keeps the width it has at xl: a screen of 1200px, and
+// the live demo the website embeds at that width, show the ticket beside its list too.
+export const QUEUE_COLUMNS = `grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] min-[74rem]:grid-cols-[17rem_minmax(0,1fr)_16rem] xl:grid-cols-[20rem_minmax(0,1fr)_19rem] ${FIXED_PAGE}`;
 // What opens over a ticket or its list renders here: a dialog in its portal, a page anchored over the content area, neither
 // in the flow. A route's loading placeholder would be, and would push the page about for the moment it shows: it is a
 // `data-slot=loading` block as tall as the screen, with a `role=status` beside it, and a route shows it for at least one
@@ -24,7 +26,7 @@ export const OVER_PAGE_OUTLET =
   'contents [&>[role=status]]:hidden [&>[data-slot=loading]]:hidden';
 // No scrollbar: its track would leave a strip beside the rows that the open ticket's and hovered row's colour stop short of.
 export const QUEUE =
-  'hidden xl:-ml-8 xl:block xl:min-h-0 xl:overflow-y-auto xl:border-r xl:pb-6 xl:[scrollbar-width:none]';
+  'hidden min-[74rem]:-ml-8 min-[74rem]:block min-[74rem]:min-h-0 min-[74rem]:overflow-y-auto min-[74rem]:border-r min-[74rem]:pb-6 min-[74rem]:[scrollbar-width:none]';
 // The conversation's column, half the page's padding above its title: the conversation scrolls, and the composer stays
 // at the column's foot over it, through frosted glass, even under a short conversation.
 export const MIDDLE =
@@ -76,7 +78,10 @@ export const CONVERSATION_HEAD = cn(
 // The conversation scrolls, and its foot's glass reaches, the whole middle of the page: over the gaps to the columns
 // beside it, or the page's padding where there is none, with its contents kept in the column.
 export const MIDDLE_EDGES = 'lg:-mr-6 lg:-ml-8 lg:pr-6 lg:pl-8';
-export const MIDDLE_EDGES_BESIDE_QUEUE = cn(MIDDLE_EDGES, 'xl:-ml-6 xl:pl-6');
+export const MIDDLE_EDGES_BESIDE_QUEUE = cn(
+  MIDDLE_EDGES,
+  'min-[74rem]:-ml-6 min-[74rem]:pl-6',
+);
 // The side column of a ticket, a task or an approval: its cards close together, as every side column's are (styles.css),
 // and as little padding at its ends. Like the conversation it keeps its scrollbar's room always: the bar is drawn only
 // while scrolling, but its room taken only once the column overflows narrowed everything in it when something

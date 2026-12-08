@@ -183,7 +183,7 @@ export default function TicketPage({
             <div
               className={cn(
                 QUEUE,
-                'xl:col-start-1 xl:row-span-2 xl:row-start-1',
+                'min-[74rem]:col-start-1 min-[74rem]:row-span-2 min-[74rem]:row-start-1',
               )}
             >
               <TicketQueue
@@ -749,9 +749,9 @@ function TicketPageContent({
     </>
   ) : undefined;
   // Back to the page the person came from (`.agents/rules/shell.md`, "Back button"). Not while the list's tickets stand
-  // beside it (from xl up, see QUEUE): the list is already in view.
+  // beside it (from 74rem up, see QUEUE): the list is already in view.
   const backButton = (
-    <span className={queue ? 'xl:hidden' : undefined}>
+    <span className={queue ? 'min-[74rem]:hidden' : undefined}>
       <BackButton />
     </span>
   );
@@ -763,7 +763,7 @@ function TicketPageContent({
       <div
         className={cn(
           'flex min-w-0 items-center gap-2 border-b bg-background py-1.5 lg:col-span-2 lg:row-start-1 lg:-mr-8 lg:-ml-8 lg:pr-4 lg:pl-8',
-          queue && 'xl:-ml-6 xl:pl-6',
+          queue && 'min-[74rem]:-ml-6 min-[74rem]:pl-6',
         )}
       >
         {/* The arrow's glyph, not its button, in line with the title below; then, where the list is not beside the
@@ -771,7 +771,7 @@ function TicketPageContent({
         <span
           className={cn(
             '-ml-2 flex shrink-0 items-center gap-1',
-            queue && 'xl:hidden',
+            queue && 'min-[74rem]:hidden',
           )}
         >
           <BackButton />

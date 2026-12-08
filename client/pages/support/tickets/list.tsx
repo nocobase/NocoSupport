@@ -135,7 +135,7 @@ const LIST_REFRESH_MS = 60_000;
 /** What the server knows as `all`, narrowed here to what is still to be done unless it is `everything`. */
 const WHOLE_LIST_VIEWS: readonly TicketView[] = ['all', 'everything'];
 /** From here up the queue stands beside the ticket (`QUEUE_COLUMNS`), so a ticket opens with it. */
-const BESIDE_QUEUE = '(min-width: 80rem)';
+const BESIDE_QUEUE = '(min-width: 74rem)';
 
 function subscribeToWidth(listener: () => void): () => void {
   const query = window.matchMedia?.(BESIDE_QUEUE);
