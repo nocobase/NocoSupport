@@ -34,8 +34,6 @@ const jaJP: FeishuResource = {
     },
     appId: 'App ID',
     appSecret: 'App Secret',
-    longConnectionHint:
-      'イベントはこのサーバーが開くロングコネクションで届くため、公開アドレスは不要です。',
     groups: '参加中のグループ',
     groupsNone:
       'まだどのグループにも参加していません。グループ設定の「ボット」からボットを追加し、接続を保存またはテストしてください。',

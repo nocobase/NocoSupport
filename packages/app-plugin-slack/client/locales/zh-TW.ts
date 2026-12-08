@@ -24,9 +24,7 @@ const zhTW: SlackResource = {
   },
   form: {
     botToken: 'Bot Token',
-    botTokenHint: 'Bot User OAuth Token，以 xoxb- 開頭。',
     appToken: 'App-Level Token',
-    appTokenHint: '需要 connections:write 權限，以 xapp- 開頭。',
     channels: '所在頻道',
     channelsNone:
       '還沒有加入任何頻道。在頻道裡輸入 /invite 加機器人名稱邀請它，儲存或測試連線後更新。',

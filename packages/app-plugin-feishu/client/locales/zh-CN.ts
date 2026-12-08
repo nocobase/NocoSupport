@@ -31,7 +31,6 @@ const zhCN: FeishuResource = {
     },
     appId: 'App ID',
     appSecret: 'App Secret',
-    longConnectionHint: '事件通过本服务器建立的长连接接收，不需要公网地址。',
     groups: '所在群',
     groupsNone:
       '还没有加入任何群。在飞书群设置的“群机器人”里添加机器人，保存或测试连接后更新。',

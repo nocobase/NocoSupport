@@ -149,7 +149,6 @@ export function FeishuConnectionForm({
         onSecretsChange={onSecretsChange}
         disabled={disabled}
       />
-      <FieldDescription>{t('form.longConnectionHint')}</FieldDescription>
       {groups ? (
         // Where the bot is, as one block across the form's row.
         <Field className='col-span-full'>

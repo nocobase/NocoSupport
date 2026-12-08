@@ -25,9 +25,7 @@ const ruRU: SlackResource = {
   },
   form: {
     botToken: 'Токен бота',
-    botTokenHint: 'Bot User OAuth Token, xoxb-.',
     appToken: 'Токен уровня приложения',
-    appTokenHint: 'С областью connections:write, xapp-.',
     channels: 'Каналы',
     channelsNone:
       'Пока ни в одном канале. Пригласите бота, введя в канале /invite и его имя, затем сохраните или проверьте подключение.',

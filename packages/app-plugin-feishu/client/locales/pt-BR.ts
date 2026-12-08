@@ -36,8 +36,6 @@ const ptBR: FeishuResource = {
     },
     appId: 'App ID',
     appSecret: 'App Secret',
-    longConnectionHint:
-      'Os eventos chegam por uma conexão persistente aberta por este servidor, então não é preciso um endereço público.',
     groups: 'Grupos',
     groupsNone:
       'Ainda não está em nenhum grupo. Adicione o bot nas configurações do grupo, em Bots, e salve ou teste a conexão.',

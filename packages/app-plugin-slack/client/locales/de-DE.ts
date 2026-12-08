@@ -27,9 +27,7 @@ const deDE: SlackResource = {
   },
   form: {
     botToken: 'Bot-Token',
-    botTokenHint: 'Das Bot User OAuth Token, xoxb-.',
     appToken: 'App-Level-Token',
-    appTokenHint: 'Mit connections:write, xapp-.',
     channels: 'Kanäle',
     channelsNone:
       'Noch in keinem Kanal. Laden Sie den Bot ein, indem Sie im Kanal /invite und seinen Namen eingeben, und speichern oder testen Sie dann die Verbindung.',

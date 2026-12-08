@@ -34,8 +34,6 @@ const enUS = {
     },
     appId: 'App ID',
     appSecret: 'App Secret',
-    longConnectionHint:
-      'Events arrive over a long connection this server opens, so no public address is needed.',
     groups: 'Groups',
     groupsNone:
       'Not in any group yet. Add the bot in a group’s settings under Bots, then save or test the connection.',

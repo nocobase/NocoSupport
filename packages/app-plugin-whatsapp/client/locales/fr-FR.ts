@@ -31,12 +31,8 @@ const frFR: WhatsappResource = {
     wabaIdHint:
       'Le compte dont les modèles de message sont lus ; sans lui, aucun modèle n’est copié.',
     accessToken: 'Jeton d’accès',
-    accessTokenHint: 'Le jeton permanent d’un utilisateur système.',
     appSecret: 'Clé secrète de l’application',
-    appSecretHint: 'Vérifie la signature de chaque envoi du webhook.',
     verifyToken: 'Jeton de vérification',
-    verifyTokenHint:
-      'Ce que Meta doit présenter en vérifiant l’adresse du webhook.',
     number: 'Numéro',
     numberHint: 'Tel que Meta l’a nommé lors du dernier test.',
   },

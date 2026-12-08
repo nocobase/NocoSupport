@@ -105,7 +105,6 @@ export function WhatsappConnectionForm({
         field='accessToken'
         required
         label={t('form.accessToken')}
-        description={t('form.accessTokenHint')}
         secrets={secrets}
         secretsSet={secretsSet}
         onSecretsChange={onSecretsChange}
@@ -122,7 +121,6 @@ export function WhatsappConnectionForm({
             field={field}
             required
             label={t(`form.${field}`)}
-            description={t(`form.${field}Hint`)}
             secrets={secrets}
             secretsSet={secretsSet}
             onSecretsChange={onSecretsChange}

@@ -31,7 +31,6 @@ const zhTW: FeishuResource = {
     },
     appId: 'App ID',
     appSecret: 'App Secret',
-    longConnectionHint: '事件透過本伺服器建立的長連線接收，不需要公開位址。',
     groups: '所在群組',
     groupsNone:
       '還沒有加入任何群組。在群組設定的「群機器人」裡新增機器人，儲存或測試連線後更新。',

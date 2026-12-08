@@ -25,9 +25,7 @@ const koKR: SlackResource = {
   },
   form: {
     botToken: '봇 토큰',
-    botTokenHint: 'Bot User OAuth Token(xoxb-).',
     appToken: '앱 수준 토큰',
-    appTokenHint: 'connections:write 포함(xapp-).',
     channels: '참여 중인 채널',
     channelsNone:
       '아직 참여한 채널이 없습니다. 채널에서 /invite와 봇 이름을 입력해 초대한 뒤 연결을 저장하거나 테스트하세요.',

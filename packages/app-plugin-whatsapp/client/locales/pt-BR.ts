@@ -31,12 +31,8 @@ const ptBR: WhatsappResource = {
     wabaIdHint:
       'A conta de onde os modelos de mensagem são lidos; sem ele nenhum modelo é copiado.',
     accessToken: 'Token de acesso',
-    accessTokenHint: 'O token permanente de um usuário do sistema.',
     appSecret: 'Chave secreta do app',
-    appSecretHint: 'Confere a assinatura de cada entrega do webhook.',
     verifyToken: 'Token de verificação',
-    verifyTokenHint:
-      'O que a Meta deve apresentar ao verificar o endereço do webhook.',
     number: 'Número',
     numberHint: 'Como a Meta o nomeou no último teste.',
   },

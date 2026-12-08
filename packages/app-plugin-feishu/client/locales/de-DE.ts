@@ -35,8 +35,6 @@ const deDE: FeishuResource = {
     },
     appId: 'App ID',
     appSecret: 'App Secret',
-    longConnectionHint:
-      'Ereignisse kommen über eine dauerhafte Verbindung, die dieser Server öffnet; eine öffentliche Adresse ist nicht nötig.',
     groups: 'Gruppen',
     groupsNone:
       'Noch in keiner Gruppe. Füge den Bot in den Gruppeneinstellungen unter Bots hinzu und speichere oder teste dann die Verbindung.',

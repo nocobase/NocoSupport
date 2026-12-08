@@ -32,8 +32,6 @@ const koKR: FeishuResource = {
     },
     appId: 'App ID',
     appSecret: 'App Secret',
-    longConnectionHint:
-      '이벤트는 이 서버가 여는 롱 커넥션으로 수신되므로 공개 주소가 필요하지 않습니다.',
     groups: '참여 중인 그룹',
     groupsNone:
       '아직 참여한 그룹이 없습니다. 그룹 설정의 봇에서 봇을 추가한 뒤 연결을 저장하거나 테스트하세요.',

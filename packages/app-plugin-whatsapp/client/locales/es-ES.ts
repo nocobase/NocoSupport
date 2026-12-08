@@ -30,12 +30,8 @@ const esES: WhatsappResource = {
     wabaIdHint:
       'La cuenta de la que se leen las plantillas; sin él no se copian plantillas.',
     accessToken: 'Token de acceso',
-    accessTokenHint: 'El token permanente de un usuario del sistema.',
     appSecret: 'Clave secreta de la app',
-    appSecretHint: 'Comprueba la firma de cada envío del webhook.',
     verifyToken: 'Token de verificación',
-    verifyTokenHint:
-      'Lo que Meta debe presentar al comprobar la dirección del webhook.',
     number: 'Número',
     numberHint: 'Tal como Meta lo nombró en la última prueba.',
   },

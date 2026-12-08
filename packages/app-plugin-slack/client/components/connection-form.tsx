@@ -72,7 +72,6 @@ export function SlackConnectionForm({
         field='botToken'
         required
         label={t('form.botToken')}
-        description={t('form.botTokenHint')}
         secrets={secrets}
         secretsSet={secretsSet}
         onSecretsChange={onSecretsChange}
@@ -82,7 +81,6 @@ export function SlackConnectionForm({
         field='appToken'
         required
         label={t('form.appToken')}
-        description={t('form.appTokenHint')}
         secrets={secrets}
         secretsSet={secretsSet}
         onSecretsChange={onSecretsChange}

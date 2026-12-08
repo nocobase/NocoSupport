@@ -33,8 +33,6 @@ const idID: FeishuResource = {
     },
     appId: 'App ID',
     appSecret: 'App Secret',
-    longConnectionHint:
-      'Peristiwa datang melalui koneksi panjang yang dibuka server ini, jadi tidak perlu alamat publik.',
     groups: 'Grup',
     groupsNone:
       'Belum ada di grup mana pun. Tambahkan bot di pengaturan grup, bagian Bot, lalu simpan atau uji koneksi.',

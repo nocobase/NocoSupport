@@ -34,8 +34,6 @@ const viVN: FeishuResource = {
     },
     appId: 'App ID',
     appSecret: 'App Secret',
-    longConnectionHint:
-      'Sự kiện đến qua kết nối dài do máy chủ này mở, nên không cần địa chỉ công khai.',
     groups: 'Nhóm',
     groupsNone:
       'Chưa ở trong nhóm nào. Thêm bot trong phần Bot của cài đặt nhóm, rồi lưu hoặc kiểm tra kết nối.',

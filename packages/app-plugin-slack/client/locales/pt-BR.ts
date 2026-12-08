@@ -26,9 +26,7 @@ const ptBR: SlackResource = {
   },
   form: {
     botToken: 'Token do bot',
-    botTokenHint: 'O Bot User OAuth Token, xoxb-.',
     appToken: 'Token de nível de app',
-    appTokenHint: 'Com connections:write, xapp-.',
     channels: 'Canais',
     channelsNone:
       'Ainda não está em nenhum canal. Convide o bot digitando /invite e o nome dele em um canal e salve ou teste a conexão.',

@@ -30,11 +30,8 @@ const koKR: WhatsappResource = {
     wabaIdHint:
       '메시지 템플릿을 읽어 오는 계정입니다. 비워 두면 템플릿이 복사되지 않습니다.',
     accessToken: '액세스 토큰',
-    accessTokenHint: '시스템 사용자의 영구 토큰입니다.',
     appSecret: '앱 시크릿',
-    appSecretHint: '모든 웹훅 전송의 서명을 확인합니다.',
     verifyToken: '확인 토큰',
-    verifyTokenHint: 'Meta가 웹훅 주소를 확인할 때 제시해야 하는 토큰입니다.',
     number: '번호',
     numberHint: '마지막 테스트에서 Meta가 표시한 이름입니다.',
   },
