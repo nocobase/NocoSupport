@@ -1622,7 +1622,7 @@ function CapabilitySwitches({
   if (declared.length === 0)
     return (
       <div className='mb-4'>
-        <FixedCapabilities form={form} />
+        <FixedCapabilities form={form} switches />
       </div>
     );
   return (
@@ -1688,13 +1688,15 @@ function CapabilitySwitches({
 
 /**
  * What a platform that declares no capabilities is for, such as a channel webhook that can only post: its form's
- * purposes, shown like capabilities that are always on, so every connection's page says what it does. Nothing to
- * switch and nothing a test checks.
+ * purposes, shown like capabilities that are always on, so every connection's page says what it does. An editor sees
+ * each with its switch on and locked, as the switchable ones look; nothing a test checks.
  */
 function FixedCapabilities({
   form,
+  switches = false,
 }: {
   readonly form: ConnectionFormDefinition | undefined;
+  readonly switches?: boolean;
 }): ReactElement | null {
   const { t } = useTranslation(CONNECTIONS_NS);
   const purposes = form?.purposes ?? [];
@@ -1709,8 +1711,18 @@ function FixedCapabilities({
         {purposes.map((id) => {
           const description = form?.capabilityDescriptions?.[id];
           return (
-            <li key={id} className='flex flex-col gap-1 rounded-md border p-3'>
-              <span className='text-sm font-medium'>{purposeLabel(t, id)}</span>
+            <li
+              key={id}
+              className='flex flex-col gap-1 rounded-md border bg-background p-3'
+            >
+              <div className='flex items-center justify-between gap-3'>
+                <span className='text-sm font-medium'>
+                  {purposeLabel(t, id)}
+                </span>
+                {switches ? (
+                  <Switch checked disabled aria-label={purposeLabel(t, id)} />
+                ) : null}
+              </div>
               {description ? (
                 <span className='text-xs text-muted-foreground'>
                   {t(description.key, { ns: description.ns })}

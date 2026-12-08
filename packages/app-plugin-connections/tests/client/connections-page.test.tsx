@@ -433,14 +433,17 @@ describe('Connections settings page', () => {
       'aria-selected',
       'true',
     );
-    // A platform that declares no capabilities shows what it is for as fixed ones, nothing to switch.
+    // A platform that declares no capabilities shows what it is for as fixed ones, each switch on and locked.
     const fixed = page.getByRole('region', { name: 'Capabilities' });
     expect(
       within(fixed)
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual(['Chat', 'Pull requests', 'Code', 'reports']);
-    expect(within(fixed).queryByRole('switch')).toBeNull();
+    for (const toggle of within(fixed).getAllByRole('switch')) {
+      expect(toggle).toBeChecked();
+      expect(toggle).toHaveAttribute('aria-disabled', 'true');
+    }
     const runs = await openTab(page, 'Runs');
     expect(await within(runs).findByText('Pull')).toBeInTheDocument();
     expect(page.getByText('Token revoked by the platform')).toBeInTheDocument();
