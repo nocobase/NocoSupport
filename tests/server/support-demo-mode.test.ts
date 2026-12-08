@@ -101,6 +101,15 @@ test('Demo Mode imports, refuses writes and clears the support dataset', async (
     'present',
   );
 
+  // The header's account switcher lists staff; customer portal accounts stay out of it.
+  const switcher = (await send(admin, 'GET', '/demoMode/accounts')).body
+    .data as { username: string; role: string }[];
+  expect(switcher.some((account) => account.role)).toBe(true);
+  expect(switcher.every((account) => account.role)).toBe(true);
+  expect(
+    switcher.some((account) => account.username.endsWith('.demo.example')),
+  ).toBe(false);
+
   // A visitor's change is refused, the administrator's too.
   const ticket = (
     await send(admin, 'GET', `/tickets/${tickets.body.data[0].id}`)
@@ -117,9 +126,9 @@ test('Demo Mode imports, refuses writes and clears the support dataset', async (
   const afterClear = await settled(admin);
   expect(afterClear.failure ?? null).toBeNull();
   expect(afterClear.present).toBe(false);
-  expect(
-    (await send(admin, 'GET', '/tickets?view=all')).body.meta.total,
-  ).toBe(0);
+  expect((await send(admin, 'GET', '/tickets?view=all')).body.meta.total).toBe(
+    0,
+  );
   expect((await send(admin, 'GET', '/demoData')).body.data.status).toBe('none');
 
   // Clearing again finds nothing to remove and still succeeds.
