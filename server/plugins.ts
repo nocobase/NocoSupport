@@ -34,6 +34,7 @@ import github from '@nocobase/app-plugin-github/server';
 import linear from '@nocobase/app-plugin-linear/server';
 import jira from '@nocobase/app-plugin-jira/server';
 import nocobaseStudio from '@nocobase/app-plugin-nocobase-studio/server';
+import demoMode from '@nocobase/app-plugin-demo-mode/server';
 
 const serverPlugins: AppServerPlugins = defineServerPlugins([
   concurrency,
@@ -68,6 +69,7 @@ const serverPlugins: AppServerPlugins = defineServerPlugins([
   linear,
   jira,
   nocobaseStudio,
+  demoMode,
 ]);
 
 export default serverPlugins;

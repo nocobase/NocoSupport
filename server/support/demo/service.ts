@@ -4,6 +4,8 @@
 // for the status until the run is over. A run whose heartbeat stopped (the process ended) reads as failed, and a
 // failed dataset is removed like a present one.
 
+import { randomUUID } from 'node:crypto';
+
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication';
 import type { Knowledge } from '@nocobase/app-plugin-knowledge/server/tokens';
 import type { UserManagementService } from '@nocobase/app-plugin-users/server/tokens';
@@ -364,18 +366,66 @@ export class SupportDemo {
       language: input.language,
     });
     if (!started || this.running) return;
-    this.running = this.runImport(input.language, input.actorId).finally(() => {
-      this.running = undefined;
-    });
+    this.running = this.runImport(input.language, input.actorId)
+      .then(() => undefined)
+      .finally(() => {
+        this.running = undefined;
+      });
   }
 
   /** Starts a removal in the background; a replayed request starts nothing. */
   async startClear(input: { key: string; actorId: string }): Promise<void> {
     const { started } = await this.claim(input.key, input.actorId, 'clear', {});
     if (!started || this.running) return;
-    this.running = this.runClear(input.actorId).finally(() => {
-      this.running = undefined;
+    this.running = this.runClear(input.actorId)
+      .then(() => undefined)
+      .finally(() => {
+        this.running = undefined;
+      });
+  }
+
+  /**
+   * Demo Mode's import (`server/providers/support-demo-mode.ts`): the same run as `startImport`, waited for, throwing
+   * what fails, so the plugin's generate, reset and daily reset know how it ended.
+   */
+  async importForDemoMode(input: {
+    actorId: string;
+    language: DemoLanguage;
+  }): Promise<void> {
+    await this.idle();
+    await this.claim(`${Date.now()}.${randomUUID()}`, input.actorId, 'import', {
+      language: input.language,
     });
+    const failure = await this.track(
+      this.runImport(input.language, input.actorId),
+    );
+    if (failure) throw new Error(failure);
+  }
+
+  /**
+   * Demo Mode's clear, run for clear, reset and a failed import alike: the same run as `startClear`, waited for and
+   * throwing what fails. Nothing imported is nothing to do, so it may run again after a failure.
+   */
+  async clearForDemoMode(input: { actorId: string }): Promise<void> {
+    await this.idle();
+    try {
+      await this.claim(`${Date.now()}.${randomUUID()}`, input.actorId, 'clear', {});
+    } catch (error) {
+      if (error instanceof DemoRefused && error.reason === 'DEMO_ABSENT') return;
+      throw error;
+    }
+    const failure = await this.track(this.runClear(input.actorId));
+    if (failure) throw new Error(failure);
+  }
+
+  /** Holds a run as the one going on, so `idle()` and shutdown wait for it. */
+  private track(run: Promise<string | null>): Promise<string | null> {
+    this.running = run
+      .then(() => undefined)
+      .finally(() => {
+        this.running = undefined;
+      });
+    return run;
   }
 
   private failure(error: unknown): string {
@@ -388,7 +438,7 @@ export class SupportDemo {
   private async runImport(
     language: DemoLanguage,
     actorId: string,
-  ): Promise<void> {
+  ): Promise<string | null> {
     try {
       const accounts = await this.importContent(
         demoContent[language],
@@ -403,6 +453,7 @@ export class SupportDemo {
         heartbeatAt: new Date(),
       });
       await this.reconnect();
+      return null;
     } catch (error) {
       this.deps.warn('Importing the demo data failed.', {
         error: this.failure(error),
@@ -413,6 +464,7 @@ export class SupportDemo {
         error: this.failure(error),
         heartbeatAt: new Date(),
       }).catch(() => undefined);
+      return this.failure(error);
     }
   }
 
@@ -484,7 +536,7 @@ export class SupportDemo {
     });
   }
 
-  private async runClear(actorId: string): Promise<void> {
+  private async runClear(actorId: string): Promise<string | null> {
     try {
       await clearDemo({
         database: this.deps.database,
@@ -509,6 +561,7 @@ export class SupportDemo {
         heartbeatAt: null,
       });
       await this.reconnect();
+      return null;
     } catch (error) {
       this.deps.warn('Removing the demo data failed.', {
         error: this.failure(error),
@@ -519,6 +572,7 @@ export class SupportDemo {
         error: this.failure(error),
         heartbeatAt: new Date(),
       }).catch(() => undefined);
+      return this.failure(error);
     }
   }
 }

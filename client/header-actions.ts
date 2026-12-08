@@ -4,6 +4,7 @@ import {
   type AppClientHeaderActionDefinition,
   type AppClientHeaderActionOverride,
 } from '@nocobase/app-client/plugins';
+import { DemoModeMenu } from '@nocobase/app-plugin-demo-mode/client/menu';
 
 import { InboxHeaderButton } from './pages/inbox/header-button.js';
 
@@ -13,6 +14,13 @@ import { InboxHeaderButton } from './pages/inbox/header-button.js';
  */
 export const headerActions: readonly AppClientHeaderActionDefinition[] =
   defineHeaderActions([
+    // Demo Mode's notice and account switch (`.agents/rules/demo-data.md`), first: it renders nothing outside a public
+    // demo deployment.
+    {
+      name: 'supportDemoMode',
+      order: 5,
+      component: DemoModeMenu,
+    },
     // The application's inbox, with the count of unread notifications: its own page (`/inbox`, `client/pages/inbox/`)
     // lists the support notices beside the in-app plugin's, so it stands in for the plugin's button, hidden below.
     {

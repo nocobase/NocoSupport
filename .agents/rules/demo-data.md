@@ -1,6 +1,16 @@
 # Demo data
 
-Settings → Demo data (`/settings/demo-data`, `client/pages/support/demo-data/index.tsx`) lets an administrator import a demo dataset into an ordinary installation and remove it again. It is a product feature, not a seed and not the demo-mode plugin (which is not registered here).
+Settings → Demo data (`/settings/demo-data`, `client/pages/support/demo-data/index.tsx`) lets an administrator import a demo dataset into an ordinary installation and remove it again. It is a product feature, not a seed.
+
+A public demo deployment, such as the online demos at `/support/` on the Solution demo Studios, runs Demo Mode instead. Demo Mode is the `@nocobase/app-plugin-demo-mode` plugin, switched on by `NOCOBASE_DEMO_MODE=true`.
+
+- The plugin generates, clears and resets this same dataset. `server/providers/support-demo-mode.ts` registers it, and the work goes through `importForDemoMode` and `clearForDemoMode` in `server/support/demo/service.ts`. They wait for the run and throw what fails, and they keep `supportDemoState` in step, so the application's own status agrees with the plugin's.
+- The plugin refuses visitors' writes, and the header's Demo mode menu lets anyone enter any enabled account.
+- Settings → Demo data shows the plugin's read-only page in place of import and removal.
+- `demoEffectsGuard` in `server/app.ts` refuses POST requests to Agents and Mail before their handlers, since the plugin's SQL guard cannot stop a model call or a message from leaving.
+- The dataset is written in zh-CN only. Set `NOCOBASE_DEMO_RESET_LANGUAGE=zh-CN` on such a deployment, because the plugin's daily reset defaults to en-US.
+- A change that adds a business table, an outbound call or a background job keeps clear and the guard in step, as the plugin's Skill says.
+- `tests/server/support-demo-mode.test.ts` covers import, a refused write and clear in Demo Mode.
 
 Removal (`clearDemo`, `server/support/demo/clear.ts`) also takes the weeks summed up (`supportInsights`, with the run that wrote each) whose themes cite a demo ticket or whose jumps name a demo company, and any week whose tickets and companies are all gone, left by a demo removed before removal took its weeks: their themes would count no tickets and name companies that are not there. A week citing only real tickets and companies stays.
 

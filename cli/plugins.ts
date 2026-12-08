@@ -5,6 +5,7 @@ import {
 } from '@nocobase/app-cli';
 import agents from '@nocobase/app-plugin-agents/cli';
 import scheduler from '@nocobase/app-plugin-scheduler/cli';
+import demoMode from '@nocobase/app-plugin-demo-mode/cli';
 
 // The application's own build step, declared as a plugin entry since build hooks are contributed only by plugins: it
 // copies the agents' skills and eval cases into dist, where the built server reads them.
@@ -26,6 +27,7 @@ const cliPlugins: AppCliPlugins = defineCliPlugins([
   scheduler,
   agents,
   supportBuild,
+  demoMode,
 ]);
 
 export default cliPlugins;

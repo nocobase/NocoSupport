@@ -1,4 +1,6 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useDemoMode } from '@nocobase/app-plugin-demo-mode/client';
+import { DemoModeSettings } from '@nocobase/app-plugin-demo-mode/client/settings';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useEffect, useRef, useState } from 'react';
 
@@ -97,8 +99,23 @@ const TONES = {
  * Route `/settings/demo-data`: the demo dataset's state, its records and accounts, importing it and removing it, each
  * after a confirmation. A run goes on in the background; the page asks how it stands every second until it is
  * over and says the outcome in a toast. Behind the settings item `support.demoData`: `read` to see, `update` to act.
+ * On a public demo deployment (Demo Mode) the plugin's read-only page stands in for it: the plugin imports and resets
+ * the dataset there, and the write guard would refuse this page's import and removal.
  */
 export default function DemoDataPage(): ReactElement {
+  return useDemoMode() ? <DemoModeData /> : <InstallationDemoData />;
+}
+
+/** Demo Mode's status, daily reset and account entry links, from the plugin. */
+function DemoModeData(): ReactElement {
+  return (
+    <PageContainer>
+      <DemoModeSettings />
+    </PageContainer>
+  );
+}
+
+function InstallationDemoData(): ReactElement {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const api = useApiClient();

@@ -38,6 +38,7 @@ import discord from './discord.js';
 import teams from './teams.js';
 import wechat from './wechat.js';
 import supportEvals from './support-evals.js';
+import demoMode from './demo-mode.js';
 
 const defaultConfigs: AppConfigFactory<{
   agents: ReturnType<typeof agents>;
@@ -76,6 +77,7 @@ const defaultConfigs: AppConfigFactory<{
   supportWebhooks: ReturnType<typeof supportWebhooks>;
   supportApi: ReturnType<typeof supportApi>;
   supportEvals: ReturnType<typeof supportEvals>;
+  demoMode: ReturnType<typeof demoMode>;
 }> = defaultAppConfigs({
   agents,
   mailers,
@@ -113,6 +115,7 @@ const defaultConfigs: AppConfigFactory<{
   supportWebhooks,
   supportApi,
   supportEvals,
+  demoMode,
 });
 
 export default defaultConfigs;

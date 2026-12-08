@@ -21,6 +21,7 @@ import {
   type AppRuntimeContext,
 } from '@nocobase/app-server/runtime';
 import { spaRootRoutes } from '@nocobase/app-server/spa';
+import { demoEffectsGuard } from '@nocobase/app-plugin-demo-mode/server';
 
 export function createApp(runtime: AppRuntimeContext): Application {
   const app = createAppFromRuntime(runtime);
@@ -42,6 +43,12 @@ export function createApp(runtime: AppRuntimeContext): Application {
   app.addHttpMiddleware(requestLoggingMiddleware);
   app.addHttpMiddleware(sessionHttpMiddleware);
   app.addHttpMiddleware(i18nHttpMiddleware);
+  // Application change (`.agents/rules/demo-data.md`): on a public demo deployment (Demo Mode), Agents' chat and Mail's
+  // sending are refused before their handlers, as NocoCRM refuses them: the plugin's SQL guard cannot stop a model call
+  // or a message leaving. Outside Demo Mode it lets every request through.
+  app.addHttpMiddleware(
+    demoEffectsGuard({ paths: ['/api/agents/*', '/api/mail/*'] }),
+  );
   app.addRoutes(healthCheckApiRoutes);
   app.addRuntimeContributions(runtime);
   app.addRoutes(spaRootRoutes);
