@@ -1,19 +1,14 @@
 import { copyText, useApiClient, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { ChevronRightIcon, CopyIcon } from 'lucide-react';
+import { CopyIcon } from 'lucide-react';
 import { type FormEvent, type ReactElement, useState } from 'react';
-import { Link, useHref } from 'react-router';
+import { Link, useHref, useSearchParams } from 'react-router';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { markFormSaved } from '#components/discard-guard';
 import { Button } from '#components/ui/button';
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '#components/ui/collapsible';
 import {
   Field,
   FieldDescription,
@@ -33,6 +28,7 @@ import {
 } from '#components/ui/select';
 import { Spinner } from '#components/ui/spinner';
 import { Switch } from '#components/ui/switch';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '#components/ui/tabs';
 import { useListData } from '#hooks/use-list-data';
 
 import { SecretField } from '../api-clients/secret-field.js';
@@ -70,52 +66,46 @@ const embedCode = (address: string, title: string): string =>
   `<iframe src="${address}" title="${title.replaceAll('"', '&quot;')}" style="width: 100%; height: 900px; border: 0"></iframe>`;
 
 /**
- * How to show the form inside a page of one's own site, folded away until asked for: the code, wrapped so it reads
- * whole, with its copy button and what to know about it.
+ * How to show the form inside a page of one's own site: the code, wrapped so it reads whole, with its copy button and
+ * what to know about it.
  */
 function EmbedCode({ code }: { readonly code: string }): ReactElement {
   const { t } = useTranslation();
   const toaster = useToaster();
   return (
-    <Collapsible className='flex flex-col gap-2'>
-      <CollapsibleTrigger className='group/embed flex w-fit items-center gap-1 text-sm font-medium hover:text-primary'>
-        <ChevronRightIcon className='size-4 transition-transform group-data-[panel-open]/embed:rotate-90' />
-        {t('webForm.embed')}
-      </CollapsibleTrigger>
-      <CollapsibleContent className='flex flex-col gap-2'>
-        <div className='flex items-center gap-3 rounded-lg border bg-muted/40 py-2 pr-2 pl-3'>
-          <code
-            aria-label={t('webForm.embed')}
-            className='min-w-0 flex-1 font-mono text-xs break-all whitespace-pre-wrap'
-          >
-            {code}
-          </code>
-          <Button
-            type='button'
-            variant='outline'
-            size='sm'
-            onClick={() => {
-              void copyText(code).then((success) => {
-                toaster.show({
-                  type: success ? 'success' : 'error',
-                  title: t(
-                    success
-                      ? 'apiClients.secret.copied'
-                      : 'apiClients.secret.copyFailed',
-                  ),
-                });
+    // Across the form's row, so the code reads on as few lines as it can.
+    <Field className='col-span-full'>
+      <FieldLabel>{t('webForm.embed')}</FieldLabel>
+      <div className='flex items-center gap-3 rounded-lg border bg-muted/40 py-2 pr-2 pl-3'>
+        <code
+          aria-label={t('webForm.embed')}
+          className='min-w-0 flex-1 font-mono text-xs break-all whitespace-pre-wrap'
+        >
+          {code}
+        </code>
+        <Button
+          type='button'
+          variant='outline'
+          size='sm'
+          onClick={() => {
+            void copyText(code).then((success) => {
+              toaster.show({
+                type: success ? 'success' : 'error',
+                title: t(
+                  success
+                    ? 'apiClients.secret.copied'
+                    : 'apiClients.secret.copyFailed',
+                ),
               });
-            }}
-          >
-            <CopyIcon data-icon='inline-start' />
-            {t('apiClients.secret.copy')}
-          </Button>
-        </div>
-        <p className='text-sm text-muted-foreground'>
-          {t('webForm.embedHint')}
-        </p>
-      </CollapsibleContent>
-    </Collapsible>
+            });
+          }}
+        >
+          <CopyIcon data-icon='inline-start' />
+          {t('apiClients.secret.copy')}
+        </Button>
+      </div>
+      <FieldDescription>{t('webForm.embedHint')}</FieldDescription>
+    </Field>
   );
 }
 
@@ -212,6 +202,8 @@ function Form({
   // Each card saves what it shows, and says beside its Save why it did not.
   const [errors, setErrors] = useState<Partial<Record<Card, string>>>({});
   const [busy, setBusy] = useState<Card | null>(null);
+  const [search, setSearch] = useSearchParams();
+  const tab: Card = search.get('tab') === 'ack' ? 'ack' : 'form';
 
   async function save(card: Card, form: HTMLFormElement): Promise<void> {
     const saved = setting.values;
@@ -285,101 +277,126 @@ function Form({
     };
 
   return (
-    // Across the page in cards, as every channel's settings are: the form itself, then its acknowledgement, each saved
-    // on its own.
-    <>
-      <form noValidate className={settingsCard} onSubmit={submit('form')}>
-        <h2 className='text-base font-medium'>{t('webForm.formCard')}</h2>
-        <FieldGroup className={twoColumnFields}>
-          {/* Whether it is open first: the rest is what it needs and where it is. */}
-          <Field orientation='horizontal'>
-            <Switch
-              id='web-form-enabled'
-              disabled={!editable}
-              checked={enabled}
-              onCheckedChange={setEnabled}
-            />
-            <FieldLabel htmlFor='web-form-enabled'>
-              {t('webForm.enabled')}
-            </FieldLabel>
-          </Field>
-          <Field>
-            <FieldLabel htmlFor='web-form-mailbox'>
-              {t('webForm.mailbox')}
-            </FieldLabel>
-            <Select
-              value={mailboxId ?? ''}
-              disabled={!editable || !mailboxes.length}
-              items={Object.fromEntries(
-                mailboxes.map((mailbox) => [mailbox.id, mailboxLabel(mailbox)]),
+    // Two tabs, the form itself and its acknowledgement, each saved on its own; the tab is in the address, so a refresh
+    // keeps it. The tab names what is in it, so neither card has a heading of its own.
+    <Tabs
+      value={tab}
+      onValueChange={(next) =>
+        setSearch(
+          (current) => {
+            const params = new URLSearchParams(current);
+            if (next === 'ack') params.set('tab', 'ack');
+            else params.delete('tab');
+            return params;
+          },
+          { replace: true },
+        )
+      }
+      className='gap-4'
+    >
+      <TabsList
+        variant='line'
+        className='h-auto max-w-full flex-wrap justify-start border-b pb-1'
+      >
+        <TabsTrigger value='form' className='flex-none px-2'>
+          {t('webForm.formCard')}
+        </TabsTrigger>
+        <TabsTrigger value='ack' className='flex-none px-2'>
+          {t('webForm.acknowledge')}
+        </TabsTrigger>
+      </TabsList>
+      <TabsContent value='form' keepMounted>
+        <form noValidate className={settingsCard} onSubmit={submit('form')}>
+          <FieldGroup className={twoColumnFields}>
+            {/* Whether it is open first: the rest is what it needs and where it is. */}
+            <Field orientation='horizontal'>
+              <Switch
+                id='web-form-enabled'
+                disabled={!editable}
+                checked={enabled}
+                onCheckedChange={setEnabled}
+              />
+              <FieldLabel htmlFor='web-form-enabled'>
+                {t('webForm.enabled')}
+              </FieldLabel>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor='web-form-mailbox'>
+                {t('webForm.mailbox')}
+              </FieldLabel>
+              <Select
+                value={mailboxId ?? ''}
+                disabled={!editable || !mailboxes.length}
+                items={Object.fromEntries(
+                  mailboxes.map((mailbox) => [
+                    mailbox.id,
+                    mailboxLabel(mailbox),
+                  ]),
+                )}
+                onValueChange={(value) => setMailboxId(value)}
+              >
+                <SelectTrigger id='web-form-mailbox' className='w-full'>
+                  <SelectValue placeholder={t('webForm.chooseMailbox')} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {mailboxes.map((mailbox) => (
+                      <SelectItem key={mailbox.id} value={mailbox.id}>
+                        {mailboxLabel(mailbox)}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+              <FieldDescription>
+                {mailboxes.length ? t('webForm.mailboxHint') : <NoMailbox />}
+              </FieldDescription>
+            </Field>
+            <Field>
+              <FieldLabel>{t('webForm.address')}</FieldLabel>
+              <SecretField
+                value={`${window.location.origin}${href}`}
+                label={t('webForm.address')}
+                open={t('webForm.open')}
+              />
+              <FieldDescription>{t('webForm.addressHint')}</FieldDescription>
+            </Field>
+            <EmbedCode
+              code={embedCode(
+                `${window.location.origin}${href}`,
+                t('webForm.embedFrameTitle'),
               )}
-              onValueChange={(value) => setMailboxId(value)}
-            >
-              <SelectTrigger id='web-form-mailbox' className='w-full'>
-                <SelectValue placeholder={t('webForm.chooseMailbox')} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  {mailboxes.map((mailbox) => (
-                    <SelectItem key={mailbox.id} value={mailbox.id}>
-                      {mailboxLabel(mailbox)}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-            <FieldDescription>
-              {mailboxes.length ? t('webForm.mailboxHint') : <NoMailbox />}
-            </FieldDescription>
-          </Field>
-          <Field>
-            <FieldLabel>{t('webForm.address')}</FieldLabel>
-            <SecretField
-              value={`${window.location.origin}${href}`}
-              label={t('webForm.address')}
-              open={t('webForm.open')}
             />
-            <FieldDescription>{t('webForm.addressHint')}</FieldDescription>
-          </Field>
-          <EmbedCode
-            code={embedCode(
-              `${window.location.origin}${href}`,
-              t('webForm.embedFrameTitle'),
-            )}
-          />
-        </FieldGroup>
-        {saveRow('form')}
-      </form>
-      <form noValidate className={settingsCard} onSubmit={submit('ack')}>
-        <div className='flex flex-col gap-1.5'>
-          <h2 className='text-base font-medium'>{t('webForm.acknowledge')}</h2>
-          <p className='text-sm text-muted-foreground'>
-            {t('webForm.ackHint')}
-          </p>
-        </div>
-        <FieldGroup>
-          <Field orientation='horizontal'>
-            <Switch
-              id='web-form-ack'
-              disabled={!editable}
-              checked={acknowledge}
-              onCheckedChange={setAcknowledge}
+          </FieldGroup>
+          {saveRow('form')}
+        </form>
+      </TabsContent>
+      <TabsContent value='ack' keepMounted>
+        <form noValidate className={settingsCard} onSubmit={submit('ack')}>
+          <FieldGroup>
+            {/* As a chat channel's preset replies: the switch in the text's own label, the text greyed while it is off. */}
+            <AckEditor
+              kind='webForm'
+              label={t('webForm.acknowledge')}
+              hint={t('webForm.ackHint', { number: '{{number}}' })}
+              rows={9}
+              texts={acks}
+              disabled={!editable || !acknowledge}
+              onChange={setAcks}
+              toggle={
+                <Switch
+                  aria-label={t('webForm.sendAck')}
+                  disabled={!editable}
+                  checked={acknowledge}
+                  onCheckedChange={setAcknowledge}
+                />
+              }
             />
-            <FieldLabel htmlFor='web-form-ack'>
-              {t('webForm.sendAck')}
-            </FieldLabel>
-          </Field>
-          <AckEditor
-            kind='webForm'
-            label={t('webForm.ackContent')}
-            texts={acks}
-            disabled={!editable}
-            onChange={setAcks}
-          />
-        </FieldGroup>
-        {saveRow('ack')}
-      </form>
-    </>
+          </FieldGroup>
+          {saveRow('ack')}
+        </form>
+      </TabsContent>
+    </Tabs>
   );
 }
 

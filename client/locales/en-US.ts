@@ -2129,13 +2129,12 @@ const enUS = {
     chooseMailbox: 'Choose a mailbox',
     noMailbox:
       'There is no enabled mailbox yet. Set one up under {{link}} first.',
-    noMailboxLink: 'Support mailboxes',
+    noMailboxLink: 'Connections › Email',
     mailboxRequired: 'Choose a mailbox before opening the form',
     acknowledge: 'Acknowledgement',
     ackHint:
-      'When a form request becomes a ticket, whoever filled in the form is sent its number from the mailbox above, set here apart from the mailbox’s own acknowledgement. It is kept in 12 languages, and they are sent the one in their language; when their language is none of the 12 or cannot be told, the English one.',
-    sendAck: 'Send an acknowledgement once the ticket is made',
-    ackContent: 'Message',
+      'Sent to whoever filled in the form when their request becomes a ticket, from the mailbox chosen under Form settings. {{number}} is replaced with the ticket number.',
+    sendAck: 'Send the acknowledgement',
     address: 'Address of the form',
     addressHint:
       'Link to this from your website or a help page. It takes no attachments.',
@@ -2422,7 +2421,7 @@ const enUS = {
     },
   },
   mail: {
-    mailboxes: 'Support mailboxes',
+    mailboxes: 'Email',
     description:
       'Receive customer email and reply from your shared support address.',
     pending: 'Mail',

@@ -198,15 +198,29 @@ it('will not open the form without a mailbox, and sends the version it read', as
   });
 });
 
-it('gives the embed code for the form’s address, folded until asked for', async () => {
-  const user = userEvent.setup();
+it('gives the embed code for the form’s address, shown as it is', async () => {
   await settings({ enabled: false, mailboxId: null }, []);
-  await user.click(
-    await screen.findByRole('button', { name: enUS.webForm.embed }),
-  );
-  expect(screen.getByLabelText(enUS.webForm.embed).textContent).toMatch(
+  expect(
+    (await screen.findByLabelText(enUS.webForm.embed)).textContent,
+  ).toMatch(
     /^<iframe src="http:\/\/[^"]+\/support-request" title="Contact support" /,
   );
+});
+
+it('puts the form and its acknowledgement in two tabs, the tab kept in the address', async () => {
+  const user = userEvent.setup();
+  await settings({ enabled: false, mailboxId: null }, []);
+  const ack = await screen.findByRole('tab', {
+    name: enUS.webForm.acknowledge,
+  });
+  expect(
+    screen.getByRole('tab', { name: enUS.webForm.formCard }),
+  ).toHaveAttribute('aria-selected', 'true');
+  await user.click(ack);
+  expect(ack).toHaveAttribute('aria-selected', 'true');
+  expect(
+    screen.getByRole('switch', { name: enUS.webForm.sendAck }),
+  ).toBeVisible();
 });
 
 it('says what to do when there is no mailbox yet', async () => {
@@ -217,7 +231,7 @@ it('says what to do when there is no mailbox yet', async () => {
   // The words link to where a mailbox is added.
   expect(
     screen
-      .getByRole('link', { name: 'Support mailboxes' })
+      .getByRole('link', { name: 'Connections › Email' })
       .getAttribute('href'),
   ).toMatch(/\/settings\/support-mailboxes$/);
 });
