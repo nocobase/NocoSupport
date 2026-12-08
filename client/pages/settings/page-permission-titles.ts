@@ -7,7 +7,7 @@ import type { PagePermissionTitles } from '@nocobase/app-plugin-authorization/cl
 export const pagePermissionTitles: PagePermissionTitles = {
   // Tickets settings: the dialogs have no navigation title of their own.
   ticketTagsNew: 'tags.newTitle',
-  // Channel notifications: the dialog that adds a rule.
+  // Ticket push: the dialog that adds a rule.
   channelNotificationsNew: 'channelNotifications.newTitle',
   // The template detail drawer shares the list page grant.
   // The dialog that starts evaluations over the Evaluations page.

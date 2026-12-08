@@ -18,7 +18,7 @@ import {
   type Grants,
 } from '../helpers/support-client.js';
 
-// System settings › Business › Channel notifications, against server/routes/support/channel-notifications.ts.
+// System settings › Business › Ticket push, against server/routes/support/channel-notifications.ts.
 
 const copy = enUS.channelNotifications;
 const bot = {

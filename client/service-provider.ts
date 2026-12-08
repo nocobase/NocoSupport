@@ -14,12 +14,7 @@ import { createToaster } from './lib/toaster.js';
 /** One of Support's cards on the Connections page, loaded with the page. */
 const card = (
   name:
-    | 'PortalCard'
-    | 'MailCard'
-    | 'FormCard'
-    | 'ApiCard'
-    | 'NotificationRulesCard'
-    | 'DocumentSourcesCard',
+    'PortalCard' | 'MailCard' | 'FormCard' | 'ApiCard' | 'DocumentSourcesCard',
 ) =>
   lazy(() =>
     import('./pages/support/connections/cards.js').then((module) => ({
@@ -83,12 +78,6 @@ function registerConnectionGroups(app: ClientApplication): void {
     id: 'nocosupport.api',
     group: 'channels',
     Component: card('ApiCard'),
-  });
-  page.addCard({
-    id: 'nocosupport.notificationRules',
-    group: 'notifications',
-    position: 'start',
-    Component: card('NotificationRulesCard'),
   });
   page.addCard({
     id: 'nocosupport.documentSources',

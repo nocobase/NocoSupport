@@ -276,7 +276,7 @@ describe('app client routes', () => {
       { name: 'supportLinear', authorizedAs: 'settings:support.linear' },
       { name: 'supportJira', authorizedAs: 'settings:support.jira' },
       { name: 'supportStudio', authorizedAs: 'settings:support.studio' },
-      // Channel notifications: read opens it, update the dialogs that add and edit a rule.
+      // Ticket push: read opens it, update the dialogs that add and edit a rule.
       ...[
         'channelNotifications',
         'channelNotificationsNew',

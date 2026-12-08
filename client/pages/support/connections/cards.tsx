@@ -1,12 +1,12 @@
 // The cards Support adds to the Connections page's groups (`client/service-provider.ts`), for what it connects that is
-// not a connection platform: the portal, mailboxes, the web form and the API among the ticket channels, the push rules
-// among the notifications, and the document sources among what the agents read. Each shows to whoever may read the
+// not a connection platform: the portal, mailboxes, the web form and the API among the ticket channels, and the
+// document sources among what the agents read. Each shows to whoever may read the
 // page it opens, and renders nothing for anyone else, which the page takes as a card it has no room for.
 
 import { ConnectionsPageCard } from '@nocobase/app-plugin-connections/client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { BellRing, Globe } from 'lucide-react';
+import { Globe } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
 
@@ -21,10 +21,6 @@ import {
   MailChannel,
   PortalChannel,
 } from '../channels/index.js';
-import {
-  type ChannelNotificationRule,
-  RULES_PATH,
-} from '../channel-notifications/types.js';
 
 const readOf = (id: string) => ({
   resource: { type: 'settings', id },
@@ -84,69 +80,6 @@ function Failed({ onRetry }: { readonly onRetry: () => void }): ReactElement {
         {t('status.retry')}
       </Button>
     </>
-  );
-}
-
-/**
- * The push rules: how many post ticket events to team chats (or that they are all off, or that there are none), and a
- * button to the push settings. The connections they post through are the cards beside it.
- */
-function NotificationRules(): ReactElement {
-  const { t } = useTranslation();
-  const editable = useCan({
-    resource: { type: 'settings', id: 'support.channelNotifications' },
-    action: 'update',
-  }).can;
-  const request = useListData<{ data: ChannelNotificationRule[] }>(RULES_PATH);
-  const rules = request.data?.data;
-  const failed = Boolean(request.error) && !rules;
-  const count = rules?.filter((rule) => rule.enabled).length;
-  // Rules there, all switched off: it is set up, and nothing posts.
-  const off = count === 0 && rules !== undefined && rules.length > 0;
-  const name = t('channelNotifications.title');
-  let action = t('integrations.manage');
-  if (!editable) action = t('integrations.view');
-  else if (count === 0 && !off) action = t('integrations.setUp');
-  return (
-    <ConnectionsPageCard
-      icon={<BellRing className='size-5' />}
-      title={name}
-      aside={
-        count !== undefined && !failed ? (
-          <span className='flex min-h-9 shrink-0 items-center'>
-            <StatusBadge tone={count > 0 ? 'success' : 'neutral'} size='sm'>
-              {count > 0
-                ? t('connections.notifications.rules', { count })
-                : off
-                  ? t('connections.notifications.off')
-                  : t('connections.notifications.none')}
-            </StatusBadge>
-          </span>
-        ) : null
-      }
-    >
-      <p className='text-sm text-muted-foreground'>
-        {t('channelNotifications.description')}
-        {failed ? <Failed onRetry={request.reload} /> : null}
-      </p>
-      <Button
-        variant='outline'
-        className='mt-auto w-full'
-        nativeButton={false}
-        aria-label={`${action} ${name}`}
-        render={<Link to='/settings/channel-notifications' />}
-      >
-        {action}
-      </Button>
-    </ConnectionsPageCard>
-  );
-}
-
-export function NotificationRulesCard(): ReactNode {
-  return (
-    <Gated item='support.channelNotifications'>
-      <NotificationRules />
-    </Gated>
   );
 }
 

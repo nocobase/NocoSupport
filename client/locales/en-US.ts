@@ -2873,7 +2873,7 @@ const enUS = {
           'Tasks open or follow an item in these systems: when it is done there, the task is done too.',
       },
       notifications: {
-        title: 'Notifications',
+        title: 'Ticket push',
         description:
           'New tickets, SLA breaches and tickets nobody has taken are posted to these team chats.',
       },
@@ -2882,21 +2882,6 @@ const enUS = {
         description:
           'Where the ticket assistant and investigations may read from. Reading only; nothing is written there.',
       },
-    },
-    notifications: {
-      discord: {
-        description: 'Posts to Discord channels through a bot or a webhook.',
-      },
-      feishu: {
-        description: 'Posts to the Feishu groups the bot is in.',
-      },
-      slack: {
-        description: 'Posts to the Slack channels the bot is a member of.',
-      },
-      rules_one: '{{count}} rule',
-      rules_other: '{{count}} rules',
-      none: 'Not set up',
-      off: 'Off',
     },
     agentRead: {
       github: {
@@ -3046,7 +3031,7 @@ const enUS = {
     tasks: 'Tasks',
     approvals: 'Approvals',
     assignmentRules: 'Assignment rules',
-    channelNotifications: 'Channel notifications',
+    channelNotifications: 'Ticket push',
     demoData: 'Demo data',
     inbox: 'Inbox',
     // What each System settings card is for (client/pages/settings/settings-home.tsx).
@@ -3221,7 +3206,7 @@ const enUS = {
       tags: 'Tags',
       workflows: 'Workflow management',
       assignmentRules: 'Assignment rules',
-      channelNotifications: 'Channel notifications',
+      channelNotifications: 'Ticket push',
       demoData: 'Demo data',
     },
     permissionSets: { agent: 'Agent', supervisor: 'Supervisor' },
@@ -5739,14 +5724,14 @@ const enUS = {
     forbidden: "You don't have permission to change presets.",
     readOnly: 'You can view presets; changing them needs an administrator.',
   },
-  // System settings › Business › Channel notifications (client/pages/support/channel-notifications/).
+  // System settings › Business › Ticket push (client/pages/support/channel-notifications/).
   channelNotifications: {
-    title: 'Channel notifications',
+    title: 'Ticket push',
     description:
       "Post new, SLA-breached and unassigned tickets to your team's chat channels.",
     add: 'Add',
-    newTitle: 'Add a channel notification',
-    editTitle: 'Edit channel notification',
+    newTitle: 'Add a push rule',
+    editTitle: 'Edit push rule',
     readOnly: 'You can see these rules but not change them.',
     events: {
       ticketCreated: 'New ticket',
@@ -5776,7 +5761,7 @@ const enUS = {
       description: 'Nothing will be posted there until you turn it on again.',
       confirm: 'Turn off',
     },
-    forbidden: 'You cannot change channel notifications.',
+    forbidden: 'You cannot change ticket push rules.',
     gone: 'This rule was already deleted.',
     test: {
       action: 'Send test',
@@ -5794,10 +5779,10 @@ const enUS = {
       done: 'Notifications are no longer posted to {{name}}',
     },
     empty: {
-      title: 'No channel notifications',
+      title: 'No push rules yet',
       description:
         "Add one to post new, SLA-breached and unassigned tickets to your team's chat channels.",
-      readOnly: 'Nobody has added a channel notification yet.',
+      readOnly: 'Nobody has added a push rule yet.',
     },
     form: {
       event: 'Event',

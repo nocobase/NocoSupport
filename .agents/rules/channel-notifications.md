@@ -1,4 +1,4 @@
-# Channel notifications
+# Ticket push (channel notifications)
 
 The support business posts its events to a team's chat channel through **channel notification rules**: where a
 notification goes belongs to the business, not to the connection. A connection (Connections plugin) only says how to
@@ -29,7 +29,7 @@ routes for an older rule's null `channelId`, which the constraint does not compa
 `CHANNEL_NOTIFICATION_RULE_EXISTS`. The rules of a deleted connection are removed by
 `server/providers/support-channel-notifications.ts`.
 
-Rules are managed on System settings › Business › Channel notifications (the entry right
+Rules are managed on System settings › Business › Ticket push (the entry right
 after Connections; `/settings/channel-notifications`,
 `client/pages/support/channel-notifications/`) under the settings item `support.channelNotifications` (`read` lists,
 `update` adds, edits, switches, deletes and sends a test). Adding (`new`) and editing (`:ruleId/edit`) are dialogs over

@@ -2703,28 +2703,13 @@ const zhCN: AppResource = {
           '任务在这些系统里新建或跟随事项：那边完成了，任务也随之完成。',
       },
       notifications: {
-        title: '通知',
+        title: '工单推送',
         description: '新工单、SLA 超时和无人认领的工单会推送到这些团队群里。',
       },
       agentRead: {
         title: 'Agent 读取',
         description: '工单助手和自动调查可以从这些地方读资料。只读，不会写入。',
       },
-    },
-    notifications: {
-      discord: {
-        description: '通过机器人或 Webhook 发到 Discord 频道。',
-      },
-      feishu: {
-        description: '通过机器人发到它所在的飞书群。',
-      },
-      slack: {
-        description: '通过机器人发到它所在的 Slack 频道。',
-      },
-      rules_one: '{{count}} 条推送',
-      rules_other: '{{count}} 条推送',
-      none: '未设置',
-      off: '已停用',
     },
     agentRead: {
       github: {
@@ -2864,7 +2849,7 @@ const zhCN: AppResource = {
     tasks: '任务',
     approvals: '审批',
     assignmentRules: '分配规则',
-    channelNotifications: '工单群推送',
+    channelNotifications: '工单推送',
     demoData: '演示数据',
     inbox: '收件箱',
     // 系统设置首页每张卡片的说明（client/pages/settings/settings-home.tsx）。
@@ -3027,7 +3012,7 @@ const zhCN: AppResource = {
       tags: '标签',
       workflows: '工作流管理',
       assignmentRules: '分配规则',
-      channelNotifications: '工单群推送',
+      channelNotifications: '工单推送',
       demoData: '演示数据',
     },
     permissionSets: { agent: '客服', supervisor: '主管' },
@@ -5425,11 +5410,11 @@ const zhCN: AppResource = {
   },
   // System settings › Business › Channel notifications (client/pages/support/channel-notifications/).
   channelNotifications: {
-    title: '工单群推送',
+    title: '工单推送',
     description: '把新工单、SLA 超时和无人认领的工单推送到团队的群里。',
     add: '添加',
-    newTitle: '添加工单群推送',
-    editTitle: '编辑工单群推送',
+    newTitle: '添加工单推送',
+    editTitle: '编辑工单推送',
     readOnly: '你可以查看这些规则，但不能修改。',
     events: {
       ticketCreated: '新工单',
@@ -5459,7 +5444,7 @@ const zhCN: AppResource = {
       description: '重新开启之前，不会再有通知发到那里。',
       confirm: '关闭',
     },
-    forbidden: '你不能修改工单群推送。',
+    forbidden: '你不能修改工单推送。',
     gone: '这条规则已被删除。',
     test: {
       action: '发送测试',
@@ -5475,10 +5460,10 @@ const zhCN: AppResource = {
       done: '通知不再发到 {{name}}',
     },
     empty: {
-      title: '还没有工单群推送',
+      title: '还没有工单推送',
       description:
         '添加一条，把新工单、SLA 超时和无人认领的工单推送到团队的群里。',
-      readOnly: '还没有人添加工单群推送。',
+      readOnly: '还没有人添加工单推送。',
     },
     form: {
       event: '事件',
