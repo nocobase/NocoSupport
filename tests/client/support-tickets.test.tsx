@@ -1726,6 +1726,70 @@ describe('ticket page', () => {
     localStorage.clear();
   });
 
+  it('leaves what an agent sent as it was when a public demo refuses to translate it, the demo saying so itself', async () => {
+    translationsAnswer = () => ({
+      data: [],
+      meta: {
+        enabled: true,
+        teamLanguage: 'zh-CN',
+        customerLanguage: 'en',
+        customerLanguageSource: 'detected',
+      },
+    });
+    const answer = api.getMockImplementation();
+    api.mockImplementation((call: ApiCall) => {
+      if (
+        call.method === 'POST' &&
+        call.path === 'tickets/t-1/textTranslations'
+      )
+        return apiError(400, 'DEMO_READ_ONLY', { domain: 'demoMode' });
+      return answer?.(call);
+    });
+    entriesAnswer = () => ({
+      ...entries,
+      data: [
+        ...entries.data,
+        {
+          id: 'e-agent',
+          ticketId: 't-1',
+          at: '2026-10-29T09:40:00.000Z',
+          type: 'reply',
+          actorType: 'agent',
+          actorId: null,
+          actor: { id: 'agent', name: 'Agent' },
+          content: 'Please clear the browser cache and try again.',
+          action: null,
+          changes: null,
+          customerVisible: true,
+        },
+      ],
+    });
+    await render('/tickets/all/t-1');
+    const reply = (
+      await screen.findByText('Please clear the browser cache and try again.')
+    ).closest('article')!;
+    await userEvent.click(
+      await within(reply).findByRole('button', {
+        name: enUS.tickets.translation.translate,
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: /Chinese \(Simplified\)/ }),
+    );
+    // Back as it was, ready to ask again; not marked as failed.
+    expect(
+      await within(reply).findByRole('button', {
+        name: enUS.tickets.translation.translate,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(reply).queryByText(enUS.tickets.translation.failed),
+    ).toBeNull();
+    expect(
+      within(reply).queryByText(enUS.tickets.translation.pending),
+    ).toBeNull();
+  });
+
   it('translates what an agent sent the customer for a colleague to read, keeping it for everyone', async () => {
     translationsAnswer = () => ({
       data: [],

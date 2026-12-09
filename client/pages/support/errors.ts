@@ -40,6 +40,14 @@ export function reasonOf(error: unknown): string | undefined {
   return error instanceof ApiClientError ? error.reason : undefined;
 }
 
+/**
+ * Whether a public demo (Demo Mode) refused the request's writes. The plugin tells the visitor with its own toast, read
+ * from the response, so a page only puts back what it showed before asking, and says nothing of its own.
+ */
+export function demoRefused(error: unknown): boolean {
+  return reasonOf(error) === 'DEMO_READ_ONLY';
+}
+
 /** The repository a refusal names, or ''. */
 export function refusedRepo(error: unknown): string {
   const repo = body(error)?.error?.metadata?.repo;

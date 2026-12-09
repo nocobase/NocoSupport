@@ -2,7 +2,7 @@ import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { reasonOf } from '../../errors.js';
+import { demoRefused, reasonOf } from '../../errors.js';
 import { useLanguageName, useViewerLanguage } from '../../languages.js';
 
 /** The key of a ticket's opening among its translations; a message's is its entry's id. */
@@ -215,13 +215,15 @@ export function useTicketTranslationState(
             : {}),
         });
       } catch (error: unknown) {
-        toaster.show({
-          type: 'error',
-          title:
-            reasonOf(error) === 'AGENT_OFF'
-              ? t('tickets.replyLanguage.off')
-              : t('tickets.translation.translateFailed'),
-        });
+        // A demo's refusal is told by the Demo Mode toast; reading again below puts back what showed before.
+        if (!demoRefused(error))
+          toaster.show({
+            type: 'error',
+            title:
+              reasonOf(error) === 'AGENT_OFF'
+                ? t('tickets.replyLanguage.off')
+                : t('tickets.translation.translateFailed'),
+          });
       }
       setState((current) => ({ ...current, reads: current.reads + 1 }));
     },

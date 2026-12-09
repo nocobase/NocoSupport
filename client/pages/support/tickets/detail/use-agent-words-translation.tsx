@@ -9,6 +9,7 @@ import {
   useLanguageName,
   useViewerLanguage,
 } from '../../languages.js';
+import { demoRefused } from '../../errors.js';
 import { AgentWordsTranslationContext } from './agent-words-context.js';
 import { writtenIn } from './reply-language-data.js';
 import { TranslateControl, TranslationBlock } from './translation.js';
@@ -103,6 +104,7 @@ export function useAgentWordsTranslation(
     }
     // What shows stays until the translation is in, so the message does not fold and unfold meanwhile: one kept for
     // everyone comes back at once, with nothing said about it being on its way; the original folds away only then.
+    const previous = shown;
     if (again || !translated.includes(target))
       setShown({
         of: text,
@@ -139,9 +141,14 @@ export function useAgentWordsTranslation(
             text: data.text,
           });
         },
-        () =>
+        // A demo's refusal is told by the Demo Mode toast: what showed before asking comes back, not a failure.
+        (error: unknown) =>
           setShown((current) =>
-            current ? { ...current, state: 'failed' } : current,
+            demoRefused(error)
+              ? previous
+              : current
+                ? { ...current, state: 'failed' }
+                : current,
           ),
       );
   };

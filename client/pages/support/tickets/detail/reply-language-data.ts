@@ -5,7 +5,7 @@ import { useState } from 'react';
 
 import { useListData } from '#hooks/use-list-data';
 
-import { reasonOf } from '../../errors.js';
+import { demoRefused, reasonOf } from '../../errors.js';
 import { TEAM_LANGUAGES, useViewerLanguage } from '../../languages.js';
 
 /** `GET /tickets/:ticketId/translations`'s `meta`: whether translating is on, and the two languages. */
@@ -181,14 +181,16 @@ export function useReplyLanguage(ticketId: string): ReplyLanguageState {
         });
         return data.text;
       } catch (error: unknown) {
-        toaster.show({
-          type: 'error',
-          title:
-            reasonOf(error) === 'AGENT_OFF' ||
-            reasonOf(error) === 'AGENT_MODEL_REQUIRED'
-              ? t('tickets.replyLanguage.off')
-              : t('tickets.replyLanguage.failed'),
-        });
+        // A demo's refusal is told by the Demo Mode toast.
+        if (!demoRefused(error))
+          toaster.show({
+            type: 'error',
+            title:
+              reasonOf(error) === 'AGENT_OFF' ||
+              reasonOf(error) === 'AGENT_MODEL_REQUIRED'
+                ? t('tickets.replyLanguage.off')
+                : t('tickets.replyLanguage.failed'),
+          });
         return null;
       } finally {
         setTranslating(false);
