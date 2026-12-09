@@ -20,12 +20,12 @@ import { CompanyLogo } from './company-logo.js';
 import { RelativeTime } from '../relative-time.js';
 import { Hint } from '#components/hint';
 
-// A company on the company list: one card-like row, its open tickets the largest thing on it. The whole row opens the
+// A company on the company list: one card-like row, its open tickets coloured by what needs a look. The whole row opens the
 // company through its name's link, stretched over the row; the actions menu sits above that link, so it stays its own
 // button.
 
 /**
- * Open tickets, the count large and coloured by the worst of them: red with a breached one, amber with one at risk. How
+ * Open tickets, the count coloured by the worst of them: red with a breached one, amber with one at risk. How
  * many are breached, at risk and urgent is in its tooltip and read out with it, rather than tags beside it that make the
  * rows uneven. The contact list shows the same.
  */
@@ -51,7 +51,7 @@ export function TicketBlock({
     .filter(([, count]) => count > 0)
     .map(([key, count]) => t(`companies.card.${key}`, { count }));
   return (
-    // On a phone a smaller count with no room of its own around it, so the row stays compact.
+    // On a phone no room of its own around the count, so the row stays compact.
     <div className='flex items-center @[48rem]:min-h-11 @[48rem]:py-1.5'>
       <Hint
         text={details.join(' · ')}
@@ -66,7 +66,7 @@ export function TicketBlock({
           />
         }
       >
-        <span className='text-lg leading-none font-semibold tabular-nums @[48rem]:text-2xl'>
+        <span className='text-base leading-none font-semibold tabular-nums'>
           {stats.openTickets}
         </span>
         {/* The column's title names the number; read out with it for screen readers, and what needs a look. */}
