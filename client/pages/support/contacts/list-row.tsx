@@ -33,15 +33,17 @@ import { RelativeTime } from '../relative-time.js';
 // the company, the phone, the email and the menu sit above that link, so they keep their own clicks.
 
 // The columns' widths, shared by the rows and the titles over them: the contact takes what is left.
-const TICKETS_COLUMN = '@[48rem]:w-40';
-const COMPANY_COLUMN = '@[48rem]:w-48';
-// The phone and the update join the columns only from 60rem, so a narrower list keeps room for the name; stacked, the
+// Room for two ticket tags to a line.
+const TICKETS_COLUMN = '@[48rem]:w-48';
+// Room for a company's full name under its short one ("Brightline Communications Technology").
+const COMPANY_COLUMN = '@[48rem]:w-80';
+// The phone and the update join the columns only from 62rem, so a narrower list keeps room for the name; stacked, the
 // phone has a line of its own.
-const PHONE_COLUMN = '@[48rem]:w-36 @[48rem]:@max-[60rem]:hidden';
-// Left out of the columns while the list is narrower than 80rem, where the contact's name would have no room; it shows
+const PHONE_COLUMN = '@[48rem]:w-40 @[48rem]:@max-[62rem]:hidden';
+// Left out of the columns while the list is narrower than 78rem, where the contact's name would have no room; it shows
 // on the contact's page.
-const EMAIL_COLUMN = '@[48rem]:w-64 @[48rem]:@max-7xl:hidden';
-const UPDATED_COLUMN = '@[48rem]:w-24 @max-[60rem]:hidden';
+const EMAIL_COLUMN = '@[48rem]:w-64 @[48rem]:@max-[78rem]:hidden';
+const UPDATED_COLUMN = '@[48rem]:w-24 @max-[62rem]:hidden';
 
 /** One contact's row. `onDelete` adds its menu, for who may delete. */
 export function ContactListRow({
