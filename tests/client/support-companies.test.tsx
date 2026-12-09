@@ -177,7 +177,8 @@ describe('companies list', () => {
       name: enUS.listToolbar.searchIn.companies,
     });
     await waitFor(() => expect(keyword).toHaveFocus());
-    expect(screen.getByText('Software')).toBeInTheDocument();
+    // The industry is on the company's page, not the list's rows.
+    expect(screen.queryByText('Software')).toBeNull();
   });
 
   it('filters by where the service stands, only for who may see services', async () => {
@@ -245,10 +246,8 @@ describe('companies list', () => {
       expect.stringContaining('/companies/c-1'),
     );
     const card = link.closest('li')!;
-    // The second line: the full name under the short one, then the industry.
-    expect(
-      within(card).getByText(`${company.name} · Software`),
-    ).toBeInTheDocument();
+    // The second line: the full name under the short one, without the industry.
+    expect(within(card).getByText(company.name)).toBeInTheDocument();
     expect(within(card).getByText('7')).toBeInTheDocument();
     expect(
       within(card).getByText(enUS.companies.card.openTickets),

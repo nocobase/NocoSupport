@@ -126,7 +126,8 @@ const TICKETS_COLUMN = '@[48rem]:w-64 @[48rem]:shrink-0';
 // Wide enough for a service's name with how soon it ends ("企业版优先支持 · 6 天后到期").
 const SERVICE_COLUMN = '@[48rem]:w-60';
 // The owner and the last update join the columns only from 60rem, so a narrower list keeps room for the name.
-const OWNER_COLUMN = '@[48rem]:w-20 @max-[60rem]:hidden';
+// Wide enough for an owner's avatar and a full name ("Sarah Mitchell").
+const OWNER_COLUMN = '@[48rem]:w-32 @max-[60rem]:hidden';
 const ACTIVITY_COLUMN = '@[48rem]:w-28 @max-[60rem]:hidden';
 
 /** One company's row. `actions` is its menu, or nothing without one. */
@@ -142,11 +143,8 @@ export function CompanyListCard({
   const { t } = useTranslation();
   const { locale } = useLocale();
   const title = company.shortName ?? company.name;
-  // The second line: the full name under a short one, then the industry.
-  const second = [
-    company.shortName ? company.name : null,
-    company.industry ? t(`companies.industry.${company.industry}`) : null,
-  ].filter((part): part is string => Boolean(part));
+  // The second line: the full name under a short one. The industry is on the company's page, not here.
+  const second = company.shortName ? company.name : null;
   const stats = company.ticketStats;
   const lastActivity = stats?.lastTicketActivityAt;
   const inactive = company.status === 'inactive';
@@ -192,16 +190,16 @@ export function CompanyListCard({
               </span>
             ) : null}
           </div>
-          {second.length ? (
+          {second ? (
             <Hint
-              text={second.join(' · ')}
+              text={second}
               render={
                 <span
                   className={cn('truncate text-xs text-muted-foreground', dim)}
                 />
               }
             >
-              {second.join(' · ')}
+              {second}
             </Hint>
           ) : null}
         </div>
