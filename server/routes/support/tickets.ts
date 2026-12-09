@@ -402,7 +402,14 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
           )
             .map((row) => Number(row.number))
             .filter((value) => String(value).includes(number[1] ?? ''))
-            .sort((a, b) => b - a)
+            // The number itself first, so the cap never drops it however many others hold its digits.
+            .sort((a, b) =>
+              a === Number(number[1])
+                ? -1
+                : b === Number(number[1])
+                  ? 1
+                  : b - a,
+            )
             .slice(0, NUMBER_MATCHES)
         : [];
       // The tickets a chat group's threads opened, each once: worked out here, as filters have no list of values. Its name
@@ -609,6 +616,22 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
               s.field('id').asc(),
             ],
           },
+        ];
+      }
+
+      // The ticket whose number is the one typed comes first, whatever the order: "#1" is a search for ticket 1, and the
+      // tickets whose numbers only hold a 1 come after it. Until 2026-12-09 it took its place among them by the list's
+      // order, and an old one fell past the first rows a quick search shows.
+      const exact = number ? Number(number[1]) : null;
+      if (exact !== null && numbered.includes(exact)) {
+        const isExact: Condition = (f) => f.number('number').eq(exact);
+        const notExact: Condition = (f) => f.number('number').ne(exact);
+        buckets = [
+          { where: within([isExact]), sort: recent },
+          ...buckets.map((bucket) => ({
+            ...bucket,
+            where: and([bucket.where, notExact]),
+          })),
         ];
       }
 

@@ -939,6 +939,38 @@ test('lists sort by the ticket number and by status rank, and refuse other field
   expect(title.status).toBe(400);
 });
 
+test('a search by number puts that ticket first, ahead of those whose numbers only hold its digits', async ({
+  testApp,
+}) => {
+  const { agent, lead, company, contact } = await world(testApp);
+  const make = async () =>
+    (
+      await send(agent, 'POST', '/tickets', {
+        title: 'Ticket',
+        companyId: company.id,
+        contactId: contact.id,
+        ownerId: agent.user.id,
+      })
+    ).body.data as Body;
+  const first = await make();
+  // Made until a later ticket's number holds the first one's digits (ticket 1, then 10).
+  let later: Body | undefined;
+  for (let count = 0; count < 30 && !later; count += 1) {
+    const made = await make();
+    if (String(made.number).includes(String(first.number))) later = made;
+  }
+  expect(later).toBeDefined();
+  // Newest number first would put it last: the number typed still leads.
+  const found = await send(
+    lead,
+    'GET',
+    `/tickets?q=${encodeURIComponent(`#${first.number}`)}&sort=number&order=desc`,
+  );
+  expect(found.body.data[0].id).toBe(first.id);
+  expect(found.body.data.map((t: Body) => t.id)).toContain(later!.id);
+  expect(found.body.meta.total).toBe(found.body.data.length);
+});
+
 test('renaming the open state keeps the history it rewrites as it was stored', async ({
   connection,
   testApp,
