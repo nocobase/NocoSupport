@@ -71,11 +71,12 @@ export function QuickCreateFrame({
       data-slot='quick-create'
       className={cn(
         '-mx-4 sm:-mx-6 flex gap-2 border-y bg-tint px-4 sm:px-6 py-3 md:-mx-8 md:-mt-4 md:px-8',
-        oneLine ? 'items-center gap-3' : 'flex-col',
+        oneLine ? 'items-start gap-3' : 'flex-col',
       )}
     >
       {oneLine ? (
-        mark
+        // As tall as the fields' first line, so the mark stays beside it when the buttons wrap under the fields.
+        <span className='flex h-8 shrink-0 items-center'>{mark}</span>
       ) : (
         <div className='flex min-h-7 items-center gap-3'>
           {mark}

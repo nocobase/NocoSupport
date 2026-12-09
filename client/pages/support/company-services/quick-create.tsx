@@ -247,7 +247,9 @@ function QuickCreateServiceForm({
           <DatePicker
             id={`${FORM_ID}-start`}
             name='startDate'
-            className='w-full sm:w-44'
+            className='w-full sm:w-40'
+            // "Dec 9, 2026": the long form does not fit a row's field.
+            dateFormat='PP'
             value={startDate}
             onChange={setStartDate}
             locale={dateLocale}
@@ -256,7 +258,8 @@ function QuickCreateServiceForm({
           <DatePicker
             id={`${FORM_ID}-end`}
             name='endDate'
-            className='w-full sm:w-44'
+            className='w-full sm:w-40'
+            dateFormat='PP'
             value={endDate}
             onChange={setEndDate}
             locale={dateLocale}

@@ -55,12 +55,15 @@ function byPrimaryThenName(locale: string) {
 // The columns by the directory's own width, not the screen's (the company's details may sit beside it): stacked below
 // 40rem; the name, phone and email from 40rem, the job title then a line under the name; the gender and job title
 // columns too from 60rem. Shared by the rows and the titles over them: the email, the longest, takes what is left.
-const NAME_COLUMN = '@[40rem]:w-48 @[40rem]:shrink-0';
+// Below 60rem the name, with its job title under it, and the email start from 12rem and 16rem and share what is left
+// evenly, rather than the title truncating beside a half-empty email column; from 60rem the title has its own column.
+const NAME_COLUMN =
+  '@[40rem]:min-w-0 @[40rem]:grow @[40rem]:basis-48 @[60rem]:grow-0 @[60rem]:shrink-0';
 const GENDER_COLUMN = '@[60rem]:w-14 @[60rem]:shrink-0';
 const TITLE_COLUMN = '@[60rem]:w-48 @[60rem]:shrink-0';
 // Room for a whole number beside its copy button.
 const PHONE_COLUMN = '@[40rem]:w-40 @[40rem]:shrink-0';
-const EMAIL_COLUMN = '@[40rem]:min-w-0 @[40rem]:flex-1';
+const EMAIL_COLUMN = '@[40rem]:min-w-0 @[40rem]:grow @[40rem]:basis-64';
 
 /** The titles over the rows' columns, from 40rem of the directory's width, where the parts sit side by side. */
 function ContactTitles({

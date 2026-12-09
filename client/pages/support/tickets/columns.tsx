@@ -93,7 +93,7 @@ export function useTicketColumns({
         id: 'title',
         enableSorting: false,
         header: t('tickets.fields.title'),
-        meta: { className: 'w-full max-w-0 min-w-40' },
+        meta: { className: 'w-full max-w-0 min-w-48' },
         cell: ({ row }) => (
           <TruncatedLink
             value={row.original.title}

@@ -27,6 +27,8 @@ export interface DatePickerProps {
   readonly className?: string;
   /** Called when the popup closes, so a form can mark the field touched. */
   readonly onBlur?: () => void;
+  /** The `date-fns` format of the value; the long `PPP` ("December 9th, 2026") by default, `PP` where room is short. */
+  readonly dateFormat?: string;
 }
 
 /**
@@ -44,6 +46,7 @@ export function DatePicker({
   disabled = false,
   className,
   onBlur,
+  dateFormat = 'PPP',
 }: DatePickerProps): ReactElement {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -73,7 +76,9 @@ export function DatePicker({
       >
         <CalendarIcon data-icon='inline-start' />
         {value ? (
-          <span className='truncate'>{format(value, 'PPP', { locale })}</span>
+          <span className='truncate'>
+            {format(value, dateFormat, { locale })}
+          </span>
         ) : (
           <span>{placeholder ?? t('datePicker.placeholder')}</span>
         )}

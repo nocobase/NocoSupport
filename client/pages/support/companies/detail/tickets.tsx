@@ -55,6 +55,8 @@ const COLUMNS: readonly TicketColumn[] = [
   'owner',
   'updatedAt',
 ];
+// A contact's tickets are all theirs: no Contact column, which leaves its room to the title.
+const CONTACT_COLUMNS = COLUMNS.filter((column) => column !== 'contact');
 // The title, contact and owner do not sort: the database does not order Chinese by pinyin, and the names live in
 // other tables. Column ids are the server's `sort` values.
 const SORTABLE_COLUMNS: readonly TicketColumn[] = [
@@ -141,7 +143,7 @@ export default function CompanyTicketsTab(): ReactElement {
   );
 
   const columns = useTicketColumns({
-    columns: COLUMNS,
+    columns: contact ? CONTACT_COLUMNS : COLUMNS,
     sortable: SORTABLE_COLUMNS,
   });
 
