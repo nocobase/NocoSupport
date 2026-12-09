@@ -1,9 +1,7 @@
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
-import { ChevronsUpIcon, TimerIcon, TimerOffIcon } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { Link, type To } from 'react-router';
 
-import { StatusBadge } from '#components/status-badge';
 import { Skeleton } from '#components/ui/skeleton';
 import { cn } from 'cn';
 
@@ -26,7 +24,11 @@ import { Hint } from '#components/hint';
 // company through its name's link, stretched over the row; the actions menu sits above that link, so it stays its own
 // button.
 
-/** Open tickets, the count large and its breached, at-risk and urgent tags after it; the contact list shows the same. */
+/**
+ * Open tickets, the count large and coloured by the worst of them: red with a breached one, amber with one at risk. How
+ * many are breached, at risk and urgent is in its tooltip and read out with it, rather than tags beside it that make the
+ * rows uneven. The contact list shows the same.
+ */
 export function TicketBlock({
   stats,
 }: {
@@ -39,50 +41,42 @@ export function TicketBlock({
         {t('companies.card.noOpenTickets')}
       </div>
     );
-  const counts = [
-    {
-      key: 'breached',
-      count: stats.breachedTickets,
-      tone: 'danger',
-      icon: <TimerOffIcon />,
-    },
-    {
-      key: 'atRisk',
-      count: stats.atRiskTickets,
-      tone: 'warning',
-      icon: <TimerIcon />,
-    },
-    {
-      key: 'urgent',
-      count: stats.urgentTickets,
-      tone: 'danger',
-      icon: <ChevronsUpIcon />,
-    },
-  ] as const;
+  const details = (
+    [
+      ['breached', stats.breachedTickets],
+      ['atRisk', stats.atRiskTickets],
+      ['urgent', stats.urgentTickets],
+    ] as const
+  )
+    .filter(([, count]) => count > 0)
+    .map(([key, count]) => t(`companies.card.${key}`, { count }));
   return (
-    // The count and its tags on one line, the tags close after the count.
     // On a phone a smaller count with no room of its own around it, so the row stays compact.
-    <div className='flex items-center gap-2 @[48rem]:min-h-11 @[48rem]:py-1.5'>
-      <p className='flex shrink-0 items-baseline'>
+    <div className='flex items-center @[48rem]:min-h-11 @[48rem]:py-1.5'>
+      <Hint
+        text={details.join(' · ')}
+        render={
+          <p
+            className={cn(
+              'relative z-10 flex shrink-0 items-baseline',
+              stats.breachedTickets > 0
+                ? 'text-destructive'
+                : stats.atRiskTickets > 0 && 'text-(--status-warning)',
+            )}
+          />
+        }
+      >
         <span className='text-lg leading-none font-semibold tabular-nums @[48rem]:text-2xl'>
           {stats.openTickets}
         </span>
-        {/* The column's title names the number; read out with it for screen readers. */}
+        {/* The column's title names the number; read out with it for screen readers, and what needs a look. */}
         <span className='sr-only'>{t('companies.card.openTickets')}</span>
-      </p>
-      {/* The tags wrap inside the column rather than run into the next one: English labels are longer. */}
-      <ul className='flex min-w-0 flex-wrap gap-1.5'>
-        {counts
-          .filter((item) => item.count > 0)
-          .map((item) => (
-            <li key={item.key}>
-              <StatusBadge tone={item.tone} size='sm'>
-                {item.icon}
-                {t(`companies.card.${item.key}`, { count: item.count })}
-              </StatusBadge>
-            </li>
-          ))}
-      </ul>
+        {details.map((detail) => (
+          <span key={detail} className='sr-only'>
+            {detail}
+          </span>
+        ))}
+      </Hint>
     </div>
   );
 }
@@ -122,7 +116,8 @@ function ServiceMeta({
 export type CompanyColumnSort = 'attention' | 'owner' | 'lastTicketActivity';
 
 // The columns' widths, shared by the rows and the titles over them: the name takes what is left.
-const TICKETS_COLUMN = '@[48rem]:w-64 @[48rem]:shrink-0';
+// Room for the count and the column's title; what needs a look is in the count's colour and tooltip.
+const TICKETS_COLUMN = '@[48rem]:w-32 @[48rem]:shrink-0';
 // Wide enough for a service's name with how soon it ends ("企业版优先支持 · 6 天后到期").
 const SERVICE_COLUMN = '@[48rem]:w-60';
 // The owner and the last update join the columns only from 60rem, so a narrower list keeps room for the name.

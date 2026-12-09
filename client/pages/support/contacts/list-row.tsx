@@ -33,8 +33,8 @@ import { RelativeTime } from '../relative-time.js';
 // the company, the phone, the email and the menu sit above that link, so they keep their own clicks.
 
 // The columns' widths, shared by the rows and the titles over them: the contact takes what is left.
-// Room for two ticket tags to a line.
-const TICKETS_COLUMN = '@[48rem]:w-48';
+// Room for the count and the column's title; what needs a look is in the count's colour and tooltip.
+const TICKETS_COLUMN = '@[48rem]:w-32';
 // Room for a company's full name under its short one ("Brightline Communications Technology").
 const COMPANY_COLUMN = '@[48rem]:w-80';
 // The phone and the update join the columns only from 62rem, so a narrower list keeps room for the name; stacked, the
