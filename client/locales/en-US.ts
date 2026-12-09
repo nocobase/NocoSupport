@@ -3315,6 +3315,8 @@ const enUS = {
       owner: 'Owner',
       portalAccess: 'Portal sign-in',
     },
+    // The contact list's one column for the phone over the email.
+    columns: { reach: 'Contact info' },
     portalBadge: {
       on: 'Can sign in',
       off: 'No portal access',

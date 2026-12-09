@@ -3306,6 +3306,8 @@ const ptBR: AppResource = {
       owner: 'Responsável',
       portalAccess: 'Acesso ao portal',
     },
+    // The contact list's one column for the phone over the email.
+    columns: { reach: 'Contato' },
     portalBadge: {
       on: 'Pode entrar',
       off: 'Sem acesso ao portal',

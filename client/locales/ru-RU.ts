@@ -3402,6 +3402,8 @@ const ruRU: AppResource = {
       owner: 'Ответственный',
       portalAccess: 'Вход на портал',
     },
+    // The contact list's one column for the phone over the email.
+    columns: { reach: 'Контакты' },
     portalBadge: {
       on: 'Может входить',
       off: 'Нет доступа к порталу',

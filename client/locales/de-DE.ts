@@ -3364,6 +3364,8 @@ const deDE: AppResource = {
       owner: 'Verantwortlich',
       portalAccess: 'Portalanmeldung',
     },
+    // The contact list's one column for the phone over the email.
+    columns: { reach: 'Kontakt' },
     portalBadge: {
       on: 'Kann sich anmelden',
       off: 'Kein Portalzugang',

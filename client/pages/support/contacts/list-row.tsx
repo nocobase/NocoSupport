@@ -37,12 +37,9 @@ import { RelativeTime } from '../relative-time.js';
 const TICKETS_COLUMN = '@[48rem]:w-32';
 // Room for a company's full name under its short one ("Brightline Communications Technology").
 const COMPANY_COLUMN = '@[48rem]:w-80';
-// The phone and the update join the columns only from 62rem, so a narrower list keeps room for the name; stacked, the
-// phone has a line of its own.
-const PHONE_COLUMN = '@[48rem]:w-40 @[48rem]:@max-[62rem]:hidden';
-// Left out of the columns while the list is narrower than 78rem, where the contact's name would have no room; it shows
-// on the contact's page.
-const EMAIL_COLUMN = '@[48rem]:w-64 @[48rem]:@max-[78rem]:hidden';
+// The phone over the email, in one column. It and the update join the columns only from 62rem, so a narrower list
+// keeps room for the name; stacked, the phone and the email each have a line of their own.
+const REACH_COLUMN = '@[48rem]:w-64 @[48rem]:@max-[62rem]:hidden @[72rem]:w-72';
 const UPDATED_COLUMN = '@[48rem]:w-24 @max-[62rem]:hidden';
 
 /** One contact's row. `onDelete` adds its menu, for who may delete. */
@@ -168,9 +165,9 @@ export function ContactListRow({
       </div>
       <div
         className={cn(
-          PHONE_COLUMN,
-          'relative z-10 min-w-0 @max-[48rem]:col-span-2 @max-[48rem]:pl-11 @[48rem]:shrink-0',
-          !contact.phone && '@max-[48rem]:hidden',
+          REACH_COLUMN,
+          'relative z-10 flex min-w-0 flex-col items-start gap-1 @max-[48rem]:col-span-2 @max-[48rem]:pl-11 @[48rem]:shrink-0 @[48rem]:gap-0.5',
+          !contact.phone && !contact.email && '@max-[48rem]:hidden',
         )}
       >
         {contact.phone ? (
@@ -179,22 +176,15 @@ export function ContactListRow({
             value={contact.phone}
             // Its icon names the line on a phone, where there are no column titles; the copy button, shown on hover,
             // takes no room there.
-            className='max-w-full text-sm @max-[48rem]:[&>button]:hidden @[48rem]:[&>svg]:hidden'
+            className='text-sm @max-[48rem]:[&>button]:hidden @[48rem]:[&>svg]:hidden'
           />
         ) : null}
-      </div>
-      <div
-        className={cn(
-          EMAIL_COLUMN,
-          'relative z-10 min-w-0 @max-[48rem]:col-span-2 @max-[48rem]:pl-11 @[48rem]:shrink-0',
-          !contact.email && '@max-[48rem]:hidden',
-        )}
-      >
         {contact.email ? (
           <ContactReach
             kind='email'
             value={contact.email}
-            className='max-w-full text-sm @max-[48rem]:[&>button]:hidden @[48rem]:[&>svg]:hidden'
+            // Under the phone in the columns, smaller and quieter, as a name's second line is.
+            className='text-sm @max-[48rem]:[&>button]:hidden @[48rem]:text-xs @[48rem]:[&>a]:text-muted-foreground @[48rem]:[&>svg]:hidden'
           />
         ) : null}
       </div>
@@ -272,11 +262,8 @@ export function ContactRowTitles({
       <span className={cn(COMPANY_COLUMN, '@[48rem]:shrink-0')}>
         {t('contacts.fields.company')}
       </span>
-      <span className={cn(PHONE_COLUMN, '@[48rem]:shrink-0')}>
-        {t('contacts.fields.phone')}
-      </span>
-      <span className={cn(EMAIL_COLUMN, '@[48rem]:shrink-0')}>
-        {t('contacts.fields.email')}
+      <span className={cn(REACH_COLUMN, '@[48rem]:shrink-0')}>
+        {t('contacts.columns.reach')}
       </span>
       <span className={cn(UPDATED_COLUMN, '@[48rem]:shrink-0')}>
         <SortTitle
@@ -315,8 +302,7 @@ export function ContactRowsSkeleton({
           </div>
           <Skeleton className={cn(TICKETS_COLUMN, 'h-3')} />
           <Skeleton className={cn(COMPANY_COLUMN, 'h-3')} />
-          <Skeleton className={cn(PHONE_COLUMN, 'h-3')} />
-          <Skeleton className={cn(EMAIL_COLUMN, 'h-3')} />
+          <Skeleton className={cn(REACH_COLUMN, 'h-3')} />
           <Skeleton className={cn(UPDATED_COLUMN, 'h-3')} />
         </div>
       ))}

@@ -3341,6 +3341,8 @@ const frFR: AppResource = {
       owner: 'Responsable',
       portalAccess: 'Connexion au portail',
     },
+    // The contact list's one column for the phone over the email.
+    columns: { reach: 'Coordonnées' },
     portalBadge: {
       on: 'Peut se connecter',
       off: 'Pas d’accès au portail',

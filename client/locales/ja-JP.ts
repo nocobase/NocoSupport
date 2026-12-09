@@ -3277,6 +3277,8 @@ const jaJP: AppResource = {
       owner: '担当者',
       portalAccess: 'ポータルへのサインイン',
     },
+    // The contact list's one column for the phone over the email.
+    columns: { reach: '連絡先' },
     portalBadge: {
       on: 'サインイン可',
       off: 'ポータルへのアクセスなし',

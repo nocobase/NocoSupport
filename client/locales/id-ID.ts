@@ -3284,6 +3284,8 @@ const idID: AppResource = {
       owner: 'Penanggung jawab',
       portalAccess: 'Login portal',
     },
+    // The contact list's one column for the phone over the email.
+    columns: { reach: 'Kontak' },
     portalBadge: {
       on: 'Dapat masuk',
       off: 'Tanpa akses portal',

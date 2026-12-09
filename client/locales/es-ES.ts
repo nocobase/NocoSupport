@@ -3315,6 +3315,8 @@ const esES: AppResource = {
       owner: 'Responsable',
       portalAccess: 'Acceso al portal',
     },
+    // The contact list's one column for the phone over the email.
+    columns: { reach: 'Contacto' },
     portalBadge: {
       on: 'Puede iniciar sesión',
       off: 'Sin acceso al portal',

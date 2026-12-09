@@ -3215,6 +3215,8 @@ const koKR: AppResource = {
       owner: '담당자',
       portalAccess: '포털 로그인',
     },
+    // The contact list's one column for the phone over the email.
+    columns: { reach: '연락처' },
     portalBadge: {
       on: '로그인 가능',
       off: '포털 접근 없음',

@@ -3113,6 +3113,8 @@ const zhCN: AppResource = {
       owner: '负责人',
       portalAccess: '登录工单中心',
     },
+    // The contact list's one column for the phone over the email.
+    columns: { reach: '联系方式' },
     portalBadge: {
       on: '可登录',
       off: '未开通客户工单中心',

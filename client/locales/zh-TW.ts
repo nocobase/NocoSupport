@@ -3126,6 +3126,8 @@ const zhTW: AppResource = {
       owner: '負責人',
       portalAccess: '登入工單中心',
     },
+    // The contact list's one column for the phone over the email.
+    columns: { reach: '聯絡方式' },
     portalBadge: {
       on: '可登入',
       off: '未開通客戶工單中心',

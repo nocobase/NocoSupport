@@ -3257,6 +3257,8 @@ const viVN: AppResource = {
       owner: 'Người phụ trách',
       portalAccess: 'Đăng nhập cổng',
     },
+    // The contact list's one column for the phone over the email.
+    columns: { reach: 'Liên hệ' },
     portalBadge: {
       on: 'Có thể đăng nhập',
       off: 'Chưa có quyền vào cổng',
