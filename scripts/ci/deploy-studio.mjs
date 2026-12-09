@@ -10,7 +10,8 @@ import { setTimeout as sleep } from 'node:timers/promises';
 // release tag (v<version>, on the commit that sets that version) reaches
 // GitHub, after the workflow has checked and built the archive
 // `pnpm build --tar` writes, once for each Studio the release goes to (the
-// workflow's matrix names each one's server and address). The
+// workflow's environments studio-internal, studio-cn and studio-global,
+// each with its own server, address and API key). The
 // archive is uploaded with `nb-studio deploy`; Studio either deploys it, and
 // this waits until the application runs that very release and answers its
 // health check, or holds it for an approval in Studio. Nothing is retried
