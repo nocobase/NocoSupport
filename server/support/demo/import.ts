@@ -1158,6 +1158,16 @@ function withMentions(text: string, staff: Map<StaffKey, DemoAccount>): string {
   });
 }
 
+/** A demo company's revenue currency by its country; one not listed is in US dollars. */
+const REVENUE_CURRENCIES: Readonly<Record<string, string>> = {
+  CN: 'CNY',
+  US: 'USD',
+  GB: 'GBP',
+  CA: 'CAD',
+  AU: 'AUD',
+  SG: 'SGD',
+};
+
 /** `hours` after `from`, never after the import itself: the story never runs into the future. */
 function after(context: DemoImportContext, from: Date, hours: number): Date {
   const at = from.getTime() + hours * HOUR;
@@ -1382,6 +1392,8 @@ async function createCustomers(
 
   const companies = new Map<string, Row>();
   for (const company of content.companies) {
+    // The country is the subdivision code's prefix (`CN-32`, `US-OH`), and the revenue is in its currency.
+    const country = company.state.slice(0, company.state.indexOf('-'));
     const { record } = await connection.repository('companies').createOne({
       values: {
         id: randomUUID(),
@@ -1389,7 +1401,7 @@ async function createCustomers(
         shortName: company.shortName,
         type: company.type,
         industry: company.industry,
-        country: 'CN',
+        country,
         state: company.state,
         city: company.city,
         address: company.address,
@@ -1397,7 +1409,10 @@ async function createCustomers(
         linkedin: company.linkedin,
         employees: company.employees,
         annualRevenue: company.annualRevenue,
-        currency: company.annualRevenue === null ? null : 'CNY',
+        currency:
+          company.annualRevenue === null
+            ? null
+            : (REVENUE_CURRENCIES[country] ?? 'USD'),
         description: company.description,
         ownerId: owner(company.owner),
         status: 'active',

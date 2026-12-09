@@ -80,6 +80,7 @@ test('the English dataset tells the Chinese one’s story in English', () => {
     ...enUS.tags,
   ])
     expect(JSON.stringify(named)).not.toMatch(CJK);
+  expect(enUS.companies.filter((c) => c.state.startsWith('CN-'))).toEqual([]);
   // Chinese, Japanese or Korean only in what a customer writing another language wrote or was sent, and its
   // translations for a colleague.
   for (const ticket of enUS.tickets) {
@@ -171,6 +172,18 @@ test('imports the English dataset with English as the team’s language, and rem
   expect(new Set(tickets.map((t) => t.title))).toEqual(
     new Set(enUS.tickets.map((t) => t.title)),
   );
+  // The customers are overseas: each company's country is its subdivision's, its revenue in that country's currency.
+  expect(
+    await query
+      .selectFrom('companies')
+      .select(['country', 'currency'])
+      .where('shortName', 'in', ['Ironbridge Precision', 'Starriver Retail'])
+      .orderBy('country')
+      .execute(),
+  ).toEqual([
+    { country: 'GB', currency: 'GBP' },
+    { country: 'US', currency: 'USD' },
+  ]);
   const staff = await query
     .selectFrom('user')
     .select('name')
