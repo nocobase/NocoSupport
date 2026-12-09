@@ -52,14 +52,17 @@ function byPrimaryThenName(locale: string) {
  * contact, the job title, and the phone and email to call, write or copy. A company has a handful of contacts, so they
  * are read whole and sorted here; those who have left fold away under the rest.
  */
-// The columns from md up, shared by the rows and the titles over them: the email, the longest, takes what is left.
-const NAME_COLUMN = 'md:w-48 md:shrink-0';
-const GENDER_COLUMN = 'md:w-14 md:shrink-0';
-const TITLE_COLUMN = 'md:w-36 md:shrink-0';
-const PHONE_COLUMN = 'md:w-36 md:shrink-0';
-const EMAIL_COLUMN = 'md:min-w-0 md:flex-1';
+// The columns by the directory's own width, not the screen's (the company's details may sit beside it): stacked below
+// 36rem; the name, phone and email from 36rem, the job title then a line under the name; the gender and job title
+// columns too from 60rem. Shared by the rows and the titles over them: the email, the longest, takes what is left.
+const NAME_COLUMN = '@[36rem]:w-40 @[36rem]:shrink-0 @[60rem]:w-48';
+const GENDER_COLUMN = '@[60rem]:w-14 @[60rem]:shrink-0';
+const TITLE_COLUMN = '@[60rem]:w-36 @[60rem]:shrink-0';
+// Room for a whole number beside its copy button.
+const PHONE_COLUMN = '@[36rem]:w-40 @[36rem]:shrink-0';
+const EMAIL_COLUMN = '@[36rem]:min-w-0 @[36rem]:flex-1';
 
-/** The titles over the rows' columns, from md up where the parts sit side by side. */
+/** The titles over the rows' columns, from 36rem of the directory's width, where the parts sit side by side. */
 function ContactTitles({
   withMenu,
 }: {
@@ -69,14 +72,18 @@ function ContactTitles({
   return (
     <div
       data-ruled-pad=''
-      className='hidden items-center gap-3 border-b pt-3 pb-2 text-xs font-medium text-muted-foreground md:flex'
+      className='hidden items-center gap-3 border-b pt-3 pb-2 text-xs font-medium text-muted-foreground @[36rem]:flex'
     >
       {/* Over the avatar. */}
       <span aria-hidden className='w-8 shrink-0' />
       <div className='flex min-w-0 flex-1 items-center gap-4'>
         <span className={NAME_COLUMN}>{t('contacts.fields.name')}</span>
-        <span className={GENDER_COLUMN}>{t('contacts.fields.gender')}</span>
-        <span className={TITLE_COLUMN}>{t('contacts.fields.jobTitle')}</span>
+        <span className={cn(GENDER_COLUMN, '@max-[60rem]:hidden')}>
+          {t('contacts.fields.gender')}
+        </span>
+        <span className={cn(TITLE_COLUMN, '@max-[60rem]:hidden')}>
+          {t('contacts.fields.jobTitle')}
+        </span>
         <span className={PHONE_COLUMN}>{t('contacts.fields.phone')}</span>
         <span className={EMAIL_COLUMN}>{t('contacts.fields.email')}</span>
       </div>
@@ -112,7 +119,7 @@ export function ContactDirectory({
   const current = shown.filter((contact) => contact.employed).sort(sort);
   const former = shown.filter((contact) => !contact.employed).sort(sort);
   return (
-    <div className='flex flex-col gap-3'>
+    <div className='@container flex flex-col gap-3'>
       {/* Ruled, as the company's tickets are: its head (the search and New contact), then the contacts, or why there
           are none to show, each a row edge to edge. */}
       {/* Right under the tabs' rule (the column's gap taken back), as the company's tickets are. */}
@@ -142,7 +149,7 @@ export function ContactDirectory({
           <ul
             className={cn(
               'divide-y border-b',
-              !ruledAbove && 'max-md:border-t',
+              !ruledAbove && '@max-[36rem]:border-t',
             )}
           >
             {current.map((contact) => (
@@ -222,7 +229,7 @@ export function ContactRow({
       data-ruled-pad=''
       className={cn(
         // Padded to the page's heading by `data-ruled-pad` (styles.css).
-        'relative flex items-start gap-3 py-3 transition-colors hover:bg-tint md:items-center',
+        'relative flex items-start gap-3 py-3 transition-colors hover:bg-tint @[36rem]:items-center',
         !contact.employed && 'text-muted-foreground',
       )}
     >
@@ -230,14 +237,14 @@ export function ContactRow({
       <InitialAvatar
         id={contact.id}
         name={contact.name}
-        className='mt-0.5 md:mt-0'
+        className='mt-0.5 @[36rem]:mt-0'
       />
-      {/* From md up the name, job title, phone and email are columns under the list's titles; on a phone, lines. */}
-      <div className='flex min-w-0 flex-1 flex-col gap-1 md:flex-row md:items-center md:gap-4'>
+      {/* From 36rem the name, phone and email (from 60rem the job title too) are columns under the list's titles; narrower, lines. */}
+      <div className='flex min-w-0 flex-1 flex-col gap-1 @[36rem]:flex-row @[36rem]:items-center @[36rem]:gap-4'>
         <div
           className={cn(
             NAME_COLUMN,
-            'flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 md:flex-nowrap',
+            'flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 @[60rem]:flex-nowrap',
           )}
         >
           <Link
@@ -253,7 +260,7 @@ export function ContactRow({
             <ContactFlagBadge kind='left' size='sm' />
           ) : null}
           {contact.jobTitle ? (
-            <span className='truncate text-sm text-muted-foreground md:hidden'>
+            <span className='truncate text-sm text-muted-foreground @[36rem]:basis-full @[36rem]:text-xs @[60rem]:hidden'>
               {contact.jobTitle}
             </span>
           ) : null}
@@ -275,11 +282,11 @@ export function ContactRow({
             )
           ) : null}
         </div>
-        {/* From md up only, as the job title's column: an unknown gender says nothing. */}
+        {/* From 60rem only, as the job title's column: an unknown gender says nothing. */}
         <span
           className={cn(
             GENDER_COLUMN,
-            'hidden text-sm text-muted-foreground md:block',
+            'hidden text-sm text-muted-foreground @[60rem]:block',
           )}
         >
           {/* Absent from an older answer: said as unknown. */}
@@ -290,7 +297,7 @@ export function ContactRow({
         <span
           className={cn(
             TITLE_COLUMN,
-            'hidden truncate text-sm text-muted-foreground md:block',
+            'hidden truncate text-sm text-muted-foreground @[60rem]:block',
           )}
         >
           {contact.jobTitle}
@@ -298,12 +305,12 @@ export function ContactRow({
         {contact.phone || contact.email ? (
           // On a phone the phone and the email each on a line of their own, named by their icons; the copy buttons, shown
           // on hover, take no room there.
-          <div className='flex min-w-0 flex-col items-start gap-y-1 text-sm md:contents'>
+          <div className='flex min-w-0 flex-col items-start gap-y-1 text-sm @[36rem]:contents'>
             <span
               className={cn(
                 PHONE_COLUMN,
-                'relative z-10 min-w-0 max-md:max-w-full',
-                !contact.phone && 'max-md:hidden',
+                'relative z-10 min-w-0 @max-[36rem]:max-w-full',
+                !contact.phone && '@max-[36rem]:hidden',
               )}
             >
               {contact.phone ? (
@@ -311,15 +318,15 @@ export function ContactRow({
                   kind='phone'
                   value={contact.phone}
                   // Its icon names the line on a phone, where there are no column titles.
-                  className='max-md:[&>button]:hidden md:[&>svg]:hidden'
+                  className='@max-[36rem]:[&>button]:hidden @[36rem]:[&>svg]:hidden'
                 />
               ) : null}
             </span>
             <span
               className={cn(
                 EMAIL_COLUMN,
-                'relative z-10 min-w-0 max-md:max-w-full',
-                !contact.email && 'max-md:hidden',
+                'relative z-10 min-w-0 @max-[36rem]:max-w-full',
+                !contact.email && '@max-[36rem]:hidden',
               )}
             >
               {contact.email ? (
@@ -327,13 +334,13 @@ export function ContactRow({
                   kind='email'
                   value={contact.email}
                   // Its icon names the line on a phone, where there are no column titles.
-                  className='max-md:[&>button]:hidden md:[&>svg]:hidden'
+                  className='@max-[36rem]:[&>button]:hidden @[36rem]:[&>svg]:hidden'
                 />
               ) : null}
             </span>
           </div>
         ) : (
-          <span aria-hidden className='hidden md:contents'>
+          <span aria-hidden className='hidden @[36rem]:contents'>
             <span className={PHONE_COLUMN} />
             <span className={EMAIL_COLUMN} />
           </span>

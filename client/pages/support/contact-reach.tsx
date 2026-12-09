@@ -40,7 +40,7 @@ export function ContactReach({
   return (
     <span
       className={cn(
-        'group/reach inline-flex min-w-0 items-center gap-1.5',
+        'group/reach inline-flex max-w-full min-w-0 items-center gap-1.5',
         className,
       )}
     >
