@@ -3192,7 +3192,7 @@ const ruRU: AppResource = {
         tickets: 'Открытые тикеты',
         service: 'Услуга',
         owner: 'Ответственный',
-        activity: 'Последнее обновление тикета',
+        activity: 'Обновлено',
       },
       service: {
         active: 'Обслуживается',

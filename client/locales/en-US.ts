@@ -3107,7 +3107,7 @@ const enUS = {
         tickets: 'Open tickets',
         service: 'Service',
         owner: 'Owner',
-        activity: 'Last ticket update',
+        activity: 'Last update',
       },
       service: {
         active: 'In service',

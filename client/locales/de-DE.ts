@@ -3151,7 +3151,7 @@ const deDE: AppResource = {
         tickets: 'Offene Tickets',
         service: 'Leistung',
         owner: 'Verantwortlich',
-        activity: 'Letzte Ticketänderung',
+        activity: 'Aktualisiert',
       },
       service: {
         active: 'Mit Leistung',

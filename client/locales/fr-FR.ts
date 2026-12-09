@@ -3133,7 +3133,7 @@ const frFR: AppResource = {
         tickets: 'Tickets ouverts',
         service: 'Service',
         owner: 'Responsable',
-        activity: 'Dernière mise à jour de ticket',
+        activity: 'Mis à jour',
       },
       service: {
         active: 'En service',

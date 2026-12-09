@@ -3108,7 +3108,7 @@ const esES: AppResource = {
         tickets: 'Tickets abiertos',
         service: 'Servicio',
         owner: 'Responsable',
-        activity: 'Última actualización de tickets',
+        activity: 'Actualizado',
       },
       service: {
         active: 'Con servicio',

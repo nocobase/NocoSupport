@@ -2929,7 +2929,7 @@ const zhTW: AppResource = {
         tickets: '未結束工單',
         service: '服務',
         owner: '負責人',
-        activity: '工單最近更新',
+        activity: '最近更新',
       },
       service: {
         active: '服務中',

@@ -3071,7 +3071,7 @@ const jaJP: AppResource = {
         tickets: '未解決のチケット',
         service: 'サービス',
         owner: '担当者',
-        activity: 'チケットの最終更新',
+        activity: '最終更新',
       },
       service: {
         active: 'サービス中',

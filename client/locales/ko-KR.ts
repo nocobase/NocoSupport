@@ -3011,7 +3011,7 @@ const koKR: AppResource = {
         tickets: '진행 중인 티켓',
         service: '서비스',
         owner: '담당자',
-        activity: '마지막 티켓 업데이트',
+        activity: '최근 업데이트',
       },
       service: {
         active: '서비스 중',

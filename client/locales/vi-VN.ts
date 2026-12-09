@@ -3051,7 +3051,7 @@ const viVN: AppResource = {
         tickets: 'Ticket đang mở',
         service: 'Dịch vụ',
         owner: 'Người phụ trách',
-        activity: 'Cập nhật ticket gần nhất',
+        activity: 'Cập nhật',
       },
       service: {
         active: 'Đang sử dụng dịch vụ',

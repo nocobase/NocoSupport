@@ -3078,7 +3078,7 @@ const idID: AppResource = {
         tickets: 'Tiket terbuka',
         service: 'Layanan',
         owner: 'Penanggung jawab',
-        activity: 'Pembaruan tiket terakhir',
+        activity: 'Diperbarui',
       },
       service: {
         active: 'Dalam layanan',

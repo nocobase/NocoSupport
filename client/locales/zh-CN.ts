@@ -2913,7 +2913,7 @@ const zhCN: AppResource = {
         tickets: '未结束工单',
         service: '服务',
         owner: '负责人',
-        activity: '工单最近更新',
+        activity: '最近更新',
       },
       service: {
         active: '服务中',

@@ -3100,7 +3100,7 @@ const ptBR: AppResource = {
         tickets: 'Tickets abertos',
         service: 'Serviço',
         owner: 'Responsável',
-        activity: 'Última atualização de ticket',
+        activity: 'Atualizado',
       },
       service: {
         active: 'Com serviço ativo',

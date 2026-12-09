@@ -121,8 +121,7 @@ const TICKETS_COLUMN = 'md:w-64 md:shrink-0';
 // Wide enough for a service's name with how soon it ends ("企业版优先支持 · 6 天后到期").
 const SERVICE_COLUMN = 'md:w-60';
 const OWNER_COLUMN = 'md:w-20';
-// Wide enough for its title with the sort arrow ("Last ticket update"), though the times under it are short.
-const ACTIVITY_COLUMN = 'md:w-36';
+const ACTIVITY_COLUMN = 'md:w-28';
 
 /** One company's row. `actions` is its menu, or nothing without one. */
 export function CompanyListCard({
