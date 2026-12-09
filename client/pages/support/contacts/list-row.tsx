@@ -39,7 +39,7 @@ const TICKETS_COLUMN = '@[48rem]:w-32';
 const COMPANY_COLUMN = '@[48rem]:w-80';
 // The phone over the email, in one column. It and the update join the columns only from 62rem, so a narrower list
 // keeps room for the name; stacked, the phone and the email each have a line of their own.
-const REACH_COLUMN = '@[48rem]:w-64 @[48rem]:@max-[62rem]:hidden @[72rem]:w-72';
+const REACH_COLUMN = '@[48rem]:w-64 @[48rem]:@max-[62rem]:hidden @[72rem]:w-80';
 const UPDATED_COLUMN = '@[48rem]:w-24 @max-[62rem]:hidden';
 
 /** One contact's row. `onDelete` adds its menu, for who may delete. */
@@ -166,7 +166,7 @@ export function ContactListRow({
       <div
         className={cn(
           REACH_COLUMN,
-          'relative z-10 flex min-w-0 flex-col items-start gap-1 @max-[48rem]:col-span-2 @max-[48rem]:pl-11 @[48rem]:shrink-0 @[48rem]:gap-0.5',
+          'relative z-10 flex min-w-0 flex-col items-start gap-1 @max-[48rem]:col-span-2 @max-[48rem]:pl-11 @[48rem]:shrink-0 @[48rem]:gap-0',
           !contact.phone && !contact.email && '@max-[48rem]:hidden',
         )}
       >
@@ -174,9 +174,9 @@ export function ContactListRow({
           <ContactReach
             kind='phone'
             value={contact.phone}
-            // Its icon names the line on a phone, where there are no column titles; the copy button, shown on hover,
-            // takes no room there.
-            className='text-sm @max-[48rem]:[&>button]:hidden @[48rem]:[&>svg]:hidden'
+            // Its icon names the line. The copy button, shown on hover, takes no room on a phone, and no height in the
+            // columns, so the two lines sit close.
+            className='text-sm @max-[48rem]:[&>button]:hidden @[48rem]:[&>button]:-my-1'
           />
         ) : null}
         {contact.email ? (
@@ -184,7 +184,7 @@ export function ContactListRow({
             kind='email'
             value={contact.email}
             // Under the phone in the columns, smaller and quieter, as a name's second line is.
-            className='text-sm @max-[48rem]:[&>button]:hidden @[48rem]:text-xs @[48rem]:[&>a]:text-muted-foreground @[48rem]:[&>svg]:hidden'
+            className='text-sm @max-[48rem]:[&>button]:hidden @[48rem]:text-xs @[48rem]:[&>a]:text-muted-foreground @[48rem]:[&>button]:-my-1'
           />
         ) : null}
       </div>
