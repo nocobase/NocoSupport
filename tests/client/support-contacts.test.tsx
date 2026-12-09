@@ -379,24 +379,22 @@ describe('contacts list, as the address book', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('page=2');
   });
 
-  it('calls, writes and copies from the row', async () => {
+  it('copies a phone or an email from the row with a click', async () => {
     await render('/contacts');
 
     const row = (await screen.findByRole('link', { name: 'Li Lei' })).closest(
       'li',
     )!;
-    expect(
-      within(row).getByRole('link', { name: /13800005217/u }),
-    ).toHaveAttribute('href', 'tel:13800005217');
-    expect(
-      within(row).getByRole('link', { name: /lilei@acme\.test/u }),
-    ).toHaveAttribute('href', 'mailto:lilei@acme.test');
+    const copy = (field: string) =>
+      enUS.contacts.directory.copy.replace('{{field}}', field);
     expect(
       within(row).getByRole('button', {
-        name: enUS.contacts.directory.copy.replace(
-          '{{field}}',
-          enUS.contacts.fields.email,
-        ),
+        name: `${copy(enUS.contacts.fields.phone)} 13800005217`,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(row).getByRole('button', {
+        name: `${copy(enUS.contacts.fields.email)} lilei@acme.test`,
       }),
     ).toBeInTheDocument();
   });

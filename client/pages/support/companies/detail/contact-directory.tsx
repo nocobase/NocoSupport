@@ -317,7 +317,7 @@ export function ContactRow({
                   kind='phone'
                   value={contact.phone}
                   // Its icon names the line on a phone, where there are no column titles.
-                  className='@max-[40rem]:[&>button]:hidden @[40rem]:[&>svg]:hidden'
+                  className='@[40rem]:[&>[data-slot=reach-icon]]:hidden'
                 />
               ) : null}
             </span>
@@ -333,7 +333,7 @@ export function ContactRow({
                   kind='email'
                   value={contact.email}
                   // Its icon names the line on a phone, where there are no column titles.
-                  className='@max-[40rem]:[&>button]:hidden @[40rem]:[&>svg]:hidden'
+                  className='@[40rem]:[&>[data-slot=reach-icon]]:hidden'
                 />
               ) : null}
             </span>

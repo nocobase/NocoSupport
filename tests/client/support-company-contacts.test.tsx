@@ -125,26 +125,30 @@ describe("a company's contacts", () => {
     ).toBeInTheDocument();
   });
 
-  it('calls, writes and opens a contact from its row', async () => {
+  it('copies a contact’s phone or email with a click, and opens the contact from its row', async () => {
     await render();
 
     const name = await screen.findByRole('link', { name: 'Li Lei' });
     expect(name).toHaveAttribute('href', '/companies/c-1/contacts/p-2');
     const row = name.closest('li')!;
-    expect(
-      within(row).getByRole('link', { name: /138 0000 0201/u }),
-    ).toHaveAttribute('href', 'tel:13800000201');
-    expect(
-      within(row).getByRole('link', { name: /lilei@acme\.test/u }),
-    ).toHaveAttribute('href', 'mailto:lilei@acme.test');
+    const copyPhone = enUS.contacts.directory.copy.replace(
+      '{{field}}',
+      enUS.contacts.fields.phone,
+    );
     expect(
       within(row).getByRole('button', {
-        name: enUS.contacts.directory.copy.replace(
-          '{{field}}',
-          enUS.contacts.fields.phone,
-        ),
+        name: `${copyPhone} 138 0000 0201`,
       }),
     ).toBeInTheDocument();
+    expect(
+      within(row).getByRole('button', {
+        name: `${enUS.contacts.directory.copy.replace(
+          '{{field}}',
+          enUS.contacts.fields.email,
+        )} lilei@acme.test`,
+      }),
+    ).toBeInTheDocument();
+    expect(within(row).queryByRole('link', { name: /lilei/u })).toBeNull();
   });
 
   it('says each contact’s gender, and no longer who can sign in to the portal', async () => {

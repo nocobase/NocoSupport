@@ -6,18 +6,17 @@ import { type ReactElement, useEffect, useState } from 'react';
 import { cn } from 'cn';
 
 /**
- * A contact's phone number or email: a link that calls or writes, and a copy button beside it on hover. The address
- * book shows its icon; a table column, whose header names it, leaves the icon out.
+ * A contact's phone number or email, which a click copies: a copy mark after it on hover or focus, a check once copied.
+ * Its icon (`data-slot='reach-icon'`) names it where no column title does; a layout hides it with
+ * `[&>[data-slot=reach-icon]]:hidden`.
  */
 export function ContactReach({
   kind,
   value,
-  icon = true,
   className,
 }: {
   readonly kind: 'phone' | 'email';
   readonly value: string;
-  readonly icon?: boolean;
   readonly className?: string;
 }): ReactElement {
   const { t } = useTranslation();
@@ -28,48 +27,43 @@ export function ContactReach({
     return () => clearTimeout(timer);
   }, [copied]);
   const Icon = kind === 'phone' ? PhoneIcon : MailIcon;
-  const href =
-    kind === 'phone'
-      ? `tel:${value.replace(/[^\d+]/gu, '')}`
-      : `mailto:${value}`;
-  const copyLabel = copied
+  const Mark = copied ? CheckIcon : CopyIcon;
+  const label = copied
     ? t('support.copied')
     : t('contacts.directory.copy', {
         field: t(`contacts.fields.${kind}`),
       });
   return (
-    <span
+    <button
+      type='button'
+      aria-label={`${label} ${value}`}
+      title={label}
+      onClick={() => void copyText(value).then(setCopied)}
       className={cn(
-        'group/reach inline-flex max-w-full min-w-0 items-center gap-1.5',
+        'group/reach inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-sm text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
         className,
       )}
     >
-      {icon ? (
-        <Icon aria-hidden className='size-3.5 shrink-0 text-muted-foreground' />
-      ) : null}
-      <a
-        href={href}
+      <Icon
+        aria-hidden
+        data-slot='reach-icon'
+        className='size-3.5 shrink-0 text-muted-foreground'
+      />
+      <span
         className={cn(
-          'truncate text-foreground hover:text-primary',
+          'truncate text-foreground group-hover/reach:text-primary',
           kind === 'phone' && 'tabular-nums',
         )}
-        aria-label={`${t(`contacts.fields.${kind}`)} ${value}`}
       >
         {value}
-      </a>
-      <button
-        type='button'
-        aria-label={copyLabel}
-        title={copyLabel}
-        onClick={() => void copyText(value).then(setCopied)}
-        className='invisible grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors group-focus-within/reach:visible group-hover/reach:visible hover:bg-hover hover:text-foreground'
-      >
-        {copied ? (
-          <CheckIcon aria-hidden className='size-3.5' />
-        ) : (
-          <CopyIcon aria-hidden className='size-3.5' />
+      </span>
+      <Mark
+        aria-hidden
+        className={cn(
+          'size-3.5 shrink-0 text-muted-foreground group-hover/reach:visible group-focus-visible/reach:visible',
+          !copied && 'invisible',
         )}
-      </button>
-    </span>
+      />
+    </button>
   );
 }

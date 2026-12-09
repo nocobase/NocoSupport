@@ -174,9 +174,8 @@ export function ContactListRow({
           <ContactReach
             kind='phone'
             value={contact.phone}
-            // Its icon names the line. The copy button, shown on hover, takes no room on a phone, and no height in the
-            // columns, so the two lines sit close.
-            className='text-sm @max-[48rem]:[&>button]:hidden @[48rem]:[&>button]:-my-1'
+            // Its icon names the line; a click copies it.
+            className='text-sm'
           />
         ) : null}
         {contact.email ? (
@@ -184,7 +183,7 @@ export function ContactListRow({
             kind='email'
             value={contact.email}
             // Under the phone in the columns, smaller and quieter, as a name's second line is.
-            className='text-sm @max-[48rem]:[&>button]:hidden @[48rem]:text-xs @[48rem]:[&>a]:text-muted-foreground @[48rem]:[&>button]:-my-1'
+            className='text-sm @[48rem]:text-xs @[48rem]:[&>span]:text-muted-foreground'
           />
         ) : null}
       </div>
