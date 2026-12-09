@@ -5,8 +5,11 @@ import { type ReactElement, useEffect, useState } from 'react';
 
 import { cn } from 'cn';
 
+import { useCopyToast } from './use-assignee-options.js';
+
 /**
- * A contact's phone number or email, which a click copies: a copy mark after it on hover or focus, a check once copied.
+ * A contact's phone number or email, which a click copies: a copy mark after it on hover or focus, a check once copied,
+ * and the toast a contact page's copy shows.
  * Its icon (`data-slot='reach-icon'`) names it where no column title does; a layout hides it with
  * `[&>[data-slot=reach-icon]]:hidden`.
  */
@@ -21,6 +24,7 @@ export function ContactReach({
 }): ReactElement {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
+  const toast = useCopyToast();
   useEffect(() => {
     if (!copied) return;
     const timer = setTimeout(() => setCopied(false), 1500);
@@ -38,7 +42,12 @@ export function ContactReach({
       type='button'
       aria-label={`${label} ${value}`}
       title={label}
-      onClick={() => void copyText(value).then(setCopied)}
+      onClick={() =>
+        void copyText(value).then((success) => {
+          setCopied(success);
+          toast(success);
+        })
+      }
       className={cn(
         'group/reach inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-sm text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
         className,

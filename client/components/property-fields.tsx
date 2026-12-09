@@ -5,7 +5,8 @@
 // options under a heading per group (the ticket status row); and in an inline card, every editable value's pencil
 // beside the copy button on hover (not only a link's), the value shaded with its row, and rows copyable unless
 // `copyable={false}` (a switch's or an option's row never offers to copy); `PropertyText`'s `multiline`, a growing
-// box for a long one-line value; and `PropertyLink`'s `display`, what its chip says. Reapply them when the item is updated.
+// box for a long one-line value, and its `copyOnClick`, a value a click copies through its row's copy button; and
+// `PropertyLink`'s `display`, what its chip says. Reapply them when the item is updated.
 import { copyText } from '@nocobase/app-client';
 
 import { format, type Locale } from 'date-fns';
@@ -190,6 +191,9 @@ export function PropertyCard({
   );
 }
 
+/** The copy of the row a value sits in, for a value a click copies (application addition); none outside a copyable row. */
+const RowCopyContext = createContext<(() => void) | null>(null);
+
 // On an editable value's row the buttons take the row's shade, so they read as part of the value, not boxes on it.
 // `top-px` on these buttons, a little above the row line's exact centre: the icons' weight sits low (a copy icon's front
 // square is its lower right), so this is where they read as level with the text (application change).
@@ -272,7 +276,9 @@ export function PropertyRow({
         className='relative min-w-0'
         data-copyable={copyable ? '' : undefined}
       >
-        {children}
+        <RowCopyContext.Provider value={copyable ? copy : null}>
+          {children}
+        </RowCopyContext.Provider>
         {copyable ? (
           <button
             type='button'
@@ -282,6 +288,10 @@ export function PropertyRow({
             className={cn(
               'absolute top-px right-0.5 hidden group-focus-within/row:grid group-hover/row:grid group-has-[[data-editing]]/row:hidden! group-has-[[data-placeholder]]/row:hidden! group-has-[[role=switch]]/row:hidden! group-has-[[data-no-copy]]/row:hidden!',
               ROW_ACTION,
+              // Its check stays in sight a moment after a copy, wherever the pointer went, in the colour of success
+              // (application change).
+              copied &&
+                'grid text-(--status-success) hover:text-(--status-success)',
             )}
           >
             {copied ? (
@@ -319,6 +329,7 @@ function InlineValue({
   label,
   editable,
   editOnClick = false,
+  onCopy,
   onEdit,
   noCopy = false,
   className,
@@ -327,6 +338,11 @@ function InlineValue({
   readonly id?: string;
   readonly label?: string;
   readonly editable: boolean;
+  /**
+   * Application addition: a click copies the value, for one people copy more often than they change, such as a phone
+   * number; the pencil, Enter or F2 edit it, not a double-click.
+   */
+  readonly onCopy?: () => void;
   /** Application addition: opens at one click, for a value people change as often as they read it, with no words to select. */
   readonly editOnClick?: boolean;
   readonly onEdit: () => void;
@@ -349,12 +365,14 @@ function InlineValue({
           '-mx-2 min-h-7 rounded-md px-2 py-1 break-words select-text',
           // Shaded with its whole row, so the row's pencil and copy buttons sit on the same shade.
           editable && 'transition-colors group-hover/row:bg-hover',
-          editable && (editOnClick ? 'cursor-pointer' : 'cursor-text'),
+          onCopy
+            ? 'cursor-pointer'
+            : editable && (editOnClick ? 'cursor-pointer' : 'cursor-text'),
           className,
         )}
-        onClick={editable && editOnClick ? onEdit : undefined}
+        onClick={onCopy ?? (editable && editOnClick ? onEdit : undefined)}
         onDoubleClick={
-          editable && !editOnClick
+          editable && !editOnClick && !onCopy
             ? () => {
                 // The double-click also selected a word; left alone, it would stay selected over the editor.
                 window.getSelection()?.removeAllRanges();
@@ -1015,6 +1033,7 @@ export function PropertyText({
   multiline = false,
   maxLength,
   counter,
+  copyOnClick = false,
   'aria-label': ariaLabel,
 }: {
   readonly id: string;
@@ -1024,6 +1043,11 @@ export function PropertyText({
   /** Why the last save was refused, shown under the value while it stays in editing. Optional. */
   readonly error?: string;
   readonly onChange: (value: string | null) => PropertyChangeResult;
+  /**
+   * Application addition: in a copyable row, an inline card's value at rest copies with a click, as its row's copy
+   * button does, whose check and the row's `onCopy` confirm it; the pencil, Enter or F2 edit it.
+   */
+  readonly copyOnClick?: boolean;
   /**
    * Edited in a box that grows with the text, wrapping a long value in a narrow column instead of scrolling it out of
    * sight; Enter still saves, as the value is one line (application addition).
@@ -1040,6 +1064,7 @@ export function PropertyText({
   readonly 'aria-label'?: string;
 }): ReactElement {
   const { variant } = useCard();
+  const rowCopy = useContext(RowCopyContext);
   const [editing, setEditing] = useState(false);
   const inline = variant === 'inline';
   const draft = useDraft(
@@ -1055,6 +1080,7 @@ export function PropertyText({
         id={id}
         label={ariaLabel}
         editable={!disabled}
+        onCopy={copyOnClick && value && rowCopy ? rowCopy : undefined}
         onEdit={() => setEditing(true)}
       >
         {value ? value : <Empty placeholder={placeholder} />}

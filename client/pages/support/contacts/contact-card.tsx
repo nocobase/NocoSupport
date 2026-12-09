@@ -245,6 +245,8 @@ export function ContactCard({
             disabled={!editable}
             error={errors.phone}
             onChange={(value) => save('phone', value)}
+            // Copied far more often than changed: a click copies it, the pencil edits it.
+            copyOnClick
           />
         </PropertyRow>
         <PropertyRow
@@ -264,6 +266,8 @@ export function ContactCard({
             disabled={!editable}
             error={errors.email}
             onChange={(value) => save('email', value)}
+            // Copied far more often than changed: a click copies it, the pencil edits it.
+            copyOnClick
           />
         </PropertyRow>
         <PropertyRow

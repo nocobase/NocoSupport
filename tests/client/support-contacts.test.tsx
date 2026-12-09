@@ -488,6 +488,33 @@ describe('contact page', () => {
     );
   });
 
+  it('copies the phone with a click, and edits it only from its pencil', async () => {
+    const user = userEvent.setup();
+    const view = await render('/contacts/p-1?employed=true');
+
+    const card = await findCard();
+    const phone = within(card).getByRole('button', {
+      name: enUS.contacts.fields.phone,
+    });
+    await user.click(phone);
+    await waitFor(async () =>
+      expect(await navigator.clipboard.readText()).toBe('13800005217'),
+    );
+    await waitFor(() =>
+      expect(view.toasts()).toEqual([
+        expect.objectContaining({ title: enUS.support.copied }),
+      ]),
+    );
+    // A click leaves it as it reads; its pencil opens it.
+    expect(
+      within(card).queryByRole('textbox', { name: enUS.contacts.fields.phone }),
+    ).toBeNull();
+    await user.dblClick(phone);
+    expect(
+      within(card).queryByRole('textbox', { name: enUS.contacts.fields.phone }),
+    ).toBeNull();
+  });
+
   it('says who stopped being the primary contact when another one is made primary', async () => {
     patchAnswer = vi.fn(() => ({
       data: { ...detail, primary: true, version: 4 },
