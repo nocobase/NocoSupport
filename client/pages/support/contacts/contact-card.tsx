@@ -25,7 +25,7 @@ import {
 import { CompanyLogo } from '../companies/company-logo.js';
 import { EmptyValue } from '../empty-value.js';
 import { TicketChannelIcon } from '../tickets/channel.js';
-import type { TicketSource } from '../tickets/types.js';
+import { TICKET_SOURCES, type TicketSource } from '../tickets/types.js';
 
 import { PersonName } from '../initial-avatar.js';
 import { withPersonMarks } from '../option-marks.js';
@@ -494,104 +494,113 @@ function ChannelPeople({
       {t(`tickets.source.${provider}`, { defaultValue: provider })}
     </ChannelName>
   );
-  return (
-    <>
-      {unmatched.map((provider) => (
-        <PropertyRow
-          key={provider}
-          copyable={false}
-          label={channelLabel(provider)}
-        >
-          {/* The row keeps its shape: the search opens under the link, as a picker of its own. */}
-          <span className='flex items-center justify-end gap-3 py-1'>
-            <span className='text-muted-foreground'>
-              {t('contacts.detail.unmatched')}
-            </span>
-            {editable ? (
-              <Popover
-                open={adding === provider}
-                onOpenChange={(open) => setAdding(open ? provider : null)}
-              >
-                <PopoverTrigger
-                  render={
-                    <Button
-                      type='button'
-                      variant='link'
-                      size='sm'
-                      className='h-auto shrink-0 p-0 text-muted-foreground hover:text-foreground hover:no-underline'
-                      disabled={busy !== null}
-                    />
-                  }
-                >
-                  {t('contacts.detail.match')}
-                </PopoverTrigger>
-                <PopoverContent align='end' className='w-64'>
-                  <RemotePicker
-                    aria-label={t('contacts.detail.matchPick')}
-                    path={`contacts/${encodeURIComponent(contact.id)}/channelCandidates/${provider}`}
-                    value={null}
-                    disabled={busy !== null}
-                    placeholder={t('contacts.detail.matchPick')}
-                    toOption={(row: {
-                      id: string;
-                      name: string;
-                      group: string | null;
-                      contact: Named | null;
-                    }) => {
-                      // Two people of one name: the group each last wrote in tells them apart.
-                      const name = row.group
-                        ? t('contacts.detail.inGroup', {
-                            name: row.name,
-                            group: row.group,
-                          })
-                        : row.name;
-                      return {
-                        id: row.id,
-                        name: row.contact
-                          ? t('contacts.detail.matchedElsewhere', {
-                              name,
-                              contact: row.contact.name,
-                            })
-                          : name,
-                      };
-                    }}
-                    onChange={(picked) => {
-                      if (picked) void match(provider, picked);
-                    }}
-                  />
-                </PopoverContent>
-              </Popover>
-            ) : null}
-          </span>
-        </PropertyRow>
-      ))}
-      {(contact.channelPeople ?? []).map((person) => (
-        <PropertyRow
-          key={person.id}
-          // A name to read, and an action beside it: nothing to copy.
-          copyable={false}
-          label={channelLabel(person.provider)}
-        >
-          {/* On the label's line, as tall as it: the label's own padding, and an action that is a link, not a box. */}
-          <span className='flex items-center justify-end gap-3 py-1'>
-            <span className='min-w-0 truncate'>{person.name ?? '—'}</span>
-            {editable ? (
-              <Button
-                type='button'
-                variant='link'
-                size='sm'
-                className='h-auto shrink-0 p-0 text-muted-foreground hover:text-foreground hover:no-underline'
+  const unmatchedRow = (provider: string): ReactElement => (
+    <PropertyRow key={provider} copyable={false} label={channelLabel(provider)}>
+      {/* The row keeps its shape: the search opens under the link, as a picker of its own. */}
+      <span className='flex items-center justify-end gap-3 py-1'>
+        <span className='text-muted-foreground'>
+          {t('contacts.detail.unmatched')}
+        </span>
+        {editable ? (
+          <Popover
+            open={adding === provider}
+            onOpenChange={(open) => setAdding(open ? provider : null)}
+          >
+            <PopoverTrigger
+              render={
+                <Button
+                  type='button'
+                  variant='link'
+                  size='sm'
+                  className='h-auto shrink-0 p-0 text-muted-foreground hover:text-foreground hover:no-underline'
+                  disabled={busy !== null}
+                />
+              }
+            >
+              {t('contacts.detail.match')}
+            </PopoverTrigger>
+            <PopoverContent align='end' className='w-64'>
+              <RemotePicker
+                aria-label={t('contacts.detail.matchPick')}
+                path={`contacts/${encodeURIComponent(contact.id)}/channelCandidates/${provider}`}
+                value={null}
                 disabled={busy !== null}
-                onClick={() => void letGo(person.id)}
-              >
-                {t('contacts.detail.letGo')}
-              </Button>
-            ) : null}
-          </span>
-        </PropertyRow>
-      ))}
-    </>
+                placeholder={t('contacts.detail.matchPick')}
+                toOption={(row: {
+                  id: string;
+                  name: string;
+                  group: string | null;
+                  contact: Named | null;
+                }) => {
+                  // Two people of one name: the group each last wrote in tells them apart.
+                  const name = row.group
+                    ? t('contacts.detail.inGroup', {
+                        name: row.name,
+                        group: row.group,
+                      })
+                    : row.name;
+                  return {
+                    id: row.id,
+                    name: row.contact
+                      ? t('contacts.detail.matchedElsewhere', {
+                          name,
+                          contact: row.contact.name,
+                        })
+                      : name,
+                  };
+                }}
+                onChange={(picked) => {
+                  if (picked) void match(provider, picked);
+                }}
+              />
+            </PopoverContent>
+          </Popover>
+        ) : null}
+      </span>
+    </PropertyRow>
   );
+  const matchedRow = (person: ChannelPerson): ReactElement => (
+    <PropertyRow
+      key={person.id}
+      // A name to read, and an action beside it: nothing to copy.
+      copyable={false}
+      label={channelLabel(person.provider)}
+    >
+      {/* On the label's line, as tall as it: the label's own padding, and an action that is a link, not a box. */}
+      <span className='flex items-center justify-end gap-3 py-1'>
+        <span className='min-w-0 truncate'>{person.name ?? '—'}</span>
+        {editable ? (
+          <Button
+            type='button'
+            variant='link'
+            size='sm'
+            className='h-auto shrink-0 p-0 text-muted-foreground hover:text-foreground hover:no-underline'
+            disabled={busy !== null}
+            onClick={() => void letGo(person.id)}
+          >
+            {t('contacts.detail.letGo')}
+          </Button>
+        ) : null}
+      </span>
+    </PropertyRow>
+  );
+  // Matched or not, in the order every list of channels follows (`TICKET_SOURCES`), a channel not among them last; the
+  // sort is stable, so a channel's people keep the server's order.
+  const orderOf = (provider: string) => {
+    const index = (TICKET_SOURCES as readonly string[]).indexOf(provider);
+    return index === -1 ? TICKET_SOURCES.length : index;
+  };
+  const rows = [
+    ...unmatched.map((provider) => ({
+      provider,
+      node: unmatchedRow(provider),
+    })),
+    ...(contact.channelPeople ?? []).map((person) => ({
+      provider: person.provider,
+      node: matchedRow(person),
+    })),
+  ].sort((left, right) => orderOf(left.provider) - orderOf(right.provider));
+  return <>{rows.map((row) => row.node)}</>;
 }
 
 /** A channel's name with its own mark before it, as the channels show themselves. */
