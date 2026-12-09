@@ -66,7 +66,8 @@ export function TicketBlock({
         {/* The column's title names the number; read out with it for screen readers. */}
         <span className='sr-only'>{t('companies.card.openTickets')}</span>
       </p>
-      <ul className='flex min-w-0 gap-1.5'>
+      {/* The tags wrap inside the column rather than run into the next one: English labels are longer. */}
+      <ul className='flex min-w-0 flex-wrap gap-1.5'>
         {counts
           .filter((item) => item.count > 0)
           .map((item) => (
