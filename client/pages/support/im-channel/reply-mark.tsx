@@ -10,12 +10,7 @@ import { TicketChannelIcon } from '../tickets/channel.js';
 import type { TicketSource } from '../tickets/types.js';
 import type { AckDelivery } from './acknowledgement-lines.js';
 import { Hint } from '#components/hint';
-
-// The channels where one person writes to you alone: a reply comes from the business's own account, not a bot.
-const ACCOUNT_CHANNELS: ReadonlySet<TicketSource> = new Set([
-  'whatsapp',
-  'wechat',
-]);
+import { CutHint } from '../truncated.js';
 
 /**
  * Beside a reply's time, where it went as a mail's goes: the channel's mark, the bot that posted it, and how its send
@@ -39,27 +34,30 @@ export function ImSentMark({
   const state =
     (delivery.state === 'failed' ? whyNotSent(delivery.error, t) : null) ??
     t(`imChannel.ackStatus.${delivery.state}`);
-  // Who the customer sees it from, said as what it is: the channel's bot, or WhatsApp's business account.
+  // Who the customer sees it from, by name alone: the channel's mark before it says where. Until 2026-12-09 it said
+  // what the name is, "Bot" or "Business account", which told the team nothing.
   const status = bot
-    ? t(
-        ACCOUNT_CHANNELS.has(source)
-          ? 'imChannel.replyMark.byAccount'
-          : 'imChannel.replyMark.byBot',
-        { bot, status: state },
-      )
+    ? t('imChannel.replyMark.from', { bot, status: state })
     : state;
   return (
-    <span className='inline-flex items-center gap-1.5'>
+    // One line, the mark level with it, the words cut short with the whole on hover where the column is narrow.
+    <span className='inline-flex max-w-full min-w-0 items-center gap-1.5'>
       <span
         className={cn(
-          'inline-flex items-center gap-1 text-xs',
+          'inline-flex min-w-0 items-center gap-1 text-xs',
           delivery.state === 'failed'
             ? 'text-destructive'
             : 'text-muted-foreground',
         )}
       >
-        <TicketChannelIcon source={source} colored className='size-3.5' />
-        {status}
+        <TicketChannelIcon
+          source={source}
+          colored
+          className='size-3.5 shrink-0'
+        />
+        <CutHint text={status} render={<span className='min-w-0 truncate' />}>
+          {status}
+        </CutHint>
       </span>
       <RetryButton delivery={delivery} onRetry={onRetry} />
     </span>

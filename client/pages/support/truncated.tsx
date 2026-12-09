@@ -1,18 +1,60 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import type { To } from 'react-router';
 
 import { RecordLink } from '#components/record-link';
 import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 import { cn } from 'cn';
 
-/** Cancels the tooltip of a value that fits: only a cut-off value shows its whole text on hover (guideline T1.11). */
+/** Whether an element's text is cut off, on one line (`truncate`) or after some (`line-clamp-*`). */
+function cut(element: Element): boolean {
+  return (
+    element.scrollWidth > element.clientWidth ||
+    element.scrollHeight > element.clientHeight + 1
+  );
+}
+
+/**
+ * Cancels the tooltip of a value that fits: only a cut-off value shows its whole text on hover (guideline T1.11). The
+ * trigger or a part of it may be what is cut, as a name beside an icon in a line that fits.
+ */
 function onlyWhenCut(
   open: boolean,
   details: { readonly trigger?: Element | null; readonly cancel: () => void },
 ): void {
   const trigger = details.trigger;
-  if (open && trigger && trigger.scrollWidth <= trigger.clientWidth)
+  if (
+    open &&
+    trigger &&
+    !cut(trigger) &&
+    !Array.from(trigger.querySelectorAll('*')).some(cut)
+  )
     details.cancel();
+}
+
+/**
+ * `render` with `children`, cut off by its own classes (`truncate` or `line-clamp-*`), and `text` in a tooltip when it
+ * is: under the pointer, on keyboard focus and on a tap, as `Hint` but only for what is cut. A link or a button still
+ * does what it does when pressed.
+ *
+ * `<CutHint text={task.title} render={<p className='line-clamp-2' />}>{task.title}</CutHint>`
+ */
+export function CutHint({
+  text,
+  render,
+  children,
+}: {
+  readonly text: ReactNode;
+  readonly render: ReactElement;
+  readonly children?: ReactNode;
+}): ReactElement {
+  return (
+    <Tooltip onOpenChange={onlyWhenCut}>
+      <TooltipTrigger render={render}>{children}</TooltipTrigger>
+      <TooltipContent className='block break-words whitespace-pre-line'>
+        {text}
+      </TooltipContent>
+    </Tooltip>
+  );
 }
 
 /**

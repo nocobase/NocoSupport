@@ -260,8 +260,7 @@ const enUS = {
     groupRemoved: 'Group removed',
     replyMark: {
       topicClosed: 'not sent: the topic is closed',
-      byBot: 'Bot {{bot}} · {{status}}',
-      byAccount: 'Business account {{bot}} · {{status}}',
+      from: '{{bot}} · {{status}}',
       channels: {
         feishu: 'Feishu',
         slack: 'Slack',
@@ -771,7 +770,7 @@ const enUS = {
     panelTitle: 'Support assistant',
     sections: {
       status: 'Where it stands',
-      similar: 'Same problem elsewhere',
+      similar: 'Similar tickets',
       conversation: 'Ticket assistant',
     },
     investigation: {

@@ -2604,7 +2604,7 @@ describe('ticket page', () => {
     ).closest('article')!;
     expect(
       await within(here).findByText(
-        `Bot Support Bot · ${enUS.imChannel.ackStatus.sent}`,
+        `Support Bot · ${enUS.imChannel.ackStatus.sent}`,
       ),
     ).toBeVisible();
     // A file the ticket did not take is named under its message, with why.
@@ -6279,7 +6279,7 @@ describe('ticket page', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows one company row: its logo and short name, the full name muted under them', async () => {
+  it('shows one company row: its logo and short name, the full name only on hover', async () => {
     detailAnswer = () => ({
       data: { ...detail, company: { ...detail.company, shortName: 'Acme' } },
     });
@@ -6292,9 +6292,15 @@ describe('ticket page', () => {
     expect(
       logoLine?.querySelector('[data-slot="company-logo"]'),
     ).not.toBeNull();
-    const fullName = within(card).getByText(detail.company.name);
-    expect(fullName).toHaveClass('text-muted-foreground');
-    expect(logoLine).not.toContainElement(fullName);
+    // On one line, the full name only in its tooltip, as a pointer over it or a tap opens it.
+    expect(within(card).queryByText(detail.company.name)).toBeNull();
+    expect(shortName).toHaveClass('truncate');
+    await userEvent.hover(shortName);
+    expect(
+      await screen.findByText(detail.company.name, {
+        selector: '[data-slot="tooltip-content"]',
+      }),
+    ).toBeInTheDocument();
     expect(
       screen.queryByText(enUS.companies.fields.shortName),
     ).not.toBeInTheDocument();

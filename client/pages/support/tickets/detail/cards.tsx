@@ -18,7 +18,8 @@ import { Button } from '#components/ui/button';
 
 import { CompanyLogo } from '../../companies/company-logo.js';
 import { IM_SOURCES } from '../../im-channel/use-im-acknowledgements.js';
-import { TruncatedText } from '../../truncated.js';
+import { Hint } from '#components/hint';
+import { CutHint, TruncatedText } from '../../truncated.js';
 import { useImGroupPlace } from '../../im-channel/use-im-group-place.js';
 import { useMailRecipients } from '../../mail/recipients.js';
 import { EmptyValue } from '../../empty-value.js';
@@ -313,17 +314,21 @@ export function PropertiesCard({
         <PropertyRow label={t('tickets.fields.mergedFrom')}>
           <span className='flex min-w-0 flex-col gap-0.5 py-1'>
             {ticket.mergedFrom.map((one) => (
-              <Link
+              <CutHint
                 key={one.id}
-                to={`/tickets/everything/${encodeURIComponent(one.id)}`}
-                title={one.title}
-                className='truncate hover:text-primary'
+                text={one.title}
+                render={
+                  <Link
+                    to={`/tickets/everything/${encodeURIComponent(one.id)}`}
+                    className='truncate hover:text-primary'
+                  />
+                }
               >
                 <span className='text-muted-foreground tabular-nums'>
                   {format.number(one.number)}
                 </span>{' '}
                 {one.title}
-              </Link>
+              </CutHint>
             ))}
           </span>
         </PropertyRow>
@@ -427,6 +432,7 @@ export function CustomerCard({
   });
   // Merged into another, its customer stays as it was: the merge required the same company and contact.
   const handle = ticket.can.handle && !denied && !ticket.mergedIntoId;
+  const CompanyNameHint = ticket.company?.shortName ? Hint : CutHint;
 
   // The services this ticket can use: the company's active ones and the default (loaded while it may be changed).
   const [reloadCount, setReloadCount] = useState(0);
@@ -522,37 +528,34 @@ export function CustomerCard({
       framed={false}
       labels={labels}
     >
-      {/* The logo and the short name on one line, the full name under them from the column's edge when they differ. */}
+      {/* The logo and the short name, else the full name, on one line cut short with an ellipsis; the full name on hover.
+          Until 2026-12-09 the name wrapped, and the full name also stood under the short name. */}
       <PropertyRow label={t('tickets.fields.company')}>
-        <span className='flex flex-col gap-1 py-1 break-words'>
-          <span className='flex items-start gap-1.5'>
-            {/* As tall as a line of the name, so it sits level with the first line however the name wraps. */}
-            {ticket.company ? (
-              <CompanyLogo
-                company={ticket.company}
-                size='sm'
-                className='size-5 [&_svg]:size-3'
-              />
-            ) : null}
-            <span className='min-w-0'>
-              {ticket.company && drawers && companiesView.can ? (
-                <Link
-                  to={`companies/${encodeURIComponent(ticket.company.id)}`}
-                  className='hover:text-primary'
-                >
-                  {ticket.company.shortName || ticket.company.name}
-                </Link>
-              ) : (
-                ticket.company?.shortName ||
-                ticket.company?.name || <EmptyValue />
-              )}
-            </span>
-          </span>
-          {ticket.company?.shortName ? (
-            <span className='text-xs text-muted-foreground'>
-              {ticket.company.name}
-            </span>
+        <span className='flex min-w-0 items-center gap-1.5 py-1'>
+          {ticket.company ? (
+            <CompanyLogo
+              company={ticket.company}
+              size='sm'
+              className='size-5 shrink-0 [&_svg]:size-3'
+            />
           ) : null}
+          {/* The full name on hover always beside a short name; without one, only when it is cut off. */}
+          <CompanyNameHint
+            text={ticket.company?.name}
+            render={<span className='min-w-0 truncate' />}
+          >
+            {ticket.company && drawers && companiesView.can ? (
+              <Link
+                to={`companies/${encodeURIComponent(ticket.company.id)}`}
+                className='hover:text-primary'
+              >
+                {ticket.company.shortName || ticket.company.name}
+              </Link>
+            ) : (
+              ticket.company?.shortName ||
+              ticket.company?.name || <EmptyValue />
+            )}
+          </CompanyNameHint>
         </span>
       </PropertyRow>
       <PropertyRow label={t('tickets.fields.contact')}>

@@ -89,6 +89,7 @@ import type {
   DemoContent,
   DemoGrouping,
   DemoInsight,
+  DemoLanguage,
   DemoBrief,
   DemoCustomerReply,
   DemoTranslatedPiece,
@@ -156,6 +157,15 @@ const str = (value: unknown): string =>
     : typeof value === 'number'
       ? String(value)
       : '';
+
+/**
+ * Where the dataset's customers and team are, for a service with working hours: the Chinese story's in Shanghai, the
+ * English story's in New York (Shanghai as well until 2026-12-09, which read wrong beside its American companies).
+ */
+const DEMO_TIMEZONE: Record<DemoLanguage, string> = {
+  'zh-CN': 'Asia/Shanghai',
+  'en-US': 'America/New_York',
+};
 
 /** A working day of the standard service's hours (09:00–18:00), in minutes. */
 const MINUTES_WORKDAY = 9 * MINUTES_HOUR;
@@ -1363,6 +1373,9 @@ async function createCustomers(
         // The installation's first service is its default, as an administrator's first one would be.
         isDefault: !hasDefault && index === 0,
         ...SERVICE_SETTINGS[service.key],
+        ...(SERVICE_SETTINGS[service.key].timezone
+          ? { timezone: DEMO_TIMEZONE[content.language] }
+          : {}),
         createdAt: since,
         updatedAt: since,
       },

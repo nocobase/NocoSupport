@@ -256,8 +256,7 @@ const idID: AppResource = {
     groupRemoved: 'Grup dihapus',
     replyMark: {
       topicClosed: 'tidak terkirim: topik sudah ditutup',
-      byBot: 'Bot {{bot}} · {{status}}',
-      byAccount: 'Akun bisnis {{bot}} · {{status}}',
+      from: '{{bot}} · {{status}}',
       channels: {
         feishu: 'Feishu',
         slack: 'Slack',
@@ -776,7 +775,7 @@ const idID: AppResource = {
     panelTitle: 'Asisten dukungan',
     sections: {
       status: 'Posisi saat ini',
-      similar: 'Masalah yang sama di tempat lain',
+      similar: 'Tiket serupa',
       conversation: 'Asisten tiket',
     },
     investigation: {

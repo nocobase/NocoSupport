@@ -28,6 +28,7 @@ import { SubstatusIcon } from '../substatus-icon.js';
 import type { SubstatusRef, TicketState } from '../types.js';
 import { AgentSource, ProcessName } from './agent-source.js';
 import { Hint } from '#components/hint';
+import { CutHint } from '../../truncated.js';
 import { useAgentWordsTranslation } from './use-agent-words-translation.js';
 
 /** One of the other tickets that report the same problem, which the viewer may see. */
@@ -89,15 +90,20 @@ function RowStatus({
 /** A ticket's number then its title, on two lines at most: a link that fills the row. */
 function RowTitle({ ticket }: { readonly ticket: GroupTicket }): ReactElement {
   return (
-    <RecordLink
-      to={allTicketsLink(ticket)}
-      className='line-clamp-2 break-words after:absolute after:inset-0 hover:no-underline'
+    <CutHint
+      text={ticket.title}
+      render={
+        <RecordLink
+          to={allTicketsLink(ticket)}
+          className='line-clamp-2 break-words after:absolute after:inset-0 hover:no-underline'
+        />
+      }
     >
       <span className='text-muted-foreground tabular-nums'>
         #{ticket.number}
       </span>{' '}
       {ticket.title}
-    </RecordLink>
+    </CutHint>
   );
 }
 

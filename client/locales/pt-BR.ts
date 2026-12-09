@@ -258,8 +258,7 @@ const ptBR: AppResource = {
     groupRemoved: 'Grupo removido',
     replyMark: {
       topicClosed: 'não enviada: o tópico está fechado',
-      byBot: 'Bot {{bot}} · {{status}}',
-      byAccount: 'Conta empresarial {{bot}} · {{status}}',
+      from: '{{bot}} · {{status}}',
       channels: {
         feishu: 'Feishu',
         slack: 'Slack',
@@ -780,7 +779,7 @@ const ptBR: AppResource = {
     panelTitle: 'Assistente de suporte',
     sections: {
       status: 'Situação',
-      similar: 'Mesmo problema em outros lugares',
+      similar: 'Tickets semelhantes',
       conversation: 'Assistente do ticket',
     },
     investigation: {

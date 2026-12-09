@@ -32,6 +32,7 @@ import type { TaskExternalPlatform } from '../../tasks/types.js';
 import { useTicketFormat } from '../format.js';
 import { AgentSource, ProcessTime } from './agent-source.js';
 import { ASSISTANT_TOOLS } from './assistant-tools.js';
+import { CutHint } from '../../truncated.js';
 
 /** `GET tickets/:id/assistant`. */
 /** `GET tickets/:id/assistant?conversation=new`: the conversations and no messages, as the box opens on them. */
@@ -376,9 +377,12 @@ export function AssistantConversation({
                     className='size-4 shrink-0 text-muted-foreground'
                     aria-hidden
                   />
-                  <span className='min-w-0 flex-1 truncate'>
+                  <CutHint
+                    text={item.title || t('ticketAgent.assistantUntitled')}
+                    render={<span className='min-w-0 flex-1 truncate' />}
+                  >
                     {item.title || t('ticketAgent.assistantUntitled')}
-                  </span>
+                  </CutHint>
                   <time
                     dateTime={item.lastUsedAt}
                     className='shrink-0 text-xs text-muted-foreground'

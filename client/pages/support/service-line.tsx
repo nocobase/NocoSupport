@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 
 import { cn } from 'cn';
 import { Hint } from '#components/hint';
+import { CutHint } from './truncated.js';
 
 /**
  * A service wherever it stands beside other facts: its name, then how it stands when that needs a look, in words rather
@@ -22,10 +23,13 @@ export function ServiceLine({
   readonly title?: string;
   readonly stacked?: boolean;
 }): ReactElement {
+  // Its own words on hover where they are cut off, unless it is given more to say.
+  const Wrap = title ? Hint : CutHint;
+  const text = title ?? [name, note].filter(Boolean).join(' · ');
   if (stacked && name && note)
     return (
-      <Hint
-        text={title}
+      <Wrap
+        text={text}
         render={
           <span className='grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-1 gap-y-0.5 whitespace-nowrap' />
         }
@@ -46,11 +50,11 @@ export function ServiceLine({
         >
           {note}
         </span>
-      </Hint>
+      </Wrap>
     );
   return (
-    <Hint
-      text={title}
+    <Wrap
+      text={text}
       render={
         <span
           className={cn(
@@ -68,6 +72,6 @@ export function ServiceLine({
         </span>
       ) : null}
       {note}
-    </Hint>
+    </Wrap>
   );
 }

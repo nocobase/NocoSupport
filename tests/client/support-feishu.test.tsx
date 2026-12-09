@@ -216,7 +216,7 @@ it('says beside a reply that did not get through why, and sends it again only fo
     />,
     { grants: {}, route: '/' },
   );
-  expect(screen.getByText('Bot Support Bot · not sent')).toBeTruthy();
+  expect(screen.getByText('Support Bot · not sent')).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Retry' }));
   expect(onRetry).toHaveBeenCalledOnce();
   cleanup();

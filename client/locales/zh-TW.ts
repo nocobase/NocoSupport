@@ -239,8 +239,7 @@ const zhTW: AppResource = {
     groupRemoved: '群組已移除',
     replyMark: {
       topicClosed: '討論串已關閉，沒有送出',
-      byBot: '機器人 {{bot}} · {{status}}',
-      byAccount: '企業帳號 {{bot}} · {{status}}',
+      from: '{{bot}} · {{status}}',
       channels: {
         feishu: '飛書',
         slack: 'Slack',

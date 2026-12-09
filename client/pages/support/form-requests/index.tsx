@@ -379,12 +379,14 @@ export default function FormRequestsPage(): ReactElement {
                         </span>
                       </span>
                       {view === 'converted' && item.ticket ? (
-                        <span
-                          className='shrink-0 text-xs text-muted-foreground tabular-nums'
-                          title={`#${item.ticket.number} ${item.ticket.title}`}
+                        <Hint
+                          text={`#${item.ticket.number} ${item.ticket.title}`}
+                          render={
+                            <span className='shrink-0 text-xs text-muted-foreground tabular-nums' />
+                          }
                         >
                           #{item.ticket.number}
-                        </span>
+                        </Hint>
                       ) : null}
                     </span>
                   </Link>

@@ -113,6 +113,7 @@ import {
   OVER_PAGE_OUTLET,
   QUEUE,
   QUEUE_COLUMNS,
+  QUEUE_COLUMNS_NO_SIDE,
 } from './layout.js';
 import { Composer } from './composer.js';
 import { TicketSlaBadge } from './sla-badge.js';
@@ -156,6 +157,14 @@ export default function TicketPage({
   const { ticketId = '' } = useParams();
   const parent = useOutletContext<Partial<TicketsOutletContext> | undefined>();
   const queue = parent?.queue;
+  // Beside the list, the side column shows from xl up and is folded away below it, where three columns left the
+  // conversation narrow; the bar's Details toggle shows or folds it either way, for every ticket opened from the list.
+  const xl = useMediaQuery('(min-width: 80rem)');
+  const [sideChoice, setSideChoice] = useState<boolean | null>(null);
+  const sideOpen = sideChoice ?? xl;
+  const side = queue
+    ? { open: sideOpen, toggle: () => setSideChoice(!sideOpen) }
+    : undefined;
   // A row of the list changed an owner: the list reads again, and so does this ticket if it was the one.
   const [ownerRevision, setOwnerRevision] = useState(0);
   const reloadList = parent?.reload;
@@ -173,7 +182,11 @@ export default function TicketPage({
             the list's tickets beside both. Without the bar, as while the ticket loads, the first row is empty. */}
         <div
           className={cn(
-            queue ? QUEUE_COLUMNS : COLUMNS,
+            queue
+              ? sideOpen
+                ? QUEUE_COLUMNS
+                : QUEUE_COLUMNS_NO_SIDE
+              : COLUMNS,
             PINNED_COLUMNS,
             'lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-y-0',
           )}
@@ -198,6 +211,7 @@ export default function TicketPage({
             ticketId={ticketId}
             customerDrawers={customerDrawers}
             ownerRevision={ownerRevision}
+            side={side}
           />
         </div>
       </PageContainer>
@@ -210,10 +224,13 @@ function TicketPageContent({
   ticketId,
   customerDrawers,
   ownerRevision,
+  side,
 }: {
   readonly ticketId: string;
   readonly customerDrawers: boolean;
   readonly ownerRevision: number;
+  /** Beside the list: whether the side column shows, and showing or folding it (`TicketPage`). */
+  readonly side?: { readonly open: boolean; readonly toggle: () => void };
 }): ReactElement {
   const { t } = useTranslation();
   const location = useLocation();
@@ -235,6 +252,9 @@ function TicketPageContent({
   const [pane, setPane] = useState<'timeline' | 'details'>('timeline');
   // From lg up, where the side column stands beside the conversation: the bar across both (`bar`).
   const wide = useMediaQuery('(min-width: 1024px)');
+  // From 74rem up, where the list stands beside the ticket (`QUEUE`) and the side column may be folded away.
+  const besideList = useMediaQuery('(min-width: 74rem)') && Boolean(side);
+  const sideFolded = besideList && side?.open === false;
   // Below md, where the toolbar heads the page: the ticket's marks move up into it, and the status shows as its icon.
   const phone = useMediaQuery('(max-width: 767px)');
   // On a phone, whether the title has scrolled up under the toolbar, which then shows its first line.
@@ -596,7 +616,12 @@ function TicketPageContent({
       )}
       {/* Below lg, where the side column does not stand beside the conversation: what it holds, in the conversation's
           place, and back again. */}
-      {wide ? null : (
+      {/* Beside the list, the same button shows or folds the side column. */}
+      {wide ? (
+        besideList && side ? (
+          <DetailsToggle shown={side.open} onToggle={side.toggle} />
+        ) : null
+      ) : (
         <DetailsToggle
           shown={pane === 'details'}
           onToggle={() =>
@@ -765,6 +790,7 @@ function TicketPageContent({
         className={cn(
           'flex min-w-0 items-center gap-2 border-b bg-background py-1.5 lg:col-span-2 lg:row-start-1 lg:-mr-8 lg:-ml-8 lg:pr-4 lg:pl-8',
           queue && 'min-[74rem]:-ml-6 min-[74rem]:pl-6',
+          sideFolded && 'lg:col-span-1',
         )}
       >
         {/* The arrow's glyph, not its button, in line with the title below; then, where the list is not beside the
@@ -1059,7 +1085,7 @@ function TicketPageContent({
             </div>
           </div>
         </div>
-        <div className={cn(ASIDE, 'lg:row-start-2')}>
+        <div className={cn(ASIDE, 'lg:row-start-2', sideFolded && 'lg:hidden')}>
           <DetailSkeleton />
         </div>
       </>
@@ -1227,6 +1253,7 @@ function TicketPageContent({
             ASIDE,
             'lg:row-start-2',
             pane === 'timeline' && 'max-lg:hidden',
+            sideFolded && 'lg:hidden',
           )}
         >
           {/* The agents' card reads its own data after the ticket, and would push what is below it down when it

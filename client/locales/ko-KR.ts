@@ -253,8 +253,7 @@ const koKR: AppResource = {
     groupRemoved: '그룹이 제거됨',
     replyMark: {
       topicClosed: '보내지 못함: 토픽이 닫혔습니다',
-      byBot: '봇 {{bot}} · {{status}}',
-      byAccount: '비즈니스 계정 {{bot}} · {{status}}',
+      from: '{{bot}} · {{status}}',
       channels: {
         feishu: 'Feishu',
         slack: 'Slack',
@@ -763,7 +762,7 @@ const koKR: AppResource = {
     panelTitle: '지원 도우미',
     sections: {
       status: '현재 상황',
-      similar: '다른 곳의 같은 문제',
+      similar: '비슷한 티켓',
       conversation: '티켓 도우미',
     },
     investigation: {

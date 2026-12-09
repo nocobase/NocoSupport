@@ -258,8 +258,7 @@ const ruRU: AppResource = {
     groupRemoved: 'Группа удалена',
     replyMark: {
       topicClosed: 'не отправлено: тема закрыта',
-      byBot: 'Бот {{bot}} · {{status}}',
-      byAccount: 'Бизнес-аккаунт {{bot}} · {{status}}',
+      from: '{{bot}} · {{status}}',
       channels: {
         feishu: 'Feishu',
         slack: 'Slack',
@@ -787,7 +786,7 @@ const ruRU: AppResource = {
     panelTitle: 'Помощник поддержки',
     sections: {
       status: 'Текущее состояние',
-      similar: 'Та же проблема в других тикетах',
+      similar: 'Похожие тикеты',
       conversation: 'Помощник по тикету',
     },
     investigation: {

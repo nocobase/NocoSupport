@@ -258,8 +258,7 @@ const jaJP: AppResource = {
     groupRemoved: 'グループは削除されました',
     replyMark: {
       topicClosed: '未送信：トピックは終了しています',
-      byBot: 'ボット {{bot}} · {{status}}',
-      byAccount: 'ビジネスアカウント {{bot}} · {{status}}',
+      from: '{{bot}} · {{status}}',
       channels: {
         feishu: 'Feishu',
         slack: 'Slack',
@@ -778,7 +777,7 @@ const jaJP: AppResource = {
     panelTitle: 'サポートアシスタント',
     sections: {
       status: '現状',
-      similar: '他の同じ問題',
+      similar: '類似チケット',
       conversation: 'チケットアシスタント',
     },
     investigation: {

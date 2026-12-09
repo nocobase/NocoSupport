@@ -260,8 +260,7 @@ const deDE: AppResource = {
     groupRemoved: 'Gruppe entfernt',
     replyMark: {
       topicClosed: 'nicht gesendet: Das Thema ist geschlossen',
-      byBot: 'Bot {{bot}} · {{status}}',
-      byAccount: 'Geschäftskonto {{bot}} · {{status}}',
+      from: '{{bot}} · {{status}}',
       channels: {
         feishu: 'Feishu',
         slack: 'Slack',
@@ -792,7 +791,7 @@ const deDE: AppResource = {
     panelTitle: 'Support-Assistent',
     sections: {
       status: 'Aktueller Stand',
-      similar: 'Gleiches Problem anderswo',
+      similar: 'Ähnliche Tickets',
       conversation: 'Ticket-Assistent',
     },
     investigation: {

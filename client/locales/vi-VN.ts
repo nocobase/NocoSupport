@@ -256,8 +256,7 @@ const viVN: AppResource = {
     groupRemoved: 'Đã gỡ nhóm',
     replyMark: {
       topicClosed: 'chưa gửi: chủ đề đã đóng',
-      byBot: 'Bot {{bot}} · {{status}}',
-      byAccount: 'Tài khoản doanh nghiệp {{bot}} · {{status}}',
+      from: '{{bot}} · {{status}}',
       channels: {
         feishu: 'Feishu',
         slack: 'Slack',
@@ -773,7 +772,7 @@ const viVN: AppResource = {
     panelTitle: 'Trợ lý hỗ trợ',
     sections: {
       status: 'Tình hình hiện tại',
-      similar: 'Cùng vấn đề ở nơi khác',
+      similar: 'Ticket tương tự',
       conversation: 'Trợ lý ticket',
     },
     investigation: {

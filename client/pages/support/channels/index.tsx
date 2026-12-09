@@ -18,6 +18,7 @@ import { statusOf } from '../errors.js';
 import type { Mailbox } from '../mail/types.js';
 import { TicketChannelIcon } from '../tickets/channel.js';
 import type { TicketSource } from '../tickets/types.js';
+import { CutHint } from '../truncated.js';
 
 /** Whether a channel is in use, beside its name; nothing until that is known. */
 type ChannelStatus =
@@ -170,9 +171,9 @@ export function AddressLine({
   const Mark = copied ? CheckIcon : CopyIcon;
   return (
     <span className='flex min-w-0 items-center gap-0.5'>
-      <span className='me-1 truncate' title={value}>
+      <CutHint text={value} render={<span className='me-1 truncate' />}>
         {value}
-      </span>
+      </CutHint>
       <Button
         type='button'
         variant='ghost'

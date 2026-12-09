@@ -261,8 +261,7 @@ const esES: AppResource = {
     groupRemoved: 'Grupo quitado',
     replyMark: {
       topicClosed: 'no enviada: el tema está cerrado',
-      byBot: 'Bot {{bot}} · {{status}}',
-      byAccount: 'Cuenta empresarial {{bot}} · {{status}}',
+      from: '{{bot}} · {{status}}',
       channels: {
         feishu: 'Feishu',
         slack: 'Slack',
@@ -782,7 +781,7 @@ const esES: AppResource = {
     panelTitle: 'Asistente de soporte',
     sections: {
       status: 'Situación',
-      similar: 'El mismo problema en otros tickets',
+      similar: 'Tickets similares',
       conversation: 'Asistente del ticket',
     },
     investigation: {

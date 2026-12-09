@@ -237,8 +237,7 @@ const zhCN: AppResource = {
     groupRemoved: '群已移除',
     replyMark: {
       topicClosed: '话题已关闭，没有发出',
-      byBot: '机器人 {{bot}} · {{status}}',
-      byAccount: '企业账号 {{bot}} · {{status}}',
+      from: '{{bot}} · {{status}}',
       channels: {
         feishu: '飞书',
         slack: 'Slack',

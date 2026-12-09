@@ -18,6 +18,9 @@ export const COLUMNS_IN_DRAWER =
 // xl the list and the side column are narrower, so the conversation keeps the width it has at xl: a screen of 1200px, and
 // the live demo the website embeds at that width, show the ticket beside its list too.
 export const QUEUE_COLUMNS = `grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] min-[74rem]:grid-cols-[17rem_minmax(0,1fr)_16rem] xl:grid-cols-[20rem_minmax(0,1fr)_19rem] ${FIXED_PAGE}`;
+// The same with the side column folded away (`TicketPage`'s Details toggle): the conversation takes its room. Folded by
+// default below xl, where the three columns left the conversation narrow (from 2026-12-09).
+export const QUEUE_COLUMNS_NO_SIDE = `grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] min-[74rem]:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[20rem_minmax(0,1fr)] ${FIXED_PAGE}`;
 // What opens over a ticket or its list renders here: a dialog in its portal, a page anchored over the content area, neither
 // in the flow. A route's loading placeholder would be, and would push the page about for the moment it shows: it is a
 // `data-slot=loading` block as tall as the screen, with a `role=status` beside it, and a route shows it for at least one

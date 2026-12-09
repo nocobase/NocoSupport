@@ -57,6 +57,7 @@ import { dueText } from './due.js';
 import { isOverdue, type LinkedTask } from './types.js';
 import { RelativeTime } from '../relative-time.js';
 import { Hint } from '#components/hint';
+import { CutHint } from '../truncated.js';
 
 export const TICKET_TASKS_TITLE_ID = 'ticket-tasks-title';
 
@@ -88,7 +89,12 @@ function TaskPreview({
           }
           className='mt-0.5'
         />
-        <p className='line-clamp-2 min-w-0 leading-snug font-medium break-words'>
+        <CutHint
+          text={task.title}
+          render={
+            <p className='line-clamp-2 min-w-0 leading-snug font-medium break-words' />
+          }
+        >
           <span className='sr-only'>{t(`tasks.status.${task.status}`)} </span>
           <span className='mr-1.5 font-normal text-muted-foreground tabular-nums'>
             {t('tasks.numberLabel', { number: task.number })}
@@ -98,7 +104,7 @@ function TaskPreview({
             className='mr-1.5 align-[-2px]'
           />
           {task.title}
-        </p>
+        </CutHint>
       </div>
       {/* Where it lives: the issue or pull request, and when it cannot be read, why. */}
       {task.external ? (
@@ -113,14 +119,26 @@ function TaskPreview({
                   'border-destructive/50 text-destructive',
               )}
             >
-              <span className='truncate'>{task.external.key}</span>
+              <CutHint
+                text={task.external.key}
+                render={<span className='truncate' />}
+              >
+                {task.external.key}
+              </CutHint>
             </span>
             {task.external.assignee ? (
-              <span className='min-w-0 truncate text-muted-foreground'>
+              <CutHint
+                text={t('tasks.external.assignedTo', {
+                  name: task.external.assignee,
+                })}
+                render={
+                  <span className='min-w-0 truncate text-muted-foreground' />
+                }
+              >
                 {t('tasks.external.assignedTo', {
                   name: task.external.assignee,
                 })}
-              </span>
+              </CutHint>
             ) : null}
           </div>
           {task.external.syncStatus === 'failed' ? (
@@ -131,9 +149,14 @@ function TaskPreview({
         </div>
       ) : null}
       {words ? (
-        <p className='line-clamp-4 pl-6 leading-relaxed break-words whitespace-pre-line text-muted-foreground'>
+        <CutHint
+          text={words}
+          render={
+            <p className='line-clamp-4 pl-6 leading-relaxed break-words whitespace-pre-line text-muted-foreground' />
+          }
+        >
           {words}
-        </p>
+        </CutHint>
       ) : null}
       <div className='-mx-4 -mb-2 flex items-center gap-3 border-t px-4 pt-2 text-xs text-muted-foreground'>
         {task.owner ? (
@@ -144,7 +167,12 @@ function TaskPreview({
               size='sm'
               className='data-[size=sm]:size-5'
             />
-            <span className='truncate'>{task.owner.name}</span>
+            <CutHint
+              text={task.owner.name}
+              render={<span className='truncate' />}
+            >
+              {task.owner.name}
+            </CutHint>
           </span>
         ) : (
           <span>{t('tickets.unassigned')}</span>
@@ -428,31 +456,41 @@ export function TicketTasksCard({
                   {/* One line, the rest on hover: rows of one height read as a list. */}
                   <div className='min-w-0 flex-1'>
                     {openable ? (
-                      <RecordLink
-                        data-ticket-task={task.id}
-                        {...taskLinkProps(task, {
-                          pathname: `tasks/${encodeURIComponent(task.id)}`,
-                          search: location.search,
-                        })}
-                        // The whole row opens it, and answers the pointer with its background rather than an underline.
-                        className={cn(
-                          'block truncate after:absolute after:inset-0 hover:no-underline',
-                          task.status === 'done' && 'text-muted-foreground',
-                        )}
+                      <CutHint
+                        text={task.title}
+                        render={
+                          <RecordLink
+                            data-ticket-task={task.id}
+                            {...taskLinkProps(task, {
+                              pathname: `tasks/${encodeURIComponent(task.id)}`,
+                              search: location.search,
+                            })}
+                            // The whole row opens it, and answers the pointer with its background rather than an underline.
+                            className={cn(
+                              'block truncate after:absolute after:inset-0 hover:no-underline',
+                              task.status === 'done' && 'text-muted-foreground',
+                            )}
+                          />
+                        }
                       >
                         {task.title}
-                      </RecordLink>
+                      </CutHint>
                     ) : (
-                      <span
-                        data-ticket-task={task.id}
-                        tabIndex={-1}
-                        className={cn(
-                          'block truncate outline-none',
-                          task.status === 'done' && 'text-muted-foreground',
-                        )}
+                      <CutHint
+                        text={task.title}
+                        render={
+                          <span
+                            data-ticket-task={task.id}
+                            tabIndex={-1}
+                            className={cn(
+                              'block truncate outline-none',
+                              task.status === 'done' && 'text-muted-foreground',
+                            )}
+                          />
+                        }
                       >
                         {task.title}
-                      </span>
+                      </CutHint>
                     )}
                   </div>
                   {isOverdue(task, now) && task.dueAt ? (

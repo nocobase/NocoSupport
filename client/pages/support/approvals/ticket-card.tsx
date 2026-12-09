@@ -36,6 +36,7 @@ import { type ApprovalFormat, useApprovalFormat } from './format.js';
 import { useApprovalPermissions } from './permissions.js';
 import type { ApprovalState, TicketApprovalRow } from './types.js';
 import { Hint } from '#components/hint';
+import { CutHint } from '../truncated.js';
 
 export const TICKET_APPROVALS_TITLE_ID = 'ticket-approvals-title';
 
@@ -75,7 +76,12 @@ function ApprovalPreview({
           decorative
           className='mt-0.5'
         />
-        <p className='line-clamp-2 min-w-0 leading-snug font-medium break-words'>
+        <CutHint
+          text={format.itemName(approval.item)}
+          render={
+            <p className='line-clamp-2 min-w-0 leading-snug font-medium break-words' />
+          }
+        >
           <span className='sr-only'>
             {t(`approvals.status.${approval.status}`)}{' '}
           </span>
@@ -83,12 +89,17 @@ function ApprovalPreview({
             {format.number(approval.number)}
           </span>
           {format.itemName(approval.item)}
-        </p>
+        </CutHint>
       </div>
       {words ? (
-        <p className='line-clamp-4 pl-6 leading-relaxed break-words whitespace-pre-line text-muted-foreground'>
+        <CutHint
+          text={words}
+          render={
+            <p className='line-clamp-4 pl-6 leading-relaxed break-words whitespace-pre-line text-muted-foreground' />
+          }
+        >
           {words}
-        </p>
+        </CutHint>
       ) : null}
       {/* Its foot says where it stands: whom it waits on, or who decided or withdrew it in the status's colour, with
           the approver's comment under their name as a reply; the mark above has already said which. */}
@@ -105,14 +116,17 @@ function ApprovalPreview({
               {decided ? (
                 <>
                   {/* Named for the part they took: its approver, or its applicant who withdrew it. */}
-                  <span className='truncate'>
+                  <CutHint
+                    text={person.name}
+                    render={<span className='truncate' />}
+                  >
                     {t(
                       approval.status === 'withdrawn'
                         ? 'approvals.card.applicantLine'
                         : 'approvals.card.approverLine',
                       { name: person.name },
                     )}
-                  </span>
+                  </CutHint>
                   <span
                     className={cn(
                       'shrink-0 font-medium',
@@ -123,14 +137,22 @@ function ApprovalPreview({
                   </span>
                 </>
               ) : (
-                <span className='truncate'>
+                <CutHint
+                  text={t(
+                    approval.status === 'pending'
+                      ? 'approvals.detail.waiting'
+                      : 'approvals.card.approverLine',
+                    { name: person.name },
+                  )}
+                  render={<span className='truncate' />}
+                >
                   {t(
                     approval.status === 'pending'
                       ? 'approvals.detail.waiting'
                       : 'approvals.card.approverLine',
                     { name: person.name },
                   )}
-                </span>
+                </CutHint>
               )}
             </span>
           ) : null}
@@ -142,9 +164,14 @@ function ApprovalPreview({
         </div>
         {decided && approval.decisionComment ? (
           // Under the name, past its avatar, as a comment's text sits under its writer.
-          <p className='line-clamp-3 pl-6.5 text-sm leading-relaxed break-words whitespace-pre-wrap'>
+          <CutHint
+            text={approval.decisionComment}
+            render={
+              <p className='line-clamp-3 pl-6.5 text-sm leading-relaxed break-words whitespace-pre-wrap' />
+            }
+          >
             {approval.decisionComment}
-          </p>
+          </CutHint>
         ) : null}
       </div>
     </div>
@@ -318,25 +345,35 @@ export function TicketApprovalsCard({
                   </span>
                   <div className='min-w-0 flex-1'>
                     {openable ? (
-                      <RecordLink
-                        data-ticket-approval={approval.id}
-                        to={{
-                          pathname: `approvals/${encodeURIComponent(approval.id)}`,
-                          search: location.search,
-                        }}
-                        // The whole row opens it, and answers the pointer with its background rather than an underline.
-                        className='block truncate after:absolute after:inset-0 hover:no-underline'
+                      <CutHint
+                        text={format.itemName(approval.item)}
+                        render={
+                          <RecordLink
+                            data-ticket-approval={approval.id}
+                            to={{
+                              pathname: `approvals/${encodeURIComponent(approval.id)}`,
+                              search: location.search,
+                            }}
+                            // The whole row opens it, and answers the pointer with its background rather than an underline.
+                            className='block truncate after:absolute after:inset-0 hover:no-underline'
+                          />
+                        }
                       >
                         {format.itemName(approval.item)}
-                      </RecordLink>
+                      </CutHint>
                     ) : (
-                      <span
-                        data-ticket-approval={approval.id}
-                        tabIndex={-1}
-                        className='block truncate outline-none'
+                      <CutHint
+                        text={format.itemName(approval.item)}
+                        render={
+                          <span
+                            data-ticket-approval={approval.id}
+                            tabIndex={-1}
+                            className='block truncate outline-none'
+                          />
+                        }
                       >
                         {format.itemName(approval.item)}
-                      </span>
+                      </CutHint>
                     )}
                   </div>
                   {approval.approver ? (
