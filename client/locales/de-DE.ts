@@ -3371,7 +3371,10 @@ const deDE: AppResource = {
       neverSignedIn: 'Noch nicht angemeldet',
     },
     gender: { unknown: 'Unbekannt', male: 'Männlich', female: 'Weiblich' },
-    badge: { primary: 'Hauptkontakt', left: 'Ausgeschieden' },
+    badge: {
+      primary: 'Hauptkontakt',
+      left: 'Ausgeschieden',
+    },
     empty: {
       title: 'Noch keine Kontakte',
       description:

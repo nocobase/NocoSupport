@@ -3313,7 +3313,10 @@ const ptBR: AppResource = {
       neverSignedIn: 'Ainda não entrou',
     },
     gender: { unknown: 'Não informado', male: 'Masculino', female: 'Feminino' },
-    badge: { primary: 'Principal', left: 'Saiu' },
+    badge: {
+      primary: 'Contato principal',
+      left: 'Saiu',
+    },
     empty: {
       title: 'Ainda não há contatos',
       description:

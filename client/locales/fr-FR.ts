@@ -3348,7 +3348,10 @@ const frFR: AppResource = {
       neverSignedIn: 'Jamais connecté',
     },
     gender: { unknown: 'Inconnu', male: 'Homme', female: 'Femme' },
-    badge: { primary: 'Principal', left: 'Parti' },
+    badge: {
+      primary: 'Contact principal',
+      left: 'Parti',
+    },
     empty: {
       title: 'Aucun contact pour l’instant',
       description:

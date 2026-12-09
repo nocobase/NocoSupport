@@ -3120,7 +3120,10 @@ const zhCN: AppResource = {
       neverSignedIn: '还没有登录过',
     },
     gender: { unknown: '未知', male: '男', female: '女' },
-    badge: { primary: '主要', left: '已离职' },
+    badge: {
+      primary: '主联系人',
+      left: '已离职',
+    },
     empty: {
       title: '还没有联系人',
       description:

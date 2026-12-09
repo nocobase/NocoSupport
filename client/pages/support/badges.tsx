@@ -10,6 +10,7 @@ import {
   ClockIcon,
   type LucideIcon,
   MessageCircleQuestionIcon,
+  StarIcon,
   TagIcon,
 } from 'lucide-react';
 
@@ -137,13 +138,25 @@ export function ContactFlagBadge({
   readonly size?: 'sm';
 }): ReactElement {
   const { t } = useTranslation();
-  return kind === 'primary' ? (
-    <StatusBadge tone='info' size={size}>
-      {t('contacts.badge.primary')}
-    </StatusBadge>
-  ) : (
-    <StatusBadge size={size}>{t('contacts.badge.left')}</StatusBadge>
-  );
+  if (kind === 'primary') {
+    // A star beside the name rather than a word, which takes the name's room; its tooltip names it.
+    const label = t('contacts.badge.primary');
+    return (
+      <Tooltip>
+        <TooltipTrigger
+          render={<span className='relative z-10 flex shrink-0' />}
+        >
+          <StarIcon
+            role='img'
+            aria-label={label}
+            className='size-3.5 fill-current text-primary'
+          />
+        </TooltipTrigger>
+        <TooltipContent>{label}</TooltipContent>
+      </Tooltip>
+    );
+  }
+  return <StatusBadge size={size}>{t('contacts.badge.left')}</StatusBadge>;
 }
 
 export function ServiceEnabledBadge({

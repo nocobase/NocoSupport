@@ -141,7 +141,7 @@ An icon-only ghost button at the end of a row, a card's header, a table's last c
 
 The same holds at the left: views on a line of their own under the title (`TAB_ROW_NAV`) are drawn left by a view's padding, so their words start under the title's; the Filters menu last in a header takes `edge`.
 
-The company and contact lists lay their rows out in columns by the list's own width, not the screen's (`RULED_COLUMNS_ROW`, `RowTitles columns`, the list's wrapper an `@container`): stacked below 48rem, the name, open tickets and service (company for a contact) from 48rem, every column from 60rem (a contact's phone and update from 62rem, their email from 78rem), so an open sidebar never squeezes the name to nothing. A company page's contacts (`ContactDirectory`) do the same by their own width, since the company's details sit beside them: stacked below 36rem, the name, phone and email from 36rem, the gender and job title from 60rem.
+The company and contact lists lay their rows out in columns by the list's own width, not the screen's (`RULED_COLUMNS_ROW`, `RowTitles columns`, the list's wrapper an `@container`): stacked below 48rem, the name, open tickets and service (company for a contact) from 48rem, every column from 60rem (a contact's phone and update from 62rem, their email from 78rem), so an open sidebar never squeezes the name to nothing. A company page's contacts (`ContactDirectory`) do the same by their own width, since the company's details sit beside them: stacked below 40rem, the name (its job title a line under it), phone and email from 40rem, the gender and job title from 60rem.
 
 ### The gap after a translated sentence
 

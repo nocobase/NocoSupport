@@ -3133,7 +3133,10 @@ const zhTW: AppResource = {
       neverSignedIn: '還沒有登入過',
     },
     gender: { unknown: '未知', male: '男', female: '女' },
-    badge: { primary: '主要', left: '已離職' },
+    badge: {
+      primary: '主要聯絡人',
+      left: '已離職',
+    },
     empty: {
       title: '還沒有聯絡人',
       description:

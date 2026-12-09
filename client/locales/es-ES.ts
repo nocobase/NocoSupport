@@ -3322,7 +3322,10 @@ const esES: AppResource = {
       neverSignedIn: 'Aún no ha iniciado sesión',
     },
     gender: { unknown: 'Desconocido', male: 'Hombre', female: 'Mujer' },
-    badge: { primary: 'Principal', left: 'Ya no está' },
+    badge: {
+      primary: 'Contacto principal',
+      left: 'Ya no está',
+    },
     empty: {
       title: 'Aún no hay contactos',
       description:

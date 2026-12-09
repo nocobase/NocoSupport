@@ -3284,7 +3284,10 @@ const jaJP: AppResource = {
       neverSignedIn: '未サインイン',
     },
     gender: { unknown: '不明', male: '男性', female: '女性' },
-    badge: { primary: '主担当', left: '退職' },
+    badge: {
+      primary: '主担当の連絡先',
+      left: '退職',
+    },
     empty: {
       title: 'まだ連絡先はありません',
       description:

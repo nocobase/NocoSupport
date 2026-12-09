@@ -53,16 +53,16 @@ function byPrimaryThenName(locale: string) {
  * are read whole and sorted here; those who have left fold away under the rest.
  */
 // The columns by the directory's own width, not the screen's (the company's details may sit beside it): stacked below
-// 36rem; the name, phone and email from 36rem, the job title then a line under the name; the gender and job title
+// 40rem; the name, phone and email from 40rem, the job title then a line under the name; the gender and job title
 // columns too from 60rem. Shared by the rows and the titles over them: the email, the longest, takes what is left.
-const NAME_COLUMN = '@[36rem]:w-40 @[36rem]:shrink-0 @[60rem]:w-48';
+const NAME_COLUMN = '@[40rem]:w-48 @[40rem]:shrink-0';
 const GENDER_COLUMN = '@[60rem]:w-14 @[60rem]:shrink-0';
-const TITLE_COLUMN = '@[60rem]:w-36 @[60rem]:shrink-0';
+const TITLE_COLUMN = '@[60rem]:w-48 @[60rem]:shrink-0';
 // Room for a whole number beside its copy button.
-const PHONE_COLUMN = '@[36rem]:w-40 @[36rem]:shrink-0';
-const EMAIL_COLUMN = '@[36rem]:min-w-0 @[36rem]:flex-1';
+const PHONE_COLUMN = '@[40rem]:w-40 @[40rem]:shrink-0';
+const EMAIL_COLUMN = '@[40rem]:min-w-0 @[40rem]:flex-1';
 
-/** The titles over the rows' columns, from 36rem of the directory's width, where the parts sit side by side. */
+/** The titles over the rows' columns, from 40rem of the directory's width, where the parts sit side by side. */
 function ContactTitles({
   withMenu,
 }: {
@@ -72,7 +72,7 @@ function ContactTitles({
   return (
     <div
       data-ruled-pad=''
-      className='hidden items-center gap-3 border-b pt-3 pb-2 text-xs font-medium text-muted-foreground @[36rem]:flex'
+      className='hidden items-center gap-3 border-b pt-3 pb-2 text-xs font-medium text-muted-foreground @[40rem]:flex'
     >
       {/* Over the avatar. */}
       <span aria-hidden className='w-8 shrink-0' />
@@ -149,7 +149,7 @@ export function ContactDirectory({
           <ul
             className={cn(
               'divide-y border-b',
-              !ruledAbove && '@max-[36rem]:border-t',
+              !ruledAbove && '@max-[40rem]:border-t',
             )}
           >
             {current.map((contact) => (
@@ -229,7 +229,7 @@ export function ContactRow({
       data-ruled-pad=''
       className={cn(
         // Padded to the page's heading by `data-ruled-pad` (styles.css).
-        'relative flex items-start gap-3 py-3 transition-colors hover:bg-tint @[36rem]:items-center',
+        'relative flex items-start gap-3 py-3 transition-colors hover:bg-tint @[40rem]:items-center',
         !contact.employed && 'text-muted-foreground',
       )}
     >
@@ -237,30 +237,29 @@ export function ContactRow({
       <InitialAvatar
         id={contact.id}
         name={contact.name}
-        className='mt-0.5 @[36rem]:mt-0'
+        className='mt-0.5 @[40rem]:mt-0'
       />
-      {/* From 36rem the name, phone and email (from 60rem the job title too) are columns under the list's titles; narrower, lines. */}
-      <div className='flex min-w-0 flex-1 flex-col gap-1 @[36rem]:flex-row @[36rem]:items-center @[36rem]:gap-4'>
-        <div
-          className={cn(
-            NAME_COLUMN,
-            'flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 @[60rem]:flex-nowrap',
-          )}
-        >
-          <Link
-            to={open}
-            className='truncate font-medium text-foreground after:absolute after:inset-0 focus-visible:text-primary'
-          >
-            {contact.name}
-          </Link>
-          {contact.primary ? (
-            <ContactFlagBadge kind='primary' size='sm' />
-          ) : null}
-          {flagLeft && !contact.employed ? (
-            <ContactFlagBadge kind='left' size='sm' />
-          ) : null}
+      {/* From 40rem the name, phone and email (from 60rem the job title too) are columns under the list's titles; narrower, lines. */}
+      <div className='flex min-w-0 flex-1 flex-col gap-1 @[40rem]:flex-row @[40rem]:items-center @[40rem]:gap-4'>
+        <div className={cn(NAME_COLUMN, 'flex min-w-0 flex-col gap-0.5')}>
+          {/* The name and its badges keep to one line, the name giving way first; the job title, until it has a
+              column of its own, a line under them. */}
+          <div className='flex min-w-0 items-center gap-2'>
+            <Link
+              to={open}
+              className='truncate font-medium text-foreground after:absolute after:inset-0 focus-visible:text-primary'
+            >
+              {contact.name}
+            </Link>
+            {contact.primary ? (
+              <ContactFlagBadge kind='primary' size='sm' />
+            ) : null}
+            {flagLeft && !contact.employed ? (
+              <ContactFlagBadge kind='left' size='sm' />
+            ) : null}
+          </div>
           {contact.jobTitle ? (
-            <span className='truncate text-sm text-muted-foreground @[36rem]:basis-full @[36rem]:text-xs @[60rem]:hidden'>
+            <span className='truncate text-sm text-muted-foreground @[40rem]:text-xs @[60rem]:hidden'>
               {contact.jobTitle}
             </span>
           ) : null}
@@ -305,12 +304,12 @@ export function ContactRow({
         {contact.phone || contact.email ? (
           // On a phone the phone and the email each on a line of their own, named by their icons; the copy buttons, shown
           // on hover, take no room there.
-          <div className='flex min-w-0 flex-col items-start gap-y-1 text-sm @[36rem]:contents'>
+          <div className='flex min-w-0 flex-col items-start gap-y-1 text-sm @[40rem]:contents'>
             <span
               className={cn(
                 PHONE_COLUMN,
-                'relative z-10 min-w-0 @max-[36rem]:max-w-full',
-                !contact.phone && '@max-[36rem]:hidden',
+                'relative z-10 min-w-0 @max-[40rem]:max-w-full',
+                !contact.phone && '@max-[40rem]:hidden',
               )}
             >
               {contact.phone ? (
@@ -318,15 +317,15 @@ export function ContactRow({
                   kind='phone'
                   value={contact.phone}
                   // Its icon names the line on a phone, where there are no column titles.
-                  className='@max-[36rem]:[&>button]:hidden @[36rem]:[&>svg]:hidden'
+                  className='@max-[40rem]:[&>button]:hidden @[40rem]:[&>svg]:hidden'
                 />
               ) : null}
             </span>
             <span
               className={cn(
                 EMAIL_COLUMN,
-                'relative z-10 min-w-0 @max-[36rem]:max-w-full',
-                !contact.email && '@max-[36rem]:hidden',
+                'relative z-10 min-w-0 @max-[40rem]:max-w-full',
+                !contact.email && '@max-[40rem]:hidden',
               )}
             >
               {contact.email ? (
@@ -334,13 +333,13 @@ export function ContactRow({
                   kind='email'
                   value={contact.email}
                   // Its icon names the line on a phone, where there are no column titles.
-                  className='@max-[36rem]:[&>button]:hidden @[36rem]:[&>svg]:hidden'
+                  className='@max-[40rem]:[&>button]:hidden @[40rem]:[&>svg]:hidden'
                 />
               ) : null}
             </span>
           </div>
         ) : (
-          <span aria-hidden className='hidden @[36rem]:contents'>
+          <span aria-hidden className='hidden @[40rem]:contents'>
             <span className={PHONE_COLUMN} />
             <span className={EMAIL_COLUMN} />
           </span>

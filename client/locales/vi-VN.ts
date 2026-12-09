@@ -3264,7 +3264,10 @@ const viVN: AppResource = {
       neverSignedIn: 'Chưa đăng nhập lần nào',
     },
     gender: { unknown: 'Không rõ', male: 'Nam', female: 'Nữ' },
-    badge: { primary: 'Chính', left: 'Đã nghỉ việc' },
+    badge: {
+      primary: 'Liên hệ chính',
+      left: 'Đã nghỉ việc',
+    },
     empty: {
       title: 'Chưa có liên hệ',
       description:

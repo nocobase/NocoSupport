@@ -3409,7 +3409,10 @@ const ruRU: AppResource = {
       neverSignedIn: 'Ещё не входил(а)',
     },
     gender: { unknown: 'Не указан', male: 'Мужской', female: 'Женский' },
-    badge: { primary: 'Основной', left: 'Ушёл' },
+    badge: {
+      primary: 'Основной контакт',
+      left: 'Ушёл',
+    },
     empty: {
       title: 'Контактов пока нет',
       description:

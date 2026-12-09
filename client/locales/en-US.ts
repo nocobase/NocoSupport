@@ -3322,7 +3322,10 @@ const enUS = {
       neverSignedIn: 'Not signed in yet',
     },
     gender: { unknown: 'Unknown', male: 'Male', female: 'Female' },
-    badge: { primary: 'Primary', left: 'Left' },
+    badge: {
+      primary: 'Primary contact',
+      left: 'Left',
+    },
     empty: {
       title: 'No contacts yet',
       description:

@@ -3222,7 +3222,10 @@ const koKR: AppResource = {
       neverSignedIn: '아직 로그인하지 않음',
     },
     gender: { unknown: '알 수 없음', male: '남성', female: '여성' },
-    badge: { primary: '주 연락처', left: '퇴사' },
+    badge: {
+      primary: '주 연락처',
+      left: '퇴사',
+    },
     empty: {
       title: '아직 연락처가 없습니다',
       description:

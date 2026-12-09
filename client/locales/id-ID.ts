@@ -3295,7 +3295,10 @@ const idID: AppResource = {
       male: 'Laki-laki',
       female: 'Perempuan',
     },
-    badge: { primary: 'Utama', left: 'Sudah keluar' },
+    badge: {
+      primary: 'Kontak utama',
+      left: 'Sudah keluar',
+    },
     empty: {
       title: 'Belum ada kontak',
       description:

@@ -119,7 +119,9 @@ describe("a company's contacts", () => {
       }),
     );
     expect(
-      within(list).getByText(enUS.contacts.badge.primary),
+      within(list).getByRole('img', {
+        name: enUS.contacts.badge.primary,
+      }),
     ).toBeInTheDocument();
   });
 
