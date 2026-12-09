@@ -2764,12 +2764,23 @@ const ruRU: AppResource = {
     setUp: 'Настроить',
     manage: 'Управлять',
     view: 'Просмотр',
+    // The lines of a channel's card on the Connections page.
+    lines: {
+      // As the Connections plugin names a connection's state.
+      state: 'Состояние',
+      address: 'Адрес',
+      mailboxes: 'Почтовые ящики',
+      accesses: 'Доступы',
+      problems: 'Проблемы',
+      sources: 'Источники',
+    },
     failed: 'Не удалось загрузить',
     portal: {
       description:
         'Клиенты входят по адресу {{address}}, чтобы отправлять тикеты и следить за ними.',
       copy: 'Копировать адрес портала',
       copied: 'Адрес портала скопирован',
+      open: 'Открыть портал',
       switch: 'Включить портал поддержки',
       offTitle: 'Выключить портал поддержки?',
       offDescription:
@@ -2822,6 +2833,9 @@ const ruRU: AppResource = {
       summary_many: 'Каналов, привязанных к компании: {{count}}',
     },
     form: {
+      copy: 'Скопировать адрес формы',
+      copied: 'Адрес формы скопирован',
+      open: 'Открыть форму',
       description:
         'Публичная страница, где человек без учётной записи отправляет запрос, который поддержка рассматривает и на который отвечает по эл. почте.',
     },

@@ -236,7 +236,10 @@ it('gives the portal address to copy, as there is nothing to set', async () => {
   expect(
     within(row).getByRole('button', { name: copy.portal.copy }),
   ).toBeInTheDocument();
-  expect(within(row).queryByRole('link')).toBeNull();
+  // And to open, in a tab of its own.
+  const open = within(row).getByRole('link', { name: copy.portal.open });
+  expect(open).toHaveAttribute('href', `${window.location.origin}/portal`);
+  expect(open).toHaveAttribute('target', '_blank');
   // No workflow settings here: the address, but neither its state nor its switch.
   expect(within(row).queryByText(copy.status.enabled)).toBeNull();
   expect(within(row).queryByRole('switch')).toBeNull();

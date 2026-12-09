@@ -2505,11 +2505,22 @@ const zhTW: AppResource = {
     setUp: '設定',
     manage: '管理',
     view: '檢視',
+    // The lines of a channel's card on the Connections page.
+    lines: {
+      // As the Connections plugin names a connection's state.
+      state: '狀態',
+      address: '網址',
+      mailboxes: '信箱',
+      accesses: '接入',
+      problems: '問題',
+      sources: '來源',
+    },
     failed: '讀取失敗',
     portal: {
       description: '客戶在 {{address}} 登入後提交和檢視工單。',
       copy: '複製工單中心網址',
       copied: '已複製工單中心網址',
+      open: '開啟工單中心',
       switch: '開啟客戶工單中心',
       offTitle: '關閉客戶工單中心？',
       offDescription:
@@ -2547,6 +2558,9 @@ const zhTW: AppResource = {
       summary_other: '{{count}} 個頻道已綁定公司',
     },
     form: {
+      copy: '複製表單網址',
+      copied: '已複製表單網址',
+      open: '開啟表單',
       description:
         '不用帳號就能提交請求的公開頁面，由客服確認後透過電子郵件回覆。',
     },

@@ -2685,12 +2685,23 @@ const idID: AppResource = {
     setUp: 'Siapkan',
     manage: 'Kelola',
     view: 'Lihat',
+    // The lines of a channel's card on the Connections page.
+    lines: {
+      // As the Connections plugin names a connection's state.
+      state: 'Status',
+      address: 'Alamat',
+      mailboxes: 'Kotak surat',
+      accesses: 'Akses',
+      problems: 'Masalah',
+      sources: 'Sumber',
+    },
     failed: 'Tidak dapat dimuat',
     portal: {
       description:
         'Pelanggan masuk di {{address}} untuk mengirim dan memantau tiket.',
       copy: 'Salin alamat portal',
       copied: 'Alamat portal disalin',
+      open: 'Buka portal',
       switch: 'Aktifkan portal dukungan',
       offTitle: 'Nonaktifkan portal dukungan?',
       offDescription:
@@ -2732,6 +2743,9 @@ const idID: AppResource = {
       summary_other: '{{count}} kanal dikaitkan dengan perusahaan',
     },
     form: {
+      copy: 'Salin alamat formulir',
+      copied: 'Alamat formulir disalin',
+      open: 'Buka formulir',
       description:
         'Halaman publik tempat orang tanpa akun mengirim permintaan, yang ditinjau tim dukungan dan dijawab melalui email.',
     },

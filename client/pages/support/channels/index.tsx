@@ -2,14 +2,13 @@ import { copyText, useApiClient, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { ConnectionsPageCard } from '@nocobase/app-plugin-connections/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { CopyIcon } from 'lucide-react';
+import { CheckIcon, CopyIcon, ExternalLinkIcon } from 'lucide-react';
 import { type ReactElement, type ReactNode, useState } from 'react';
 import { Link, useHref } from 'react-router';
 
-import { StatusBadge } from '#components/status-badge';
-import { Button } from '#components/ui/button';
-import { SentenceGap } from '#components/sentence-gap';
+import { Button, buttonVariants } from '#components/ui/button';
 import { useListData } from '#hooks/use-list-data';
+import { cn } from 'cn';
 
 import { ImpactPriorityDialog } from './impact-priority.js';
 
@@ -31,70 +30,199 @@ type ChannelStatus =
   | 'connecting'
   | 'connectionFailed';
 
+// As the Connections plugin draws a connection's state (its `StatusTag`): the theme's success colours for one in use, a
+// quiet tag for one turned off, a dashed one for one not set up, as a platform not connected yet is.
+const STATE_TAG = {
+  ok: 'bg-[var(--status-success-background,var(--color-muted))] text-[var(--status-success,var(--color-foreground))]',
+  idle: 'bg-muted text-muted-foreground',
+  none: 'border border-dashed border-border text-muted-foreground',
+  warning: 'bg-destructive/10 text-destructive dark:bg-destructive/20',
+} as const;
+
 const STATUS_TONE = {
-  enabled: 'success',
-  configured: 'success',
-  disabled: 'neutral',
-  notConfigured: 'neutral',
-  connected: 'success',
-  connecting: 'neutral',
+  enabled: 'ok',
+  configured: 'ok',
+  disabled: 'idle',
+  notConfigured: 'none',
+  connected: 'ok',
+  connecting: 'idle',
   connectionFailed: 'warning',
-} as const satisfies Record<ChannelStatus, string>;
+} as const satisfies Record<ChannelStatus, keyof typeof STATE_TAG>;
+
+/** One line of a card: a muted label, and what it says. */
+export interface CardLine {
+  readonly label: string;
+  readonly value: ReactNode;
+  /** A problem: shown in the destructive colour, as a connection's last error is. */
+  readonly problem?: boolean;
+}
 
 /**
- * Every channel's card: its mark, name and status, one sentence on what it is, under it how it stands in a few
- * figures, and at the foot the one thing to do with it.
+ * A card of the Connections page's ticket channels drawn as the platforms' cards around it are: its mark and name,
+ * then its lines, State first, each a muted label and its value, and at its foot one full-width button. A channel not
+ * set up is dashed, as a platform not connected yet is.
  */
-function ChannelCard({
-  source,
+export function ChannelCard({
+  icon,
+  title,
   status,
-  actions,
-  description,
-  facts,
+  failed = false,
+  onRetry,
+  switchControl,
+  lines = [],
   children,
 }: {
-  readonly source: TicketSource;
+  readonly icon: ReactNode;
+  readonly title: string;
   readonly status: ChannelStatus | undefined;
-  /** Beside the status: what changes it from here. */
-  readonly actions?: ReactNode;
-  readonly description: ReactNode;
-  /** How it stands: its count, and what is wrong with it, on a line of their own rather than as more sentences. */
-  readonly facts?: ReactNode;
-  readonly children: ReactNode;
+  /** Could not be read: the state says so, with a retry. */
+  readonly failed?: boolean;
+  readonly onRetry?: () => void;
+  /** At the end of the State line: the switch that turns it on or off, as a connection's page has it. */
+  readonly switchControl?: ReactNode;
+  readonly lines?: readonly CardLine[];
+  /** The full-width button at its foot. */
+  readonly children?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
+  let state: ReactNode;
+  if (failed)
+    state = (
+      <span className='flex flex-wrap items-center gap-x-2'>
+        <span className='text-destructive'>{t('channels.failed')}</span>
+        <Button type='button' variant='ghost' size='xs' onClick={onRetry}>
+          {t('status.retry')}
+        </Button>
+      </span>
+    );
+  else if (!status)
+    // Not known yet, or not the viewer's to know.
+    state = <span className='text-muted-foreground'>—</span>;
+  else
+    state = (
+      <span
+        className={cn(
+          'inline-flex h-6 shrink-0 items-center rounded-md px-2 text-xs font-medium whitespace-nowrap',
+          STATE_TAG[STATUS_TONE[status]],
+        )}
+      >
+        {t(`channels.status.${status}`)}
+      </span>
+    );
   return (
     <ConnectionsPageCard
-      icon={<TicketChannelIcon source={source} className='size-5' colored />}
-      title={t(`tickets.source.${source}`)}
-      aside={
-        <span className='flex min-h-9 shrink-0 items-center gap-2'>
-          {status ? (
-            <StatusBadge tone={STATUS_TONE[status]} size='sm'>
-              {t(`channels.status.${status}`)}
-            </StatusBadge>
-          ) : null}
-          {actions}
-        </span>
-      }
+      icon={icon}
+      title={title}
+      dashed={!failed && status === 'notConfigured'}
     >
-      <p className='text-sm text-muted-foreground'>{description}</p>
-      {facts}
+      <dl className='grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm'>
+        <dt className='flex h-6 items-center text-muted-foreground'>
+          {t('channels.lines.state')}
+        </dt>
+        <dd className='flex min-h-6 min-w-0 items-center gap-2'>
+          {state}
+          {switchControl ? (
+            <span className='ms-auto flex'>{switchControl}</span>
+          ) : null}
+        </dd>
+        {failed
+          ? null
+          : lines.map((line) => <LineRow key={line.label} line={line} />)}
+      </dl>
       {children}
     </ConnectionsPageCard>
   );
 }
 
-/** A channel with a page of its own: a button opens it, saying what there is to do there for this viewer. */
+function LineRow({ line }: { readonly line: CardLine }): ReactElement {
+  return (
+    <>
+      <dt className='text-muted-foreground'>{line.label}</dt>
+      <dd
+        className={cn('min-w-0 truncate', line.problem && 'text-destructive')}
+      >
+        {line.value}
+      </dd>
+    </>
+  );
+}
 
+/**
+ * An address on a card, with a button after it that copies it (a check once copied) and one that opens it in a new tab,
+ * both always in sight.
+ */
+export function AddressLine({
+  value,
+  copyLabel,
+  copiedTitle,
+  openLabel,
+}: {
+  readonly value: string;
+  /** The copy button's name, such as "Copy portal address". */
+  readonly copyLabel: string;
+  readonly copiedTitle: string;
+  /** The open button's name, such as "Open portal". */
+  readonly openLabel: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const toaster = useToaster();
+  const [copied, setCopied] = useState(false);
+  const Mark = copied ? CheckIcon : CopyIcon;
+  return (
+    <span className='flex min-w-0 items-center gap-0.5'>
+      <span className='me-1 truncate' title={value}>
+        {value}
+      </span>
+      <Button
+        type='button'
+        variant='ghost'
+        size='icon-xs'
+        aria-label={copyLabel}
+        title={copyLabel}
+        className={cn(
+          'shrink-0',
+          copied
+            ? 'text-(--status-success) hover:text-(--status-success)'
+            : 'text-muted-foreground',
+        )}
+        onClick={() =>
+          void copyText(value).then((success) => {
+            setCopied(success);
+            toaster.show(
+              success
+                ? { type: 'success', title: copiedTitle }
+                : { type: 'error', title: t('support.copyFailed') },
+            );
+          })
+        }
+      >
+        <Mark aria-hidden />
+      </Button>
+      {/* A link, not a button: it goes somewhere, and a middle click or the browser's menu works on it. */}
+      <a
+        href={value}
+        target='_blank'
+        rel='noreferrer'
+        aria-label={openLabel}
+        title={openLabel}
+        className={cn(
+          buttonVariants({ variant: 'ghost', size: 'icon-xs' }),
+          'shrink-0 text-muted-foreground',
+        )}
+      >
+        <ExternalLinkIcon aria-hidden />
+      </a>
+    </span>
+  );
+}
+
+/** A channel with a page of its own: a button opens it, saying what there is to do there for this viewer. */
 function ManagedChannel({
   source,
   to,
   editable,
   status,
-  description,
-  summary,
-  problem,
+  lines,
   failed,
   onRetry,
 }: {
@@ -103,10 +231,7 @@ function ManagedChannel({
   /** Read-only viewers may look but set nothing up. */
   readonly editable: boolean;
   readonly status: ChannelStatus | undefined;
-  readonly description: string;
-  /** What it has, empty when it is not set up; undefined until it has been read. */
-  readonly summary: string | null | undefined;
-  readonly problem?: string | null;
+  readonly lines: readonly CardLine[];
   readonly failed: boolean;
   readonly onRetry: () => void;
 }): ReactElement {
@@ -115,47 +240,22 @@ function ManagedChannel({
   let action = t('channels.manage');
   if (!editable) action = t('channels.view');
   else if (status === 'notConfigured') action = t('channels.setUp');
+  const title = t(`tickets.source.${source}`);
   return (
     <ChannelCard
-      source={source}
-      status={failed ? undefined : status}
-      description={
-        <>
-          {description}
-          {failed ? (
-            <>
-              <SentenceGap />
-              <span className='text-destructive'>{t('channels.failed')}</span>
-              <SentenceGap />
-              <Button type='button' variant='ghost' size='xs' onClick={onRetry}>
-                {t('status.retry')}
-              </Button>
-            </>
-          ) : null}
-        </>
-      }
-      facts={
-        !failed && (summary || problem) ? (
-          <p className='flex flex-wrap items-center gap-x-1.5 text-sm'>
-            {summary ? <span>{summary}</span> : null}
-            {summary && problem ? (
-              <span aria-hidden='true' className='text-muted-foreground'>
-                ·
-              </span>
-            ) : null}
-            {problem ? (
-              <span className='text-(--status-warning)'>{problem}</span>
-            ) : null}
-          </p>
-        ) : null
-      }
+      icon={<TicketChannelIcon source={source} className='size-5' colored />}
+      title={title}
+      status={status}
+      failed={failed}
+      onRetry={onRetry}
+      lines={lines}
     >
       <Button
         variant='outline'
         className='mt-auto w-full'
         nativeButton={false}
         // Every card has one: the name tells them apart to a screen reader.
-        aria-label={`${action} ${t(`tickets.source.${source}`)}`}
+        aria-label={`${action} ${title}`}
         render={<Link to={to} />}
       >
         {action}
@@ -220,11 +320,15 @@ export function PortalChannel({
   let status: ChannelStatus | undefined;
   if (setting) status = setting.values.enabled ? 'enabled' : 'disabled';
   const manage = editable ? t('channels.manage') : t('channels.view');
+  const title = t('tickets.source.portal');
   return (
     <ChannelCard
-      source='portal'
+      icon={<TicketChannelIcon source='portal' className='size-5' colored />}
+      title={title}
       status={status}
-      actions={
+      failed={Boolean(request.error) && !setting}
+      onRetry={request.reload}
+      switchControl={
         setting && editable ? (
           <ConfirmSwitch
             checked={setting.values.enabled}
@@ -238,48 +342,36 @@ export function PortalChannel({
           />
         ) : null
       }
-      description={
-        <span className='break-words'>
-          {t('channels.portal.description', {
-            address,
-            interpolation: { escapeValue: false },
-          })}
-        </span>
-      }
+      // Its address to everyone who may see the page; a click copies it.
+      lines={[
+        {
+          label: t('channels.lines.address'),
+          value: (
+            <AddressLine
+              value={address}
+              copyLabel={t('channels.portal.copy')}
+              copiedTitle={t('channels.portal.copied')}
+              openLabel={t('channels.portal.open')}
+            />
+          ),
+        },
+      ]}
     >
-      <div className='mt-auto flex gap-2'>
-        <Button
-          type='button'
-          variant='outline'
-          className='min-w-0 flex-1'
-          onClick={() => {
-            void copyText(address).then((copied) =>
-              toaster.show(
-                copied
-                  ? { type: 'success', title: t('channels.portal.copied') }
-                  : { type: 'error', title: t('support.copyFailed') },
-              ),
-            );
-          }}
-        >
-          <CopyIcon data-icon='inline-start' />
-          <span className='truncate'>{t('channels.portal.copy')}</span>
-        </Button>
-        {/* The portal has no page of its own: what there is to set for it, the priority its tickets start with by the
-            impact the customer chooses, opens here, as Manage opens another channel's page. */}
-        {canRead ? (
+      {/* The portal has no page of its own: what there is to set for it, the priority its tickets start with by the
+          impact the customer chooses, opens here, as Manage opens another channel's page. */}
+      {canRead ? (
+        <>
           <Button
             type='button'
             variant='outline'
-            aria-label={`${manage} ${t('tickets.source.portal')}`}
+            className='mt-auto w-full'
+            aria-label={`${manage} ${title}`}
             onClick={() => setManaging(true)}
           >
             {manage}
           </Button>
-        ) : null}
-      </div>
-      {canRead ? (
-        <ImpactPriorityDialog open={managing} onOpenChange={setManaging} />
+          <ImpactPriorityDialog open={managing} onOpenChange={setManaging} />
+        </>
       ) : null}
     </ChannelCard>
   );
@@ -308,14 +400,24 @@ export function MailChannel(): ReactElement {
             ? 'configured'
             : 'disabled')
       }
-      description={t('channels.email.description')}
-      summary={
-        rows &&
-        (receiving > 0
-          ? t('channels.email.summary', { count: receiving })
-          : null)
-      }
-      problem={failing ? t('channels.email.problem', { count: failing }) : null}
+      lines={[
+        {
+          label: t('channels.lines.mailboxes'),
+          value:
+            receiving > 0
+              ? t('channels.email.summary', { count: receiving })
+              : '—',
+        },
+        ...(failing
+          ? [
+              {
+                label: t('channels.lines.problems'),
+                value: t('channels.email.problem', { count: failing }),
+                problem: true,
+              },
+            ]
+          : []),
+      ]}
       failed={Boolean(request.error) && !rows}
       onRetry={request.reload}
     />
@@ -338,6 +440,9 @@ export function FormChannel(): ReactElement {
     'supportSettings/webForm',
   );
   const values = request.data?.data.values;
+  // The public form's address, as its settings page gives it.
+  const href = useHref('/support-request');
+  const address = new URL(href, window.location.origin).href;
   return (
     <ManagedChannel
       source='form'
@@ -351,8 +456,19 @@ export function FormChannel(): ReactElement {
             ? 'disabled'
             : 'notConfigured')
       }
-      description={t('channels.form.description')}
-      summary={null}
+      lines={[
+        {
+          label: t('channels.lines.address'),
+          value: (
+            <AddressLine
+              value={address}
+              copyLabel={t('channels.form.copy')}
+              copiedTitle={t('channels.form.copied')}
+              openLabel={t('channels.form.open')}
+            />
+          ),
+        },
+      ]}
       failed={Boolean(request.error) && !values}
       onRetry={request.reload}
     />
@@ -376,12 +492,23 @@ export function ApiChannel(): ReactElement {
       to='/settings/api-access'
       editable={editable}
       status={rows && (rows.length ? 'configured' : 'notConfigured')}
-      description={t('channels.api.description')}
-      summary={
-        rows &&
-        (rows.length ? t('channels.api.summary', { count: rows.length }) : null)
-      }
-      problem={failing ? t('channels.api.problem', { count: failing }) : null}
+      lines={[
+        {
+          label: t('channels.lines.accesses'),
+          value: rows?.length
+            ? t('channels.api.summary', { count: rows.length })
+            : '—',
+        },
+        ...(failing
+          ? [
+              {
+                label: t('channels.lines.problems'),
+                value: t('channels.api.problem', { count: failing }),
+                problem: true,
+              },
+            ]
+          : []),
+      ]}
       failed={Boolean(request.error) && !rows}
       onRetry={request.reload}
     />

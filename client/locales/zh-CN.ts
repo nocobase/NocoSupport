@@ -2538,11 +2538,22 @@ const zhCN: AppResource = {
     setUp: '设置',
     manage: '管理',
     view: '查看',
+    // The lines of a channel's card on the Connections page.
+    lines: {
+      // As the Connections plugin names a connection's state.
+      state: '状态',
+      address: '地址',
+      mailboxes: '邮箱',
+      accesses: '接入',
+      problems: '问题',
+      sources: '来源',
+    },
     failed: '读取失败',
     portal: {
       description: '客户在 {{address}} 登录后提交和查看工单。',
       copy: '复制工单中心地址',
       copied: '已复制工单中心地址',
+      open: '打开工单中心',
       switch: '开启客户工单中心',
       offTitle: '关闭客户工单中心？',
       offDescription:
@@ -2580,6 +2591,9 @@ const zhCN: AppResource = {
       summary_other: '{{count}} 个频道已绑定公司',
     },
     form: {
+      copy: '复制表单地址',
+      copied: '已复制表单地址',
+      open: '打开表单',
       description: '不用账号就能提交请求的公开页面，由客服确认后通过邮件回复。',
     },
     wechat: {

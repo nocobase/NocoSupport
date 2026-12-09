@@ -2679,12 +2679,23 @@ const jaJP: AppResource = {
     setUp: '設定',
     manage: '管理',
     view: '表示',
+    // The lines of a channel's card on the Connections page.
+    lines: {
+      // As the Connections plugin names a connection's state.
+      state: '状態',
+      address: 'アドレス',
+      mailboxes: 'メールボックス',
+      accesses: 'アクセス',
+      problems: '問題',
+      sources: 'ソース',
+    },
     failed: '読み込めませんでした',
     portal: {
       description:
         '顧客は {{address}} でサインインし、チケットを送信・確認します。',
       copy: 'ポータルのアドレスをコピー',
       copied: 'ポータルのアドレスをコピーしました',
+      open: 'ポータルを開く',
       switch: 'サポートポータルをオン',
       offTitle: 'サポートポータルをオフにしますか？',
       offDescription:
@@ -2727,6 +2738,9 @@ const jaJP: AppResource = {
       summary_other: '会社に紐付けたチャンネル {{count}} 件',
     },
     form: {
+      copy: 'フォームのアドレスをコピー',
+      copied: 'フォームのアドレスをコピーしました',
+      open: 'フォームを開く',
       description:
         'アカウントのない人が依頼を送る公開ページです。サポートが確認し、メールで回答します。',
     },

@@ -2704,12 +2704,23 @@ const enUS = {
     setUp: 'Set up',
     manage: 'Manage',
     view: 'View',
+    // The lines of a channel's card on the Connections page.
+    lines: {
+      // As the Connections plugin names a connection's state.
+      state: 'State',
+      address: 'Address',
+      mailboxes: 'Mailboxes',
+      accesses: 'Access',
+      problems: 'Problems',
+      sources: 'Sources',
+    },
     failed: 'Could not load',
     portal: {
       description:
         'Customers sign in at {{address}} to submit and follow tickets.',
       copy: 'Copy portal address',
       copied: 'Portal address copied',
+      open: 'Open portal',
       switch: 'Turn on the support portal',
       offTitle: 'Turn off the support portal?',
       offDescription:
@@ -2750,6 +2761,9 @@ const enUS = {
       summary_other: '{{count}} channels bound to a company',
     },
     form: {
+      copy: 'Copy form address',
+      copied: 'Form address copied',
+      open: 'Open form',
       description:
         'A public page where someone without an account sends a request, which support reviews and answers by email.',
     },

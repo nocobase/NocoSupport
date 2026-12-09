@@ -2732,12 +2732,23 @@ const frFR: AppResource = {
     setUp: 'Configurer',
     manage: 'Gérer',
     view: 'Voir',
+    // The lines of a channel's card on the Connections page.
+    lines: {
+      // As the Connections plugin names a connection's state.
+      state: 'État',
+      address: 'Adresse',
+      mailboxes: 'Boîtes mail',
+      accesses: 'Accès',
+      problems: 'Problèmes',
+      sources: 'Sources',
+    },
     failed: 'Impossible de charger',
     portal: {
       description:
         'Les clients se connectent à {{address}} pour soumettre et suivre leurs tickets.',
       copy: 'Copier l’adresse du portail',
       copied: 'Adresse du portail copiée',
+      open: 'Ouvrir le portail',
       switch: 'Activer le portail de support',
       offTitle: 'Désactiver le portail de support ?',
       offDescription:
@@ -2780,6 +2791,9 @@ const frFR: AppResource = {
       summary_other: '{{count}} canaux liés à une entreprise',
     },
     form: {
+      copy: 'Copier l’adresse du formulaire',
+      copied: 'Adresse du formulaire copiée',
+      open: 'Ouvrir le formulaire',
       description:
         'Une page publique où une personne sans compte envoie une demande, que le support examine et à laquelle il répond par e-mail.',
     },

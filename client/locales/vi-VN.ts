@@ -2660,12 +2660,23 @@ const viVN: AppResource = {
     setUp: 'Thiết lập',
     manage: 'Quản lý',
     view: 'Xem',
+    // The lines of a channel's card on the Connections page.
+    lines: {
+      // As the Connections plugin names a connection's state.
+      state: 'Trạng thái',
+      address: 'Địa chỉ',
+      mailboxes: 'Hộp thư',
+      accesses: 'Truy cập',
+      problems: 'Sự cố',
+      sources: 'Nguồn',
+    },
     failed: 'Không thể tải',
     portal: {
       description:
         'Khách hàng đăng nhập tại {{address}} để gửi và theo dõi ticket.',
       copy: 'Sao chép địa chỉ cổng',
       copied: 'Đã sao chép địa chỉ cổng',
+      open: 'Mở cổng thông tin',
       switch: 'Bật cổng hỗ trợ',
       offTitle: 'Tắt cổng hỗ trợ?',
       offDescription:
@@ -2706,6 +2717,9 @@ const viVN: AppResource = {
       summary_other: '{{count}} kênh đã liên kết với công ty',
     },
     form: {
+      copy: 'Sao chép địa chỉ biểu mẫu',
+      copied: 'Đã sao chép địa chỉ biểu mẫu',
+      open: 'Mở biểu mẫu',
       description:
         'Trang công khai nơi người không có tài khoản gửi yêu cầu; bộ phận hỗ trợ xem xét và trả lời qua email.',
     },

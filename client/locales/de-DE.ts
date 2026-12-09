@@ -2747,12 +2747,23 @@ const deDE: AppResource = {
     setUp: 'Einrichten',
     manage: 'Verwalten',
     view: 'Anzeigen',
+    // The lines of a channel's card on the Connections page.
+    lines: {
+      // As the Connections plugin names a connection's state.
+      state: 'Status',
+      address: 'Adresse',
+      mailboxes: 'Postfächer',
+      accesses: 'Zugänge',
+      problems: 'Probleme',
+      sources: 'Quellen',
+    },
     failed: 'Laden fehlgeschlagen',
     portal: {
       description:
         'Kunden melden sich unter {{address}} an, um Tickets einzureichen und zu verfolgen.',
       copy: 'Portaladresse kopieren',
       copied: 'Portaladresse kopiert',
+      open: 'Portal öffnen',
       switch: 'Supportportal einschalten',
       offTitle: 'Supportportal ausschalten?',
       offDescription:
@@ -2795,6 +2806,9 @@ const deDE: AppResource = {
       summary_other: '{{count}} Kanäle Unternehmen zugeordnet',
     },
     form: {
+      copy: 'Formularadresse kopieren',
+      copied: 'Formularadresse kopiert',
+      open: 'Formular öffnen',
       description:
         'Eine öffentliche Seite, auf der jemand ohne Konto eine Anfrage sendet, die der Support prüft und per E-Mail beantwortet.',
     },

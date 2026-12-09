@@ -2711,12 +2711,23 @@ const esES: AppResource = {
     setUp: 'Configurar',
     manage: 'Gestionar',
     view: 'Ver',
+    // The lines of a channel's card on the Connections page.
+    lines: {
+      // As the Connections plugin names a connection's state.
+      state: 'Estado',
+      address: 'Dirección',
+      mailboxes: 'Buzones',
+      accesses: 'Accesos',
+      problems: 'Problemas',
+      sources: 'Fuentes',
+    },
     failed: 'No se pudo cargar',
     portal: {
       description:
         'Los clientes inician sesión en {{address}} para enviar tickets y seguirlos.',
       copy: 'Copiar la dirección del portal',
       copied: 'Dirección del portal copiada',
+      open: 'Abrir el portal',
       switch: 'Activar el portal de soporte',
       offTitle: '¿Desactivar el portal de soporte?',
       offDescription:
@@ -2759,6 +2770,9 @@ const esES: AppResource = {
       summary_other: '{{count}} canales vinculados a una empresa',
     },
     form: {
+      copy: 'Copiar la dirección del formulario',
+      copied: 'Dirección del formulario copiada',
+      open: 'Abrir el formulario',
       description:
         'Una página pública en la que alguien sin cuenta envía una solicitud, que el equipo de soporte revisa y responde por correo.',
     },

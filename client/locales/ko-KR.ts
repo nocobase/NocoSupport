@@ -2626,12 +2626,23 @@ const koKR: AppResource = {
     setUp: '설정',
     manage: '관리',
     view: '보기',
+    // The lines of a channel's card on the Connections page.
+    lines: {
+      // As the Connections plugin names a connection's state.
+      state: '상태',
+      address: '주소',
+      mailboxes: '메일함',
+      accesses: '액세스',
+      problems: '문제',
+      sources: '소스',
+    },
     failed: '불러오지 못함',
     portal: {
       description:
         '고객은 {{address}}에서 로그인해 티켓을 제출하고 진행 상황을 확인합니다.',
       copy: '포털 주소 복사',
       copied: '포털 주소를 복사했습니다',
+      open: '포털 열기',
       switch: '지원 포털 켜기',
       offTitle: '지원 포털을 끌까요?',
       offDescription:
@@ -2672,6 +2683,9 @@ const koKR: AppResource = {
       summary_other: '회사에 연결된 채널 {{count}}개',
     },
     form: {
+      copy: '양식 주소 복사',
+      copied: '양식 주소를 복사했습니다',
+      open: '양식 열기',
       description:
         '계정이 없는 사람이 요청을 보내는 공개 페이지입니다. 지원팀이 검토하고 이메일로 답합니다.',
     },
