@@ -118,12 +118,15 @@ export function FilterMenu({
   keyword,
   onClear,
   compact = false,
+  edge = false,
 }: {
   readonly dimensions: readonly FilterDimension[];
   readonly keyword?: FilterKeyword;
   readonly onClear: () => void;
   /** For a narrow column: the smaller button, as the other tools beside it. */
   readonly compact?: boolean;
+  /** Last at the row's right edge: drawn into the padding by its own, so its icon lines up with the edge. */
+  readonly edge?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -174,6 +177,7 @@ export function FilterMenu({
             // so the list reads as filtered at a glance.
             className={cn(
               'relative hover:bg-tint aria-expanded:bg-tint',
+              edge && (compact ? '-mr-1.5' : '-mr-2'),
               count > 0 && 'bg-muted hover:bg-muted aria-expanded:bg-muted',
             )}
             aria-label={label}

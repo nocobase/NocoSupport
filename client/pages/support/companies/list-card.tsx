@@ -9,7 +9,11 @@ import { cn } from 'cn';
 
 import { CompanyStatusBadge } from '../badges.js';
 import { InitialAvatar } from '../initial-avatar.js';
-import { ROW_STACK, rowSkeletonClass, RULED_ROW } from '../list-row-styles.js';
+import {
+  ROW_STACK,
+  rowSkeletonClass,
+  RULED_COLUMNS_ROW,
+} from '../list-row-styles.js';
 import { RowTitles, SortTitle } from '../list-rows.js';
 import { ServiceLine } from '../service-line.js';
 import { useServiceExpiry } from '../use-service-expiry.js';
@@ -58,9 +62,9 @@ export function TicketBlock({
   return (
     // The count and its tags on one line, the tags close after the count.
     // On a phone a smaller count with no room of its own around it, so the row stays compact.
-    <div className='flex items-center gap-2 md:min-h-11 md:py-1.5'>
+    <div className='flex items-center gap-2 @[60rem]:min-h-11 @[60rem]:py-1.5'>
       <p className='flex shrink-0 items-baseline'>
-        <span className='text-lg leading-none font-semibold tabular-nums md:text-2xl'>
+        <span className='text-lg leading-none font-semibold tabular-nums @[60rem]:text-2xl'>
           {stats.openTickets}
         </span>
         {/* The column's title names the number; read out with it for screen readers. */}
@@ -118,11 +122,11 @@ function ServiceMeta({
 export type CompanyColumnSort = 'attention' | 'owner' | 'lastTicketActivity';
 
 // The columns' widths, shared by the rows and the titles over them: the name takes what is left.
-const TICKETS_COLUMN = 'md:w-64 md:shrink-0';
+const TICKETS_COLUMN = '@[60rem]:w-64 @[60rem]:shrink-0';
 // Wide enough for a service's name with how soon it ends ("企业版优先支持 · 6 天后到期").
-const SERVICE_COLUMN = 'md:w-60';
-const OWNER_COLUMN = 'md:w-20';
-const ACTIVITY_COLUMN = 'md:w-28';
+const SERVICE_COLUMN = '@[60rem]:w-60';
+const OWNER_COLUMN = '@[60rem]:w-20';
+const ACTIVITY_COLUMN = '@[60rem]:w-28';
 
 /** One company's row. `actions` is its menu, or nothing without one. */
 export function CompanyListCard({
@@ -154,9 +158,9 @@ export function CompanyListCard({
       className={cn(
         // No frame: a rule under each row, the light blue-grey under the pointer; its content in line with the page's
         // heading, the rule and the fill reaching the page's edges.
-        RULED_ROW,
+        RULED_COLUMNS_ROW,
         // On a phone two lines: the company, then its tickets with its service after them on one line.
-        'max-md:grid max-md:grid-cols-[auto_minmax(0,1fr)] max-md:gap-x-3 max-md:gap-y-2',
+        '@max-[60rem]:grid @max-[60rem]:grid-cols-[auto_minmax(0,1fr)] @max-[60rem]:gap-x-3 @max-[60rem]:gap-y-2',
         // The link's focus shows on the whole row it opens.
         'has-[[data-slot=company-card-link]:focus-visible]:ring-[3px] has-[[data-slot=company-card-link]:focus-visible]:ring-ring/50',
         inactive && 'bg-muted/40',
@@ -164,8 +168,8 @@ export function CompanyListCard({
     >
       <div
         className={cn(
-          'flex min-w-0 items-center gap-3 max-md:col-span-2 md:flex-1',
-          actions && 'pr-8 md:pr-0',
+          'flex min-w-0 items-center gap-3 @max-[60rem]:col-span-2 @[60rem]:flex-1',
+          actions && 'pr-8 @[60rem]:pr-0',
         )}
       >
         <CompanyLogo company={company} size='lg' className={cn(dim)} />
@@ -207,18 +211,18 @@ export function CompanyListCard({
       {/* Three columns on wide screens: the service, the owner, the latest ticket activity. */}
       <div
         className={cn(
-          'flex min-w-0 items-center gap-x-3 gap-y-1 text-xs text-muted-foreground md:shrink-0 md:gap-x-5',
+          'flex min-w-0 items-center gap-x-3 gap-y-1 text-xs text-muted-foreground @[60rem]:shrink-0 @[60rem]:gap-x-5',
           dim,
         )}
       >
-        <div className={cn(SERVICE_COLUMN, 'flex min-w-0 max-md:shrink')}>
+        <div className={cn(SERVICE_COLUMN, 'flex min-w-0 @max-[60rem]:shrink')}>
           {company.service ? <ServiceMeta service={company.service} /> : null}
         </div>
         <div
           className={cn(
             OWNER_COLUMN,
             // Not on a phone, as the activity: the line keeps to the tickets and the service.
-            'flex min-w-0 items-center gap-1.5 max-md:hidden',
+            'flex min-w-0 items-center gap-1.5 @max-[60rem]:hidden',
           )}
         >
           {company.owner ? (
@@ -237,7 +241,7 @@ export function CompanyListCard({
           className={cn(
             ACTIVITY_COLUMN,
             // Not on a phone, where the line keeps to the tickets and the service.
-            'flex min-w-0 items-center gap-1 whitespace-nowrap max-md:hidden',
+            'flex min-w-0 items-center gap-1 whitespace-nowrap @max-[60rem]:hidden',
           )}
         >
           {lastActivity ? (
@@ -261,7 +265,7 @@ export function CompanyListCard({
       {actions ? (
         // Above the stretched link, so it opens its menu rather than the company. Drawn in closer than the gap between
         // columns, as the button's own padding already parts it from the times.
-        <div className='absolute top-3 right-3 z-10 md:static md:-mr-1.5 md:-ml-3 md:shrink-0'>
+        <div className='absolute top-3 right-2.5 z-10 sm:right-4.5 md:right-6.5 @[60rem]:static @[60rem]:-mr-1.5 @[60rem]:-ml-3 @[60rem]:shrink-0'>
           {actions}
         </div>
       ) : null}
@@ -301,8 +305,8 @@ export function CompanyRowsHeader({
     />
   );
   return (
-    <RowTitles>
-      <span className='min-w-0 md:flex-1'>
+    <RowTitles columns>
+      <span className='min-w-0 @[60rem]:flex-1'>
         {t('companies.card.columns.company')}
       </span>
       <span className={TICKETS_COLUMN}>
@@ -310,13 +314,13 @@ export function CompanyRowsHeader({
           ? sortable('attention', t('companies.card.columns.tickets'))
           : null}
       </span>
-      <span className={cn(SERVICE_COLUMN, 'md:shrink-0')}>
+      <span className={cn(SERVICE_COLUMN, '@[60rem]:shrink-0')}>
         {t('companies.card.columns.service')}
       </span>
-      <span className={cn(OWNER_COLUMN, 'md:shrink-0')}>
+      <span className={cn(OWNER_COLUMN, '@[60rem]:shrink-0')}>
         {sortable('owner', t('companies.card.columns.owner'))}
       </span>
-      <span className={cn(ACTIVITY_COLUMN, 'truncate md:shrink-0')}>
+      <span className={cn(ACTIVITY_COLUMN, 'truncate @[60rem]:shrink-0')}>
         {withTickets
           ? sortable('lastTicketActivity', t('companies.card.columns.activity'))
           : t('companies.card.columns.activity')}
@@ -334,10 +338,14 @@ export function CompanyRowsSkeleton({
 }): ReactElement {
   const { t } = useTranslation();
   return (
-    <div role='status' aria-label={t('status.loading')} className={ROW_STACK}>
+    <div
+      role='status'
+      aria-label={t('status.loading')}
+      className={cn(ROW_STACK, '@container')}
+    >
       {Array.from({ length: rows }, (_, index) => (
-        <div key={index} className={rowSkeletonClass()}>
-          <div className='flex items-center gap-3 md:flex-1'>
+        <div key={index} className={rowSkeletonClass(undefined, true)}>
+          <div className='flex items-center gap-3 @[60rem]:flex-1'>
             <Skeleton className='size-10 rounded-md' />
             <div className='flex flex-1 flex-col gap-1.5'>
               <Skeleton className='h-4 w-32' />
@@ -345,7 +353,7 @@ export function CompanyRowsSkeleton({
             </div>
           </div>
           <Skeleton className={cn(TICKETS_COLUMN, 'h-6 rounded-md')} />
-          <div className='flex flex-col gap-1.5 md:w-[25rem]'>
+          <div className='flex flex-col gap-1.5 @[60rem]:w-[25rem]'>
             <Skeleton className='h-3 w-24' />
             <Skeleton className='h-3 w-32' />
           </div>

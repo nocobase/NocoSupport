@@ -2,6 +2,7 @@ import { ArrowDownIcon, ArrowUpIcon, ChevronsUpDownIcon } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 
 import { useStuck } from '#hooks/use-stuck';
+import { cn } from 'cn';
 
 // The title row over a list of ruled rows and its sortable titles; the rows' frame is in `list-row-styles.ts`.
 
@@ -15,8 +16,11 @@ import { useStuck } from '#hooks/use-stuck';
  */
 export function RowTitles({
   children,
+  columns = false,
 }: {
   readonly children: ReactNode;
+  /** Shown only while the rows sit in columns by the list's own width (`RULED_COLUMNS_ROW`), not the screen's. */
+  readonly columns?: boolean;
 }): ReactElement {
   const [ref, stuck] = useStuck<HTMLDivElement>();
   return (
@@ -28,7 +32,12 @@ export function RowTitles({
       // above; stuck to the top while scrolling, they carry one again.
       // On a phone, where a row lays its parts out on lines of its own, the titles are not shown: only their rule above
       // the first row stays, edge to edge as the rows' own.
-      className='sticky top-0 z-[5] -mx-4 flex items-center gap-5 border-y px-4 pt-3 pb-2 text-xs font-medium text-muted-foreground transition-colors data-stuck:bg-background max-md:h-0 max-md:border-b-0 max-md:py-0 max-md:[&>*]:hidden sm:-mx-6 sm:px-6 md:-mx-8 md:-mt-4 md:px-8 md:[[data-slot=quick-create]+&]:mt-0 [[data-slot=quick-create]+&:not([data-stuck])]:border-t-transparent'
+      className={cn(
+        'sticky top-0 z-[5] -mx-4 flex items-center gap-5 border-y px-4 pt-3 pb-2 text-xs font-medium text-muted-foreground transition-colors data-stuck:bg-background sm:-mx-6 sm:px-6 md:-mx-8 md:px-8 [[data-slot=quick-create]+&:not([data-stuck])]:border-t-transparent',
+        columns
+          ? '@max-[60rem]:h-0 @max-[60rem]:border-b-0 @max-[60rem]:py-0 @max-[60rem]:[&>*]:hidden @[60rem]:-mt-4 @[60rem]:[[data-slot=quick-create]+&]:mt-0'
+          : 'max-md:h-0 max-md:border-b-0 max-md:py-0 max-md:[&>*]:hidden md:-mt-4 md:[[data-slot=quick-create]+&]:mt-0',
+      )}
     >
       {children}
     </div>

@@ -346,7 +346,8 @@ export default function ContactsPage(): ReactElement {
       ) : (
         <div className='flex flex-col gap-4'>
           {/* Ruled rows under a title row, as on the company list; the rows start right under the titles' rule. */}
-          <div className='flex flex-col'>
+          {/* The container the rows' columns are laid out by (`RULED_COLUMNS_ROW`). */}
+          <div className='@container flex flex-col'>
             {/* New contact above the titles, which stay with the rows they name. */}
             {quickCreate}
             <ContactRowTitles
@@ -409,6 +410,7 @@ export default function ContactsPage(): ReactElement {
             ) : null}
             {/* The filters; New contact is the row at the list's head, as New task is. */}
             <FilterMenu
+              edge
               dimensions={filterDimensions}
               keyword={filterKeyword}
               onClear={clearFilters}

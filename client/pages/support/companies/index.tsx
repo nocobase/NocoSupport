@@ -380,7 +380,8 @@ export default function CompaniesPage(): ReactElement {
       ) : (
         <div className='flex flex-col gap-4'>
           {/* The rows start right under the titles' rule. */}
-          <div className='flex flex-col'>
+          {/* The container the rows' columns are laid out by (`RULED_COLUMNS_ROW`). */}
+          <div className='@container flex flex-col'>
             {/* New company above the titles, which stay with the rows they name. */}
             {quickCreate}
             <CompanyRowsHeader
@@ -513,6 +514,7 @@ export default function CompaniesPage(): ReactElement {
             ) : null}
             {/* The filters; New company is the row at the list's head, as New task is. */}
             <FilterMenu
+              edge
               dimensions={filterDimensions}
               keyword={filterKeyword}
               onClear={clearFilters}
