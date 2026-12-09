@@ -2,7 +2,6 @@ import { ArrowDownIcon, ArrowUpIcon, ChevronsUpDownIcon } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 
 import { useStuck } from '#hooks/use-stuck';
-import { cn } from 'cn';
 
 // The title row over a list of ruled rows and its sortable titles; the rows' frame is in `list-row-styles.ts`.
 
@@ -38,44 +37,36 @@ export function RowTitles({
 
 /**
  * A column title that orders the list by it: the most first, and clicked again, the least first. The arrow marks the
- * current order and its direction. `end`: for a column whose values sit at its right edge, the arrow goes before the
- * title, so the title's last letter lines up with the values' as a left-aligned title's first does.
+ * current order and its direction.
  */
 export function SortTitle({
   label,
   active,
   desc,
   onClick,
-  end = false,
 }: {
   readonly label: string;
   readonly active: boolean;
   readonly desc: boolean;
   readonly onClick: () => void;
-  readonly end?: boolean;
 }): ReactElement {
-  const arrow = active ? (
-    desc ? (
-      <ArrowDownIcon aria-hidden className='size-3.5' />
-    ) : (
-      <ArrowUpIcon aria-hidden className='size-3.5' />
-    )
-  ) : (
-    <ChevronsUpDownIcon aria-hidden className='size-3.5' />
-  );
   return (
     <button
       type='button'
       onClick={onClick}
       aria-pressed={active}
-      className={cn(
-        'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 whitespace-nowrap transition-colors outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50',
-        end ? '-mr-1.5' : '-ml-1.5',
-      )}
+      className='-ml-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 whitespace-nowrap transition-colors outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50'
     >
-      {end ? arrow : null}
       {label}
-      {end ? null : arrow}
+      {active ? (
+        desc ? (
+          <ArrowDownIcon aria-hidden className='size-3.5' />
+        ) : (
+          <ArrowUpIcon aria-hidden className='size-3.5' />
+        )
+      ) : (
+        <ChevronsUpDownIcon aria-hidden className='size-3.5' />
+      )}
     </button>
   );
 }
