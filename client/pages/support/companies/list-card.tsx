@@ -235,8 +235,9 @@ export function CompanyListCard({
         <div
           className={cn(
             ACTIVITY_COLUMN,
-            // Not on a phone, where the line keeps to the tickets and the service.
-            'flex min-w-0 items-center gap-1 whitespace-nowrap max-md:hidden',
+            // Not on a phone, where the line keeps to the tickets and the service. Against the menu, as its title is:
+            // the times are shorter than the column, which leaves room for its title.
+            'flex min-w-0 items-center justify-end gap-1 whitespace-nowrap max-md:hidden',
           )}
         >
           {lastActivity ? (
@@ -314,7 +315,7 @@ export function CompanyRowsHeader({
       <span className={cn(OWNER_COLUMN, 'md:shrink-0')}>
         {sortable('owner', t('companies.card.columns.owner'))}
       </span>
-      <span className={cn(ACTIVITY_COLUMN, 'truncate md:shrink-0')}>
+      <span className={cn(ACTIVITY_COLUMN, 'truncate text-right md:shrink-0')}>
         {withTickets
           ? sortable('lastTicketActivity', t('companies.card.columns.activity'))
           : t('companies.card.columns.activity')}
