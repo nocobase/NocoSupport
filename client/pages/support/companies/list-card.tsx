@@ -291,12 +291,17 @@ export function CompanyRowsHeader({
   readonly withTickets: boolean;
 }): ReactElement {
   const { t } = useTranslation();
-  const sortable = (id: CompanyColumnSort, label: string): ReactElement => (
+  const sortable = (
+    id: CompanyColumnSort,
+    label: string,
+    end = false,
+  ): ReactElement => (
     <SortTitle
       label={label}
       active={sort === id}
       desc={desc}
       onClick={() => onSort(id)}
+      end={end}
     />
   );
   return (
@@ -317,7 +322,11 @@ export function CompanyRowsHeader({
       </span>
       <span className={cn(ACTIVITY_COLUMN, 'truncate text-right md:shrink-0')}>
         {withTickets
-          ? sortable('lastTicketActivity', t('companies.card.columns.activity'))
+          ? sortable(
+              'lastTicketActivity',
+              t('companies.card.columns.activity'),
+              true,
+            )
           : t('companies.card.columns.activity')}
       </span>
       {withActions ? <span className='w-7 shrink-0' /> : null}
