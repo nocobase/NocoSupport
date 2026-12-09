@@ -8125,7 +8125,7 @@ const content: DemoContent = {
       createdBy: 'agentB',
       createdHoursAgo: 25.8,
       steps: [
-        { at: 0.5, kind: 'assign', to: 'agentB' },
+        { at: 0.5, kind: 'assign', to: 'admin' },
         {
           at: 1,
           kind: 'customer',

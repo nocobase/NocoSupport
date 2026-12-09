@@ -9079,7 +9079,7 @@ const content: DemoContent = {
         {
           at: 0.5,
           kind: 'assign',
-          to: 'agentB',
+          to: 'admin',
         },
         {
           at: 1,
@@ -16724,7 +16724,7 @@ const content: DemoContent = {
         {
           at: 0.5,
           kind: 'assign',
-          to: 'agentA',
+          to: 'admin',
         },
         {
           at: 2,

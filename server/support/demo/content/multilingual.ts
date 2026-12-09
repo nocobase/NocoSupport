@@ -1336,7 +1336,7 @@ export const multilingualTickets: readonly DemoTicket[] = [
     // Asked for the slow query two days ago, still waiting, so waiting has not reached auto-close.
     createdHoursAgo: 239,
     steps: [
-      { at: 0.5, kind: 'assign', to: 'agentA' },
+      { at: 0.5, kind: 'assign', to: 'admin' },
       {
         at: 2,
         kind: 'reply',
