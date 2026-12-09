@@ -3630,7 +3630,7 @@ const idID: AppResource = {
       unknown: 'Tidak diketahui',
     },
     fields: {
-      number: 'Nomor',
+      number: '#',
       title: 'Judul',
       description: 'Deskripsi',
       company: 'Perusahaan',

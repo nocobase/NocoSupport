@@ -3442,7 +3442,7 @@ const zhTW: AppResource = {
       unknown: '未知',
     },
     fields: {
-      number: '編號',
+      number: '#',
       title: '標題',
       description: '描述',
       company: '公司',

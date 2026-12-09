@@ -3656,7 +3656,7 @@ const enUS = {
       unknown: 'Unknown',
     },
     fields: {
-      number: 'Number',
+      number: '#',
       title: 'Title',
       description: 'Description',
       company: 'Company',

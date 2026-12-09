@@ -3434,7 +3434,7 @@ const zhCN: AppResource = {
       unknown: '未知',
     },
     fields: {
-      number: '编号',
+      number: '#',
       title: '标题',
       description: '描述',
       company: '公司',

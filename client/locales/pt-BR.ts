@@ -3656,7 +3656,7 @@ const ptBR: AppResource = {
       unknown: 'Desconhecido',
     },
     fields: {
-      number: 'Número',
+      number: '#',
       title: 'Título',
       description: 'Descrição',
       company: 'Empresa',

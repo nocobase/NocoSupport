@@ -3752,7 +3752,7 @@ const ruRU: AppResource = {
       unknown: 'Неизвестно',
     },
     fields: {
-      number: 'Номер',
+      number: '#',
       title: 'Заголовок',
       description: 'Описание',
       company: 'Компания',

@@ -3723,7 +3723,7 @@ const deDE: AppResource = {
       unknown: 'Unbekannt',
     },
     fields: {
-      number: 'Nummer',
+      number: '#',
       title: 'Titel',
       description: 'Beschreibung',
       company: 'Unternehmen',

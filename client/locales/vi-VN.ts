@@ -3605,7 +3605,7 @@ const viVN: AppResource = {
       unknown: 'Không rõ',
     },
     fields: {
-      number: 'Số',
+      number: '#',
       title: 'Tiêu đề',
       description: 'Mô tả',
       company: 'Công ty',

@@ -3694,7 +3694,7 @@ const frFR: AppResource = {
       unknown: 'Inconnu',
     },
     fields: {
-      number: 'Numéro',
+      number: '#',
       title: 'Titre',
       description: 'Description',
       company: 'Entreprise',

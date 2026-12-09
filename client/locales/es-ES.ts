@@ -3665,7 +3665,7 @@ const esES: AppResource = {
       unknown: 'Desconocido',
     },
     fields: {
-      number: 'Número',
+      number: '#',
       title: 'Título',
       description: 'Descripción',
       company: 'Empresa',

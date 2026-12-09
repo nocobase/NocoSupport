@@ -3611,7 +3611,7 @@ const jaJP: AppResource = {
       unknown: '不明',
     },
     fields: {
-      number: '番号',
+      number: '#',
       title: 'タイトル',
       description: '説明',
       company: '会社',

@@ -3550,7 +3550,7 @@ const koKR: AppResource = {
       unknown: '알 수 없음',
     },
     fields: {
-      number: '번호',
+      number: '#',
       title: '제목',
       description: '설명',
       company: '회사',
