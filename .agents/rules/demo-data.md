@@ -7,6 +7,7 @@ A public demo deployment, such as the online demos at `/support/` on the Solutio
 - The plugin generates, clears and resets this same dataset. `server/providers/support-demo-mode.ts` registers it, and the work goes through `importForDemoMode` and `clearForDemoMode` in `server/support/demo/service.ts`. They wait for the run and throw what fails, and they keep `supportDemoState` in step, so the application's own status agrees with the plugin's.
 - The plugin refuses visitors' writes, and the header's Demo mode menu lets anyone enter any enabled account.
 - Settings → Demo data shows the plugin's read-only page in place of import and removal.
+- Before each import the provider chooses the plugin's simulated model (`demo-chat` on its model service) when no model is chosen, so the import's `turnDemoAgentsOn` turns the agents on and the Agent page and cards show as in an installation; a public demo has no model of its own, and no real provider is reached. The header's account switcher lists staff only (`server/support/demo-mode-accounts.ts`).
 - `demoEffectsGuard` in `server/app.ts` refuses POST requests to Agents and Mail before their handlers, since the plugin's SQL guard cannot stop a model call or a message from leaving.
 - The dataset is written in zh-CN and en-US. The plugin's daily reset imports the one `NOCOBASE_DEMO_RESET_LANGUAGE` names, en-US by default; set it to zh-CN for a Chinese demo.
 - A change that adds a business table, an outbound call or a background job keeps clear and the guard in step, as the plugin's Skill says.

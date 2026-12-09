@@ -101,6 +101,11 @@ test('Demo Mode imports, refuses writes and clears the support dataset', async (
     'present',
   );
 
+  // The agents are on, on the plugin's simulated model: a public demo has no model of its own.
+  const agent = (await send(admin, 'GET', '/supportSettings/agent')).body.data;
+  expect(agent.values.enabled).toBe(true);
+  expect(agent.values.model?.model).toBe('demo-chat');
+
   // The header's account switcher lists staff; customer portal accounts stay out of it.
   const switcher = (await send(admin, 'GET', '/demoMode/accounts')).body
     .data as { username: string; role: string }[];
