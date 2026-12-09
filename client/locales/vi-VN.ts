@@ -3661,7 +3661,6 @@ const viVN: AppResource = {
     },
     marks: {
       awaitingReply: 'Chờ trả lời',
-      openWork: 'Đang chờ nội bộ',
       openWorkHint: 'Còn công việc hoặc phê duyệt liên kết chưa xong',
     },
     substatus: {

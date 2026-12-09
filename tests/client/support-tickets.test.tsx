@@ -755,7 +755,9 @@ describe('tickets list', () => {
     expect(
       await screen.findByText(enUS.tickets.marks.awaitingReply),
     ).toBeInTheDocument();
-    expect(screen.getByText(enUS.tickets.marks.openWork)).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: enUS.tickets.marks.openWorkHint }),
+    ).toBeInTheDocument();
   });
 
   it('offers what the sidebar offers in the view menu, and opens a status from it', async () => {
@@ -4052,12 +4054,11 @@ describe('ticket page', () => {
     expect(
       (await line('Ticket 11')).getByText(left('0[34]:[0-9]{2}')),
     ).toBeInTheDocument();
-    expect(
-      (await line('Ticket 15')).getByText(left('3h (30|31)m')),
-    ).toBeInTheDocument();
+    // Beyond the last hour, only the largest unit: the row has little room, and the tag's details say it exactly.
+    expect((await line('Ticket 15')).getByText(left('3h'))).toBeInTheDocument();
     expect(
       (await line('Ticket 16')).getByText(
-        enUS.tickets.sla.overdue.replace('{{duration}}', '1d 1h'),
+        enUS.tickets.sla.overdue.replace('{{duration}}', '1d'),
       ),
     ).toBeInTheDocument();
     expect(
@@ -4317,12 +4318,12 @@ describe('ticket page', () => {
     await userEvent.hover(
       within(
         await within(queue).findByRole('link', { name: /Another ticket/u }),
-      ).getByText(enUS.tickets.sla.overdue.replace('{{duration}}', '1d 1h')),
+      ).getByText(enUS.tickets.sla.overdue.replace('{{duration}}', '1d')),
     );
     await waitFor(() =>
       expect(tooltip()).toHaveTextContent(enUS.services.kind.resolution),
     );
-    // How far overdue in the tag's own words, and when it was due, which is exact.
+    // How far overdue exactly, which the queue's tag rounds down to its largest unit, and when it was due.
     expect(tooltip()).toHaveTextContent(
       new RegExp(
         `${enUS.tickets.sla.overdue.replace('{{duration}}', '1d 1h')}(?! \\d)`,

@@ -25,6 +25,8 @@ export interface TicketFormat {
   readonly date: (value: string) => string;
   /** Business minutes as "2h 15m", "3d 4h" or "45m". */
   readonly duration: (minutes: number) => string;
+  /** Business minutes in their largest unit, rounded down: "2h", "3d" or "45m", where a row has little room. */
+  readonly roughDuration: (minutes: number) => string;
 }
 
 const BUILT_IN_KEYS = new Set([
@@ -90,8 +92,18 @@ export function useTicketFormat(): TicketFormat {
         : t('tickets.duration.d', { d: hours / 24 });
     };
 
+    const roughDuration = (input: number): string => {
+      const minutes = Math.max(0, Math.round(Math.abs(input)));
+      if (minutes < 60) return t('tickets.duration.m', { m: minutes });
+      const hours = Math.floor(minutes / 60);
+      return hours < 24
+        ? t('tickets.duration.h', { h: hours })
+        : t('tickets.duration.d', { d: Math.floor(hours / 24) });
+    };
+
     return {
       substatusName,
+      roughDuration,
       statusLine: (status, substatus) =>
         substatus ? substatusName(substatus) : t(`tickets.status.${status}`),
       number: (number) => t('tickets.number', { number }),

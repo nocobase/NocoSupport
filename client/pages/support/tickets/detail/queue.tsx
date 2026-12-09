@@ -35,7 +35,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '#components/ui/empty';
-import { TicketIcon } from 'lucide-react';
+import { HourglassIcon, TicketIcon } from 'lucide-react';
 
 /** Whether a row is wholly shown in the nearest box that scrolls it; with nothing laid out, it is not. */
 function inSight(row: Element): boolean {
@@ -253,7 +253,7 @@ function QueueSlaTag({
 }): ReactElement | null {
   const sla = useLiveSummarySla(read);
   if (sla.status !== 'warning' && sla.status !== 'breached') return null;
-  return <SummarySlaTag read={read} sla={sla} size='sm' />;
+  return <SummarySlaTag read={read} sla={sla} size='sm' rough />;
 }
 
 /**
@@ -317,26 +317,39 @@ export function TicketRowContent({
         {ticket.title}
       </span>
       {ticket.tags.length > 0 ? <QueueTags tags={ticket.tags} /> : null}
+      {/* One line: short of room, the status and Awaiting reply are cut short, never the SLA or the owner, which the owner
+          picker lies over. Wrapped onto two lines until 2026-12-09, which looked out of place. */}
       <span className='flex min-h-5.5 min-w-0 items-center gap-1.5 text-xs text-muted-foreground'>
         <PriorityIcon priority={ticket.priority} className='size-3.5' />
+        {ticket.hasOpenWork ? (
+          // A linked task or approval still open: a mark, not a badge, as it asks nothing of whoever reads the row,
+          // and a badge beside Awaiting reply read as a second state. Until 2026-12-09 a badge, With the team.
+          <Hint
+            text={t('tickets.marks.openWorkHint')}
+            render={
+              <span
+                role='img'
+                aria-label={t('tickets.marks.openWorkHint')}
+                className='inline-flex shrink-0 text-tag-teal'
+              />
+            }
+          >
+            <HourglassIcon aria-hidden className='size-3.5' />
+          </Hint>
+        ) : null}
         <span className='truncate'>
           {ticket.substatus
             ? format.substatusName(ticket.substatus)
             : t(`tickets.status.${ticket.status}`)}
         </span>
         {ticket.awaitingReply ? (
-          <StatusBadge tone='info' size='sm' className='shrink-0'>
-            {t('tickets.marks.awaitingReply')}
-          </StatusBadge>
-        ) : null}
-        {ticket.hasOpenWork ? (
           <StatusBadge
+            tone='info'
             size='sm'
-            // Its own colour beside Awaiting reply's blue and the SLA's amber and red: waiting on the team.
-            className='shrink-0 bg-tag-teal/15 text-tag-teal'
-            title={t('tickets.marks.openWorkHint')}
+            className='min-w-0 shrink'
+            title={t('tickets.marks.awaitingReply')}
           >
-            {t('tickets.marks.openWork')}
+            <span className='truncate'>{t('tickets.marks.awaitingReply')}</span>
           </StatusBadge>
         ) : null}
         <span className='ml-auto flex shrink-0 items-center gap-1.5'>

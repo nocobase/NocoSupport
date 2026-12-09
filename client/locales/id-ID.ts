@@ -3687,7 +3687,6 @@ const idID: AppResource = {
     },
     marks: {
       awaitingReply: 'Menunggu balasan',
-      openWork: 'Di tim',
       openWorkHint: 'Tugas atau persetujuan tertaut masih terbuka',
     },
     substatus: {

@@ -56,19 +56,23 @@ export function SlaDetails({
 export function TicketSlaTag({
   sla,
   size,
+  rough,
 }: {
   readonly sla: LiveSummarySla;
   readonly size?: 'sm';
+  /** Only the largest unit (`9d`, not `9d 1h`), where a row has little room; its details say it exactly. */
+  readonly rough?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const format = useTicketFormat();
+  const words = rough ? format.roughDuration : format.duration;
   const left = sla.remainingMinutes;
   if (sla.status === 'breached' && left !== null && left < 0)
     return (
       <StatusBadge tone='danger' size={size} className='tabular-nums'>
         {t('tickets.sla.overdue', {
           // In words, not as a clock: `01:09` reads as seconds, as the countdown just before it did.
-          duration: format.duration(-left),
+          duration: words(-left),
         })}
       </StatusBadge>
     );
@@ -84,7 +88,7 @@ export function TicketSlaTag({
       {t('tickets.sla.remaining', {
         duration:
           (atRisk ? lastHourClock(sla.secondsLeft) : null) ??
-          format.duration(Math.max(0, left)),
+          words(Math.max(0, left)),
       })}
     </StatusBadge>
   );
@@ -119,10 +123,12 @@ export function SummarySlaTag({
   read,
   sla,
   size,
+  rough,
 }: {
   readonly read: TicketSummary['sla'];
   readonly sla: LiveSummarySla;
   readonly size?: 'sm';
+  readonly rough?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const format = useTicketFormat();
@@ -154,7 +160,7 @@ export function SummarySlaTag({
           : []
       }
     >
-      <TicketSlaTag sla={sla} size={size} />
+      <TicketSlaTag sla={sla} size={size} rough={rough} />
     </SlaDetails>
   );
 }

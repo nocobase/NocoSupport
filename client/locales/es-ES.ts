@@ -3722,7 +3722,6 @@ const esES: AppResource = {
     },
     marks: {
       awaitingReply: 'Pendiente de respuesta',
-      openWork: 'En manos del equipo',
       openWorkHint: 'Hay una tarea o aprobación vinculada aún abierta',
     },
     substatus: {

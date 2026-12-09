@@ -3607,7 +3607,6 @@ const koKR: AppResource = {
     },
     marks: {
       awaitingReply: '답장 대기',
-      openWork: '팀 처리 중',
       openWorkHint: '연결된 작업이나 승인이 아직 진행 중입니다',
     },
     substatus: {

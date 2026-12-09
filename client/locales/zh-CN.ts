@@ -3489,7 +3489,6 @@ const zhCN: AppResource = {
     },
     marks: {
       awaitingReply: '待回复',
-      openWork: '等内部',
       openWorkHint: '有未完成的关联任务或审批',
     },
     substatus: {

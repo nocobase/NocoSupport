@@ -3780,7 +3780,6 @@ const deDE: AppResource = {
     },
     marks: {
       awaitingReply: 'Wartet auf Antwort',
-      openWork: 'Beim Team',
       openWorkHint: 'Eine verknüpfte Aufgabe oder Genehmigung ist noch offen',
     },
     substatus: {

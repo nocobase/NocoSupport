@@ -3751,7 +3751,6 @@ const frFR: AppResource = {
     },
     marks: {
       awaitingReply: 'En attente de réponse',
-      openWork: 'Chez l’équipe',
       openWorkHint: 'Une tâche ou une approbation liée est encore ouverte',
     },
     substatus: {

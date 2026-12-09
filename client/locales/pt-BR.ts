@@ -3713,7 +3713,6 @@ const ptBR: AppResource = {
     },
     marks: {
       awaitingReply: 'Aguardando resposta',
-      openWork: 'Com a equipe',
       openWorkHint: 'Uma tarefa ou aprovação vinculada ainda está aberta',
     },
     substatus: {

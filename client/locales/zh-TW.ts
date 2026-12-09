@@ -3497,7 +3497,6 @@ const zhTW: AppResource = {
     },
     marks: {
       awaitingReply: '待回覆',
-      openWork: '等內部',
       openWorkHint: '有未完成的關聯任務或審批',
     },
     substatus: {

@@ -3668,7 +3668,6 @@ const jaJP: AppResource = {
     },
     marks: {
       awaitingReply: '返信待ち',
-      openWork: 'チーム対応中',
       openWorkHint: '関連タスクまたは承認がまだ未完了です',
     },
     substatus: {

@@ -3713,7 +3713,6 @@ const enUS = {
     },
     marks: {
       awaitingReply: 'Awaiting reply',
-      openWork: 'With the team',
       openWorkHint: 'A linked task or approval is still open',
     },
     substatus: {

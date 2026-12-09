@@ -3809,7 +3809,6 @@ const ruRU: AppResource = {
     },
     marks: {
       awaitingReply: 'Ждёт ответа',
-      openWork: 'У команды',
       openWorkHint: 'Связанная задача или согласование ещё открыты',
     },
     substatus: {
