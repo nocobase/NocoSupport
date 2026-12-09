@@ -13,11 +13,11 @@ export const RULED_ROW =
   'relative isolate -mx-4 sm:-mx-6 flex flex-col gap-3 border-b px-4 sm:px-6 py-3 text-sm md:-mx-8 md:px-8 transition-colors hover:bg-tint md:flex-row md:items-center md:gap-5';
 
 /**
- * A row whose parts sit in columns only where the list has room for them: from 60rem of the list's own width (a
+ * A row whose parts sit in columns only where the list has room for them: from 48rem of the list's own width (a
  * container query, so an open sidebar counts), stacked below that. The list's wrapper is the `@container`.
  */
 export const RULED_COLUMNS_ROW =
-  'relative isolate -mx-4 sm:-mx-6 flex flex-col gap-3 border-b px-4 sm:px-6 py-3 text-sm md:-mx-8 md:px-8 transition-colors hover:bg-tint @[60rem]:flex-row @[60rem]:items-center @[60rem]:gap-5';
+  'relative isolate -mx-4 sm:-mx-6 flex flex-col gap-3 border-b px-4 sm:px-6 py-3 text-sm md:-mx-8 md:px-8 transition-colors hover:bg-tint @[48rem]:flex-row @[48rem]:items-center @[48rem]:gap-5';
 
 /** The stack the rows sit in. */
 export const ROW_STACK = 'flex flex-col';
@@ -49,7 +49,7 @@ export function rowSkeletonClass(className?: string, columns = false): string {
   return cn(
     '-mx-4 sm:-mx-6 flex flex-col gap-3 border-b px-4 sm:px-6 py-3 md:-mx-8 md:px-8',
     columns
-      ? '@[60rem]:flex-row @[60rem]:items-center @[60rem]:gap-5'
+      ? '@[48rem]:flex-row @[48rem]:items-center @[48rem]:gap-5'
       : 'md:flex-row md:items-center md:gap-5',
     className,
   );

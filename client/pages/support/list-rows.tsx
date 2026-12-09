@@ -35,7 +35,7 @@ export function RowTitles({
       className={cn(
         'sticky top-0 z-[5] -mx-4 flex items-center gap-5 border-y px-4 pt-3 pb-2 text-xs font-medium text-muted-foreground transition-colors data-stuck:bg-background sm:-mx-6 sm:px-6 md:-mx-8 md:px-8 [[data-slot=quick-create]+&:not([data-stuck])]:border-t-transparent',
         columns
-          ? '@max-[60rem]:h-0 @max-[60rem]:border-b-0 @max-[60rem]:py-0 @max-[60rem]:[&>*]:hidden @[60rem]:-mt-4 @[60rem]:[[data-slot=quick-create]+&]:mt-0'
+          ? '@max-[48rem]:h-0 @max-[48rem]:border-b-0 @max-[48rem]:py-0 @max-[48rem]:[&>*]:hidden @[48rem]:-mt-4 @[48rem]:[[data-slot=quick-create]+&]:mt-0'
           : 'max-md:h-0 max-md:border-b-0 max-md:py-0 max-md:[&>*]:hidden md:-mt-4 md:[[data-slot=quick-create]+&]:mt-0',
       )}
     >
