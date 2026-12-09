@@ -15329,7 +15329,7 @@ const content: DemoContent = {
       },
       priority: 'normal',
       tags: [],
-      owner: 'admin',
+      owner: 'agentA',
       createdBy: 'agentB',
       createdHoursAgo: 216,
       steps: [
@@ -15964,7 +15964,7 @@ const content: DemoContent = {
         {
           at: 0.5,
           kind: 'assign',
-          to: 'admin',
+          to: 'agentB',
         },
         {
           at: 1,
@@ -17085,7 +17085,7 @@ const content: DemoContent = {
       },
       priority: 'normal',
       tags: [],
-      owner: 'admin',
+      owner: 'agentA',
       createdBy: 'agentB',
       createdHoursAgo: 456,
       steps: [

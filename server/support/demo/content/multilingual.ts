@@ -40,7 +40,7 @@ export const multilingualTickets: readonly DemoTicket[] = [
     // As the customer sent it, normal and untagged: its triage (`triages` below) sets the priority and tags.
     priority: 'normal',
     tags: [],
-    owner: 'admin',
+    owner: 'agentA',
     createdBy: 'agentB',
     createdHoursAgo: 216,
     steps: [
@@ -628,7 +628,7 @@ export const multilingualTickets: readonly DemoTicket[] = [
     createdBy: 'agentA',
     createdHoursAgo: 288,
     steps: [
-      { at: 0.5, kind: 'assign', to: 'admin' },
+      { at: 0.5, kind: 'assign', to: 'agentB' },
       {
         at: 1,
         kind: 'reply',
@@ -1668,7 +1668,7 @@ export const multilingualTickets: readonly DemoTicket[] = [
     // As the customer sent it, normal and untagged: its triage (`triages` below) sets the priority and tags.
     priority: 'normal',
     tags: [],
-    owner: 'admin',
+    owner: 'agentA',
     createdBy: 'agentB',
     createdHoursAgo: 456,
     steps: [
