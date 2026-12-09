@@ -7,6 +7,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import enUS from '../../client/locales/en-US.js';
 import { ImReplyWindow } from '../../client/pages/support/im-channel/reply-window.js';
 import { Composer } from '../../client/pages/support/tickets/detail/composer.js';
+import { TemplateDialog } from '../../client/pages/support/whatsapp/template-dialog.js';
 import type {
   TicketDetail,
   TicketSource,
@@ -46,6 +47,16 @@ function Foot({ ticket }: { readonly ticket: TicketDetail }) {
         onForbidden={() => undefined}
         onNotFound={() => undefined}
         replyShut={shut}
+        // As the ticket page has it: on WhatsApp past its window, the template in Reply's place.
+        replyInstead={
+          ticket.source === 'whatsapp' && shut ? (
+            <TemplateDialog
+              ticketId={ticket.id}
+              hint={shut}
+              onSent={() => undefined}
+            />
+          ) : undefined
+        }
       />
     </>
   );
@@ -134,13 +145,17 @@ it('leaves Reply on while the window is open, saying until when', async () => {
   expect((await replyTab()).hasAttribute('disabled')).toBe(false);
 });
 
-it('turns Reply off past WhatsApp’s 24 hours, keeping the template', async () => {
+it('puts Send a template in Reply’s place past WhatsApp’s 24 hours, saying why on hover', async () => {
   await render('whatsapp', { replyWindowOpen: false, replyWindowHours: 24 });
-  await waitFor(async () =>
-    expect((await replyTab()).hasAttribute('disabled')).toBe(true),
-  );
-  expect(screen.getByRole('button', { name: 'Send a template' })).toBeTruthy();
-  await tooltipOf(await replyTab());
+  const template = await screen.findByRole('button', {
+    name: 'Send a template',
+  });
+  expect(
+    screen.queryByRole('tab', { name: words.modes.reply }),
+  ).not.toBeInTheDocument();
+  // In the row with Internal note, not above it.
+  expect(template.closest('[role="tablist"]')).not.toBeNull();
+  await userEvent.hover(template);
   expect(
     await screen.findByText(
       words.windowClosed.whatsapp.replace('{{hours}}', '24'),

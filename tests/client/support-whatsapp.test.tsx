@@ -4,7 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import enUS from '../../client/locales/en-US.js';
 import { ImReplyWindow } from '../../client/pages/support/im-channel/reply-window.js';
+import { TemplateDialog } from '../../client/pages/support/whatsapp/template-dialog.js';
 import WhatsappPage from '../../client/pages/support/whatsapp/index.js';
 import {
   apiError,
@@ -217,12 +219,7 @@ async function panel(respond: (call: ApiCall) => unknown, onPosted = vi.fn()) {
     return respond(call) ?? new Response(null, { status: 404 });
   });
   await renderSupport(
-    <ImReplyWindow
-      ticketId='ticket-1'
-      source='whatsapp'
-      revision={0}
-      onPosted={onPosted}
-    />,
+    <TemplateDialog ticketId='ticket-1' onSent={onPosted} />,
     { api, grants: {}, route: '/' },
   );
   return { api, onPosted };
@@ -283,29 +280,50 @@ it('says plainly when no template can be used', async () => {
   expect(await screen.findByText(/No template is usable/)).toBeTruthy();
 });
 
-it('offers a template above a WhatsApp ticket’s reply box, and nothing above another chat’s', async () => {
-  const api = vi.fn(() => ({
-    data: {
-      group: null,
-      replyWindowUntil: null,
-      replyWindowOpen: null,
-      deliveries: [],
-    },
-  }));
+it('hands a WhatsApp ticket’s reply box why Reply is off past the window, and says until when while it is open', async () => {
+  const thread = (open: boolean) =>
+    vi.fn(() => ({
+      data: {
+        group: null,
+        replyWindowUntil: new Date(
+          Date.now() + (open ? 1 : -1) * 60 * 60_000,
+        ).toISOString(),
+        replyWindowOpen: open,
+        replyWindowHours: 24,
+        deliveries: [],
+      },
+    }));
+  // Past it, nothing above the reply box: Reply's place takes Send a template, with this as its hint.
+  const onShut = vi.fn();
   await renderSupport(
-    <ImReplyWindow ticketId='ticket-1' source='whatsapp' revision={0} />,
-    { api, grants: {}, route: '/' },
+    <ImReplyWindow
+      ticketId='ticket-1'
+      source='whatsapp'
+      revision={0}
+      onShut={onShut}
+    />,
+    { api: thread(false), grants: {}, route: '/' },
   );
-  expect(
-    await screen.findByRole('button', { name: 'Send a template' }),
-  ).toBeTruthy();
-  cleanup();
-  await renderSupport(
-    <ImReplyWindow ticketId='ticket-1' source='slack' revision={0} />,
-    { api, grants: {}, route: '/' },
+  await waitFor(() =>
+    expect(onShut).toHaveBeenLastCalledWith(
+      enUS.tickets.composer.windowClosed.whatsapp.replace('{{hours}}', '24'),
+    ),
   );
   expect(screen.queryByRole('button', { name: 'Send a template' })).toBeNull();
   expect(screen.queryByText(/reach them/u)).toBeNull();
+  cleanup();
+  await renderSupport(
+    <ImReplyWindow ticketId='ticket-1' source='whatsapp' revision={0} />,
+    { api: thread(true), grants: {}, route: '/' },
+  );
+  expect(await screen.findByText(/reach them until/u)).toBeTruthy();
+  cleanup();
+  // Another chat has no window: nothing.
+  await renderSupport(
+    <ImReplyWindow ticketId='ticket-1' source='slack' revision={0} />,
+    { api: thread(true), grants: {}, route: '/' },
+  );
+  await waitFor(() => expect(screen.queryByText(/reach them/u)).toBeNull());
 });
 
 it('lists templates with why one cannot be sent, and syncs on request', async () => {

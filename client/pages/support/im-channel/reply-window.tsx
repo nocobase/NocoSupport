@@ -4,8 +4,7 @@ import { type ReactElement, useEffect, useRef } from 'react';
 import { useListData } from '#hooks/use-list-data';
 
 import { useTicketFormat } from '../tickets/format.js';
-import type { Entry, TicketDetail, TicketSource } from '../tickets/types.js';
-import { TemplateDialog } from '../whatsapp/template-dialog.js';
+import type { TicketSource } from '../tickets/types.js';
 
 // The chats a business may answer only for a while after the customer last wrote: WhatsApp, and WeChat's customer
 // service, which also counts the messages.
@@ -20,23 +19,20 @@ interface ReplyWindow {
 
 /**
  * Above the reply box of a ticket from a chat that is answered only for a while after the customer wrote: until when a
- * reply reaches them, how many more may go on WeChat, and on WhatsApp the template that reaches them after it. Nothing
- * for any other channel. Once no reply can go, nothing is said here: `onShut` hands the platform's rule to the reply
- * box, which turns Reply off and says it there.
+ * reply reaches them, and how many more may go on WeChat. Nothing for any other channel. Once no reply can go, nothing
+ * is said here: `onShut` hands the platform's rule to the reply box, which turns Reply off and says why on its tab, and
+ * on WhatsApp puts Send a template in its place (`TemplateDialog`).
  */
 export function ImReplyWindow({
   ticketId,
   source,
   revision,
-  onPosted,
   onShut,
 }: {
   readonly ticketId: string;
   readonly source: TicketSource;
   /** The ticket's reads: a reply sent or a message come moves the window, so it is read again. */
   readonly revision: number | string;
-  /** A template sent from here joins the timeline like any reply. */
-  readonly onPosted?: (entries: readonly Entry[], saved: TicketDetail) => void;
   /** Why no reply can reach the customer now, the platform's rule, or null while one can. */
   readonly onShut?: (reason: string | null) => void;
 }): ReactElement | null {
@@ -83,23 +79,8 @@ export function ImReplyWindow({
             : t('imChannel.panel.messagesLeft', { count: left }),
         ].filter((line): line is string => Boolean(line))
       : [];
-  if (!words.length && source !== 'whatsapp') return null;
+  if (!words.length) return null;
   return (
-    <div className='flex flex-wrap items-center justify-between gap-2 px-1 text-sm'>
-      {words.length ? (
-        <p className='text-muted-foreground'>{words.join(' ')}</p>
-      ) : (
-        <span />
-      )}
-      {source === 'whatsapp' ? (
-        <TemplateDialog
-          ticketId={ticketId}
-          onSent={(entries, saved) => {
-            onPosted?.(entries, saved);
-            reload();
-          }}
-        />
-      ) : null}
-    </div>
+    <p className='px-1 text-sm text-muted-foreground'>{words.join(' ')}</p>
   );
 }

@@ -1,6 +1,9 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useState } from 'react';
+import { ReplyIcon } from 'lucide-react';
+
+import { Hint } from '#components/hint';
 
 import { Button } from '#components/ui/button';
 import {
@@ -66,26 +69,38 @@ function preview(
     .join('\n\n');
 }
 
-/** Sends a WhatsApp ticket's customer an approved template: the only way to reach them past the 24-hour window. */
+/**
+ * Sends a WhatsApp ticket's customer an approved template: the only way to reach them past the 24-hour window. Its
+ * button stands in Reply's place in the reply box's row (`Composer`'s `replyInstead`), drawn as Reply, with `hint`, why
+ * Reply is off, on hover or a tap.
+ */
 export function TemplateDialog({
   ticketId,
   onSent,
+  hint,
 }: {
   readonly ticketId: string;
   readonly onSent: (entries: readonly Entry[], saved: TicketDetail) => void;
+  readonly hint?: string | null;
 }): ReactElement {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button
-        type='button'
-        variant='outline'
-        size='sm'
-        onClick={() => setOpen(true)}
+      <Hint
+        text={hint}
+        render={
+          <Button
+            type='button'
+            variant='outline'
+            className='relative min-w-0 shrink shadow-md shadow-foreground/5'
+            onClick={() => setOpen(true)}
+          />
+        }
       >
-        {t('whatsapp.templates.send')}
-      </Button>
+        <ReplyIcon data-icon='inline-start' className='text-primary' />
+        <span className='truncate'>{t('whatsapp.templates.send')}</span>
+      </Hint>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>

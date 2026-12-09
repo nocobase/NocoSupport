@@ -13,6 +13,7 @@ import {
   XIcon,
 } from 'lucide-react';
 import {
+  Fragment,
   type ReactElement,
   type ReactNode,
   useEffect,
@@ -194,6 +195,11 @@ export interface ComposerProps {
    * `ImReplyWindow`: Reply is off and says so, as for any other reason.
    */
   readonly replyShut?: string | null;
+  /**
+   * In Reply's place while it is off: on WhatsApp past its window, the button sending a template, the one way to reach
+   * the customer then (`TemplateDialog`).
+   */
+  readonly replyInstead?: ReactNode;
 }
 
 /**
@@ -213,6 +219,7 @@ export function Composer({
   assistant,
   actionsPending = false,
   replyShut = null,
+  replyInstead,
 }: ComposerProps): ReactElement {
   const { t } = useTranslation();
   // A ticket whose mail goes from a mailbox turned off takes no reply: it could not reach the customer.
@@ -1162,6 +1169,8 @@ export function Composer({
           className='flex min-w-0 items-center gap-2 outline-none'
         >
           {MODES.map((item) => {
+            if (item === 'reply' && replyInstead && !canReply)
+              return <Fragment key={item}>{replyInstead}</Fragment>;
             const Icon = MODE_ICONS[item];
             const selected = open && !asked && item === mode;
             const unavailable = item === 'reply' && !canReply;

@@ -1,6 +1,7 @@
 import { TicketImChannel } from '../../im-channel/group-name.js';
 import { IM_SOURCES } from '../../im-channel/use-im-acknowledgements.js';
 import { ImReplyWindow } from '../../im-channel/reply-window.js';
+import { TemplateDialog } from '../../whatsapp/template-dialog.js';
 import { TicketMailNotice } from '../../mail/delivery-line.js';
 import {
   TicketMailContext,
@@ -1157,7 +1158,6 @@ function TicketPageContent({
                 <ImReplyWindow
                   ticketId={ticket.id}
                   source={ticket.source}
-                  onPosted={onPosted}
                   revision={`${request.revision}:${ticket.version}`}
                   onShut={setReplyShut}
                 />
@@ -1172,6 +1172,15 @@ function TicketPageContent({
                   onForbidden={reloadTicket}
                   onNotFound={onNotFound}
                   replyShut={replyShut}
+                  replyInstead={
+                    ticket.source === 'whatsapp' && replyShut ? (
+                      <TemplateDialog
+                        ticketId={ticket.id}
+                        hint={replyShut}
+                        onSent={onPosted}
+                      />
+                    ) : undefined
+                  }
                   actionsPending={!asideReady}
                   assistant={
                     assistantOn
