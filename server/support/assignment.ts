@@ -28,14 +28,14 @@ export const TICKET_SOURCES = [
   'manual',
   'portal',
   'email',
-  'api',
-  'feishu',
-  'slack',
-  'whatsapp',
-  'discord',
-  'teams',
-  'wechat',
   'form',
+  'discord',
+  'slack',
+  'teams',
+  'whatsapp',
+  'feishu',
+  'wechat',
+  'api',
 ] as const;
 
 export interface AssignmentRule {

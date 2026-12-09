@@ -22,11 +22,11 @@ export interface ImGroup {
  * customers, each of whom stands as a group.
  */
 export const IM_GROUP_PROVIDERS = [
-  'feishu',
-  'slack',
   'discord',
+  'slack',
   'teams',
   'whatsapp',
+  'feishu',
   'wechat',
 ] as const;
 export type ImGroupProvider = (typeof IM_GROUP_PROVIDERS)[number];

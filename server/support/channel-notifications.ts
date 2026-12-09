@@ -47,9 +47,10 @@ export const SLACK_PLATFORM = 'slack';
 export const NOTIFICATIONS_CAPABILITY = 'notifications';
 /** The connection platforms a rule can post through. */
 export const CHANNEL_NOTIFICATION_PLATFORMS = [
+  // In the order the Connections page shows the channels.
   DISCORD_BOT_PLATFORM,
-  FEISHU_PLATFORM,
   SLACK_PLATFORM,
+  FEISHU_PLATFORM,
 ] as const;
 export type ChannelNotificationPlatform =
   (typeof CHANNEL_NOTIFICATION_PLATFORMS)[number];

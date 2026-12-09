@@ -11,13 +11,14 @@ export const ASSIGNMENT_STRATEGIES = [
 export type AssignmentStrategy = (typeof ASSIGNMENT_STRATEGIES)[number];
 // In the channels page's order, entered by hand last: the order the filters and pickers list them in.
 export const TICKET_SOURCES = [
+  // In the order the Connections page shows the channels.
   'portal',
   'email',
   'form',
-  'slack',
-  'whatsapp',
   'discord',
+  'slack',
   'teams',
+  'whatsapp',
   'feishu',
   'wechat',
   'api',

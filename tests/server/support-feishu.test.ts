@@ -1778,7 +1778,7 @@ test('the group chats item manages every chat channel’s groups, a person chann
   expect(channels.status).toBe(200);
   expect(
     (channels.body.data as Body[]).map(({ provider }) => provider),
-  ).toEqual(['feishu', 'slack', 'discord', 'teams', 'whatsapp', 'wechat']);
+  ).toEqual(['discord', 'slack', 'teams', 'whatsapp', 'feishu', 'wechat']);
   expect(
     (channels.body.data as Body[]).find(
       ({ provider }) => provider === 'feishu',

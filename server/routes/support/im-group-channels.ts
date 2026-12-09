@@ -18,11 +18,11 @@ import { requireSettings, str, type SupportEnv } from './shared.js';
 
 // Each is read from its connection (`supportChannelApp`).
 const GROUP_CHANNELS = [
-  'feishu',
-  'slack',
   'discord',
+  'slack',
   'teams',
   'whatsapp',
+  'feishu',
   'wechat',
 ] as const;
 

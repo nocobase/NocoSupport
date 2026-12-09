@@ -67,12 +67,13 @@ const clientPlugins: AppClientPlugins = defineClientPlugins([
   foundation(),
   // The application routes its page itself, inside Connections, so System settings has one Connections entry.
   connections({ routes: false }),
+  // The chat platforms in the order the Connections page and every list of channels show them.
   discord(),
-  feishu(),
   slack(),
   teams(),
-  wechat(),
   whatsapp(),
+  feishu(),
+  wechat(),
   github(),
   linear(),
   jira(),

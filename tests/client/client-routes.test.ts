@@ -236,18 +236,7 @@ describe('app client routes', () => {
         'connectionsSettingsConnect',
         'connectionsSettingsDetail',
       ].map((name) => ({ name, authorizedAs: 'settings:connections' })),
-      { name: 'supportFeishu', authorizedAs: 'settings:support.feishu' },
-      { name: 'supportSlack', authorizedAs: 'settings:support.slack' },
-      { name: 'supportWhatsapp', authorizedAs: 'settings:support.whatsapp' },
-      { name: 'supportDiscord', authorizedAs: 'settings:support.discord' },
-      { name: 'supportTeams', authorizedAs: 'settings:support.teams' },
-      { name: 'supportWechat', authorizedAs: 'settings:support.wechat' },
-      { name: 'supportWebForm', authorizedAs: 'settings:support.webForm' },
-      ...[
-        'supportApiClients',
-        'supportApiClientNew',
-        'supportApiClientWebhook',
-      ].map((name) => ({ name, authorizedAs: 'settings:support.apiClients' })),
+      // The channels' pages in the order the Connections page shows the channels.
       ...[
         'supportMailboxes',
         'supportMailboxNew',
@@ -255,6 +244,18 @@ describe('app client routes', () => {
         'supportMailboxEdit',
         'supportMailboxServerEdit',
       ].map((name) => ({ name, authorizedAs: 'settings:support.mailboxes' })),
+      { name: 'supportWebForm', authorizedAs: 'settings:support.webForm' },
+      { name: 'supportDiscord', authorizedAs: 'settings:support.discord' },
+      { name: 'supportSlack', authorizedAs: 'settings:support.slack' },
+      { name: 'supportTeams', authorizedAs: 'settings:support.teams' },
+      { name: 'supportWhatsapp', authorizedAs: 'settings:support.whatsapp' },
+      { name: 'supportFeishu', authorizedAs: 'settings:support.feishu' },
+      { name: 'supportWechat', authorizedAs: 'settings:support.wechat' },
+      ...[
+        'supportApiClients',
+        'supportApiClientNew',
+        'supportApiClientWebhook',
+      ].map((name) => ({ name, authorizedAs: 'settings:support.apiClients' })),
       // Ticket push: read opens it, update the dialogs that add and edit a rule.
       ...[
         'channelNotifications',

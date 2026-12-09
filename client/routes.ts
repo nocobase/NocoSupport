@@ -1436,127 +1436,6 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
         ],
       },
       {
-        // The Feishu connection, and which group is which company: /settings/feishu.
-        name: 'supportFeishu',
-        path: '/feishu',
-        auth: 'required',
-        authz: {
-          resource: { type: 'settings', id: 'support.feishu' },
-          action: 'read',
-        },
-        navigation: { title: 'navigation.feishu', icon: MessagesSquare },
-        componentLoader: () => import('./pages/support/feishu/index.js'),
-      },
-      {
-        // The Slack connection, and which channel is which company: /settings/slack.
-        name: 'supportSlack',
-        path: '/slack',
-        auth: 'required',
-        authz: {
-          resource: { type: 'settings', id: 'support.slack' },
-          action: 'read',
-        },
-        navigation: { title: 'navigation.slack', icon: Slack },
-        componentLoader: () => import('./pages/support/slack/index.js'),
-      },
-      {
-        // The WhatsApp number: /settings/whatsapp. Its customers are on its page under
-        // Support > Channels.
-        name: 'supportWhatsapp',
-        path: '/whatsapp',
-        auth: 'required',
-        authz: {
-          resource: { type: 'settings', id: 'support.whatsapp' },
-          action: 'read',
-        },
-        navigation: { title: 'navigation.whatsapp', icon: MessageCircle },
-        componentLoader: () => import('./pages/support/whatsapp/index.js'),
-      },
-      {
-        // The Discord bot, and which channel is which company: /settings/discord.
-        name: 'supportDiscord',
-        path: '/discord',
-        auth: 'required',
-        authz: {
-          resource: { type: 'settings', id: 'support.discord' },
-          action: 'read',
-        },
-        navigation: { title: 'navigation.discord', icon: MessagesSquare },
-        componentLoader: () => import('./pages/support/discord/index.js'),
-      },
-      {
-        // The Teams bot, and which channel is which company: /settings/teams.
-        name: 'supportTeams',
-        path: '/teams',
-        auth: 'required',
-        authz: {
-          resource: { type: 'settings', id: 'support.teams' },
-          action: 'read',
-        },
-        navigation: { title: 'navigation.teams', icon: MessagesSquare },
-        componentLoader: () => import('./pages/support/teams/index.js'),
-      },
-      {
-        // The WeChat customer service connection: /settings/wechat. Its customers are on its page under
-        // Support > Channels.
-        name: 'supportWechat',
-        path: '/wechat',
-        auth: 'required',
-        authz: {
-          resource: { type: 'settings', id: 'support.wechat' },
-          action: 'read',
-        },
-        navigation: { title: 'navigation.wechat', icon: MessageCircle },
-        componentLoader: () => import('./pages/support/wechat/index.js'),
-      },
-      {
-        // The public web form: whether it is open, and the mailbox that answers from it: /settings/web-form.
-        name: 'supportWebForm',
-        path: '/web-form',
-        auth: 'required',
-        authz: {
-          resource: { type: 'settings', id: 'support.webForm' },
-          action: 'read',
-        },
-        navigation: { title: 'navigation.form', icon: FileText },
-        componentLoader: () => import('./pages/support/web-form/index.js'),
-      },
-      {
-        // The systems that may call the API for a company: /settings/api-access.
-        name: 'supportApiClients',
-        path: '/api-access',
-        auth: 'required',
-        authz: {
-          resource: { type: 'settings', id: 'support.apiClients' },
-          action: 'read',
-        },
-        navigation: { title: 'navigation.apiClients', icon: KeyRound },
-        componentLoader: () => import('./pages/support/api-clients/index.js'),
-        children: [
-          {
-            name: 'supportApiClientNew',
-            path: 'new',
-            authz: {
-              resource: { type: 'settings', id: 'support.apiClients' },
-              action: 'update',
-            },
-            breadcrumb: { title: 'apiClients.newTitle' },
-            componentLoader: () => import('./pages/support/api-clients/new.js'),
-          },
-          {
-            name: 'supportApiClientWebhook',
-            path: ':clientId/webhook',
-            authz: {
-              resource: { type: 'settings', id: 'support.apiClients' },
-              action: 'read',
-            },
-            breadcrumb: { title: 'apiClients.webhook.menu' },
-            componentLoader: () =>
-              import('./pages/support/api-clients/webhook.js'),
-          },
-        ],
-      },
-      {
         name: 'supportMailboxes',
         path: '/support-mailboxes',
         auth: 'required',
@@ -1613,6 +1492,127 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
                   import('./pages/support/mail/mail-server-dialog.js'),
               },
             ],
+          },
+        ],
+      },
+      {
+        // The public web form: whether it is open, and the mailbox that answers from it: /settings/web-form.
+        name: 'supportWebForm',
+        path: '/web-form',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.webForm' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.form', icon: FileText },
+        componentLoader: () => import('./pages/support/web-form/index.js'),
+      },
+      {
+        // The Discord bot, and which channel is which company: /settings/discord.
+        name: 'supportDiscord',
+        path: '/discord',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.discord' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.discord', icon: MessagesSquare },
+        componentLoader: () => import('./pages/support/discord/index.js'),
+      },
+      {
+        // The Slack connection, and which channel is which company: /settings/slack.
+        name: 'supportSlack',
+        path: '/slack',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.slack' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.slack', icon: Slack },
+        componentLoader: () => import('./pages/support/slack/index.js'),
+      },
+      {
+        // The Teams bot, and which channel is which company: /settings/teams.
+        name: 'supportTeams',
+        path: '/teams',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.teams' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.teams', icon: MessagesSquare },
+        componentLoader: () => import('./pages/support/teams/index.js'),
+      },
+      {
+        // The WhatsApp number: /settings/whatsapp. Its customers are on its page under
+        // Support > Channels.
+        name: 'supportWhatsapp',
+        path: '/whatsapp',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.whatsapp' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.whatsapp', icon: MessageCircle },
+        componentLoader: () => import('./pages/support/whatsapp/index.js'),
+      },
+      {
+        // The Feishu connection, and which group is which company: /settings/feishu.
+        name: 'supportFeishu',
+        path: '/feishu',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.feishu' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.feishu', icon: MessagesSquare },
+        componentLoader: () => import('./pages/support/feishu/index.js'),
+      },
+      {
+        // The WeChat customer service connection: /settings/wechat. Its customers are on its page under
+        // Support > Channels.
+        name: 'supportWechat',
+        path: '/wechat',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.wechat' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.wechat', icon: MessageCircle },
+        componentLoader: () => import('./pages/support/wechat/index.js'),
+      },
+      {
+        // The systems that may call the API for a company: /settings/api-access.
+        name: 'supportApiClients',
+        path: '/api-access',
+        auth: 'required',
+        authz: {
+          resource: { type: 'settings', id: 'support.apiClients' },
+          action: 'read',
+        },
+        navigation: { title: 'navigation.apiClients', icon: KeyRound },
+        componentLoader: () => import('./pages/support/api-clients/index.js'),
+        children: [
+          {
+            name: 'supportApiClientNew',
+            path: 'new',
+            authz: {
+              resource: { type: 'settings', id: 'support.apiClients' },
+              action: 'update',
+            },
+            breadcrumb: { title: 'apiClients.newTitle' },
+            componentLoader: () => import('./pages/support/api-clients/new.js'),
+          },
+          {
+            name: 'supportApiClientWebhook',
+            path: ':clientId/webhook',
+            authz: {
+              resource: { type: 'settings', id: 'support.apiClients' },
+              action: 'read',
+            },
+            breadcrumb: { title: 'apiClients.webhook.menu' },
+            componentLoader: () =>
+              import('./pages/support/api-clients/webhook.js'),
           },
         ],
       },

@@ -357,8 +357,8 @@ test('the rules are a supervisor’s settings: listed, added, checked, changed, 
     ['bot', true],
     ['quiet-bot', false],
     ['hook', true],
-    ['feishu', true],
     ['slack', true],
+    ['feishu', true],
   ]);
   const channels = await send(
     lead,

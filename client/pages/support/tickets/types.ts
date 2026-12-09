@@ -13,13 +13,14 @@ import type { TicketStatusKey, TicketStatusSlug } from './ticket-statuses.js';
 export const TICKET_STATES = ['open', 'paused', 'done'] as const;
 // In the channels page's order, entered by hand last: the order the filters and pickers list them in.
 export const TICKET_SOURCES = [
+  // In the order the Connections page shows the channels.
   'portal',
   'email',
   'form',
-  'slack',
-  'whatsapp',
   'discord',
+  'slack',
   'teams',
+  'whatsapp',
   'feishu',
   'wechat',
   'api',
