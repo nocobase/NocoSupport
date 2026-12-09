@@ -1,7 +1,7 @@
 import type { DemoContent } from './types.js';
 
 // The demo dataset in English: the story of the Simplified Chinese one (zh-CN.ts), with the same keys, relations and
-// timing, its words translated and every person and company named in English or pinyin. Its team works in English:
+// timing, its words translated and every person and company given an English name. Its team works in English:
 // customers write English, except those who wrote English in the Chinese dataset, who write Chinese here, and the
 // customers writing other languages keep theirs, with the team's translation now English and a colleague's Chinese.
 // What the agents found and wrote (triage, investigations, summaries, replies, advice, groupings) is the Chinese
@@ -13,20 +13,20 @@ const content: DemoContent = {
   staff: [
     {
       key: 'supervisor',
-      username: 'shenjiayi',
-      name: 'Jiayi Shen',
+      username: 'sarahmitchell',
+      name: 'Sarah Mitchell',
       permissionSet: 'support-supervisor',
     },
     {
       key: 'agentA',
-      username: 'limingxuan',
-      name: 'Mingxuan Li',
+      username: 'danielbrooks',
+      name: 'Daniel Brooks',
       permissionSet: 'support-agent',
     },
     {
       key: 'agentB',
-      username: 'wangsiqi',
-      name: 'Siqi Wang',
+      username: 'oliviagrant',
+      name: 'Olivia Grant',
       permissionSet: 'support-agent',
     },
   ],
@@ -135,15 +135,15 @@ const content: DemoContent = {
   companies: [
     {
       key: 'hengtong',
-      name: 'Hengtong Precision Manufacturing Co., Ltd.',
-      shortName: 'Hengtong Precision',
+      name: 'Ironbridge Precision Manufacturing Co., Ltd.',
+      shortName: 'Ironbridge Precision',
       type: 'direct',
       industry: 'manufacturing',
       state: 'CN-32',
       city: 'Suzhou',
       address: '328 Xinghu Street, Industrial Park',
-      website: 'https://hengtong.demo.example',
-      linkedin: 'https://www.linkedin.com/company/hengtong-precision',
+      website: 'https://ironbridge.demo.example',
+      linkedin: 'https://www.linkedin.com/company/ironbridge',
       employees: '1001-5000',
       annualRevenue: '2860000000.00',
       description:
@@ -153,15 +153,15 @@ const content: DemoContent = {
     },
     {
       key: 'yunfan',
-      name: 'Yunfan Logistics Technology Co., Ltd.',
-      shortName: 'Yunfan Logistics',
+      name: 'Bluesail Logistics Technology Co., Ltd.',
+      shortName: 'Bluesail Logistics',
       type: 'direct',
       industry: 'logistics',
       state: 'CN-31',
       city: 'Shanghai',
       address: '1158 Zhangjiang Road, Pudong New Area',
-      website: 'https://yunfan.demo.example',
-      linkedin: 'https://www.linkedin.com/company/yunfan-logistics',
+      website: 'https://bluesail.demo.example',
+      linkedin: 'https://www.linkedin.com/company/bluesail',
       employees: '501-1000',
       annualRevenue: '960000000.00',
       description:
@@ -171,15 +171,15 @@ const content: DemoContent = {
     },
     {
       key: 'kangrui',
-      name: 'Kangrui Medical Devices Co., Ltd.',
-      shortName: 'Kangrui Medical',
+      name: 'Wellspring Medical Devices Co., Ltd.',
+      shortName: 'Wellspring Medical',
       type: 'direct',
       industry: 'medical',
       state: 'CN-33',
       city: 'Hangzhou',
       address: '2028 Jiangling Road, Binjiang District',
-      website: 'https://kangrui.demo.example',
-      linkedin: 'https://www.linkedin.com/company/kangrui-medical',
+      website: 'https://wellspring.demo.example',
+      linkedin: 'https://www.linkedin.com/company/wellspring',
       employees: '201-500',
       annualRevenue: '420000000.00',
       description:
@@ -189,15 +189,15 @@ const content: DemoContent = {
     },
     {
       key: 'xinghe',
-      name: 'Xinghe Retail Chain Co., Ltd.',
-      shortName: 'Xinghe Retail',
+      name: 'Starriver Retail Chain Co., Ltd.',
+      shortName: 'Starriver Retail',
       type: 'direct',
       industry: 'retail',
       state: 'CN-51',
       city: 'Chengdu',
       address: '99 Hongxing Road Section 3, Jinjiang District',
       website: null,
-      linkedin: 'https://www.linkedin.com/company/xinghe-retail',
+      linkedin: 'https://www.linkedin.com/company/starriver',
       employees: '1001-5000',
       annualRevenue: '3500000000.00',
       description:
@@ -207,15 +207,15 @@ const content: DemoContent = {
     },
     {
       key: 'qingshi',
-      name: 'Qingshi Education Technology Co., Ltd.',
-      shortName: 'Qingshi Education',
+      name: 'Clearpath Education Technology Co., Ltd.',
+      shortName: 'Clearpath Education',
       type: 'direct',
       industry: 'education',
       state: 'CN-11',
       city: 'Beijing',
       address: '27 Zhongguancun Street, Haidian District',
-      website: 'https://qingshi.demo.example',
-      linkedin: 'https://www.linkedin.com/company/qingshi-edu',
+      website: 'https://clearpath.demo.example',
+      linkedin: 'https://www.linkedin.com/company/clearpath',
       employees: '51-200',
       annualRevenue: '32000000.00',
       description:
@@ -225,15 +225,15 @@ const content: DemoContent = {
     },
     {
       key: 'dingxin',
-      name: 'Dingxin Software Co., Ltd.',
-      shortName: 'Dingxin Software',
+      name: 'Keystone Software Co., Ltd.',
+      shortName: 'Keystone Software',
       type: 'partner',
       industry: 'software',
       state: 'CN-44',
       city: 'Shenzhen',
       address: '15 Keyuan Road, Science Park, Nanshan District',
-      website: 'https://dingxin.demo.example',
-      linkedin: 'https://www.linkedin.com/company/dingxin-software',
+      website: 'https://keystone.demo.example',
+      linkedin: 'https://www.linkedin.com/company/keystone',
       employees: '11-50',
       annualRevenue: '18000000.00',
       description:
@@ -243,15 +243,15 @@ const content: DemoContent = {
     },
     {
       key: 'haichuan',
-      name: 'Haichuan Select E-commerce Co., Ltd.',
-      shortName: 'Haichuan Select',
+      name: 'Oceanway Select E-commerce Co., Ltd.',
+      shortName: 'Oceanway Select',
       type: 'direct',
       industry: 'ecommerce',
       state: 'CN-44',
       city: 'Guangzhou',
       address: '10 Huaxia Road, Zhujiang New Town, Tianhe District',
-      website: 'https://haichuan.demo.example',
-      linkedin: 'https://www.linkedin.com/company/haichuan-fresh',
+      website: 'https://oceanway.demo.example',
+      linkedin: 'https://www.linkedin.com/company/oceanway',
       employees: '51-200',
       annualRevenue: '45000000.00',
       description:
@@ -261,15 +261,15 @@ const content: DemoContent = {
     },
     {
       key: 'huaxin',
-      name: 'Huaxin Communications Technology Co., Ltd.',
-      shortName: 'Huaxin Communications',
+      name: 'Brightline Communications Technology Co., Ltd.',
+      shortName: 'Brightline Communications',
       type: 'direct',
       industry: 'telecom',
       state: 'CN-42',
       city: 'Wuhan',
       address: '77 Guanggu Avenue, East Lake High-tech Zone',
-      website: 'https://huaxin.demo.example',
-      linkedin: 'https://www.linkedin.com/company/huaxin-telecom',
+      website: 'https://brightline.demo.example',
+      linkedin: 'https://www.linkedin.com/company/brightline',
       employees: '1001-5000',
       annualRevenue: '1650000000.00',
       description:
@@ -279,15 +279,15 @@ const content: DemoContent = {
     },
     {
       key: 'jinhe',
-      name: 'Jinhe Financial Leasing Co., Ltd.',
-      shortName: 'Jinhe Leasing',
+      name: 'Goldgrain Financial Leasing Co., Ltd.',
+      shortName: 'Goldgrain Leasing',
       type: 'direct',
       industry: 'finance',
       state: 'CN-12',
       city: 'Tianjin',
       address: '189 Nanjing Road, Heping District',
-      website: 'https://jinhe.demo.example',
-      linkedin: 'https://www.linkedin.com/company/jinhe-leasing',
+      website: 'https://goldgrain.demo.example',
+      linkedin: 'https://www.linkedin.com/company/goldgrain',
       employees: '201-500',
       annualRevenue: '520000000.00',
       description:
@@ -297,15 +297,15 @@ const content: DemoContent = {
     },
     {
       key: 'lvyuan',
-      name: 'Lvyuan New Energy Technology Co., Ltd.',
-      shortName: 'Lvyuan New Energy',
+      name: 'Greenfield New Energy Technology Co., Ltd.',
+      shortName: 'Greenfield New Energy',
       type: 'direct',
       industry: 'energy',
       state: 'CN-34',
       city: 'Hefei',
       address: '2800 Chuangxin Avenue, High-tech Zone',
-      website: 'https://lvyuan.demo.example',
-      linkedin: 'https://www.linkedin.com/company/lvyuan-energy',
+      website: 'https://greenfield.demo.example',
+      linkedin: 'https://www.linkedin.com/company/greenfield',
       employees: '501-1000',
       annualRevenue: '1200000000.00',
       description:
@@ -315,33 +315,33 @@ const content: DemoContent = {
     },
     {
       key: 'zhongjian',
-      name: 'Zhongjian Yuanhang Engineering Co., Ltd.',
-      shortName: 'Zhongjian Yuanhang',
+      name: 'Meridian Engineering Co., Ltd.',
+      shortName: 'Meridian Engineering',
       type: 'direct',
       industry: 'construction',
       state: 'CN-43',
       city: 'Changsha',
       address: '627 Lugu Avenue, Yuelu District',
       website: null,
-      linkedin: 'https://www.linkedin.com/company/zhongjian-yuanhang',
+      linkedin: 'https://www.linkedin.com/company/meridian',
       employees: '5000+',
       annualRevenue: '18600000000.00',
       description:
-        'Large construction company with project teams spread across the country. Project materials, contracts and attendance run on Perchwood ERP Enterprise edition deployed on their intranet, with requirements for domestic (Xinchuang) databases and offline delivery.',
+        'Large construction company with project teams spread across the country. Project materials, contracts and attendance run on Perchwood ERP Enterprise edition deployed on their intranet, with requirements for domestic databases and offline delivery.',
       owner: 'agentA',
       shareTickets: false,
     },
     {
       key: 'renhe',
-      name: 'Renhe Health Management Co., Ltd.',
-      shortName: 'Renhe Health',
+      name: 'Harmony Health Management Co., Ltd.',
+      shortName: 'Harmony Health',
       type: 'direct',
       industry: 'healthcare',
       state: 'CN-37',
       city: 'Qingdao',
       address: '61 Hong Kong Middle Road, Shinan District',
-      website: 'https://renhe.demo.example',
-      linkedin: 'https://www.linkedin.com/company/renhe-health',
+      website: 'https://harmony.demo.example',
+      linkedin: 'https://www.linkedin.com/company/harmony',
       employees: '51-200',
       annualRevenue: '38000000.00',
       description:
@@ -351,15 +351,15 @@ const content: DemoContent = {
     },
     {
       key: 'yuelai',
-      name: 'Yuelai Hotel Group',
-      shortName: 'Yuelai Hotels',
+      name: 'Joyfield Hotel Group',
+      shortName: 'Joyfield Hotels',
       type: 'direct',
       industry: 'hospitality',
       state: 'CN-53',
       city: 'Kunming',
       address: '1088 Beijing Road, Panlong District',
-      website: 'https://yuelai.demo.example',
-      linkedin: 'https://www.linkedin.com/company/yuelai-hotels',
+      website: 'https://joyfield.demo.example',
+      linkedin: 'https://www.linkedin.com/company/joyfield',
       employees: '1001-5000',
       annualRevenue: '2100000000.00',
       description:
@@ -369,14 +369,14 @@ const content: DemoContent = {
     },
     {
       key: 'mingshi',
-      name: 'Mingshi Media Co., Ltd.',
-      shortName: 'Mingshi Media',
+      name: 'Brightview Media Co., Ltd.',
+      shortName: 'Brightview Media',
       type: 'direct',
       industry: 'media',
       state: 'CN-33',
       city: 'Ningbo',
       address: '588 Tiantong South Road, Yinzhou District',
-      website: 'https://mingshi.demo.example',
+      website: 'https://brightview.demo.example',
       linkedin: null,
       employees: '11-50',
       annualRevenue: null,
@@ -387,15 +387,15 @@ const content: DemoContent = {
     },
     {
       key: 'tongda',
-      name: 'Tongda Digital Distribution Co., Ltd.',
-      shortName: 'Tongda Digital',
+      name: 'Allpoint Digital Distribution Co., Ltd.',
+      shortName: 'Allpoint Digital',
       type: 'distributor',
       industry: 'equipment',
       state: 'CN-35',
       city: 'Xiamen',
       address: '24 Guanri Road, Software Park Phase II, Siming District',
-      website: 'https://tongda.demo.example',
-      linkedin: 'https://www.linkedin.com/company/tongda-digital',
+      website: 'https://allpoint.demo.example',
+      linkedin: 'https://www.linkedin.com/company/allpoint',
       employees: '201-500',
       annualRevenue: '880000000.00',
       description:
@@ -411,7 +411,7 @@ const content: DemoContent = {
       name: 'Emily Tan',
       jobTitle: 'Purchasing Manager, Singapore',
       phone: null,
-      email: 'emily@haichuan.demo.example',
+      email: 'emily@oceanway.demo.example',
       gender: 'female',
       employed: true,
       primary: false,
@@ -420,10 +420,10 @@ const content: DemoContent = {
     {
       key: 'zhoujg',
       company: 'hengtong',
-      name: 'Jianguo Zhou',
+      name: 'Robert Hayes',
       jobTitle: 'IT Manager',
       phone: '13800000101',
-      email: 'zhoujianguo@hengtong.demo.example',
+      email: 'roberthayes@ironbridge.demo.example',
       gender: 'male',
       employed: true,
       primary: true,
@@ -432,10 +432,10 @@ const content: DemoContent = {
     {
       key: 'wumin',
       company: 'hengtong',
-      name: 'Min Wu',
+      name: 'Linda Foster',
       jobTitle: 'Production IT Specialist',
       phone: '13800000102',
-      email: 'wumin@hengtong.demo.example',
+      email: 'lindafoster@ironbridge.demo.example',
       gender: 'female',
       employed: true,
       primary: false,
@@ -444,10 +444,10 @@ const content: DemoContent = {
     {
       key: 'qianli',
       company: 'hengtong',
-      name: 'Li Qian',
+      name: 'Karen Wells',
       jobTitle: 'Purchasing Supervisor',
       phone: '13800000103',
-      email: 'qianli@hengtong.demo.example',
+      email: 'karenwells@ironbridge.demo.example',
       gender: 'female',
       employed: true,
       primary: false,
@@ -456,10 +456,10 @@ const content: DemoContent = {
     {
       key: 'zhenghao',
       company: 'hengtong',
-      name: 'Haoran Zheng',
+      name: 'Gregory Hall',
       jobTitle: 'Former IT Lead',
       phone: null,
-      email: 'zhenghaoran@hengtong.demo.example',
+      email: 'gregoryhall@ironbridge.demo.example',
       gender: 'male',
       employed: false,
       primary: false,
@@ -468,10 +468,10 @@ const content: DemoContent = {
     {
       key: 'chensy',
       company: 'yunfan',
-      name: 'Siyuan Chen',
+      name: 'Michael Turner',
       jobTitle: 'IT Operations Director',
       phone: '13800000201',
-      email: 'chensiyuan@yunfan.demo.example',
+      email: 'michaelturner@bluesail.demo.example',
       gender: 'male',
       employed: true,
       primary: true,
@@ -480,10 +480,10 @@ const content: DemoContent = {
     {
       key: 'linxiao',
       company: 'yunfan',
-      name: 'Xiao Lin',
+      name: 'Rachel Moore',
       jobTitle: 'Dispatch Supervisor',
       phone: '13800000202',
-      email: 'linxiao@yunfan.demo.example',
+      email: 'rachelmoore@bluesail.demo.example',
       gender: 'female',
       employed: true,
       primary: false,
@@ -492,10 +492,10 @@ const content: DemoContent = {
     {
       key: 'zhaoxue',
       company: 'kangrui',
-      name: 'Xuemei Zhao',
+      name: 'Catherine Reed',
       jobTitle: 'Quality and Compliance Manager',
       phone: '13800000301',
-      email: 'zhaoxuemei@kangrui.demo.example',
+      email: 'catherinereed@wellspring.demo.example',
       gender: 'female',
       employed: true,
       primary: true,
@@ -504,10 +504,10 @@ const content: DemoContent = {
     {
       key: 'sunli',
       company: 'kangrui',
-      name: 'Liwei Sun',
+      name: 'Brian Cooper',
       jobTitle: 'IT Department Engineer',
       phone: '13800000302',
-      email: 'sunliwei@kangrui.demo.example',
+      email: 'briancooper@wellspring.demo.example',
       gender: 'male',
       employed: true,
       primary: false,
@@ -516,10 +516,10 @@ const content: DemoContent = {
     {
       key: 'hejing',
       company: 'xinghe',
-      name: 'Jing He',
+      name: 'Laura Bennett',
       jobTitle: 'Operations Manager',
       phone: '13800000401',
-      email: 'hejing@xinghe.demo.example',
+      email: 'laurabennett@starriver.demo.example',
       gender: 'female',
       employed: true,
       primary: true,
@@ -528,10 +528,10 @@ const content: DemoContent = {
     {
       key: 'yangfan',
       company: 'xinghe',
-      name: 'Fan Yang',
+      name: 'Kevin Doyle',
       jobTitle: 'Store Systems Administrator',
       phone: '13800000402',
-      email: 'yangfan@xinghe.demo.example',
+      email: 'kevindoyle@starriver.demo.example',
       gender: 'male',
       employed: true,
       primary: false,
@@ -540,10 +540,10 @@ const content: DemoContent = {
     {
       key: 'mali',
       company: 'xinghe',
-      name: 'Lijuan Ma',
+      name: 'Susan Ward',
       jobTitle: 'Former Purchasing Specialist',
       phone: null,
-      email: 'malijuan@xinghe.demo.example',
+      email: 'susanward@starriver.demo.example',
       gender: 'female',
       employed: false,
       primary: false,
@@ -552,10 +552,10 @@ const content: DemoContent = {
     {
       key: 'liuyang',
       company: 'qingshi',
-      name: 'Yang Liu',
+      name: 'Andrew Collins',
       jobTitle: 'Head of Academic Affairs IT',
       phone: '13800000501',
-      email: 'liuyang@qingshi.demo.example',
+      email: 'andrewcollins@clearpath.demo.example',
       gender: 'male',
       employed: true,
       primary: true,
@@ -564,10 +564,10 @@ const content: DemoContent = {
     {
       key: 'huanglei',
       company: 'qingshi',
-      name: 'Jialei Huang',
+      name: 'Megan Ross',
       jobTitle: 'Academic Affairs Coordinator',
       phone: '13800000502',
-      email: 'huangjialei@qingshi.demo.example',
+      email: 'meganross@clearpath.demo.example',
       gender: 'female',
       employed: true,
       primary: false,
@@ -576,10 +576,10 @@ const content: DemoContent = {
     {
       key: 'gaofeng',
       company: 'dingxin',
-      name: 'Feng Gao',
+      name: 'Thomas Fletcher',
       jobTitle: 'Technical Partner',
       phone: '13800000601',
-      email: 'gaofeng@dingxin.demo.example',
+      email: 'thomasfletcher@keystone.demo.example',
       gender: 'male',
       employed: true,
       primary: true,
@@ -588,10 +588,10 @@ const content: DemoContent = {
     {
       key: 'xunan',
       company: 'dingxin',
-      name: 'Nan Xu',
+      name: 'Hannah Lewis',
       jobTitle: 'Implementation Engineer',
       phone: '13800000602',
-      email: 'xunan@dingxin.demo.example',
+      email: 'hannahlewis@keystone.demo.example',
       gender: 'female',
       employed: true,
       primary: false,
@@ -603,7 +603,7 @@ const content: DemoContent = {
       name: 'Jonas Becker',
       jobTitle: 'Implementation Consultant, Europe',
       phone: '+49 30 23125417',
-      email: 'jonas.becker@dingxin.demo.example',
+      email: 'jonas.becker@keystone.demo.example',
       gender: 'male',
       employed: true,
       primary: false,
@@ -612,10 +612,10 @@ const content: DemoContent = {
     {
       key: 'luoting',
       company: 'haichuan',
-      name: 'Yating Luo',
+      name: 'Natalie Hughes',
       jobTitle: 'E-commerce Operations Director',
       phone: '13800000701',
-      email: 'luoyating@haichuan.demo.example',
+      email: 'nataliehughes@oceanway.demo.example',
       gender: 'female',
       employed: true,
       primary: true,
@@ -624,10 +624,10 @@ const content: DemoContent = {
     {
       key: 'xielei',
       company: 'haichuan',
-      name: 'Zhenlei Xie',
+      name: 'Ryan Barnes',
       jobTitle: 'Customer Service Supervisor',
       phone: '13800000702',
-      email: 'xiezhenlei@haichuan.demo.example',
+      email: 'ryanbarnes@oceanway.demo.example',
       gender: 'male',
       employed: true,
       primary: false,
@@ -636,10 +636,10 @@ const content: DemoContent = {
     {
       key: 'handong',
       company: 'haichuan',
-      name: 'Dong Han',
+      name: 'Paul Jenkins',
       jobTitle: 'Finance Manager',
       phone: '13800000703',
-      email: 'handong@haichuan.demo.example',
+      email: 'pauljenkins@oceanway.demo.example',
       gender: 'male',
       employed: true,
       primary: false,
@@ -648,10 +648,10 @@ const content: DemoContent = {
     {
       key: 'caizhiqiang',
       company: 'huaxin',
-      name: 'Zhiqiang Cai',
+      name: 'Steven Clarke',
       jobTitle: 'IT Operations Manager',
       phone: '13800000801',
-      email: 'caizhiqiang@huaxin.demo.example',
+      email: 'stevenclarke@brightline.demo.example',
       gender: 'male',
       employed: true,
       primary: true,
@@ -660,10 +660,10 @@ const content: DemoContent = {
     {
       key: 'dengyuting',
       company: 'huaxin',
-      name: 'Ting Deng',
+      name: 'Jessica Nolan',
       jobTitle: 'Billing Systems Engineer',
       phone: '13800000802',
-      email: 'dengting@huaxin.demo.example',
+      email: 'jessicanolan@brightline.demo.example',
       gender: 'female',
       employed: true,
       primary: false,
@@ -672,10 +672,10 @@ const content: DemoContent = {
     {
       key: 'fangjunjie',
       company: 'huaxin',
-      name: 'Junjie Fang',
+      name: 'Eric Dawson',
       jobTitle: 'Network Engineer',
       phone: null,
-      email: 'fangjunjie@huaxin.demo.example',
+      email: 'ericdawson@brightline.demo.example',
       gender: 'male',
       employed: true,
       primary: false,
@@ -684,10 +684,10 @@ const content: DemoContent = {
     {
       key: 'pengshuhua',
       company: 'jinhe',
-      name: 'Shuhua Peng',
+      name: 'Margaret Ellis',
       jobTitle: 'Head of Information Systems',
       phone: '13800000901',
-      email: 'pengshuhua@jinhe.demo.example',
+      email: 'margaretellis@goldgrain.demo.example',
       gender: 'female',
       employed: true,
       primary: true,
@@ -696,10 +696,10 @@ const content: DemoContent = {
     {
       key: 'jiangwenbo',
       company: 'jinhe',
-      name: 'Bo Jiang',
+      name: 'Jason Kent',
       jobTitle: 'Internal Audit Specialist',
       phone: '13800000902',
-      email: 'jiangbo@jinhe.demo.example',
+      email: 'jasonkent@goldgrain.demo.example',
       gender: 'male',
       employed: true,
       primary: false,
@@ -708,10 +708,10 @@ const content: DemoContent = {
     {
       key: 'cuiguoliang',
       company: 'lvyuan',
-      name: 'Guoliang Cui',
+      name: 'Richard Stone',
       jobTitle: 'IT Operations Director',
       phone: '13800001001',
-      email: 'cuiguoliang@lvyuan.demo.example',
+      email: 'richardstone@greenfield.demo.example',
       gender: 'male',
       employed: true,
       primary: true,
@@ -720,10 +720,10 @@ const content: DemoContent = {
     {
       key: 'tanxiaoyu',
       company: 'lvyuan',
-      name: 'Yu Tan',
+      name: 'Adam Fisher',
       jobTitle: 'Field Engineer',
       phone: '13800001002',
-      email: 'tanyu@lvyuan.demo.example',
+      email: 'adamfisher@greenfield.demo.example',
       gender: 'male',
       employed: true,
       primary: false,
@@ -732,10 +732,10 @@ const content: DemoContent = {
     {
       key: 'liangmengqi',
       company: 'lvyuan',
-      name: 'Mengqi Liang',
+      name: 'Chloe Adams',
       jobTitle: 'Dispatcher',
       phone: null,
-      email: 'liangmengqi@lvyuan.demo.example',
+      email: 'chloeadams@greenfield.demo.example',
       gender: 'female',
       employed: true,
       primary: false,
@@ -744,10 +744,10 @@ const content: DemoContent = {
     {
       key: 'songjianhua',
       company: 'zhongjian',
-      name: 'Jianhua Song',
+      name: 'William Porter',
       jobTitle: 'Director of the Information Center',
       phone: '13800001101',
-      email: 'songjianhua@zhongjian.demo.example',
+      email: 'williamporter@meridian.demo.example',
       gender: 'male',
       employed: true,
       primary: true,
@@ -756,10 +756,10 @@ const content: DemoContent = {
     {
       key: 'yuanlijun',
       company: 'zhongjian',
-      name: 'Li Yuan',
+      name: 'Amy Carter',
       jobTitle: 'Project Assistant',
       phone: '13800001102',
-      email: 'yuanli@zhongjian.demo.example',
+      email: 'amycarter@meridian.demo.example',
       gender: 'female',
       employed: true,
       primary: false,
@@ -768,10 +768,10 @@ const content: DemoContent = {
     {
       key: 'panzhiyong',
       company: 'zhongjian',
-      name: 'Zhiyong Pan',
+      name: 'Victor Hale',
       jobTitle: 'Project Manager',
       phone: null,
-      email: 'panzhiyong@zhongjian.demo.example',
+      email: 'victorhale@meridian.demo.example',
       gender: 'male',
       employed: true,
       primary: false,
@@ -780,10 +780,10 @@ const content: DemoContent = {
     {
       key: 'dumeiling',
       company: 'zhongjian',
-      name: 'Meiling Du',
+      name: 'Diana Shaw',
       jobTitle: 'Administration Supervisor',
       phone: null,
-      email: 'dumeiling@zhongjian.demo.example',
+      email: 'dianashaw@meridian.demo.example',
       gender: 'female',
       employed: true,
       primary: false,
@@ -792,10 +792,10 @@ const content: DemoContent = {
     {
       key: 'xiaoyating',
       company: 'renhe',
-      name: 'Yating Xiao',
+      name: 'Rebecca Lane',
       jobTitle: 'Operations Manager',
       phone: '13800001201',
-      email: 'xiaoyating@renhe.demo.example',
+      email: 'rebeccalane@harmony.demo.example',
       gender: 'female',
       employed: true,
       primary: true,
@@ -804,10 +804,10 @@ const content: DemoContent = {
     {
       key: 'chengkai',
       company: 'renhe',
-      name: 'Kai Cheng',
+      name: 'Nathan Wood',
       jobTitle: 'IT Specialist',
       phone: '13800001202',
-      email: 'chengkai@renhe.demo.example',
+      email: 'nathanwood@harmony.demo.example',
       gender: 'male',
       employed: true,
       primary: false,
@@ -816,10 +816,10 @@ const content: DemoContent = {
     {
       key: 'weiqiming',
       company: 'yuelai',
-      name: 'Qiming Wei',
+      name: 'Charles Bishop',
       jobTitle: 'IT Director',
       phone: '13800001301',
-      email: 'weiqiming@yuelai.demo.example',
+      email: 'charlesbishop@joyfield.demo.example',
       gender: 'male',
       employed: true,
       primary: true,
@@ -828,10 +828,10 @@ const content: DemoContent = {
     {
       key: 'lushuqin',
       company: 'yuelai',
-      name: 'Qin Lu',
+      name: 'Helen Burke',
       jobTitle: 'Front Office Manager',
       phone: '13800001302',
-      email: 'luqin@yuelai.demo.example',
+      email: 'helenburke@joyfield.demo.example',
       gender: 'female',
       employed: true,
       primary: false,
@@ -840,10 +840,10 @@ const content: DemoContent = {
     {
       key: 'yezhenyu',
       company: 'yuelai',
-      name: 'Zhenyu Ye',
+      name: 'Simon Reeves',
       jobTitle: 'System Administrator',
       phone: null,
-      email: 'yezhenyu@yuelai.demo.example',
+      email: 'simonreeves@joyfield.demo.example',
       gender: 'male',
       employed: true,
       primary: false,
@@ -852,10 +852,10 @@ const content: DemoContent = {
     {
       key: 'sujiaxin',
       company: 'mingshi',
-      name: 'Jiaxin Su',
+      name: 'Claire Morgan',
       jobTitle: 'Founder',
       phone: '13800001401',
-      email: 'sujiaxin@mingshi.demo.example',
+      email: 'clairemorgan@brightview.demo.example',
       gender: 'female',
       employed: true,
       primary: true,
@@ -864,10 +864,10 @@ const content: DemoContent = {
     {
       key: 'lihaoyu',
       company: 'mingshi',
-      name: 'Hao Li',
+      name: 'Lucas Bell',
       jobTitle: 'Technical Lead',
       phone: '13800001402',
-      email: 'lihao@mingshi.demo.example',
+      email: 'lucasbell@brightview.demo.example',
       gender: 'male',
       employed: true,
       primary: false,
@@ -876,10 +876,10 @@ const content: DemoContent = {
     {
       key: 'zhangweidong',
       company: 'tongda',
-      name: 'Weidong Zhang',
+      name: 'Martin Sullivan',
       jobTitle: 'Technical Support Manager',
       phone: '13800001501',
-      email: 'zhangweidong@tongda.demo.example',
+      email: 'martinsullivan@allpoint.demo.example',
       gender: 'male',
       employed: true,
       primary: true,
@@ -888,10 +888,10 @@ const content: DemoContent = {
     {
       key: 'wanghuilan',
       company: 'tongda',
-      name: 'Huilan Wang',
+      name: 'Ruth Palmer',
       jobTitle: 'Customer Service Supervisor',
       phone: '13800001502',
-      email: 'wanghuilan@tongda.demo.example',
+      email: 'ruthpalmer@allpoint.demo.example',
       gender: 'female',
       employed: true,
       primary: false,
@@ -900,10 +900,10 @@ const content: DemoContent = {
     {
       key: 'qiuzihao',
       company: 'tongda',
-      name: 'Hao Qiu',
+      name: 'Oscar Hunt',
       jobTitle: 'Pre-sales Engineer',
       phone: null,
-      email: 'qiuhao@tongda.demo.example',
+      email: 'oscarhunt@allpoint.demo.example',
       gender: 'male',
       employed: true,
       primary: false,
@@ -1026,7 +1026,7 @@ const content: DemoContent = {
         {
           at: 0.4,
           kind: 'note',
-          text: "Replied by phone: Hi Ms. Wu, got it. We're going through the automation's execution history; at first glance the shop-floor system's gateway is timing out. We'll update you within 30 minutes.",
+          text: "Replied by phone: Hi Ms. Foster, got it. We're going through the automation's execution history; at first glance the shop-floor system's gateway is timing out. We'll update you within 30 minutes.",
         },
         {
           at: 0.6,
@@ -1041,7 +1041,7 @@ const content: DemoContent = {
         {
           at: 1.1,
           kind: 'note',
-          text: 'Replied by phone: Ms. Wu, the gateway is back and newly released work orders are syncing normally. The earlier failed executions are being re-run and should finish within about an hour.',
+          text: 'Replied by phone: Ms. Foster, the gateway is back and newly released work orders are syncing normally. The earlier failed executions are being re-run and should finish within about an hour.',
         },
         {
           at: 1.6,
@@ -1424,7 +1424,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: "Hi Mr. Zhou, the quote for deployment services is being prepared. One more thing to confirm: will Site 3's master data and configuration be synced from the headquarters environment, or maintained independently? This affects the approach we'll recommend.",
+          text: "Hi Mr. Hayes, the quote for deployment services is being prepared. One more thing to confirm: will Site 3's master data and configuration be synced from the headquarters environment, or maintained independently? This affects the approach we'll recommend.",
         },
         {
           at: 2.1,
@@ -1907,7 +1907,7 @@ const content: DemoContent = {
         {
           at: 1,
           kind: 'reply',
-          text: "Hi Ms. Qian, received. We're checking these two orders and the payment records with finance and will get back to you once it's clear.",
+          text: "Hi Ms. Wells, received. We're checking these two orders and the payment records with finance and will get back to you once it's clear.",
         },
         {
           at: 3,
@@ -2054,7 +2054,7 @@ const content: DemoContent = {
         {
           at: 3,
           kind: 'note',
-          text: "Replied by phone: Hi Mr. Zheng, we've reproduced it. This list uses your company's custom export template, and the template's file encoding setting is wrong. We'll send you instructions; your administrator just needs to change it in the export template. As a stopgap, you can export to CSV and import it into Excel.",
+          text: "Replied by phone: Hi Mr. Hall, we've reproduced it. This list uses your company's custom export template, and the template's file encoding setting is wrong. We'll send you instructions; your administrator just needs to change it in the export template. As a stopgap, you can export to CSV and import it into Excel.",
         },
         {
           at: 5,
@@ -2250,7 +2250,7 @@ const content: DemoContent = {
         {
           at: 4,
           kind: 'reply',
-          text: 'Hi Ms. Wu, you can add an employee ID field in the custom fields of the "Equipment inspection" document and put it on the inspection form. We\'ll configure it for you remotely tomorrow.',
+          text: 'Hi Ms. Foster, you can add an employee ID field in the custom fields of the "Equipment inspection" document and put it on the inspection form. We\'ll configure it for you remotely tomorrow.',
         },
         {
           at: 5,
@@ -2407,7 +2407,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: "Hi Mr. Zhou, please check the message on the last step in the App's sync log, and tell us which server this batch is syncing to.",
+          text: "Hi Mr. Hayes, please check the message on the last step in the App's sync log, and tell us which server this batch is syncing to.",
         },
         {
           at: 3,
@@ -2541,7 +2541,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: 'Hello Mr. Zhou, could you send us the item that fails in the pre-upgrade check, along with the logs?',
+          text: 'Hello Mr. Hayes, could you send us the item that fails in the pre-upgrade check, along with the logs?',
         },
         {
           at: 4,
@@ -2673,7 +2673,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: "Hello Mr. Zhou, usually you first enable mobile access in the system and configure the access URL, then assign the mobile role to shop-floor staff and print item and work order barcodes, then run through the scanning flow in a test organization, and finally arrange on-site training. We've emailed you the getting-started guide.",
+          text: "Hello Mr. Hayes, usually you first enable mobile access in the system and configure the access URL, then assign the mobile role to shop-floor staff and print item and work order barcodes, then run through the scanning flow in a test organization, and finally arrange on-site training. We've emailed you the getting-started guide.",
         },
         {
           at: 3,
@@ -2791,7 +2791,7 @@ const content: DemoContent = {
         {
           at: 1,
           kind: 'reply',
-          text: "Hello Xiao, we have the logs for the slow requests and are working with R&D to pin it down. We'll give you a preliminary conclusion today.",
+          text: "Hello Rachel, we have the logs for the slow requests and are working with R&D to pin it down. We'll give you a preliminary conclusion today.",
         },
         {
           at: 1.5,
@@ -3163,7 +3163,7 @@ const content: DemoContent = {
         {
           at: 3,
           kind: 'reply',
-          text: "Hello Siyuan, could you tell us which phone models and OS versions have the problem? We'll start testing on common models in the meantime.",
+          text: "Hello Michael, could you tell us which phone models and OS versions have the problem? We'll start testing on common models in the meantime.",
         },
         {
           at: 4,
@@ -3342,7 +3342,7 @@ const content: DemoContent = {
         {
           at: 1,
           kind: 'note',
-          text: 'Replied by phone: Hello Xiao, the phone number in row 12 has a trailing space; remove it and import again.',
+          text: 'Replied by phone: Hello Rachel, the phone number in row 12 has a trailing space; remove it and import again.',
         },
         {
           at: 2,
@@ -3527,7 +3527,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: 'Hello Xiao, is a notification set up in the approval flow for after approval? How are the recipients chosen?',
+          text: 'Hello Rachel, is a notification set up in the approval flow for after approval? How are the recipients chosen?',
         },
         {
           at: 3,
@@ -3664,7 +3664,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: 'Hello Siyuan, how much data is in the table that times out? Which field does the list page filter and sort by default?',
+          text: 'Hello Michael, how much data is in the table that times out? Which field does the list page filter and sort by default?',
         },
         {
           at: 4,
@@ -3960,7 +3960,7 @@ const content: DemoContent = {
         {
           at: 1,
           kind: 'note',
-          text: "Replied by phone: Hello Mr. Sun, we've booked an upgrade window for you this Saturday morning with an engineer assisting remotely. It should take about two hours, and we can roll back if anything goes wrong.",
+          text: "Replied by phone: Hello Mr. Cooper, we've booked an upgrade window for you this Saturday morning with an engineer assisting remotely. It should take about two hours, and we can roll back if anything goes wrong.",
         },
         {
           at: 1.2,
@@ -4125,7 +4125,7 @@ const content: DemoContent = {
         {
           at: 3,
           kind: 'reply',
-          text: "Hello Ms. Zhao, you can filter the audit log by time range and then export it. A year's worth is quite a lot, so we suggest exporting it in four goes, one per quarter. We can help remotely if you'd like.",
+          text: "Hello Ms. Reed, you can filter the audit log by time range and then export it. A year's worth is quite a lot, so we suggest exporting it in four goes, one per quarter. We can help remotely if you'd like.",
         },
         {
           at: 4,
@@ -4311,7 +4311,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: 'Hello Ms. Zhao, the health check has been scheduled and we expect the report tomorrow afternoon.',
+          text: 'Hello Ms. Reed, the health check has been scheduled and we expect the report tomorrow afternoon.',
         },
         {
           at: 3,
@@ -4489,7 +4489,7 @@ const content: DemoContent = {
         {
           at: 1,
           kind: 'reply',
-          text: "Hello Ms. Zhao, deleting a user from the directory doesn't automatically disable their account in the system, and existing sessions last until they expire. We suggest disabling these accounts in User management first; their sessions will end along with it.",
+          text: "Hello Ms. Reed, deleting a user from the directory doesn't automatically disable their account in the system, and existing sessions last until they expire. We suggest disabling these accounts in User management first; their sessions will end along with it.",
         },
         {
           at: 2,
@@ -4622,7 +4622,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: 'Hello Ms. Zhao, could you please send us the template file so we can take a look?',
+          text: 'Hello Ms. Reed, could you please send us the template file so we can take a look?',
         },
         {
           at: 4,
@@ -4741,7 +4741,7 @@ const content: DemoContent = {
         {
           at: 0.5,
           kind: 'reply',
-          text: "Hi Fan, got it. We're checking last night's execution records for this automated task.",
+          text: "Hi Kevin, got it. We're checking last night's execution records for this automated task.",
         },
         {
           at: 1,
@@ -4985,7 +4985,7 @@ const content: DemoContent = {
         {
           at: 5,
           kind: 'note',
-          text: 'Replied by phone: Hello Ms. He, this reminder is a customization your implementation partner built as an extension package. The schedule is written into the extension package, so there is no setting for it in the admin console. Ask your implementation partner to change the schedule to weekly; it takes effect once the extension package is updated and only affects future runs. The email content is also changed in the extension package. Would you like us to help coordinate with your implementation partner?',
+          text: 'Replied by phone: Hello Ms. Bennett, this reminder is a customization your implementation partner built as an extension package. The schedule is written into the extension package, so there is no setting for it in the admin console. Ask your implementation partner to change the schedule to weekly; it takes effect once the extension package is updated and only affects future runs. The email content is also changed in the extension package. Would you like us to help coordinate with your implementation partner?',
         },
         {
           at: 5.1,
@@ -5148,7 +5148,7 @@ const content: DemoContent = {
         {
           at: 1,
           kind: 'reply',
-          text: "Hello Ms. He, the license itself doesn't expire, so you can keep using the system as normal. For support, we'll handle things for you as one-off support for now, and we're also requesting a support arrangement for the renewal period. We'll let you know as soon as we have an answer.",
+          text: "Hello Ms. Bennett, the license itself doesn't expire, so you can keep using the system as normal. For support, we'll handle things for you as one-off support for now, and we're also requesting a support arrangement for the renewal period. We'll let you know as soon as we have an answer.",
         },
         {
           at: 1.2,
@@ -5327,7 +5327,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: 'Hi Fan, when you switched, did you delete the original local storage, or create a new storage and set it as the default?',
+          text: 'Hi Kevin, when you switched, did you delete the original local storage, or create a new storage and set it as the default?',
         },
         {
           at: 3,
@@ -5472,7 +5472,7 @@ const content: DemoContent = {
         {
           at: 3,
           kind: 'reply',
-          text: 'Hello Ms. He, in "Roles and permissions", set a data scope on the "Store lead" role\'s permission to view sales data and choose "User\'s own store".',
+          text: 'Hello Ms. Bennett, in "Roles and permissions", set a data scope on the "Store lead" role\'s permission to view sales data and choose "User\'s own store".',
         },
         {
           at: 5,
@@ -5596,7 +5596,7 @@ const content: DemoContent = {
         {
           at: 0.8,
           kind: 'reply',
-          text: "Hi Yang, we suggest raising the app container's CPU and memory first. In parallel we're assessing a scale-out plan and will give you an answer before 8 pm tonight.",
+          text: "Hi Andrew, we suggest raising the app container's CPU and memory first. In parallel we're assessing a scale-out plan and will give you an answer before 8 pm tonight.",
         },
         {
           at: 2,
@@ -5933,7 +5933,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: "Hello Ms. Huang, we've helped remotely to reset them in bulk from the list. The initial passwords have been emailed to each teacher, and they'll need to change them at first sign-in.",
+          text: "Hello Ms. Ross, we've helped remotely to reset them in bulk from the list. The initial passwords have been emailed to each teacher, and they'll need to change them at first sign-in.",
         },
         {
           at: 2.5,
@@ -6088,7 +6088,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: "Hi Yang, within one system you can isolate data by campus using role data scopes; if each campus needs fully separate accounting, that requires the Enterprise edition's multi-organization feature. Please refer to the Perchwood website for details.",
+          text: "Hi Andrew, within one system you can isolate data by campus using role data scopes; if each campus needs fully separate accounting, that requires the Enterprise edition's multi-organization feature. Please refer to the Perchwood website for details.",
         },
         {
           at: 4,
@@ -6232,7 +6232,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: 'Hello Ms. Huang, does the school\'s mailbox have "client authorization codes" enabled? If so, SMTP needs the authorization code, not the sign-in password.',
+          text: 'Hello Ms. Ross, does the school\'s mailbox have "client authorization codes" enabled? If so, SMTP needs the authorization code, not the sign-in password.',
         },
         {
           at: 3,
@@ -6356,7 +6356,7 @@ const content: DemoContent = {
         {
           at: 1,
           kind: 'reply',
-          text: "Hello Mr. Gao, partner purchases can apply for partner pricing. We'll confirm the project details first and then give you a proposal.",
+          text: "Hello Mr. Fletcher, partner purchases can apply for partner pricing. We'll confirm the project details first and then give you a proposal.",
         },
         {
           at: 4,
@@ -6544,7 +6544,7 @@ const content: DemoContent = {
         {
           at: 0.3,
           kind: 'reply',
-          text: 'Hi Nan, the certificate is being renewed; we expect it to be back within 20 minutes.',
+          text: 'Hi Hannah, the certificate is being renewed; we expect it to be back within 20 minutes.',
         },
         {
           at: 0.5,
@@ -6720,7 +6720,7 @@ const content: DemoContent = {
         {
           at: 6,
           kind: 'reply',
-          text: "Hello Mr. Gao, these two fields have been scheduled for the next release of the partner portal. We'll let you know once the release date is set.",
+          text: "Hello Mr. Fletcher, these two fields have been scheduled for the next release of the partner portal. We'll let you know once the release date is set.",
         },
         {
           at: 6.4,
@@ -6899,7 +6899,7 @@ const content: DemoContent = {
         {
           at: 4,
           kind: 'reply',
-          text: "Hi Mr. Gao, sorry for the late reply. We've confirmed that this webhook has no retry on failure configured. The missed pushes can be filtered in the webhook's push log and pushed again.",
+          text: "Hi Mr. Fletcher, sorry for the late reply. We've confirmed that this webhook has no retry on failure configured. The missed pushes can be filtered in the webhook's push log and pushed again.",
         },
         {
           at: 6,
@@ -7260,7 +7260,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: "Hi Mr. Gao, could you send us the request headers of one failed request (with the last few characters of the key hidden) and its time? We'll check them against our logs.",
+          text: "Hi Mr. Fletcher, could you send us the request headers of one failed request (with the last few characters of the key hidden) and its time? We'll check them against our logs.",
         },
         {
           at: 5,
@@ -7418,7 +7418,7 @@ const content: DemoContent = {
         {
           at: 3,
           kind: 'reply',
-          text: "Hi Mr. Gao, we've reproduced it and are tracking down the cause. In the meantime, you can deduplicate by order ID when reconciling.",
+          text: "Hi Mr. Fletcher, we've reproduced it and are tracking down the cause. In the meantime, you can deduplicate by order ID when reconciling.",
         },
         {
           at: 6,
@@ -7581,7 +7581,7 @@ const content: DemoContent = {
         {
           at: 3,
           kind: 'reply',
-          text: "Hi Mr. Gao, the extension packages don't need to be downloaded inside the internal network: on a machine with internet access, pull them with the license code we issued, build them into the image, export it with docker save, copy it into the internal network and run docker load. Please tell us the CPU architecture of your client's servers.",
+          text: "Hi Mr. Fletcher, the extension packages don't need to be downloaded inside the internal network: on a machine with internet access, pull them with the license code we issued, build them into the image, export it with docker save, copy it into the internal network and run docker load. Please tell us the CPU architecture of your client's servers.",
         },
         {
           at: 5,
@@ -7771,7 +7771,7 @@ const content: DemoContent = {
         {
           at: 4,
           kind: 'reply',
-          text: 'Hi Mr. Gao, the extension package reads the whole file into memory before writing it to storage. For large files, please switch to streaming reads and writes. The storage read and write API is described in the "File storage" chapter of the customization manual, which was sent to your company with the development license.',
+          text: 'Hi Mr. Fletcher, the extension package reads the whole file into memory before writing it to storage. For large files, please switch to streaming reads and writes. The storage read and write API is described in the "File storage" chapter of the customization manual, which was sent to your company with the development license.',
         },
         {
           at: 6,
@@ -8222,7 +8222,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: "Hi Mr. Gao, could you tell us exactly which days? We'll check.",
+          text: "Hi Mr. Fletcher, could you tell us exactly which days? We'll check.",
         },
         {
           at: 3,
@@ -8548,7 +8548,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: 'Hi Mr. Xu, WeCom requires the callback URL\'s domain to match the app\'s "trusted domain" exactly, including subdomain and port. Please check that.',
+          text: 'Hi Ms. Lewis, WeCom requires the callback URL\'s domain to match the app\'s "trusted domain" exactly, including subdomain and port. Please check that.',
         },
         {
           at: 4,
@@ -8679,7 +8679,7 @@ const content: DemoContent = {
         {
           at: 0.2,
           kind: 'reply',
-          text: "Hi Ms. Luo, we've received this and are handling it urgently.",
+          text: "Hi Ms. Hughes, we've received this and are handling it urgently.",
         },
         {
           at: 1,
@@ -9257,7 +9257,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'note',
-          text: "Replied by phone: Hi Mr. Han, the unused training places can be refunded, and we'll submit the request for you first.",
+          text: "Replied by phone: Hi Mr. Jenkins, the unused training places can be refunded, and we'll submit the request for you first.",
         },
         {
           at: 2.5,
@@ -9428,7 +9428,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: 'Hello Mr. Xie, could you send us the template file and a photo of a printed delivery note?',
+          text: 'Hello Mr. Barnes, could you send us the template file and a photo of a printed delivery note?',
         },
         {
           at: 3,
@@ -9555,7 +9555,7 @@ const content: DemoContent = {
         {
           at: 1,
           kind: 'reply',
-          text: "Hello Mr. Cai, received. We'll first check which step the import job is stuck on.",
+          text: "Hello Mr. Clarke, received. We'll first check which step the import job is stuck on.",
         },
         {
           at: 2,
@@ -9934,7 +9934,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: 'Hello Mr. Cai, Perchwood ERP 2 Professional or Enterprise edition within its upgrade period can use Perchwood ERP 3 directly, with no need to buy again. 2.x and 3.x will be maintained in parallel for a while; the details are as published on the Perchwood website.',
+          text: 'Hello Mr. Clarke, Perchwood ERP 2 Professional or Enterprise edition within its upgrade period can use Perchwood ERP 3 directly, with no need to buy again. 2.x and 3.x will be maintained in parallel for a while; the details are as published on the Perchwood website.',
         },
         {
           at: 3,
@@ -10085,7 +10085,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: "Hello Mr. Cai, did you select a time zone in this scheduled job's settings?",
+          text: "Hello Mr. Clarke, did you select a time zone in this scheduled job's settings?",
         },
         {
           at: 3,
@@ -10190,7 +10190,7 @@ const content: DemoContent = {
       brief: {
         at: 108.3,
         summary:
-          "Mr. Cai's scheduled job has been set to the Asia/Shanghai time zone and the daily report is now generated on time; all related tasks are done and the ticket can be closed.",
+          "Mr. Clarke's scheduled job has been set to the Asia/Shanghai time zone and the daily report is now generated on time; all related tasks are done and the ticket can be closed.",
         model: 'ollama/deepseek-v4.1-flash',
         skillVersion: 'v1',
       },
@@ -10220,7 +10220,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: 'Hello Mr. Cai, 2 and 3 have different data structures, so 2 cannot be upgraded in place: first move the configuration to 3 with the migration tool and check it item by item, then import the business data and attachments. We recommend rehearsing the import in a test environment first; attachments can be imported in batches before and after the cutover.',
+          text: 'Hello Mr. Clarke, 2 and 3 have different data structures, so 2 cannot be upgraded in place: first move the configuration to 3 with the migration tool and check it item by item, then import the business data and attachments. We recommend rehearsing the import in a test environment first; attachments can be imported in batches before and after the cutover.',
         },
         {
           at: 4,
@@ -10340,7 +10340,7 @@ const content: DemoContent = {
         {
           at: 1,
           kind: 'reply',
-          text: "Hello Ms. Peng, received. Please send us a screenshot of this scheduled job's trigger history for the last two days.",
+          text: "Hello Ms. Ellis, received. Please send us a screenshot of this scheduled job's trigger history for the last two days.",
         },
         {
           at: 2,
@@ -10697,7 +10697,7 @@ const content: DemoContent = {
         {
           at: 3,
           kind: 'reply',
-          text: "Hello Ms. Peng, you can set the contract number as unique in the field settings. Before you do, the records that are already duplicated need to be dealt with, otherwise it won't save.",
+          text: "Hello Ms. Ellis, you can set the contract number as unique in the field settings. Before you do, the records that are already duplicated need to be dealt with, otherwise it won't save.",
         },
         {
           at: 4,
@@ -10835,7 +10835,7 @@ const content: DemoContent = {
         {
           at: 0.6,
           kind: 'reply',
-          text: "Hello Mr. Cui, received. We're checking this scheduled job's trigger history.",
+          text: "Hello Mr. Stone, received. We're checking this scheduled job's trigger history.",
         },
         {
           at: 1,
@@ -10956,7 +10956,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: "Hello Mr. Cui, Enterprise edition is quoted on request. It supports multiple organizations, so the two subsidiaries can be set up as organizations under your group without buying separate licenses. The quote will cover one Enterprise edition plus deployment services for the two subsidiaries, and we'll send it to your email today.",
+          text: "Hello Mr. Stone, Enterprise edition is quoted on request. It supports multiple organizations, so the two subsidiaries can be set up as organizations under your group without buying separate licenses. The quote will cover one Enterprise edition plus deployment services for the two subsidiaries, and we'll send it to your email today.",
         },
         {
           at: 3,
@@ -11109,7 +11109,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: 'Hello Mr. Cui, please send us the error for this message from the notification log.',
+          text: 'Hello Mr. Stone, please send us the error for this message from the notification log.',
         },
         {
           at: 3,
@@ -11272,7 +11272,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: 'Hi Mr. Cui, in Roles and permissions you can set a data scope on the "Field engineer" role\'s permission to view stations and choose "Owner is the current user".',
+          text: 'Hi Mr. Stone, in Roles and permissions you can set a data scope on the "Field engineer" role\'s permission to view stations and choose "Owner is the current user".',
         },
         {
           at: 3,
@@ -11428,7 +11428,7 @@ const content: DemoContent = {
           at: 1,
           kind: 'reply',
           chat: 'inChannel',
-          text: "Hi Mr. Song, we're looking into the attendance sync scheduled job. Could you send us the list of people whose records are missing?",
+          text: "Hi Mr. Porter, we're looking into the attendance sync scheduled job. Could you send us the list of people whose records are missing?",
         },
         {
           at: 2,
@@ -11444,7 +11444,7 @@ const content: DemoContent = {
         {
           at: 4.5,
           kind: 'customer',
-          text: "I've DM'd the list to Mingxuan, 12 people in total. They need to be filled in before payroll goes out today.",
+          text: "I've DM'd the list to Daniel, 12 people in total. They need to be filled in before payroll goes out today.",
         },
         {
           at: 6,
@@ -11771,7 +11771,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: 'Hi Mr. Song, Dameng is one of the domestic databases supported by the Professional and Enterprise editions. We suggest first setting up a new test environment on Dameng and migrating the data there to verify it, then scheduling the production cutover.',
+          text: 'Hi Mr. Porter, Dameng is one of the domestic databases supported by the Professional and Enterprise editions. We suggest first setting up a new test environment on Dameng and migrating the data there to verify it, then scheduling the production cutover.',
         },
         {
           at: 4,
@@ -11918,7 +11918,7 @@ const content: DemoContent = {
         {
           at: 1,
           kind: 'reply',
-          text: "Hi Mr. Song, the Enterprise edition supports offline delivery. On a machine with internet access, pull the new version's image using the license code we issued; the extension packages are built into the image. Then export the image with docker save, copy it into the internal network, import it with docker load, and upgrade.",
+          text: "Hi Mr. Porter, the Enterprise edition supports offline delivery. On a machine with internet access, pull the new version's image using the license code we issued; the extension packages are built into the image. Then export the image with docker save, copy it into the internal network, import it with docker load, and upgrade.",
         },
         {
           at: 3,
@@ -12065,7 +12065,7 @@ const content: DemoContent = {
         {
           at: 1.5,
           kind: 'reply',
-          text: "Hi Ms. Xiao, the Professional edition includes one deployment, which we carry out remotely. We suggest settling the server and database first; I'll send you the checklist of materials shortly.",
+          text: "Hi Ms. Lane, the Professional edition includes one deployment, which we carry out remotely. We suggest settling the server and database first; I'll send you the checklist of materials shortly.",
         },
         {
           at: 5,
@@ -12386,7 +12386,7 @@ const content: DemoContent = {
         {
           at: 1,
           kind: 'reply',
-          text: 'Hi Mr. Wei, yes, it can be integrated. Just to confirm: does the membership card system provide an API, or can its database be read directly?',
+          text: 'Hi Mr. Bishop, yes, it can be integrated. Just to confirm: does the membership card system provide an API, or can its database be read directly?',
         },
         {
           at: 2,
@@ -12553,7 +12553,7 @@ const content: DemoContent = {
         {
           at: 1.5,
           kind: 'reply',
-          text: 'Hi Mr. Wei, are all the hotels receiving two, or just some of them?',
+          text: 'Hi Mr. Bishop, are all the hotels receiving two, or just some of them?',
         },
         {
           at: 3,
@@ -12660,7 +12660,7 @@ const content: DemoContent = {
         {
           at: 3,
           kind: 'reply',
-          text: 'Hi Mr. Wei, what type are the amounts set to in the custom fields?',
+          text: 'Hi Mr. Bishop, what type are the amounts set to in the custom fields?',
         },
         {
           at: 4,
@@ -12777,7 +12777,7 @@ const content: DemoContent = {
       title:
         'Cloud edition trial customer: the founder asks whether project assets can have per-project permissions and wants to try Enterprise edition features',
       description:
-        'Ms. Su phoned: the team is about twenty people, and they want to separate view permissions on assets by project, and also try enterprise SSO and advanced approvals. Still comparing options; no service purchased yet.',
+        'Ms. Morgan phoned: the team is about twenty people, and they want to separate view permissions on assets by project, and also try enterprise SSO and advanced approvals. Still comparing options; no service purchased yet.',
       priority: 'normal',
       source: 'manual',
       tags: [],
@@ -12788,17 +12788,17 @@ const content: DemoContent = {
         {
           at: 0.5,
           kind: 'note',
-          text: 'Replied by phone: roles and data scopes in the Standard edition can already isolate by project; sent the help article on permission setup. Ms. Su will get back to us after an internal discussion next week.',
+          text: 'Replied by phone: roles and data scopes in the Standard edition can already isolate by project; sent the help article on permission setup. Ms. Morgan will get back to us after an internal discussion next week.',
         },
         {
           at: 2,
           kind: 'note',
-          text: 'Ms. Su wants to try Enterprise edition features first; passed to Sales, who will arrange the trial with her.',
+          text: 'Ms. Morgan wants to try Enterprise edition features first; passed to Sales, who will arrange the trial with her.',
         },
         {
           at: 6,
           kind: 'note',
-          text: 'Sales has contacted Ms. Su and the trial is arranged. This company has no service period yet, so it gets the default service for now.',
+          text: 'Sales has contacted Ms. Morgan and the trial is arranged. This company has no service period yet, so it gets the default service for now.',
         },
       ],
       triages: [
@@ -13104,7 +13104,7 @@ const content: DemoContent = {
         {
           at: 0.5,
           kind: 'reply',
-          text: "Hi Mr. Zhang, we've traced it to the data scope configuration of the dealer role and are helping you fix it.",
+          text: "Hi Mr. Sullivan, we've traced it to the data scope configuration of the dealer role and are helping you fix it.",
         },
         {
           at: 2,
@@ -13276,7 +13276,7 @@ const content: DemoContent = {
         {
           at: 0.2,
           kind: 'note',
-          text: "Replied by phone: Hi Mr. Zhang, this has been escalated and the technical team is investigating. We'll update you as soon as there's progress.",
+          text: "Replied by phone: Hi Mr. Sullivan, this has been escalated and the technical team is investigating. We'll update you as soon as there's progress.",
         },
         {
           at: 0.25,
@@ -13455,7 +13455,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: "Hi Mr. Zhang, the configuration, reports and extension packages you've built on Perchwood ERP can be sold as an implementation solution to any number of customers at no extra charge; however, Perchwood ERP itself can't be distributed to companies that don't hold a license. The channel agreement takes precedence on the details.",
+          text: "Hi Mr. Sullivan, the configuration, reports and extension packages you've built on Perchwood ERP can be sold as an implementation solution to any number of customers at no extra charge; however, Perchwood ERP itself can't be distributed to companies that don't hold a license. The channel agreement takes precedence on the details.",
         },
         {
           at: 3,
@@ -13613,7 +13613,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: "Hi Mr. Zhang, the Perchwood App isn't sold separately; it's the mobile client that comes with every edition of Perchwood ERP, as published on the Perchwood website. Customers who want it need to buy the Standard, Professional or Enterprise edition of Perchwood ERP.",
+          text: "Hi Mr. Sullivan, the Perchwood App isn't sold separately; it's the mobile client that comes with every edition of Perchwood ERP, as published on the Perchwood website. Customers who want it need to buy the Standard, Professional or Enterprise edition of Perchwood ERP.",
         },
         {
           at: 3,
@@ -13733,7 +13733,7 @@ const content: DemoContent = {
         {
           at: 1.5,
           kind: 'reply',
-          text: "Hi Mr. Sun, thanks, we've got this. In the print template, is the signature an image type or an attachment field variable? If you could, please send us the settings of the signature cell in the template.",
+          text: "Hi Mr. Cooper, thanks, we've got this. In the print template, is the signature an image type or an attachment field variable? If you could, please send us the settings of the signature cell in the template.",
         },
         {
           at: 20,
@@ -13902,7 +13902,7 @@ const content: DemoContent = {
         {
           at: 1,
           kind: 'reply',
-          text: 'Hi Ms. Deng, thanks, we\'ve got this. Are the users with an empty department under nested OUs in the directory? And which attribute is "Department" mapped to in the sync configuration?',
+          text: 'Hi Ms. Nolan, thanks, we\'ve got this. Are the users with an empty department under nested OUs in the directory? And which attribute is "Department" mapped to in the sync configuration?',
         },
         {
           at: 6,
@@ -14060,7 +14060,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: "Hi Ms. Yuan, thanks, we've got this. When it fails, is the phone on 4G or the site Wi-Fi? Roughly how big is each photo?",
+          text: "Hi Ms. Carter, thanks, we've got this. When it fails, is the phone on 4G or the site Wi-Fi? Roughly how big is each photo?",
         },
         {
           at: 8,
@@ -14224,7 +14224,7 @@ const content: DemoContent = {
         {
           at: 3,
           kind: 'reply',
-          text: "Hi Ms. Wang, thanks, we've got this. Is it every report, or only landscape ones?",
+          text: "Hi Ms. Palmer, thanks, we've got this. Is it every report, or only landscape ones?",
         },
         {
           at: 5,
@@ -14377,7 +14377,7 @@ const content: DemoContent = {
         {
           at: 5,
           kind: 'reply',
-          text: "Hi Mr. Jiang, thanks, we've got this. Is the reminder triggered by a date field? And when was this contract's expiry date entered?",
+          text: "Hi Mr. Kent, thanks, we've got this. Is the reminder triggered by a date field? And when was this contract's expiry date entered?",
         },
         {
           at: 22,
@@ -14538,8 +14538,8 @@ const content: DemoContent = {
       priority: 'normal',
       source: 'form',
       form: {
-        name: 'Ting Deng',
-        company: 'Huaxin Communications',
+        name: 'Jessica Nolan',
+        company: 'Brightline Communications',
       },
       tags: [],
       owner: 'agentB',
@@ -14549,7 +14549,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: 'Hi Ms. Deng, the width of the amount column in the print template is fixed. Change that column\'s width to "Auto", or reduce the font size by one step; the steps are below.',
+          text: 'Hi Ms. Nolan, the width of the amount column in the print template is fixed. Change that column\'s width to "Auto", or reduce the font size by one step; the steps are below.',
         },
         {
           at: 6,
@@ -14699,8 +14699,8 @@ const content: DemoContent = {
       priority: 'normal',
       source: 'form',
       form: {
-        name: 'Yu Tan (on site)',
-        company: 'Lvyuan Solar',
+        name: 'Adam Fisher (on site)',
+        company: 'Greenfield Solar',
       },
       tags: [],
       owner: 'supervisor',
@@ -14711,7 +14711,7 @@ const content: DemoContent = {
         {
           at: 3,
           kind: 'reply',
-          text: "Hi Mr. Tan, the upgrade only takes importing the new license key and restarting the service, about ten minutes, and your data isn't affected. A colleague will send you a separate quote today covering cost and deployment.",
+          text: "Hi Mr. Fisher, the upgrade only takes importing the new license key and restarting the service, about ten minutes, and your data isn't affected. A colleague will send you a separate quote today covering cost and deployment.",
         },
         {
           at: 8,
@@ -14845,8 +14845,8 @@ const content: DemoContent = {
       priority: 'normal',
       source: 'form',
       form: {
-        name: 'Kai Cheng',
-        company: 'Renhe Health',
+        name: 'Nathan Wood',
+        company: 'Harmony Health',
       },
       tags: [],
       owner: 'agentA',
@@ -14856,7 +14856,7 @@ const content: DemoContent = {
         {
           at: 0.5,
           kind: 'reply',
-          text: "Hi Mr. Cheng, the lock lifts automatically after 30 minutes; if it's urgent you can run the unlock command on the server. The command and instructions are below.",
+          text: "Hi Mr. Wood, the lock lifts automatically after 30 minutes; if it's urgent you can run the unlock command on the server. The command and instructions are below.",
         },
         {
           at: 1,
@@ -14976,8 +14976,8 @@ const content: DemoContent = {
       priority: 'normal',
       source: 'form',
       form: {
-        name: 'Liwei Sun',
-        company: 'Kangrui Medical Devices',
+        name: 'Brian Cooper',
+        company: 'Wellspring Medical Devices',
       },
       tags: [],
       owner: 'agentA',
@@ -14987,7 +14987,7 @@ const content: DemoContent = {
         {
           at: 3,
           kind: 'reply',
-          text: "Hi Mr. Sun, thanks, we've got this. Please send us the Excel file you imported and the numbers of a few devices with an empty department, and we'll check how the department names are matched.",
+          text: "Hi Mr. Cooper, thanks, we've got this. Please send us the Excel file you imported and the numbers of a few devices with an empty department, and we'll check how the department names are matched.",
         },
         {
           at: 20,
@@ -15144,8 +15144,8 @@ const content: DemoContent = {
       priority: 'normal',
       source: 'form',
       form: {
-        name: 'Fan Yang',
-        company: 'Xinghe',
+        name: 'Kevin Doyle',
+        company: 'Starriver',
       },
       tags: [],
       owner: 'agentB',
@@ -15155,7 +15155,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: 'Hi Mr. Yang, those numbers are Excel date serial numbers, which means the export contains date values; the cells just don\'t have a date format. In the document settings, is the shift date a "Date" field or a text field?',
+          text: 'Hi Mr. Doyle, those numbers are Excel date serial numbers, which means the export contains date values; the cells just don\'t have a date format. In the document settings, is the shift date a "Date" field or a text field?',
         },
         {
           at: 9,
@@ -17303,7 +17303,7 @@ const content: DemoContent = {
     {
       key: 'licenseOffer',
       title:
-        "Prepare a services quote for Hengtong's separate deployment at Site 3",
+        "Prepare a services quote for Ironbridge's separate deployment at Site 3",
       description:
         'Site 3 keeps the existing Enterprise edition license. Prepare a quote for offline delivery and on-site deployment services for the separate deployment, stating person-days, payment terms and service period.',
       owner: 'supervisor',
@@ -17328,7 +17328,7 @@ const content: DemoContent = {
       key: 'firmwareCall',
       title: "Phone check before Saturday's upgrade",
       description:
-        'The day before the upgrade, confirm the production downtime window, backups and rollback plan with Mr. Sun.',
+        'The day before the upgrade, confirm the production downtime window, backups and rollback plan with Mr. Cooper.',
       owner: 'agentA',
       createdBy: 'agentA',
       tickets: ['firmwareSchedule'],
@@ -17349,9 +17349,9 @@ const content: DemoContent = {
     },
     {
       key: 'renewalPlan',
-      title: "Discuss Yunfan's renewal and upgrade to the Enterprise edition",
+      title: "Discuss Bluesail's renewal and upgrade to the Enterprise edition",
       description:
-        'Put together the differences between the Professional and Enterprise editions and the renewal options, and book a call with Mr. Chen next week.',
+        'Put together the differences between the Professional and Enterprise editions and the renewal options, and book a call with Mr. Turner next week.',
       owner: 'agentB',
       createdBy: 'supervisor',
       tickets: ['renewalQuote'],
@@ -17361,7 +17361,7 @@ const content: DemoContent = {
         {
           at: 1,
           by: 'agentB',
-          text: "Yunfan first wants to understand how the Enterprise and Professional editions differ on multiple organizations and audit logs; I'll put together a comparison for them.",
+          text: "Bluesail first wants to understand how the Enterprise and Professional editions differ on multiple organizations and audit logs; I'll put together a comparison for them.",
         },
         {
           at: 2,
@@ -17372,9 +17372,9 @@ const content: DemoContent = {
     },
     {
       key: 'fixEncoding',
-      title: 'Write Hengtong a change guide for the Excel export encoding',
+      title: 'Write Ironbridge a change guide for the Excel export encoding',
       description:
-        "Switch all of Hengtong's custom export templates to UTF-8 encoding, and write it up as a change guide for the customer's administrator.",
+        "Switch all of Ironbridge's custom export templates to UTF-8 encoding, and write it up as a change guide for the customer's administrator.",
       owner: 'agentA',
       createdBy: 'agentA',
       tickets: ['excelEncoding'],
@@ -17384,7 +17384,7 @@ const content: DemoContent = {
         {
           at: 3,
           by: 'agentB',
-          text: '@{agentA} Qingshi had the same garbled text before; the export had no BOM. You can reuse the guide from that time.',
+          text: '@{agentA} Clearpath had the same garbled text before; the export had no BOM. You can reuse the guide from that time.',
         },
         {
           at: 10,
@@ -17407,11 +17407,11 @@ const content: DemoContent = {
         {
           at: 2,
           by: 'supervisor',
-          text: '@{agentB} When you count them, list duplicate triggers and real failures separately; Ms. Luo wants to see the real failures.',
+          text: '@{agentB} When you count them, list duplicate triggers and real failures separately; Ms. Hughes wants to see the real failures.',
         },
         {
           at: 6,
-          text: '214 orders were affected in total; the details have been sent to Ms. Luo.',
+          text: '214 orders were affected in total; the details have been sent to Ms. Hughes.',
         },
       ],
       doneAt: 15,
@@ -17579,7 +17579,7 @@ const content: DemoContent = {
       notes: [],
       linear: {
         number: 142,
-        assignee: 'Yan Zhou',
+        assignee: 'Ethan Myers',
       },
     },
     {
@@ -17613,7 +17613,7 @@ const content: DemoContent = {
       notes: [],
       linear: {
         number: 128,
-        assignee: 'Ning Gu',
+        assignee: 'Nora Quinn',
       },
     },
     {
@@ -17630,7 +17630,7 @@ const content: DemoContent = {
       notes: [],
       jira: {
         number: 305,
-        assignee: 'Hao Lin',
+        assignee: 'Liam Parker',
       },
     },
     {
@@ -17647,7 +17647,7 @@ const content: DemoContent = {
       notes: [],
       jira: {
         number: 301,
-        assignee: 'Yan Zhou',
+        assignee: 'Ethan Myers',
       },
       doneAt: 5,
     },
@@ -17681,7 +17681,7 @@ const content: DemoContent = {
       notes: [],
       studio: {
         number: 1386,
-        assignee: 'Ning Gu',
+        assignee: 'Nora Quinn',
       },
     },
     {
@@ -17697,7 +17697,7 @@ const content: DemoContent = {
       notes: [],
       studio: {
         number: 1382,
-        assignee: 'Hao Lin',
+        assignee: 'Liam Parker',
       },
       doneAt: 20,
     },
@@ -17730,15 +17730,15 @@ const content: DemoContent = {
       notes: [],
       studio: {
         number: 1388,
-        assignee: 'Yan Zhou',
+        assignee: 'Ethan Myers',
       },
     },
     {
       key: 'adminTimeSync',
       title:
-        'Write up how to turn on network time sync on shop-floor terminals and send it to Hengtong IT',
+        'Write up how to turn on network time sync on shop-floor terminals and send it to Ironbridge IT',
       description:
-        "The new terminals at Site 3 don't have network time sync turned on, so their clocks are more than ten minutes off and sign-in tokens are judged expired as soon as they are issued. Write up the steps to turn on time sync on all Windows and Android terminals, with a way to verify it, and send it to Hengtong IT to configure in bulk.",
+        "The new terminals at Site 3 don't have network time sync turned on, so their clocks are more than ten minutes off and sign-in tokens are judged expired as soon as they are issued. Write up the steps to turn on time sync on all Windows and Android terminals, with a way to verify it, and send it to Ironbridge IT to configure in bulk.",
       owner: 'admin',
       createdBy: 'supervisor',
       tickets: ['terminalLogin'],
@@ -17752,15 +17752,16 @@ const content: DemoContent = {
         {
           at: 1,
           by: 'agentA',
-          text: "Some of Hengtong's terminals are on the intranet and can't reach public time servers, so their IT needs to specify an internal NTP server.",
+          text: "Some of Ironbridge's terminals are on the intranet and can't reach public time servers, so their IT needs to specify an internal NTP server.",
         },
       ],
     },
     {
       key: 'adminMigration',
-      title: "Find out why Huaxin's historical ticket import is stuck at 60%",
+      title:
+        "Find out why Brightline's historical ticket import is stuck at 60%",
       description:
-        'Huaxin has set up the ticket and billing modules on Perchwood ERP 3, but the historical ticket data import stops at 60%, and the old system goes offline next month. Find out whether the attachments table is too large or the import job is timing out, and propose a way to resume it.',
+        'Brightline has set up the ticket and billing modules on Perchwood ERP 3, but the historical ticket data import stops at 60%, and the old system goes offline next month. Find out whether the attachments table is too large or the import job is timing out, and propose a way to resume it.',
       owner: 'admin',
       createdBy: 'supervisor',
       tickets: ['dataMigration', 'migrationPlan'],
@@ -17790,9 +17791,9 @@ const content: DemoContent = {
     {
       key: 'adminGpsRelease',
       title:
-        'Confirm the release date of the Perchwood App location fix and notify Yunfan',
+        'Confirm the release date of the Perchwood App location fix and notify Bluesail',
       description:
-        "The location drift fix is in testing, and the error on the two phone models is now under 50 meters. Confirm the release window with R&D, and after the release, notify Yunfan's drivers to all upgrade Perchwood App.",
+        "The location drift fix is in testing, and the error on the two phone models is now under 50 meters. Confirm the release window with R&D, and after the release, notify Bluesail's drivers to all upgrade Perchwood App.",
       owner: 'admin',
       createdBy: 'admin',
       tickets: ['gpsDrift'],
@@ -17806,7 +17807,7 @@ const content: DemoContent = {
         {
           at: 20,
           by: 'agentB',
-          text: '@{supervisor} Mr. Chen at Yunfan is pushing hard on this. Can we have someone follow their regression testing on the day the patch ships?',
+          text: '@{supervisor} Mr. Turner at Bluesail is pushing hard on this. Can we have someone follow their regression testing on the day the patch ships?',
         },
         {
           at: 22,
@@ -17819,7 +17820,7 @@ const content: DemoContent = {
       key: 'adminComplianceTemplate',
       title: 'Prepare a Q3 system inspection report template',
       description:
-        'Kangrui Medical has requested its Q3 inspection report under the service agreement. Turn the inspection items, results and remediation advice into a template we can reuse every quarter.',
+        'Wellspring Medical has requested its Q3 inspection report under the service agreement. Turn the inspection items, results and remediation advice into a template we can reuse every quarter.',
       owner: 'admin',
       createdBy: 'supervisor',
       tickets: ['complianceReport'],
@@ -17841,9 +17842,9 @@ const content: DemoContent = {
     {
       key: 'adminNightChange',
       title:
-        "Review why Huaxin's ticket API returned 502 after the overnight change",
+        "Review why Brightline's ticket API returned 502 after the overnight change",
       description:
-        "After Huaxin upgraded Perchwood ERP in last night's change window, the ticket API kept returning 502. Find out whether the new version failed to start or the reverse proxy was misconfigured, write a change review, and attach checks to run before future upgrades.",
+        "After Brightline upgraded Perchwood ERP in last night's change window, the ticket API kept returning 502. Find out whether the new version failed to start or the reverse proxy was misconfigured, write a change review, and attach checks to run before future upgrades.",
       owner: 'admin',
       createdBy: 'supervisor',
       tickets: ['nightChangeFailed'],
@@ -17853,7 +17854,7 @@ const content: DemoContent = {
         {
           at: 0.5,
           by: 'agentB',
-          text: "Huaxin's change window is 2:00 to 3:00 a.m.; the 502s started at 2:10, which lines up with the gateway restart.",
+          text: "Brightline's change window is 2:00 to 3:00 a.m.; the 502s started at 2:10, which lines up with the gateway restart.",
         },
         {
           at: 1.5,
@@ -17867,7 +17868,7 @@ const content: DemoContent = {
       title:
         'Assess integration options with Kingdee Cloud Galaxy and write them up as a help article',
       description:
-        "Jinhe wants a Kingdee Cloud Galaxy receivable to be created automatically when a lease contract is approved. Assess calling Kingdee's open API via a webhook or an extension package after contract approval, confirm the authentication method, timeouts and failure retries, and write it up as a help article; the help center doesn't have one yet.",
+        "Goldgrain wants a Kingdee Cloud Galaxy receivable to be created automatically when a lease contract is approved. Assess calling Kingdee's open API via a webhook or an extension package after contract approval, confirm the authentication method, timeouts and failure retries, and write it up as a help article; the help center doesn't have one yet.",
       owner: 'admin',
       createdBy: 'admin',
       tickets: ['kingdeeErp'],
@@ -17887,9 +17888,9 @@ const content: DemoContent = {
     },
     {
       key: 'adminDrawingUpload',
-      title: 'Verify uploads of Zhongjian drawings over 200 MB',
+      title: 'Verify uploads of Meridian drawings over 200 MB',
       description:
-        "Zhongjian reports that construction drawings over 200 MB fail at 90% when uploading. Check the reverse proxy's request body limit and upload timeout, verify with a file of the same size in the test environment, and then give the customer the steps to adjust it.",
+        "Meridian reports that construction drawings over 200 MB fail at 90% when uploading. Check the reverse proxy's request body limit and upload timeout, verify with a file of the same size in the test environment, and then give the customer the steps to adjust it.",
       owner: 'admin',
       createdBy: 'supervisor',
       tickets: ['drawingUpload'],
@@ -17910,7 +17911,7 @@ const content: DemoContent = {
     {
       key: 'adminWebhookRetry',
       title:
-        "Configure failure retries for Dingxin's webhook and resend the missed data",
+        "Configure failure retries for Keystone's webhook and resend the missed data",
       description:
         "The customer's endpoint occasionally times out, and failed webhook deliveries weren't retried, so a few records were never delivered. Configure the timeout, retry count and interval, and resend the failed records from the delivery log.",
       owner: 'admin',
@@ -17937,7 +17938,7 @@ const content: DemoContent = {
     {
       key: 'adminScheduleTimezone',
       title:
-        "Set Huaxin's scheduled jobs to the UTC+8 time zone and check their next run times",
+        "Set Brightline's scheduled jobs to the UTC+8 time zone and check their next run times",
       description:
         "The scheduled jobs run 8 hours later than set: no time zone was selected, so they run in the default UTC. Select Asia/Shanghai in each scheduled job, save, and check every job's next run time in the scheduled jobs list.",
       owner: 'admin',
@@ -17949,7 +17950,7 @@ const content: DemoContent = {
         {
           at: 2,
           by: 'agentA',
-          text: "Huaxin's server time zone is UTC, so every scheduled job without a time zone was calculated in UTC, which is why they were 8 hours off.",
+          text: "Brightline's server time zone is UTC, so every scheduled job without a time zone was calculated in UTC, which is why they were 8 hours off.",
         },
         {
           at: 10,
@@ -17961,7 +17962,7 @@ const content: DemoContent = {
     {
       key: 'adminLdap',
       title:
-        "Adjust Kangrui's LDAP sync to disable accounts of employees who have left",
+        "Adjust Wellspring's LDAP sync to disable accounts of employees who have left",
       description:
         'The LDAP sync only adds and updates accounts and ignores users disabled in the directory. Adjust the sync rules so users disabled in the directory are also disabled in the system after a sync.',
       owner: 'admin',
@@ -17986,7 +17987,7 @@ const content: DemoContent = {
       key: 'adminOfflineUpgrade',
       title: 'Write up offline upgrade steps for intranet environments',
       description:
-        "Zhongjian's intranet environment can't download installers or extension packages. Write up the complete steps as an internal runbook: pull the image with the license code on a machine with internet access, export it with docker save, copy it into the intranet, docker load it, and upgrade.",
+        "Meridian's intranet environment can't download installers or extension packages. Write up the complete steps as an internal runbook: pull the image with the license code on a machine with internet access, export it with docker save, copy it into the intranet, docker load it, and upgrade.",
       owner: 'admin',
       createdBy: 'admin',
       tickets: ['offlineUpgrade'],
@@ -18007,9 +18008,10 @@ const content: DemoContent = {
     },
     {
       key: 'adminMigrationPlan',
-      title: 'Prepare a migration plan from Perchwood ERP 2 to 3 for Huaxin',
+      title:
+        'Prepare a migration plan from Perchwood ERP 2 to 3 for Brightline',
       description:
-        'Huaxin plans to move its ticket system from Perchwood ERP 2 to 3. Set out what the migration tool will migrate in document configuration, approval flows and permissions, and the import order for business data and attachments, estimate the downtime, and deliver a plan and schedule.',
+        'Brightline plans to move its ticket system from Perchwood ERP 2 to 3. Set out what the migration tool will migrate in document configuration, approval flows and permissions, and the import order for business data and attachments, estimate the downtime, and deliver a plan and schedule.',
       owner: 'admin',
       createdBy: 'supervisor',
       tickets: ['migrationPlan'],
@@ -18031,9 +18033,9 @@ const content: DemoContent = {
     {
       key: 'adminV2License',
       title:
-        "Check Huaxin's upgrade period on Perchwood ERP 2 Enterprise edition",
+        "Check Brightline's upgrade period on Perchwood ERP 2 Enterprise edition",
       description:
-        'Huaxin is a Perchwood ERP 2 Enterprise edition customer and wants to move straight to Perchwood ERP 3. Check whether their upgrade period is still valid, and once confirmed, issue them a Perchwood ERP 3 license code.',
+        'Brightline is a Perchwood ERP 2 Enterprise edition customer and wants to move straight to Perchwood ERP 3. Check whether their upgrade period is still valid, and once confirmed, issue them a Perchwood ERP 3 license code.',
       owner: 'admin',
       createdBy: 'agentA',
       tickets: ['v2License'],
@@ -18056,7 +18058,7 @@ const content: DemoContent = {
       key: 'adminAuditLogGuide',
       title: 'Write up audit log export and troubleshooting notes',
       description:
-        "Kangrui wants to export a year of audit logs, and Dingxin's exported audit logs are missing a few days in the middle. Both are asking about exporting audit logs: write up how to export in batches by time range, and the troubleshooting steps for missing logs (check the retention period and the cleanup job first), and send it to both customers.",
+        "Wellspring wants to export a year of audit logs, and Keystone's exported audit logs are missing a few days in the middle. Both are asking about exporting audit logs: write up how to export in batches by time range, and the troubleshooting steps for missing logs (check the retention period and the cleanup job first), and send it to both customers.",
       owner: 'admin',
       createdBy: 'agentB',
       tickets: ['auditExport', 'logExportGap'],
@@ -18066,11 +18068,11 @@ const content: DemoContent = {
         {
           at: 8,
           by: 'supervisor',
-          text: '@{agentB} Dingxin and Kangrui are asking about the same thing, so one write-up sent to both is enough.',
+          text: '@{agentB} Keystone and Wellspring are asking about the same thing, so one write-up sent to both is enough.',
         },
         {
           at: 20,
-          text: 'The days missing for Dingxin are exactly the period when the cleanup job had the retention period set to 30 days; the notes have been sent to both customers.',
+          text: 'The days missing for Keystone are exactly the period when the cleanup job had the retention period set to 30 days; the notes have been sent to both customers.',
         },
       ],
       doneAt: 30,
@@ -18273,7 +18275,7 @@ const content: DemoContent = {
       item: 'discount',
       amount: 42500,
       description:
-        'Dingxin is an implementation partner buying the Professional edition for a client project. Requesting a quote at the partner rate of 15% off the website price of 50,000 yuan, i.e. 42,500 yuan.',
+        'Keystone is an implementation partner buying the Professional edition for a client project. Requesting a quote at the partner rate of 15% off the website price of 50,000 yuan, i.e. 42,500 yuan.',
       applicant: 'agentB',
       approver: 'admin',
       createdHoursAgo: 46,
@@ -18286,7 +18288,7 @@ const content: DemoContent = {
       item: 'outOfScope',
       amount: null,
       description:
-        "Xinghe's upgrades and technical support expired 15 days ago and the renewal contract is going through approval. Requesting continued free support during the renewal.",
+        "Starriver's upgrades and technical support expired 15 days ago and the renewal contract is going through approval. Requesting continued free support during the renewal.",
       applicant: 'agentB',
       approver: 'admin',
       createdHoursAgo: 4.5,
@@ -18302,7 +18304,7 @@ const content: DemoContent = {
       item: 'other',
       amount: 15000,
       description:
-        "Hengtong's third site will use the existing Enterprise edition license, with a separate deployment delivered offline. Drafted a service quote of 15,000 yuan based on 5 person-days of on-site deployment, to be submitted once the customer confirms the network and release plan.",
+        "Ironbridge's third site will use the existing Enterprise edition license, with a separate deployment delivered offline. Drafted a service quote of 15,000 yuan based on 5 person-days of on-site deployment, to be submitted once the customer confirms the network and release plan.",
       applicant: 'admin',
       approver: 'supervisor',
       createdHoursAgo: 27,
@@ -18314,7 +18316,7 @@ const content: DemoContent = {
       item: 'refund',
       amount: 800,
       description:
-        'Haichuan requests a refund of 800 yuan in total for two system administrator training sessions they did not attend.',
+        'Oceanway requests a refund of 800 yuan in total for two system administrator training sessions they did not attend.',
       applicant: 'agentB',
       approver: 'supervisor',
       createdHoursAgo: 228,
@@ -18328,7 +18330,7 @@ const content: DemoContent = {
       item: 'extendService',
       amount: null,
       description:
-        'The automated task "Sync to the production line system when a work order is released" at the second site was down for about 5 hours, halting job reporting on the shop floor. Under the service agreement, requesting a 1-month extension of Hengtong\'s upgrade and technical support period.',
+        'The automated task "Sync to the production line system when a work order is released" at the second site was down for about 5 hours, halting job reporting on the shop floor. Under the service agreement, requesting a 1-month extension of Ironbridge\'s upgrade and technical support period.',
       applicant: 'admin',
       approver: 'supervisor',
       createdHoursAgo: 3,
@@ -18341,7 +18343,7 @@ const content: DemoContent = {
       item: 'refund',
       amount: 126,
       description:
-        "After checking, Perchwood's SMS channel charged 3 bulk notification messages too many, all billed twice when the provider retried. Requesting a refund of the 126 yuan overcharged to Hengtong.",
+        "After checking, Perchwood's SMS channel charged 3 bulk notification messages too many, all billed twice when the provider retried. Requesting a refund of the 126 yuan overcharged to Ironbridge.",
       applicant: 'agentA',
       approver: 'admin',
       createdHoursAgo: 1,
@@ -18354,7 +18356,7 @@ const content: DemoContent = {
       item: 'extendService',
       amount: null,
       description:
-        "After last night's change-window upgrade, Huaxin's ticket API was down for about 4 hours because the upgrade notes we provided missed a step. Requesting a 2-week service period extension under the service agreement.",
+        "After last night's change-window upgrade, Brightline's ticket API was down for about 4 hours because the upgrade notes we provided missed a step. Requesting a 2-week service period extension under the service agreement.",
       applicant: 'agentA',
       approver: 'admin',
       createdHoursAgo: 2,
@@ -18367,7 +18369,7 @@ const content: DemoContent = {
       item: 'outOfScope',
       amount: null,
       description:
-        "Dingxin's partner demo environment is outside the service scope, but an expired certificate took down all of their customer demos. Requesting that we renew the certificate for them free of charge this once and help set up automatic renewal.",
+        "Keystone's partner demo environment is outside the service scope, but an expired certificate took down all of their customer demos. Requesting that we renew the certificate for them free of charge this once and help set up automatic renewal.",
       applicant: 'agentB',
       approver: 'admin',
       createdHoursAgo: 189,
@@ -18375,7 +18377,7 @@ const content: DemoContent = {
       submitAt: 0.1,
       decideAt: 0.5,
       comment:
-        "Approved, handled as partner support. Please remind Dingxin to set up automatic renewal; we won't do it for them next time.",
+        "Approved, handled as partner support. Please remind Keystone to set up automatic renewal; we won't do it for them next time.",
     },
     {
       key: 'migrationAssist',
@@ -18383,7 +18385,7 @@ const content: DemoContent = {
       item: 'outOfScope',
       amount: 6000,
       description:
-        "The volume of Huaxin's historical tickets to migrate from Perchwood ERP 2 to 3 exceeds standard migration support, and the old system goes offline next month. Requesting 2 person-days of remote assistance to complete the migration, billed as a 6,000 yuan service fee.",
+        "The volume of Brightline's historical tickets to migrate from Perchwood ERP 2 to 3 exceeds standard migration support, and the old system goes offline next month. Requesting 2 person-days of remote assistance to complete the migration, billed as a 6,000 yuan service fee.",
       applicant: 'agentA',
       approver: 'admin',
       createdHoursAgo: 118,
@@ -18399,7 +18401,7 @@ const content: DemoContent = {
       item: 'outOfScope',
       amount: 3000,
       description:
-        "Zhongjian's intranet has no internet access. Requesting a one-off offline upgrade package for them, containing the installer package and extension packages, quoted at 1 person-day, 3,000 yuan.",
+        "Meridian's intranet has no internet access. Requesting a one-off offline upgrade package for them, containing the installer package and extension packages, quoted at 1 person-day, 3,000 yuan.",
       applicant: 'agentB',
       approver: 'admin',
       createdHoursAgo: 690,
@@ -18413,7 +18415,7 @@ const content: DemoContent = {
       item: 'other',
       amount: null,
       description:
-        "Kangrui's internal audit needs a year of audit logs, and exporting them page by page is too slow. Requesting that Ops export them from the database in one go and send them to the customer encrypted.",
+        "Wellspring's internal audit needs a year of audit logs, and exporting them page by page is too slow. Requesting that Ops export them from the database in one go and send them to the customer encrypted.",
       applicant: 'admin',
       approver: 'supervisor',
       createdHoursAgo: 216,
@@ -18429,7 +18431,7 @@ const content: DemoContent = {
       item: 'other',
       amount: 2500,
       description:
-        'Kangrui would like its Q3 inspection done on site. Requesting 1 person-day of on-site inspection, with the 2,500 yuan cost borne by us.',
+        'Wellspring would like its Q3 inspection done on site. Requesting 1 person-day of on-site inspection, with the 2,500 yuan cost borne by us.',
       applicant: 'admin',
       approver: 'supervisor',
       createdHoursAgo: 255,
@@ -18445,7 +18447,7 @@ const content: DemoContent = {
       item: 'extendService',
       amount: null,
       description:
-        'Page timeouts at Qingshi lasted two days during the course-selection peak, affecting course selection across the whole school. Requesting a 1-month service period extension under the service agreement.',
+        'Page timeouts at Clearpath lasted two days during the course-selection peak, affecting course selection across the whole school. Requesting a 1-month service period extension under the service agreement.',
       applicant: 'agentA',
       approver: 'supervisor',
       createdHoursAgo: 6,
@@ -18458,7 +18460,7 @@ const content: DemoContent = {
       item: 'other',
       amount: null,
       description:
-        "Haichuan has changed its company name, and last month's invoice was already issued. Requesting that the original invoice be voided and reissued under the new name for the same amount.",
+        "Oceanway has changed its company name, and last month's invoice was already issued. Requesting that the original invoice be voided and reissued under the new name for the same amount.",
       applicant: 'agentB',
       approver: 'supervisor',
       createdHoursAgo: 24,
@@ -18474,7 +18476,7 @@ const content: DemoContent = {
       item: 'other',
       amount: 18000,
       description:
-        'Jinhe wants receivables generated automatically in Kingdee Cloud Galaxy once a lease contract is approved; there is no ready-made solution. Drafted a quote of 18,000 yuan for 6 person-days of custom development, to be submitted once the API documentation is confirmed.',
+        'Goldgrain wants receivables generated automatically in Kingdee Cloud Galaxy once a lease contract is approved; there is no ready-made solution. Drafted a quote of 18,000 yuan for 6 person-days of custom development, to be submitted once the API documentation is confirmed.',
       applicant: 'agentA',
       approver: 'supervisor',
       createdHoursAgo: 8,
@@ -18486,7 +18488,7 @@ const content: DemoContent = {
       item: 'other',
       amount: null,
       description:
-        'Dingxin wants to use the slides from the last partner training for internal training. The slides include our unreleased roadmap; requesting to share them with the roadmap removed.',
+        'Keystone wants to use the slides from the last partner training for internal training. The slides include our unreleased roadmap; requesting to share them with the roadmap removed.',
       applicant: 'agentB',
       approver: 'supervisor',
       createdHoursAgo: 196,
@@ -18533,15 +18535,16 @@ const content: DemoContent = {
   apiClients: [
     {
       key: 'huaxinItsm',
-      name: 'Huaxin ITSM',
+      name: 'Brightline ITSM',
       company: 'huaxin',
-      webhookUrl: 'https://itsm.huaxin.demo.example/hooks/perchwood-support',
+      webhookUrl:
+        'https://itsm.brightline.demo.example/hooks/perchwood-support',
     },
     {
       key: 'tongdaPortal',
-      name: 'Tongda Dealer Portal',
+      name: 'Allpoint Dealer Portal',
       company: 'tongda',
-      webhookUrl: 'https://partner.tongda.demo.example/webhooks/support',
+      webhookUrl: 'https://partner.allpoint.demo.example/webhooks/support',
     },
   ],
   feishu: {
@@ -18550,9 +18553,9 @@ const content: DemoContent = {
   relayedCustomer: 'Customer phoned in: {{text}}',
   formRequests: [
     {
-      name: 'Jie Liu',
-      email: 'liujie@chuyun.example',
-      company: 'Chuyun Logistics',
+      name: 'Grace Howard',
+      email: 'gracehoward@northcloud.example',
+      company: 'Northcloud Logistics',
       title: 'Can Perchwood ERP integrate with our existing WMS?',
       description:
         "We're a third-party logistics company currently running a WMS we built ourselves. We'd like to manage customer orders and billing in Perchwood ERP. Can it read our MySQL directly? Which edition would we need?",
@@ -18584,7 +18587,7 @@ const content: DemoContent = {
     {
       key: 'lvyuanTeams',
       provider: 'teams',
-      name: 'Lvyuan New Energy / Perchwood Support',
+      name: 'Greenfield New Energy / Perchwood Support',
       external: true,
       topic: false,
       company: 'lvyuan',
@@ -18593,13 +18596,13 @@ const content: DemoContent = {
     {
       key: 'prospectTeams',
       provider: 'teams',
-      name: 'Hupan Medical IT / Perchwood trial',
+      name: 'Lakeside Medical IT / Perchwood trial',
       external: true,
       topic: false,
       members: [],
       waiting: [
         {
-          name: 'Jun He',
+          name: 'Peter Walsh',
           text: "Hi, we're trialing Perchwood ERP and wanted to check whether the purchasing module can manage consignment inventory.",
           hoursAgo: 4,
         },
@@ -18608,7 +18611,7 @@ const content: DemoContent = {
     {
       key: 'pengshuhuaWechat',
       provider: 'wechat',
-      name: 'Shuhua Peng',
+      name: 'Margaret Ellis',
       external: false,
       topic: false,
       company: 'jinhe',
@@ -18617,7 +18620,7 @@ const content: DemoContent = {
     {
       key: 'liuyangWechat',
       provider: 'wechat',
-      name: 'Yang Liu',
+      name: 'Andrew Collins',
       external: false,
       topic: false,
       company: 'qingshi',
@@ -18667,13 +18670,13 @@ const content: DemoContent = {
     {
       key: 'zhouWechat',
       provider: 'wechat',
-      name: 'Mingxuan Zhou',
+      name: 'Jacob Warren',
       external: false,
       topic: false,
       members: [],
       waiting: [
         {
-          name: 'Mingxuan Zhou',
+          name: 'Jacob Warren',
           text: "Hi, I'm the company's new head of IT; the colleague who used to deal with you has left. Could you confirm when our service expires, and is this where we should reach you from now on?",
           hoursAgo: 6,
         },
@@ -18682,7 +18685,7 @@ const content: DemoContent = {
     {
       key: 'kangruiDiscord',
       provider: 'discord',
-      name: 'Kangrui Medical #support',
+      name: 'Wellspring Medical #support',
       external: true,
       topic: false,
       company: 'kangrui',
@@ -18715,7 +18718,7 @@ const content: DemoContent = {
       members: [],
       waiting: [
         {
-          name: 'Alex Chen',
+          name: 'Alex Morris',
           text: 'Hello! Can you help us import our historical shipment data?',
           hoursAgo: 3,
         },
@@ -18748,7 +18751,7 @@ const content: DemoContent = {
       members: [],
       waiting: [
         {
-          name: 'Min Wang',
+          name: 'Sophie Hart',
           text: 'Hi, we just joined the channel and wanted to check how to import our historical customer data.',
           hoursAgo: 3,
         },
@@ -18757,7 +18760,7 @@ const content: DemoContent = {
     {
       key: 'zhongjianSupport',
       provider: 'feishu',
-      name: 'Zhongjian Yuanhang × Perchwood Support',
+      name: 'Meridian Engineering × Perchwood Support',
       external: true,
       topic: true,
       company: 'zhongjian',
@@ -18766,7 +18769,7 @@ const content: DemoContent = {
     {
       key: 'yunfanSupport',
       provider: 'feishu',
-      name: 'Yunfan Logistics × Perchwood Support',
+      name: 'Bluesail Logistics × Perchwood Support',
       external: true,
       topic: true,
       company: 'yunfan',
@@ -18775,7 +18778,7 @@ const content: DemoContent = {
     {
       key: 'qingshiSupport',
       provider: 'feishu',
-      name: 'Qingshi Education · Perchwood Support group',
+      name: 'Clearpath Education · Perchwood Support group',
       external: true,
       topic: false,
       company: 'qingshi',
@@ -18784,13 +18787,13 @@ const content: DemoContent = {
     {
       key: 'huaxinOps',
       provider: 'feishu',
-      name: 'Huaxin Communications · Perchwood Ops',
+      name: 'Brightline Communications · Perchwood Ops',
       external: true,
       topic: false,
       members: ['fangjunjie'],
       waiting: [
         {
-          name: 'Junjie Fang',
+          name: 'Eric Dawson',
           text: 'Hi, since the test environment was upgraded to the latest version today, CC recipients no longer get a notification when an approval goes through. Could you take a look?',
           hoursAgo: 5,
         },
@@ -18812,11 +18815,11 @@ const content: DemoContent = {
     {
       key: 'newColleague',
       from: {
-        name: 'Lei Zhao',
-        address: 'zhaolei@hengtong.demo.example',
+        name: 'Owen Price',
+        address: 'owenprice@ironbridge.demo.example',
       },
       subject: 'How do we get Perchwood App accounts for the Phase 3 plant?',
-      text: "Hi, I'm Lei Zhao, the new IT lead at Hengtong's Phase 3 plant, taking over the production module rollout from Jianguo Zhou.\n\nWe need 5 Perchwood App accounts for the shop floor. Do we ask you to set them up, or can we add them ourselves in the admin console? Also, should technical questions go straight to this address from now on?",
+      text: "Hi, I'm Owen Price, the new IT lead at Ironbridge's Phase 3 plant, taking over the production module rollout from Robert Hayes.\n\nWe need 5 Perchwood App accounts for the shop floor. Do we ask you to set them up, or can we add them ourselves in the admin console? Also, should technical questions go straight to this address from now on?",
       receivedHoursAgo: 3,
       case: {
         kind: 'pending',
@@ -18826,8 +18829,8 @@ const content: DemoContent = {
     {
       key: 'prospect',
       from: {
-        name: 'Ting Sun',
-        address: 'sunting@qingshan-foods.example',
+        name: 'Julia Barker',
+        address: 'juliabarker@greenhill-foods.example',
       },
       subject: 'Quote enquiry: Enterprise edition, self-hosted',
       text: "Hello, we're a food processing company evaluating Perchwood ERP for production and quality traceability.\n\nWe'd like to know:\n1. The price of the Enterprise edition, self-hosted;\n2. Whether on-site implementation is included;\n3. How to apply for a trial.\n\nThank you!",
@@ -18840,11 +18843,11 @@ const content: DemoContent = {
     {
       key: 'formerEmployee',
       from: {
-        name: 'Haoran Zheng',
-        address: 'zhenghaoran@hengtong.demo.example',
+        name: 'Gregory Hall',
+        address: 'gregoryhall@ironbridge.demo.example',
       },
       subject: 'Follow-up on the earlier garbled export issue',
-      text: "Hi, this is Haoran Zheng, formerly of Hengtong. I've since left and am now running the Perchwood ERP project at a new company.\n\nIn the new project, exporting tables to Excel garbles the Chinese column names again, on version 3.2. Was the earlier patch included in this version?",
+      text: "Hi, this is Gregory Hall, formerly of Ironbridge. I've since left and am now running the Perchwood ERP project at a new company.\n\nIn the new project, exporting tables to Excel garbles the Chinese column names again, on version 3.2. Was the earlier patch included in this version?",
       receivedHoursAgo: 9,
       case: {
         kind: 'pending',
@@ -18854,8 +18857,8 @@ const content: DemoContent = {
     {
       key: 'closedReply',
       from: {
-        name: 'Xiao Lin',
-        address: 'linxiao@yunfan.demo.example',
+        name: 'Rachel Moore',
+        address: 'rachelmoore@bluesail.demo.example',
       },
       answers: 'bulkImport',
       text: "Last time I changed the template as you said and the import worked.\n\nToday I imported another 20 accounts and it says row 7 has a format error again. I haven't touched the template. Could you take another look?",
@@ -18868,8 +18871,8 @@ const content: DemoContent = {
     {
       key: 'lostThread',
       from: {
-        name: 'Siyuan Chen',
-        address: 'chensiyuan@yunfan.demo.example',
+        name: 'Michael Turner',
+        address: 'michaelturner@bluesail.demo.example',
       },
       subject: 'Re: Renewal quote',
       inReplyTo: 'elsewhere',
@@ -18883,14 +18886,14 @@ const content: DemoContent = {
     {
       key: 'twoTickets',
       from: {
-        name: 'Min Wu',
-        address: 'wumin@hengtong.demo.example',
+        name: 'Linda Foster',
+        address: 'lindafoster@ironbridge.demo.example',
       },
       answers: 'mesSync',
       inReplyTo: {
         ticket: 'excelEncoding',
       },
-      text: 'Two things in one email:\n\n1. Work order sync at the second site is all back to normal, thanks;\n2. The garbled export issue Mr. Zheng raised earlier has now hit a new colleague of ours too. Will the same patch fix it?',
+      text: 'Two things in one email:\n\n1. Work order sync at the second site is all back to normal, thanks;\n2. The garbled export issue Mr. Hall raised earlier has now hit a new colleague of ours too. Will the same patch fix it?',
       receivedHoursAgo: 1.5,
       case: {
         kind: 'pending',
@@ -18900,21 +18903,21 @@ const content: DemoContent = {
     {
       key: 'notOnTicket',
       from: {
-        name: 'Li Qian',
-        address: 'qianli@hengtong.demo.example',
+        name: 'Karen Wells',
+        address: 'karenwells@ironbridge.demo.example',
       },
       cc: [
         {
-          name: 'Min Wu',
-          address: 'wumin@hengtong.demo.example',
+          name: 'Linda Foster',
+          address: 'lindafoster@ironbridge.demo.example',
         },
         {
-          name: 'Jianguo Zhou',
-          address: 'zhoujianguo@hengtong.demo.example',
+          name: 'Robert Hayes',
+          address: 'roberthayes@ironbridge.demo.example',
         },
       ],
       answers: 'mesSync',
-      text: "This is Li Qian from Hengtong's planning department; Min forwarded this email to me.\n\nI've finished checking the item codes on the remaining 12 work orders: 9 should switch to the new codes in the production line system, and 3 use discontinued items and no longer need to be released. Please run them again on that basis.",
+      text: "This is Karen Wells from Ironbridge's planning department; Linda forwarded this email to me.\n\nI've finished checking the item codes on the remaining 12 work orders: 9 should switch to the new codes in the production line system, and 3 use discontinued items and no longer need to be released. Please run them again on that basis.",
       receivedHoursAgo: 1,
       case: {
         kind: 'pending',
@@ -18924,11 +18927,11 @@ const content: DemoContent = {
     {
       key: 'autoReply',
       from: {
-        name: 'Jianguo Zhou',
-        address: 'zhoujianguo@hengtong.demo.example',
+        name: 'Robert Hayes',
+        address: 'roberthayes@ironbridge.demo.example',
       },
       subject: 'Automatic reply: On leave',
-      text: "Hello, I'm on leave this week and may not reply to emails promptly. For anything urgent, please contact Min Wu.",
+      text: "Hello, I'm on leave this week and may not reply to emails promptly. For anything urgent, please contact Linda Foster.",
       receivedHoursAgo: 26,
       case: {
         kind: 'filtered',
@@ -18940,8 +18943,8 @@ const content: DemoContent = {
         name: 'Mail Delivery System',
         address: 'mailer-daemon@mail.demo.example',
       },
-      subject: 'Undeliverable: old-it@yunfan.demo.example',
-      text: 'Your message could not be delivered to the following address:\n\nold-it@yunfan.demo.example\n\nReason: the recipient address does not exist.',
+      subject: 'Undeliverable: old-it@bluesail.demo.example',
+      text: 'Your message could not be delivered to the following address:\n\nold-it@bluesail.demo.example\n\nReason: the recipient address does not exist.',
       receivedHoursAgo: 30,
       case: {
         kind: 'filtered',

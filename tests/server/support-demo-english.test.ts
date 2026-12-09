@@ -71,7 +71,7 @@ test('the English dataset tells the Chinese one’s story in English', () => {
       (zh.steps ?? []).map((step) => [step.kind, step.at]),
     );
   }
-  // Every person and company is named in English or pinyin.
+  // Every person and company is named in English.
   for (const named of [
     ...enUS.staff,
     ...enUS.contacts,
