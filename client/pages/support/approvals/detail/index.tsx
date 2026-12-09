@@ -662,6 +662,7 @@ function ApprovalPageContent({
               // In the phone's bar a quiet icon, as a ticket's and a task's menu there.
               variant={phoneBarShown ? 'ghost' : 'outline'}
               size={phoneBarShown ? 'icon-sm' : 'icon'}
+              className={phoneBarShown ? '-mr-1.5' : undefined}
               aria-label={t('support.actions.moreActions')}
             />
           }

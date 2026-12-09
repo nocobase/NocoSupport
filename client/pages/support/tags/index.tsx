@@ -389,6 +389,7 @@ export default function TagsPage(): ReactElement {
                   <Button
                     variant='ghost'
                     size='icon-sm'
+                    className='-mr-1.5'
                     aria-label={t('support.actions.more', {
                       name: row.original.name,
                     })}

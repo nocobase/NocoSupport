@@ -135,6 +135,10 @@ A status changes in one list of them all (`client/pages/support/tickets/detail/s
 
 Only a ticket entered by hand can be deleted, by whoever holds `support.tickets` `delete`: supervisors and administrators. A customer's ticket, or one with approvals, is closed instead, as an approval is the record of a decision. `server/support/ticket-delete.ts` removes what only makes sense with the ticket; linked tasks stay, unlinked.
 
+### A trailing icon button lines up with the edge
+
+An icon-only ghost button at the end of a row, a card's header, a table's last cell or a page header (the "…" menu) is drawn into the padding by its own padding, so its icon sits as far from the right edge as the row's first content does from the left: `-mr-1.5` for `icon-sm` and `icon-xs`, `-mr-2` for `icon`. Where column titles stand over the rows (the company and contact lists), the titles' spacer for the menu takes the same margin, so the columns still line up. A positioned button (`absolute`) and an outline button keep their place.
+
 ### The gap after a translated sentence
 
 Where a translated sentence or phrase is followed on the same line by a link, a button or another translated text, put `<SentenceGap />` (`#components/sentence-gap`) between them, never `{' '}`: it is a space in English and nothing in Chinese and Japanese, whose punctuation already ends in room of its own, so a space written into the markup showed there as a gap. A space between a label and its value or a number and a title (`#12 Title`) stays a plain space, and so does one inside a locale string, which each language writes for itself. `tests/client/sentence-gap.test.tsx` holds it.

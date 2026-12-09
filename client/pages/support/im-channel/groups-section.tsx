@@ -277,6 +277,7 @@ export function ImGroupsSection({
                       <Button
                         variant='ghost'
                         size='icon'
+                        className='-mr-2'
                         aria-label={nameOf(row.original)}
                       />
                     }

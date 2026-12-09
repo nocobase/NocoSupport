@@ -248,6 +248,7 @@ export default function ApiClientsPage(): ReactElement {
                     <Button
                       variant='ghost'
                       size='icon'
+                      className='-mr-2'
                       aria-label={t('apiClients.actionsMenu', {
                         name: row.original.name,
                       })}
@@ -279,6 +280,7 @@ export default function ApiClientsPage(): ReactElement {
                   <Button
                     variant='ghost'
                     size='icon'
+                    className='-mr-2'
                     aria-label={t('apiClients.actionsMenu', {
                       name: row.original.name,
                     })}

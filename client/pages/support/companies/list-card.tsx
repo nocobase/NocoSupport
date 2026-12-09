@@ -260,7 +260,7 @@ export function CompanyListCard({
       {actions ? (
         // Above the stretched link, so it opens its menu rather than the company. Drawn in closer than the gap between
         // columns, as the button's own padding already parts it from the times.
-        <div className='absolute top-3 right-3 z-10 md:static md:-ml-3 md:shrink-0'>
+        <div className='absolute top-3 right-3 z-10 md:static md:-mr-1.5 md:-ml-3 md:shrink-0'>
           {actions}
         </div>
       ) : null}
@@ -320,7 +320,7 @@ export function CompanyRowsHeader({
           ? sortable('lastTicketActivity', t('companies.card.columns.activity'))
           : t('companies.card.columns.activity')}
       </span>
-      {withActions ? <span className='-ml-3 w-7 shrink-0' /> : null}
+      {withActions ? <span className='-mr-1.5 -ml-3 w-7 shrink-0' /> : null}
     </RowTitles>
   );
 }

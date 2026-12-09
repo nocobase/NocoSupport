@@ -430,6 +430,7 @@ export default function ChannelNotificationsPage(): ReactElement {
                     <Button
                       variant='ghost'
                       size='icon-sm'
+                      className='-mr-1.5'
                       aria-label={t('channelNotifications.rowActions', {
                         name,
                       })}

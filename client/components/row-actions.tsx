@@ -88,7 +88,13 @@ export function RowActions({
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
-              <Button variant='ghost' size='icon-sm' aria-label={label} />
+              <Button
+                variant='ghost'
+                size='icon-sm'
+                // At the row's end: the icon lines up with the row's edge, its padding drawn into the cell's own.
+                className='-mr-1.5'
+                aria-label={label}
+              />
             }
           >
             <EllipsisVerticalIcon />

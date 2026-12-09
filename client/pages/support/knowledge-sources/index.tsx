@@ -381,6 +381,7 @@ export default function KnowledgeSourcesPage(): ReactElement {
                   <Button
                     variant='ghost'
                     size='icon'
+                    className='-mr-2'
                     aria-label={t('knowledgeSources.actionsMenu', {
                       title: row.original.title,
                     })}

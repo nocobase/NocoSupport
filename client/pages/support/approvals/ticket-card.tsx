@@ -368,7 +368,7 @@ export function TicketApprovalsCard({
                             variant='ghost'
                             size='icon-xs'
                             // The dots, not the button around them, end where the actions above do.
-                            className='relative z-10 -mr-1 text-muted-foreground'
+                            className='relative z-10 -mr-1.5 text-muted-foreground'
                             aria-label={t('support.actions.moreActions')}
                           />
                         }

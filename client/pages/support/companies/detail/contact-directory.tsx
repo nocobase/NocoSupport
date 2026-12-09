@@ -347,7 +347,7 @@ export function ContactRow({
               <Button
                 variant='ghost'
                 size='icon-sm'
-                className='relative z-10'
+                className='-mr-1.5 relative z-10'
                 aria-label={t('support.actions.more', { name: contact.name })}
               />
             }

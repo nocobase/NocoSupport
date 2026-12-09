@@ -448,6 +448,7 @@ export default function AssignmentRulesPage(): ReactElement {
                     <Button
                       variant='ghost'
                       size='icon-sm'
+                      className='-mr-1.5'
                       data-rule-menu={rule.id}
                       aria-label={t('assignmentRules.rowActions', {
                         name: rule.name,
