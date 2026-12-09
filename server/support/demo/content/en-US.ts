@@ -95,14 +95,14 @@ const content: DemoContent = {
       name: 'Sign-in & SSO',
       color: 'blue',
       description:
-        'Sign-in, sessions, API keys, LDAP, SAML, and WeCom, Feishu and DingTalk sign-in',
+        'Sign-in, sessions, API keys, LDAP, SAML, and Microsoft Entra ID, Google Workspace and Okta sign-in',
     },
     {
       key: 'studio',
       name: 'Mobile',
       color: 'violet',
       description:
-        'Perchwood App, WeCom/DingTalk H5, scanning, photos, location, offline use',
+        'Perchwood App, Microsoft Teams tabs, scanning, photos, location, offline use',
     },
     {
       key: 'performance',
@@ -327,7 +327,7 @@ const content: DemoContent = {
       employees: '5000+',
       annualRevenue: '3900000000.00',
       description:
-        'Large construction company with project teams spread across the country. Project materials, contracts and attendance run on Perchwood ERP Enterprise edition deployed on their intranet, with requirements for domestic databases and offline delivery.',
+        'Large construction company with project teams spread across the country. Project materials, contracts and attendance run on Perchwood ERP Enterprise edition deployed on their intranet, with requirements for SQL Server and offline delivery.',
       owner: 'agentA',
       shareTickets: false,
     },
@@ -7216,7 +7216,7 @@ const content: DemoContent = {
             'OIDC single sign-on integration guide (including whether a PDF is available)',
           visibility: 'internal',
           reason:
-            "None of the existing material covers OIDC single sign-on: the runbook only covers sign-in failures with WeCom, Feishu, DingTalk callbacks, LDAP and SAML, and the editions and purchasing article only mentions single sign-on among the Enterprise edition features, with nothing on OIDC integration. The 404 help center article itself isn't in the material either, so it can't be revised, only written from scratch.",
+            "None of the existing material covers OIDC single sign-on: the runbook only covers sign-in failures with Microsoft Entra ID, Google Workspace and Okta callbacks, LDAP and SAML, and the editions and purchasing article only mentions single sign-on among the Enterprise edition features, with nothing on OIDC integration. The 404 help center article itself isn't in the material either, so it can't be revised, only written from scratch.",
           outline: [
             'Which edition supports OIDC single sign-on (Enterprise edition) and where to enable this sign-in method in System settings',
             'What integrating with an identity platform needs: how the callback URL is generated and the trusted domain requirements',
@@ -8530,9 +8530,9 @@ const content: DemoContent = {
       company: 'dingxin',
       contact: 'xunan',
       title:
-        'Setting up WeCom sign-in for our client, the callback URL is rejected with redirect_uri invalid',
+        'Setting up Microsoft Entra ID sign-in for our client, the callback URL is rejected with redirect_uri invalid',
       description:
-        'Our client wants to sign in with WeCom. We created the app in the WeCom admin console per the docs, but signing in keeps reporting a redirect_uri parameter error.',
+        'Our client wants to sign in with Microsoft Entra ID. We registered the app in the Microsoft Entra admin center per the docs, but signing in keeps reporting a redirect_uri parameter error.',
       priority: 'normal',
       source: 'portal',
       tags: [],
@@ -8548,7 +8548,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: 'Hi Ms. Lewis, WeCom requires the callback URL\'s domain to match the app\'s "trusted domain" exactly, including subdomain and port. Please check that.',
+          text: "Hi Ms. Lewis, Microsoft Entra ID requires the callback URL to match the app registration's redirect URI exactly, including subdomain and port. Please check that.",
         },
         {
           at: 4,
@@ -8558,7 +8558,7 @@ const content: DemoContent = {
         {
           at: 5,
           kind: 'reply',
-          text: 'You also need to decide in System settings under "WeCom sign-in" how a first sign-in is handled: link it to an existing user, or allow accounts to be created automatically.',
+          text: 'You also need to decide in System settings under "Microsoft Entra ID sign-in" how a first sign-in is handled: link it to an existing user, or allow accounts to be created automatically.',
         },
         {
           at: 7,
@@ -8576,7 +8576,7 @@ const content: DemoContent = {
           priority: 'normal',
           tags: ['auth'],
           reason:
-            'The customer says that after creating a WeCom app per the docs, signing in keeps reporting "redirect_uri parameter error". This is a WeCom sign-in configuration issue affecting one customer\'s sign-in, so handle as normal for now.',
+            'The customer says that after registering an app in Microsoft Entra ID per the docs, signing in keeps reporting "redirect_uri parameter error". This is a Microsoft Entra ID sign-in configuration issue affecting one customer\'s sign-in, so handle as normal for now.',
           model: 'ollama/deepseek-v4.1-flash',
           skillVersion: 'v1',
         },
@@ -8603,7 +8603,7 @@ const content: DemoContent = {
       investigation: {
         at: 0.0208,
         avoid: [],
-        note: '### Conclusion and status\nThe customer needs WeCom sign-in to work; according to the runbook, this is a known issue where the callback URL doesn\'t match WeCom\'s trusted domain, and it can be handled per the runbook.\n\n### What has been done\nThe customer created the app in the WeCom admin console and configured it per the docs; no action from the team yet.\n\n### Related information\n- "Troubleshooting playbook: enterprise SSO sign-in failures" The runbook says an invalid redirect_uri usually means the callback domain doesn\'t exactly match the trusted domain (a missing subdomain or an added port), and that the callback URL is generated from the "System URL" in System settings, which should be checked too.\n\n### Suggested next steps\n- Per the runbook, first compare the callback URL with the trusted domain in the WeCom admin console, focusing on subdomain and port, and check the System URL in System settings so the two match exactly.\n- Confirm the customer\'s deployment method, version number and edition (Enterprise/Professional/Standard), and whether single sign-on is enabled, since it depends on the edition.',
+        note: '### Conclusion and status\nThe customer needs Microsoft Entra ID sign-in to work; according to the runbook, this is a known issue where the callback URL doesn\'t match the redirect URI registered in Microsoft Entra ID, and it can be handled per the runbook.\n\n### What has been done\nThe customer registered the app in the Microsoft Entra admin center and configured it per the docs; no action from the team yet.\n\n### Related information\n- "Troubleshooting playbook: enterprise SSO sign-in failures" The runbook says an invalid redirect_uri usually means the callback domain doesn\'t exactly match the trusted domain (a missing subdomain or an added port), and that the callback URL is generated from the "System URL" in System settings, which should be checked too.\n\n### Suggested next steps\n- Per the runbook, first compare the callback URL with the trusted domain in the Microsoft Entra admin center, focusing on subdomain and port, and check the System URL in System settings so the two match exactly.\n- Confirm the customer\'s deployment method, version number and edition (Enterprise/Professional/Standard), and whether single sign-on is enabled, since it depends on the edition.',
         sources: [
           {
             source: 'ticket',
@@ -8650,7 +8650,7 @@ const content: DemoContent = {
       brief: {
         at: 7.8,
         summary:
-          "The customer's WeCom sign-in is working, the ticket is resolved, and no further follow-up is needed.",
+          "The customer's Microsoft Entra ID sign-in is working, the ticket is resolved, and no further follow-up is needed.",
         model: 'ollama/deepseek-v4.1-flash',
         skillVersion: 'v1',
       },
@@ -10485,9 +10485,9 @@ const content: DemoContent = {
       company: 'jinhe',
       contact: 'pengshuhua',
       title:
-        "We'd like to connect lease contracts with Kingdee Cloud Galaxy so a receivable is created automatically once approved. Is there a ready-made solution?",
+        "We'd like to connect lease contracts with Xero so a receivable is created automatically once approved. Is there a ready-made solution?",
       description:
-        'Our contract approvals are in Perchwood ERP, and finance uses Kingdee Cloud Galaxy. Right now, after a contract is approved, finance has to enter the receivable again by hand in Kingdee.',
+        'Our contract approvals are in Perchwood ERP, and finance uses Xero. Right now, after a contract is approved, finance has to enter the receivable again by hand in Xero.',
       priority: 'normal',
       source: 'portal',
       tags: [],
@@ -10498,12 +10498,12 @@ const content: DemoContent = {
         {
           at: 0.5,
           kind: 'customer',
-          text: "We're on the public cloud version of Kingdee, and finance has already enabled the open platform.",
+          text: "We're on Xero, and finance has already connected it to the Xero developer platform.",
         },
         {
           at: 2,
           kind: 'customer',
-          text: 'Is there a ready-made extension package or integration solution? What API permissions do we need to set up on the Kingdee side?',
+          text: 'Is there a ready-made extension package or integration solution? What API permissions do we need to set up on the Xero side?',
         },
         {
           at: 3,
@@ -10523,7 +10523,7 @@ const content: DemoContent = {
           priority: 'normal',
           tags: ['datasource', 'workflow'],
           reason:
-            'The customer asks whether there is a ready-made solution for connecting Perchwood ERP with Kingdee Cloud Galaxy so a receivable is generated automatically after approval. This involves integrations and approval automation; an enquiry.',
+            'The customer asks whether there is a ready-made solution for connecting Perchwood ERP with Xero so a receivable is generated automatically after approval. This involves integrations and approval automation; an enquiry.',
           model: 'ollama/deepseek-v4.1-flash',
           skillVersion: 'v1',
         },
@@ -10581,7 +10581,7 @@ const content: DemoContent = {
           'Without a ready-made solution, do not promise the customer that automatic receivable generation can be done, or give a completion date.',
           'Do not ask the customer for information already recorded on the ticket, such as their Professional Technical Support entitlements.',
         ],
-        note: "### Conclusion and status\nThe customer wants a Kingdee Cloud Galaxy receivable generated automatically after a contract is approved, instead of entering it by hand. No ready-made solution or related record was found in the help center, other tickets or linked tasks, and it is unclear whether existing integrations can support this.\n\n### What has been done\nThe customer has not said what they have tried, and neither the team nor other tickets have any record of handling this.\n\n### Suggested next steps\n1. Confirm the customer's Perchwood ERP deployment type and version, plus their Kingdee Cloud Galaxy version and which APIs are open, before judging whether a workable integration already exists.\n2. Search the help center and archived tickets further for an integration between contract approvals and Kingdee Cloud Galaxy; if there really is no ready-made solution, check with the product team whether it can be supported.",
+        note: "### Conclusion and status\nThe customer wants a Xero receivable generated automatically after a contract is approved, instead of entering it by hand. No ready-made solution or related record was found in the help center, other tickets or linked tasks, and it is unclear whether existing integrations can support this.\n\n### What has been done\nThe customer has not said what they have tried, and neither the team nor other tickets have any record of handling this.\n\n### Suggested next steps\n1. Confirm the customer's Perchwood ERP deployment type and version, plus their Xero plan and which APIs are open, before judging whether a workable integration already exists.\n2. Search the help center and archived tickets further for an integration between contract approvals and Xero; if there really is no ready-made solution, check with the product team whether it can be supported.",
         sources: [
           {
             source: 'ticket',
@@ -10628,7 +10628,7 @@ const content: DemoContent = {
       brief: {
         at: 3.3,
         summary:
-          'The customer wants a Kingdee Cloud Galaxy receivable generated automatically after contract approval and asks whether a ready-made solution exists; waiting on {{task:adminKingdee}} (assess the integration approach). Next: reply to the customer and follow up on {{task:adminKingdee}}.',
+          'The customer wants a Xero receivable generated automatically after contract approval and asks whether a ready-made solution exists; waiting on {{task:adminKingdee}} (assess the integration approach). Next: reply to the customer and follow up on {{task:adminKingdee}}.',
         model: 'ollama/deepseek-v4.1-flash',
         skillVersion: 'v1',
       },
@@ -10636,11 +10636,11 @@ const content: DemoContent = {
         at: 3.01,
         text: '',
         answerable: false,
-        gap: 'Whether there is a ready-made integration or extension package between Perchwood ERP and Kingdee Cloud Galaxy, and which API permissions need to be enabled on the Kingdee open platform',
+        gap: 'Whether there is a ready-made integration or extension package between Perchwood ERP and Xero, and which API permissions need to be enabled on the Xero developer platform',
         citations: [],
         handoff: {
           reason: 'noKnowledge',
-          note: 'Please confirm whether there is a ready-made solution for integrating Perchwood ERP with Kingdee Cloud Galaxy and which API permissions it needs, then reply to the customer.',
+          note: 'Please confirm whether there is a ready-made solution for integrating Perchwood ERP with Xero and which API permissions it needs, then reply to the customer.',
         },
         model: 'ollama/deepseek-v4.1-flash',
         skillVersion: 'v1',
@@ -10650,21 +10650,21 @@ const content: DemoContent = {
           target: null,
           section: null,
           title:
-            'Integrating Perchwood ERP with Kingdee Cloud Galaxy: ready-made solutions and open platform API permissions',
+            'Integrating Perchwood ERP with Xero: ready-made solutions and Xero API permissions',
           visibility: 'internal',
           reason:
-            'The only existing source (external database integration) covers connecting databases such as MySQL and has nothing to do with API integration with Kingdee Cloud Galaxy; neither the help center nor other tickets record a ready-made solution, and it is unclear whether existing integrations can support the request, so a new internal article is needed to record the assessment.',
+            'The only existing source (external database integration) covers connecting databases such as MySQL and has nothing to do with API integration with Xero; neither the help center nor other tickets record a ready-made solution, and it is unclear whether existing integrations can support the request, so a new internal article is needed to record the assessment.',
           outline: [
-            'Whether Perchwood ERP has a ready-made extension package or integration solution for Kingdee Cloud Galaxy (public cloud version)',
-            'Which integration capabilities are needed to generate a Kingdee Cloud Galaxy receivable automatically after contract approval (trigger timing, document field mapping, retry on failure)',
-            'Which API permissions must be enabled on the Kingdee Cloud Galaxy open platform, and the account and authorization method they require',
+            'Whether Perchwood ERP has a ready-made extension package or integration solution for Xero',
+            'Which integration capabilities are needed to generate a Xero receivable automatically after contract approval (trigger timing, document field mapping, retry on failure)',
+            'Which API permissions must be enabled on the Xero developer platform, and the account and authorization method they require',
             "How Perchwood ERP's deployment type and version affect the integration approach",
             'What to tell the customer while no ready-made solution exists, and the follow-up (the {{task:adminKingdee}} assessment result)',
           ],
           content: null,
           unknowns: [
-            'Is there a ready-made extension package or integration solution between Perchwood ERP and Kingdee Cloud Galaxy?',
-            'Which APIs must be called, and which API permissions enabled, to generate a Kingdee Cloud Galaxy receivable automatically after contract approval?',
+            'Is there a ready-made extension package or integration solution between Perchwood ERP and Xero?',
+            'Which APIs must be called, and which API permissions enabled, to generate a Xero receivable automatically after contract approval?',
             'What deployment type and version of Perchwood ERP does the customer use?',
             'What did {{task:adminKingdee}} conclude about the integration approach, and can existing integrations support the request?',
           ],
@@ -11090,9 +11090,9 @@ const content: DemoContent = {
       key: 'dingtalkNotice',
       company: 'lvyuan',
       contact: 'cuiguoliang',
-      title: "DingTalk notifications for repair requests aren't going out",
+      title: "Teams notifications for repair requests aren't going out",
       description:
-        "When a repair request is submitted it should be posted to the engineers' DingTalk group, but the notification log shows the DingTalk channel failing every time, and nothing arrives in the group.",
+        "When a repair request is submitted it should be posted to the engineers' Teams channel, but the notification log shows the Teams channel failing every time, and nothing arrives in the channel.",
       priority: 'normal',
       source: 'teams',
       group: 'lvyuanTeams',
@@ -11114,13 +11114,13 @@ const content: DemoContent = {
         {
           at: 3,
           kind: 'customer',
-          text: 'The error says the Webhook URL is not an official DingTalk address.',
+          text: 'The error says the Webhook URL is not an official Microsoft Teams address.',
         },
         {
           at: 4,
           kind: 'reply',
           chat: 'inChannel',
-          text: "The channel is set to your internal proxy's forwarding address. The DingTalk channel only accepts official DingTalk HTTPS Webhooks and does not follow redirects, so please change it back to the DingTalk bot's original Webhook URL.",
+          text: "The channel is set to your internal proxy's forwarding address. The Teams channel only accepts official Microsoft Teams HTTPS Webhooks and does not follow redirects, so please change it back to the Teams channel's original Webhook URL.",
         },
         {
           at: 20,
@@ -11138,7 +11138,7 @@ const content: DemoContent = {
           priority: 'normal',
           tags: ['workflow', 'datasource'],
           reason:
-            'The customer says the DingTalk group notification after a repair request is submitted keeps failing and nothing arrives in the group. A notification issue under Approvals & automation that also involves the DingTalk integration; the scope of impact is not stated, so handle as normal.',
+            'The customer says the Teams channel notification after a repair request is submitted keeps failing and nothing arrives in the channel. A notification issue under Approvals & automation that also involves the Microsoft Teams integration; the scope of impact is not stated, so handle as normal.',
           model: 'ollama/deepseek-v4.1-flash',
           skillVersion: 'v1',
         },
@@ -11189,14 +11189,14 @@ const content: DemoContent = {
         unsure: {
           tickets: ['smtpAuth'],
           reason:
-            'In both, the specified channel in the notification log keeps failing and recipients get nothing; but this ticket is about the DingTalk channel, while ticket #8 is an email SMTP authentication failure, so the channel and the error differ.',
-          theme: 'DingTalk/email notification channel fails to send',
+            'In both, the specified channel in the notification log keeps failing and recipients get nothing; but this ticket is about the Teams channel, while ticket #8 is an email SMTP authentication failure, so the channel and the error differ.',
+          theme: 'Teams/email notification channel fails to send',
         },
       },
       investigation: {
         at: 0.0049,
         avoid: [],
-        note: "### Conclusion and status\nThe customer needs repair requests to be posted to the engineers' DingTalk group when submitted. No related tickets, articles or GitHub records were found; the cause of the DingTalk channel failures is not yet confirmed and needs further investigation.\n\n### What has been done\nThe customer checked the notification log and found that the DingTalk channel keeps failing; the team has not investigated yet.\n\n### Suggested next steps\n1. Confirm with the customer the deployment type (cloud edition or self-hosted), the Perchwood ERP version number and how the DingTalk channel is configured.\n2. Ask the customer for the DingTalk channel's failure records from the notification log and the repair request trigger configuration, to reproduce the problem.",
+        note: "### Conclusion and status\nThe customer needs repair requests to be posted to the engineers' Teams channel when submitted. No related tickets, articles or GitHub records were found; the cause of the Teams channel failures is not yet confirmed and needs further investigation.\n\n### What has been done\nThe customer checked the notification log and found that the Teams channel keeps failing; the team has not investigated yet.\n\n### Suggested next steps\n1. Confirm with the customer the deployment type (cloud edition or self-hosted), the Perchwood ERP version number and how the Teams channel is configured.\n2. Ask the customer for the Teams channel's failure records from the notification log and the repair request trigger configuration, to reproduce the problem.",
         sources: [
           {
             source: 'ticket',
@@ -11243,7 +11243,7 @@ const content: DemoContent = {
       brief: {
         at: 20.8,
         summary:
-          "After the customer changed the DingTalk Webhook back to the official address, notifications are working again and the engineers' group receives messages; the ticket is resolved with nothing pending.",
+          "After the customer changed the Teams Webhook back to the official address, notifications are working again and the engineers' channel receives messages; the ticket is resolved with nothing pending.",
         model: 'ollama/deepseek-v4.1-flash',
         skillVersion: 'v1',
       },
@@ -11752,9 +11752,9 @@ const content: DemoContent = {
       company: 'zhongjian',
       contact: 'songjianhua',
       title:
-        'The group requires domestic software, so we want to switch the main database from PostgreSQL to Dameng',
+        'The group is standardizing on Microsoft SQL Server, so we want to move the main database from PostgreSQL to SQL Server',
       description:
-        "This year the group's IT localization audit requires core systems to run on a domestic database. We'd like to confirm whether Dameng works and how to migrate.",
+        "This year the group's IT standards review requires core systems to run on Microsoft SQL Server. We'd like to confirm whether SQL Server works and how to migrate.",
       priority: 'normal',
       source: 'feishu',
       group: 'zhongjianSupport',
@@ -11771,7 +11771,7 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: 'Hi Mr. Porter, Dameng is one of the domestic databases supported by the Professional and Enterprise editions. We suggest first setting up a new test environment on Dameng and migrating the data there to verify it, then scheduling the production cutover.',
+          text: 'Hi Mr. Porter, SQL Server is one of the databases supported by the Professional and Enterprise editions. We suggest first setting up a new test environment on SQL Server and migrating the data there to verify it, then scheduling the production cutover.',
         },
         {
           at: 4,
@@ -11799,7 +11799,7 @@ const content: DemoContent = {
           priority: 'normal',
           tags: ['deploy'],
           reason:
-            'The customer asks whether the main database can move from PostgreSQL to Dameng and how to migrate. This is a deployment, upgrade and migration question; the deployment type and version can be confirmed first. Nothing in the description points to a business outage, so handle as normal.',
+            'The customer asks whether the main database can move from PostgreSQL to SQL Server and how to migrate. This is a deployment, upgrade and migration question; the deployment type and version can be confirmed first. Nothing in the description points to a business outage, so handle as normal.',
           model: 'ollama/deepseek-v4.1-flash',
           skillVersion: 'v1',
         },
@@ -11839,10 +11839,10 @@ const content: DemoContent = {
       investigation: {
         at: 0.0043,
         avoid: [
-          "Don't promise the customer that the product will definitely support Dameng, or give a specific date for the migration to be finished.",
+          "Don't promise the customer that the product will definitely support SQL Server, or give a specific date for the migration to be finished.",
           "Don't present connecting an external database as an alternative to migrating the main database; they are not the same thing.",
         ],
-        note: "### Conclusion and status\nThe customer wants to confirm whether Dameng can be used as the main database and how to migrate. There is no ready-made procedure to follow and no known task tracking it; the migration question needs further confirmation.\n\n### What has been done\nThe customer hasn't tried anything yet, and the team hasn't handled it either.\n\n### Related information\n- \"Perchwood ERP editions and how to buy\" says the self-hosted edition supports domestic databases such as Dameng, but doesn't describe how to migrate.\n\n### Suggested next steps\n- First confirm the customer's current deployment type and version (cloud edition or self-hosted; Standard, Professional or Enterprise edition), since that decides whether the database can be switched.\n- If self-hosted, ask product and implementation colleagues to confirm whether migrating the main database to Dameng is supported and what the steps are, then reply to the customer.\n- Handle it within the scope of Enterprise Priority Support, without promising a specific resolution date.",
+        note: "### Conclusion and status\nThe customer wants to confirm whether SQL Server can be used as the main database and how to migrate. There is no ready-made procedure to follow and no known task tracking it; the migration question needs further confirmation.\n\n### What has been done\nThe customer hasn't tried anything yet, and the team hasn't handled it either.\n\n### Related information\n- \"Perchwood ERP editions and how to buy\" says the self-hosted edition supports SQL Server, but doesn't describe how to migrate.\n\n### Suggested next steps\n- First confirm the customer's current deployment type and version (cloud edition or self-hosted; Standard, Professional or Enterprise edition), since that decides whether the database can be switched.\n- If self-hosted, ask product and implementation colleagues to confirm whether migrating the main database to SQL Server is supported and what the steps are, then reply to the customer.\n- Handle it within the scope of Enterprise Priority Support, without promising a specific resolution date.",
         sources: [
           {
             source: 'ticket',
@@ -12865,7 +12865,7 @@ const content: DemoContent = {
           "Don't promise a trial period or a price just because the customer asks about Enterprise edition features; pricing and entitlements are as stated on the website and by Sales.",
           "Don't ask the customer for their version or deployment type; they've already said it's a cloud edition trial with nothing purchased yet.",
         ],
-        note: "### Conclusion and status\nThe customer wants to know whether the cloud edition can isolate asset view permissions by project, and wants to try Enterprise edition features; they are still comparing options and haven't purchased a service. The material doesn't say how to set up per-project permissions; Enterprise edition features and trial arrangements are covered in the editions and purchasing article.\n\n### What has been done\nThe customer hasn't done anything yet, and the team has no follow-up on record.\n\n### Related information\n- \"Perchwood ERP editions and how to buy\" says the Enterprise edition includes single sign-on (LDAP, SAML, WeCom, Feishu, DingTalk) and advanced approval capabilities, the cloud edition can be trialled for free, and Enterprise edition pricing and trials are handled by Sales.\n\n### Suggested next steps\n1. Based on the editions and purchasing article, explain to the customer that single sign-on and similar capabilities belong to the Enterprise edition, that the cloud edition can be trialled for free first, and that Sales handles Enterprise edition pricing and trials.\n2. The material doesn't cover how to isolate asset permissions by project; confirm with Product before answering the customer, and don't say up front whether it can or can't be done.",
+        note: "### Conclusion and status\nThe customer wants to know whether the cloud edition can isolate asset view permissions by project, and wants to try Enterprise edition features; they are still comparing options and haven't purchased a service. The material doesn't say how to set up per-project permissions; Enterprise edition features and trial arrangements are covered in the editions and purchasing article.\n\n### What has been done\nThe customer hasn't done anything yet, and the team has no follow-up on record.\n\n### Related information\n- \"Perchwood ERP editions and how to buy\" says the Enterprise edition includes single sign-on (LDAP, SAML, Microsoft Entra ID, Google Workspace, Okta) and advanced approval capabilities, the cloud edition can be trialled for free, and Enterprise edition pricing and trials are handled by Sales.\n\n### Suggested next steps\n1. Based on the editions and purchasing article, explain to the customer that single sign-on and similar capabilities belong to the Enterprise edition, that the cloud edition can be trialled for free first, and that Sales handles Enterprise edition pricing and trials.\n2. The material doesn't cover how to isolate asset permissions by project; confirm with Product before answering the customer, and don't say up front whether it can or can't be done.",
         sources: [
           {
             source: 'ticket',
@@ -17866,9 +17866,9 @@ const content: DemoContent = {
     {
       key: 'adminKingdee',
       title:
-        'Assess integration options with Kingdee Cloud Galaxy and write them up as a help article',
+        'Assess integration options with Xero and write them up as a help article',
       description:
-        "Goldgrain wants a Kingdee Cloud Galaxy receivable to be created automatically when a lease contract is approved. Assess calling Kingdee's open API via a webhook or an extension package after contract approval, confirm the authentication method, timeouts and failure retries, and write it up as a help article; the help center doesn't have one yet.",
+        "Goldgrain wants a Xero receivable to be created automatically when a lease contract is approved. Assess calling Xero's API via a webhook or an extension package after contract approval, confirm the authentication method, timeouts and failure retries, and write it up as a help article; the help center doesn't have one yet.",
       owner: 'admin',
       createdBy: 'admin',
       tickets: ['kingdeeErp'],
@@ -17877,12 +17877,12 @@ const content: DemoContent = {
       notes: [
         {
           at: 3,
-          text: 'The Kingdee open platform authenticates with app signatures, so the customer first needs to create a third-party app in the Kingdee admin console.',
+          text: 'The Xero API authenticates with OAuth 2.0, so the customer first needs to create an app in the Xero developer portal.',
         },
         {
           at: 5,
           by: 'agentA',
-          text: "Kingdee's API is rate-limited, so receivables created in bulk need to be split into batches; the help article should mention it.",
+          text: "Xero's API is rate-limited, so receivables created in bulk need to be split into batches; the help article should mention it.",
         },
       ],
     },
@@ -18110,7 +18110,7 @@ const content: DemoContent = {
       space: 'help',
       title: 'Perchwood ERP editions and how to buy',
       content:
-        "Perchwood ERP is Perchwood Software's business management software. It covers purchasing, sales, inventory and warehousing, production (MES work orders, production reporting, BOM), quality traceability, equipment, contracts and approval flows, scheduled jobs, reports and exports, and comes with the Perchwood App for mobile (iOS and Android, also usable as H5 inside WeCom, DingTalk and Feishu, with scanning, photos, location and check-ins).\n\n## Deployment options\n\n- **Cloud edition**: hosted by Perchwood Software and ready as soon as it is set up; we schedule version upgrades for everyone.\n- **Self-hosted edition**: runs on your own servers, deployed with Docker or an installer package, can be delivered offline, and supports domestic Chinese databases such as Dameng and Kingbase.\n\n## Editions\n\n| Edition | Price | Description |\n| --- | --- | --- |\n| Standard edition | Annual subscription | Cloud edition, including purchasing, sales, inventory, approval flows, reports, the open API and external database integration, and the Perchwood App; comes with Standard Edition Enquiries, with no response or resolution time commitments |\n| Professional edition | ¥50,000, one-time purchase | Self-hosted; adds production/MES, quality traceability, equipment management, customization with extension packages, and one deployment carried out by the Perchwood team; includes 1 year of upgrades and technical support, with a first response within 12 hours |\n| Enterprise edition | Contact sales for a quote, one-time purchase | Everything in the Professional edition plus multiple organizations, audit logs, single sign-on (LDAP, SAML, WeCom, Feishu, DingTalk), clustering and high availability, and offline delivery; includes 1 year of priority support (24/7, first response within 4 hours) and 3 days of deployment, training and implementation services |\n\nThe Professional and Enterprise editions are perpetual licenses paid once, with no annual fee; the Standard edition is an annual subscription. The Perchwood App is not sold separately and comes with every edition. For self-hosted deployments, the customer provides the servers and database.\n\n## Which to choose\n\nIf you just want to get started quickly without maintaining servers, choose the Standard edition; if you need self-hosting, production and quality management, or customization, choose the Professional edition; if you have multiple organizations, audit compliance, single sign-on, clustering or offline delivery requirements, choose the Enterprise edition.\n\n## Buying and trying\n\nPrices and entitlements are as published on the Perchwood website. The cloud edition can be tried for free first; license codes for the self-hosted edition are issued by Perchwood Software; for an Enterprise edition quote, please contact sales.",
+        "Perchwood ERP is Perchwood Software's business management software. It covers purchasing, sales, inventory and warehousing, production (MES work orders, production reporting, BOM), quality traceability, equipment, contracts and approval flows, scheduled jobs, reports and exports, and comes with the Perchwood App for mobile (iOS and Android, also usable inside Microsoft Teams and Slack, with scanning, photos, location and check-ins).\n\n## Deployment options\n\n- **Cloud edition**: hosted by Perchwood Software and ready as soon as it is set up; we schedule version upgrades for everyone.\n- **Self-hosted edition**: runs on your own servers, deployed with Docker or an installer package, can be delivered offline, and supports Microsoft SQL Server and Oracle.\n\n## Editions\n\n| Edition | Price | Description |\n| --- | --- | --- |\n| Standard edition | Annual subscription | Cloud edition, including purchasing, sales, inventory, approval flows, reports, the open API and external database integration, and the Perchwood App; comes with Standard Edition Enquiries, with no response or resolution time commitments |\n| Professional edition | ¥50,000, one-time purchase | Self-hosted; adds production/MES, quality traceability, equipment management, customization with extension packages, and one deployment carried out by the Perchwood team; includes 1 year of upgrades and technical support, with a first response within 12 hours |\n| Enterprise edition | Contact sales for a quote, one-time purchase | Everything in the Professional edition plus multiple organizations, audit logs, single sign-on (LDAP, SAML, Microsoft Entra ID, Google Workspace, Okta), clustering and high availability, and offline delivery; includes 1 year of priority support (24/7, first response within 4 hours) and 3 days of deployment, training and implementation services |\n\nThe Professional and Enterprise editions are perpetual licenses paid once, with no annual fee; the Standard edition is an annual subscription. The Perchwood App is not sold separately and comes with every edition. For self-hosted deployments, the customer provides the servers and database.\n\n## Which to choose\n\nIf you just want to get started quickly without maintaining servers, choose the Standard edition; if you need self-hosting, production and quality management, or customization, choose the Professional edition; if you have multiple organizations, audit compliance, single sign-on, clustering or offline delivery requirements, choose the Enterprise edition.\n\n## Buying and trying\n\nPrices and entitlements are as published on the Perchwood website. The cloud edition can be tried for free first; license codes for the self-hosted edition are issued by Perchwood Software; for an Enterprise edition quote, please contact sales.",
     },
     {
       key: 'supportExpiry',
@@ -18147,7 +18147,7 @@ const content: DemoContent = {
       space: 'help',
       title: 'Backup and restore for self-hosted installations',
       content:
-        'This applies to the self-hosted edition (deployed with Docker or an installer package). Data on the cloud edition is backed up daily by Perchwood Software, so there is nothing to do yourself.\n\n## What to back up\n\nA complete backup has three parts, and none can be left out:\n\n- **Database**: business data, custom documents, approval flows and permission settings are all in the database. PostgreSQL, MySQL, Dameng and Kingbase are supported.\n- **Attachments directory**: uploaded attachments and images. When attachments are stored locally on the server, this is the directory the "Attachment storage path" in the configuration file points to (for Docker deployments, usually a mounted attachments volume); when they are in object storage, back them up separately the way that object storage requires.\n- **Configuration and deployment files**: the configuration file (database connection, license code and so on) and Docker\'s compose file.\n\n## Regular automatic backups\n\nTurn on "Scheduled backup" under System settings → System maintenance → Data backup:\n\n1. Choose a run time, preferably at night when business is quiet, for example 2 a.m. every day.\n2. Set how many copies to keep: we recommend keeping at least the latest 7 daily backups, plus one copy saved by hand each month for long-term retention.\n3. Backup files are stored locally on the server by default; sync them regularly to another machine or storage, and don\'t keep them only on the server itself.\n\nA scheduled backup exports the database and archives the attachments directory; the configuration and compose files rarely change, so just save a copy by hand after changing them. For an ad hoc backup, click "Back up now" on the same page.\n\nYou can also back up with the database\'s own tools, for example `pg_dump -Fc` for PostgreSQL or `mysqldump` for MySQL, and archive the whole attachments directory.\n\n## Restoring\n\n1. **Stop the service before restoring**: run `docker compose down` for Docker deployments, or the stop command in the installation directory for installer deployments, so that no new data is written during the restore.\n2. Restore the database from the backup file (`pg_restore` for PostgreSQL; for MySQL, import the `mysqldump` file); empty the target database or create a new one first.\n3. Put the whole attachments directory back in its original path, and the configuration files back where they were.\n4. Start the service, sign in and check that key documents and attachments open correctly.\n\nNotes:\n\n- A restore overwrites the current data with the data from the backup, so anything entered after the backup is lost.\n- The program version you restore to must match the version at backup time; if they differ, please submit a ticket first.\n- We recommend a restore drill in a test environment every quarter to confirm the backups work.',
+        'This applies to the self-hosted edition (deployed with Docker or an installer package). Data on the cloud edition is backed up daily by Perchwood Software, so there is nothing to do yourself.\n\n## What to back up\n\nA complete backup has three parts, and none can be left out:\n\n- **Database**: business data, custom documents, approval flows and permission settings are all in the database. PostgreSQL, MySQL, SQL Server and Oracle are supported.\n- **Attachments directory**: uploaded attachments and images. When attachments are stored locally on the server, this is the directory the "Attachment storage path" in the configuration file points to (for Docker deployments, usually a mounted attachments volume); when they are in object storage, back them up separately the way that object storage requires.\n- **Configuration and deployment files**: the configuration file (database connection, license code and so on) and Docker\'s compose file.\n\n## Regular automatic backups\n\nTurn on "Scheduled backup" under System settings → System maintenance → Data backup:\n\n1. Choose a run time, preferably at night when business is quiet, for example 2 a.m. every day.\n2. Set how many copies to keep: we recommend keeping at least the latest 7 daily backups, plus one copy saved by hand each month for long-term retention.\n3. Backup files are stored locally on the server by default; sync them regularly to another machine or storage, and don\'t keep them only on the server itself.\n\nA scheduled backup exports the database and archives the attachments directory; the configuration and compose files rarely change, so just save a copy by hand after changing them. For an ad hoc backup, click "Back up now" on the same page.\n\nYou can also back up with the database\'s own tools, for example `pg_dump -Fc` for PostgreSQL or `mysqldump` for MySQL, and archive the whole attachments directory.\n\n## Restoring\n\n1. **Stop the service before restoring**: run `docker compose down` for Docker deployments, or the stop command in the installation directory for installer deployments, so that no new data is written during the restore.\n2. Restore the database from the backup file (`pg_restore` for PostgreSQL; for MySQL, import the `mysqldump` file); empty the target database or create a new one first.\n3. Put the whole attachments directory back in its original path, and the configuration files back where they were.\n4. Start the service, sign in and check that key documents and attachments open correctly.\n\nNotes:\n\n- A restore overwrites the current data with the data from the backup, so anything entered after the backup is lost.\n- The program version you restore to must match the version at backup time; if they differ, please submit a ticket first.\n- We recommend a restore drill in a test environment every quarter to confirm the backups work.',
     },
     {
       key: 'rollbackGuide',
@@ -18169,7 +18169,7 @@ const content: DemoContent = {
       space: 'help',
       title: 'External databases: connecting an existing MySQL database',
       content:
-        'External database integration connects an existing database to Perchwood ERP so you can view and edit its data directly in the system. The data stays in the original database; no migration is needed. Supported: MySQL 5.7 and 8.0, PostgreSQL, SQL Server, Oracle, Dameng and Kingbase.\n\n## Steps\n\n1. Go to System settings → Integrations → External databases, click "Add" and choose the database type.\n2. Enter the host, port, database name, account and password, then click "Test connection".\n3. Once connected, select the tables to bring in. The system reads their structure and creates an external document type for each table.\n4. In "Roles and permissions", grant the roles that need them permissions on these external document types, then add them to the menu.\n\n## Network requirements\n\n- Self-hosted: the Perchwood ERP server only needs to reach the database\'s host and port; the database does not have to be on the same server as Perchwood ERP.\n- Cloud edition: the database needs a public address (or a dedicated line), and its firewall must allow the Perchwood cloud edition\'s outbound IP, which is shown on the External databases page. SSL connections are recommended.\n\n## Does it change the existing table structure?\n\nNo. Connecting only reads the table structure: it creates no tables, alters none and adds no fields. Records created, edited or deleted in Perchwood ERP are written straight to the original tables, just as when any other system changes the data. When the original database\'s table structure changes, click "Sync table structure" on the External databases page.\n\n## Which privileges the database account needs\n\nWe recommend a separate account for Perchwood ERP, granted access only to the databases being connected:\n\n- View only: `SELECT`.\n- To also create, edit and delete in the system: add `INSERT`, `UPDATE` and `DELETE`.\n- Privileges for creating and altering tables, such as `CREATE`, `ALTER` and `DROP`, are not needed.\n\nA MySQL grant example: `GRANT SELECT, INSERT, UPDATE, DELETE ON assets.* TO \'perchwood\'@\'%\';`, where `assets` is replaced with the actual database name and `%` can be narrowed to the Perchwood ERP server or the cloud edition\'s outbound IP.',
+        'External database integration connects an existing database to Perchwood ERP so you can view and edit its data directly in the system. The data stays in the original database; no migration is needed. Supported: MySQL 5.7 and 8.0, PostgreSQL, SQL Server and Oracle.\n\n## Steps\n\n1. Go to System settings → Integrations → External databases, click "Add" and choose the database type.\n2. Enter the host, port, database name, account and password, then click "Test connection".\n3. Once connected, select the tables to bring in. The system reads their structure and creates an external document type for each table.\n4. In "Roles and permissions", grant the roles that need them permissions on these external document types, then add them to the menu.\n\n## Network requirements\n\n- Self-hosted: the Perchwood ERP server only needs to reach the database\'s host and port; the database does not have to be on the same server as Perchwood ERP.\n- Cloud edition: the database needs a public address (or a dedicated line), and its firewall must allow the Perchwood cloud edition\'s outbound IP, which is shown on the External databases page. SSL connections are recommended.\n\n## Does it change the existing table structure?\n\nNo. Connecting only reads the table structure: it creates no tables, alters none and adds no fields. Records created, edited or deleted in Perchwood ERP are written straight to the original tables, just as when any other system changes the data. When the original database\'s table structure changes, click "Sync table structure" on the External databases page.\n\n## Which privileges the database account needs\n\nWe recommend a separate account for Perchwood ERP, granted access only to the databases being connected:\n\n- View only: `SELECT`.\n- To also create, edit and delete in the system: add `INSERT`, `UPDATE` and `DELETE`.\n- Privileges for creating and altering tables, such as `CREATE`, `ALTER` and `DROP`, are not needed.\n\nA MySQL grant example: `GRANT SELECT, INSERT, UPDATE, DELETE ON assets.* TO \'perchwood\'@\'%\';`, where `assets` is replaced with the actual database name and `%` can be narrowed to the Perchwood ERP server or the cloud edition\'s outbound IP.',
     },
     {
       key: 'refundPolicy',
@@ -18226,7 +18226,7 @@ const content: DemoContent = {
       space: 'internal',
       title: 'Troubleshooting playbook: enterprise SSO sign-in failures',
       content:
-        '- **Invalid redirect_uri** (WeCom, Feishu, DingTalk): the callback domain does not exactly match the trusted domain, commonly a missing subdomain or an extra port. The callback URL is generated from "System access URL" in System settings, so check that too.\n- **Account not bound**: automatic account creation on first sign-in is turned off in the sign-in method settings, and this external account is not linked to an existing user.\n- **LDAP sign-in fails**: first test the connection with the bind account, then check the user search scope and the login name attribute. Users who have left are not disabled automatically; the customer must disable them in User management or add a scheduled job to sync them.\n- **SAML**: check the entity ID, the callback URL and whether the certificate has expired.\n- Single sign-on is an Enterprise edition feature; first confirm the customer\'s edition, and whether this sign-in method is enabled in System settings.',
+        '- **Invalid redirect_uri** (Microsoft Entra ID, Google Workspace, Okta): the callback URL does not exactly match the redirect URI registered with the provider, commonly a missing subdomain or an extra port. The callback URL is generated from "System access URL" in System settings, so check that too.\n- **Account not bound**: automatic account creation on first sign-in is turned off in the sign-in method settings, and this external account is not linked to an existing user.\n- **LDAP sign-in fails**: first test the connection with the bind account, then check the user search scope and the login name attribute. Users who have left are not disabled automatically; the customer must disable them in User management or add a scheduled job to sync them.\n- **SAML**: check the entity ID, the callback URL and whether the certificate has expired.\n- Single sign-on is an Enterprise edition feature; first confirm the customer\'s edition, and whether this sign-in method is enabled in System settings.',
     },
     {
       key: 'largeTable',
@@ -18476,7 +18476,7 @@ const content: DemoContent = {
       item: 'other',
       amount: 18000,
       description:
-        'Goldgrain wants receivables generated automatically in Kingdee Cloud Galaxy once a lease contract is approved; there is no ready-made solution. Drafted a quote of $18,000 for 6 person-days of custom development, to be submitted once the API documentation is confirmed.',
+        'Goldgrain wants receivables generated automatically in Xero once a lease contract is approved; there is no ready-made solution. Drafted a quote of $18,000 for 6 person-days of custom development, to be submitted once the API documentation is confirmed.',
       applicant: 'agentA',
       approver: 'supervisor',
       createdHoursAgo: 8,
