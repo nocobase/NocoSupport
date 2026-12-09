@@ -379,6 +379,25 @@ export interface DemoGrouping {
   };
 }
 
+/**
+ * The story's last seven days summed up as a real run of the shipped `weekly-insight` skill did it, so Insights › Themes
+ * has a week at once rather than when the agent next runs. The import counts the week and finds its jumps as a run does
+ * (`insightSubject`); only the themes are recorded.
+ */
+export interface DemoInsight {
+  /** The model it ran on, as service/model. */
+  readonly model: string;
+  /** The version of the weekly-insight skill the run followed. */
+  readonly skillVersion: string;
+  readonly themes: readonly {
+    readonly theme: string;
+    /** What the team could do about it. */
+    readonly note: string;
+    /** The tickets it was found in, by key. */
+    readonly tickets: readonly string[];
+  }[];
+}
+
 export interface DemoTriage {
   /** Hours after the ticket was created. */
   readonly at: number;
@@ -641,6 +660,8 @@ export interface DemoContent {
   readonly tasks: readonly DemoTask[];
   /** The same problem from several companies, as a grouping run found it. */
   readonly groupings?: readonly DemoGrouping[];
+  /** The last seven days summed up for the team, as the weekly insight run found them (Insights › Themes). */
+  readonly insight?: DemoInsight;
   readonly approvals: readonly DemoApproval[];
   readonly articles: readonly DemoArticle[];
   readonly sources: readonly DemoSource[];

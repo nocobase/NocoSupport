@@ -4677,6 +4677,11 @@ test('each week is summed up for the team, and a company whose tickets jumped ha
   // The week names it, and nobody is told: owners were until 2026-11-30.
   expect(notices).toEqual([]);
 
+  // A run that kept no week, as when the tickets it read were removed while it ran (a demo dataset replaced), summed
+  // nothing up: it no longer holds the next week back.
+  await connection.query.deleteFrom('supportInsights').allowAllRows().execute();
+  expect(await service.summarize(later(60))).toBe(true);
+
   // Turned off, no week is summed up.
   await connection.query
     .deleteFrom('supportAgentRuns')

@@ -14960,6 +14960,61 @@ MySQL 的授权示例：\`GRANT SELECT, INSERT, UPDATE, DELETE ON assets.* TO 'p
   // The dataset brings no external document source: its how-to questions are answered from the help articles above.
   sources: [],
 
+  // The English story's recorded weekly-insight run (2026-12-09), its themes and notes in Chinese.
+  insight: {
+    model: 'ollama/deepseek-v4.1-flash',
+    skillVersion: 'v1',
+    themes: [
+      {
+        theme: '升级后自动任务失败',
+        note: '升级以来多个定时任务和自动同步失败或重复执行；排查调度器是否有共同原因，并告诉客户在此期间怎么处理。',
+        tickets: [
+          'mesSync',
+          'scheduleTwiceYuelai',
+          'scheduleTwiceLvyuan',
+          'scheduleTwiceJinhe',
+          'posPrice',
+        ],
+      },
+      {
+        theme: '接口调用报错',
+        note: '多家客户的集成出现接口失败（401、502、超时）；排查认证和网关是否有共同问题，并整理排错文档。',
+        tickets: [
+          'udiUpload',
+          'nightChangeFailed',
+          'orderApiDown',
+          'callbackSignature',
+          'webhookRetry',
+        ],
+      },
+      {
+        theme: '企业版授权与多套部署报价',
+        note: '客户在问企业版授权、单独部署、合作伙伴折扣和按项目分权限；给出清楚的报价和授权说明。',
+        tickets: [
+          'enterpriseDiscount',
+          'licenseQuota',
+          'apiQuota',
+          'mingshiTrial',
+        ],
+      },
+      {
+        theme: '服务到期与续购',
+        note: '客户在问升级与技术支持到期或快到期、顺延和续购流程；说明到期后还能得到哪些支持，以及续购怎么办。',
+        tickets: ['renewalQuote', 'scopeAfterExpiry', 'duplicatePurchase'],
+      },
+      {
+        theme: '如何接入外部数据库',
+        note: '客户想接入已有的外部数据库，直接查看编辑或定时同步；写一篇帮助文章说明配置步骤。',
+        tickets: ['externalMysql', 'siteAttendance'],
+      },
+      {
+        theme: '高峰期页面变慢',
+        note: '调度看板和选课页面在高峰期超时；优化查询，并写一份高峰期使用建议。',
+        tickets: ['dispatchSlow', 'peakTimeout'],
+      },
+    ],
+  },
+
   approvals: [
     {
       key: 'promoCompensation',

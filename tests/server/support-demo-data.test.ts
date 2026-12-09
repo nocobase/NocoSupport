@@ -1441,6 +1441,29 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
       { tool: 'read_recent_tickets', status: 'completed' },
     ],
   });
+  // The last seven days are summed up already, as the recorded run found them, with the week counted and its jump found
+  // from the tickets here: Insights › Themes does not wait a week for the agent.
+  const weeks = (await send(lead, 'GET', '/supportInsights')).body.data;
+  expect(weeks).toHaveLength(1);
+  expect(
+    weeks[0].themes.map((theme: Body) => ({
+      theme: theme.theme,
+      tickets: theme.tickets.map((ticket: Body) => ticket.id),
+    })),
+  ).toEqual(
+    zhCN.insight!.themes.map((theme) => ({
+      theme: theme.theme,
+      tickets: theme.tickets.map(groupedId),
+    })),
+  );
+  expect(weeks[0].tickets).toBeGreaterThan(0);
+  expect(weeks[0].spikes).toContainEqual(
+    expect.objectContaining({
+      company: expect.objectContaining({
+        name: zhCN.companies.find((one) => one.key === 'hengtong')!.name,
+      }),
+    }),
+  );
   // The supervisor finds what they were brought into under their own tickets.
   const following = await send(
     demoLead,

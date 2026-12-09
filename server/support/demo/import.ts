@@ -61,8 +61,10 @@ import {
   noteGap,
   writeCustomerReplyOutcome,
   writeMaybeSame,
+  writeInsightOutcome,
   writeSimilarOutcome,
 } from '../agent-runs.js';
+import { insightSubject } from '../../providers/support-agents/insight.js';
 import { type AgentTrace, traceRead } from '../agent-trace.js';
 import { applyTriage } from '../triage-apply.js';
 import {
@@ -86,6 +88,7 @@ import { addDays, localDate, normalizePhone } from '../values.js';
 import type {
   DemoContent,
   DemoGrouping,
+  DemoInsight,
   DemoBrief,
   DemoCustomerReply,
   DemoTranslatedPiece,
@@ -786,6 +789,12 @@ export async function importDemo(
   for (const grouping of content.groupings ?? [])
     await database.transaction((connection) =>
       recordGrouping(connection, context, grouping, tickets),
+    );
+  // Once every ticket is in, as the week it counts is all of them.
+  const insight = content.insight;
+  if (insight)
+    await database.transaction((connection) =>
+      recordInsight(connection, context, insight, tickets),
     );
   await context.progress(88);
 
@@ -2905,6 +2914,71 @@ async function recordGrouping(
     .execute();
   await track(connection, 'supportAgentRuns', [runId]);
   if (written) await recordGroupBrief(connection, written.groupId, grouping);
+}
+
+/**
+ * The story's week summed up as the weekly insight run does it: a finished run at the import's moment, so the next one
+ * is due a week on, and the week it keeps (`writeInsightOutcome`), counted and its jumps found from the tickets here
+ * now (`insightSubject`), with the recorded themes. Tracked, as it is of no one ticket; the week goes with it.
+ */
+async function recordInsight(
+  connection: DatabaseConnection,
+  context: DemoImportContext,
+  insight: DemoInsight,
+  tickets: ReadonlyMap<string, string>,
+): Promise<void> {
+  const at = context.now;
+  const setting = await readSetting(connection, 'agent');
+  const slash = insight.model.indexOf('/');
+  const runId = sortableId();
+  const subject = await insightSubject(connection, at);
+  const themes = insight.themes.map((theme) => ({
+    theme: theme.theme,
+    note: theme.note,
+    ticketIds: theme.tickets
+      .map((key) => tickets.get(key))
+      .filter((id): id is string => Boolean(id)),
+  }));
+  const trace: AgentTrace = {
+    instruction: {
+      skill: 'weekly-insight',
+      skillVersion: insight.skillVersion,
+      settingVersion: setting.version,
+      backgroundIncluded: false,
+    },
+    steps: [],
+  };
+  await connection.query
+    .insertInto('supportAgentRuns')
+    .values({
+      id: runId,
+      capability: 'insight',
+      ticketId: null,
+      status: 'succeeded',
+      settingVersion: setting.version,
+      authorizedById: setting.updatedById,
+      modelService: insight.model.slice(0, slash),
+      model: insight.model.slice(slash + 1),
+      skillVersion: insight.skillVersion,
+      attempts: 1,
+      nextAttemptAt: at,
+      trigger: 'schedule',
+      result: JSON.stringify({
+        tickets: subject.tickets,
+        themes: themes.map((theme) => ({
+          theme: theme.theme,
+          tickets: theme.ticketIds.length,
+        })),
+        spikes: subject.spikes.length,
+      }),
+      trace: JSON.stringify(trace),
+      createdAt: at,
+      startedAt: at,
+      finishedAt: at,
+    })
+    .execute();
+  await writeInsightOutcome(connection, runId, { ...subject, themes }, at);
+  await track(connection, 'supportAgentRuns', [runId]);
 }
 
 /**

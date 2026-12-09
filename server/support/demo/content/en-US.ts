@@ -18252,6 +18252,60 @@ const content: DemoContent = {
     },
   ],
   sources: [],
+  // Recorded from a real run of the shipped weekly-insight skill over the English story (2026-12-09).
+  insight: {
+    model: 'ollama/deepseek-v4.1-flash',
+    skillVersion: 'v1',
+    themes: [
+      {
+        theme: 'Automated jobs failing after upgrade',
+        note: 'Multiple scheduled jobs and automated syncs are failing or duplicating since the upgrade; check for a shared root cause in the scheduler and tell customers what to do meanwhile.',
+        tickets: [
+          'mesSync',
+          'scheduleTwiceYuelai',
+          'scheduleTwiceLvyuan',
+          'scheduleTwiceJinhe',
+          'posPrice',
+        ],
+      },
+      {
+        theme: 'API calls failing with errors',
+        note: 'Several customers report API failures (401, 502, timeouts) in their integrations; investigate shared auth and gateway issues and document troubleshooting.',
+        tickets: [
+          'udiUpload',
+          'nightChangeFailed',
+          'orderApiDown',
+          'callbackSignature',
+          'webhookRetry',
+        ],
+      },
+      {
+        theme: 'Enterprise edition licensing and multideployment pricing',
+        note: 'Customers asking about Enterprise licensing, separate deployments, partner discounts, and per-project permissions; provide a clear quote and licensing guide.',
+        tickets: [
+          'enterpriseDiscount',
+          'licenseQuota',
+          'apiQuota',
+          'mingshiTrial',
+        ],
+      },
+      {
+        theme: 'Expired or expiring support and renewals',
+        note: 'Customers asking about expired or expiring upgrades and support, extensions, and renewal logistics; confirm what coverage continues and how to handle renewals.',
+        tickets: ['renewalQuote', 'scopeAfterExpiry', 'duplicatePurchase'],
+      },
+      {
+        theme: 'How to connect external databases',
+        note: 'Customers want to connect existing external databases for direct view/edit or scheduled sync; write a help article with setup steps.',
+        tickets: ['externalMysql', 'siteAttendance'],
+      },
+      {
+        theme: 'Slow page performance under load',
+        note: 'The dispatch board and course selection page time out under peak load; tune queries and document peak-time guidance.',
+        tickets: ['dispatchSlow', 'peakTimeout'],
+      },
+    ],
+  },
   approvals: [
     {
       key: 'promoCompensation',

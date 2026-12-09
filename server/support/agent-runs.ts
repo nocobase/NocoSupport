@@ -1603,11 +1603,25 @@ export async function queueInsight(
   const setting = await readSetting(connection, 'agent');
   if (!setting.values.enabled || setting.values.insights === 'off')
     return false;
+  // A run that succeeded but kept no week, as when the tickets it read were removed while it ran (a demo dataset
+  // replaced), summed nothing up: it does not hold the next week back. One that failed still does, so a failing
+  // model is not asked again every five minutes.
   const last = await connection.query
     .selectFrom('supportAgentRuns')
-    .select(['status', 'createdAt'])
-    .where('capability', '=', 'insight' satisfies AgentCapability)
-    .orderBy('createdAt', 'desc')
+    .leftJoin('supportInsights', 'supportInsights.runId', 'supportAgentRuns.id')
+    .select(['supportAgentRuns.status', 'supportAgentRuns.createdAt'])
+    .where(
+      'supportAgentRuns.capability',
+      '=',
+      'insight' satisfies AgentCapability,
+    )
+    .where((eb) =>
+      eb.or([
+        eb('supportAgentRuns.status', '!=', 'succeeded'),
+        eb('supportInsights.id', 'is not', null),
+      ]),
+    )
+    .orderBy('supportAgentRuns.createdAt', 'desc')
     .limit(1)
     .executeTakeFirst();
   if (last?.status === 'queued' || last?.status === 'running') return false;
