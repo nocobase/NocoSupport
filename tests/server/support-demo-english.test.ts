@@ -98,7 +98,8 @@ test('the English dataset tells the Chinese one’s story in English', () => {
   }
   for (const [path, text] of strings({ ...enUS, tickets: [] }, 'content'))
     expect({ path, chinese: CJK.test(text) }).toEqual({ path, chinese: false });
-  // The customers who wrote English in the Chinese dataset write Chinese here, with the team's English beside it;
+  // The customers who wrote English in the Chinese dataset write Chinese here, with the team's English beside it, but
+  // for the one heading All tickets, who writes English as the list should open in it;
   // the others writing another language keep theirs, translated into English for the team and Chinese for a colleague.
   for (const ticket of enUS.tickets.filter(foreign)) {
     expect(ticket.translation?.title).not.toMatch(CJK);

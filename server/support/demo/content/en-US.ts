@@ -17056,33 +17056,11 @@ const content: DemoContent = {
       key: 'englishIframeSignIn',
       company: 'mingshi',
       contact: 'lihaoyu',
-      language: 'zh-CN',
+      language: 'en-US',
       source: 'email',
-      title: '内网嵌入的页面一直显示登录页',
+      title: 'Embedded page in our intranet keeps showing the sign-in page',
       description:
-        '我们在内网门户里用 iframe 嵌入了一个栖木 ERP 页面。已经登录的用户在框里仍然看到登录页，在框里登录后也保持不住。直接打开页面是正常的。',
-      translation: {
-        title: 'Embedded page in our intranet keeps showing the sign-in page',
-        text: 'We embed a Perchwood ERP page in our intranet portal with an iframe. Users who are already signed in still see the sign-in page inside the frame, and signing in there does not stick. Opening the page directly works.',
-      },
-      translatedInto: {
-        'ja-JP': {
-          title: {
-            language: 'zh',
-            requested: null,
-            title: null,
-            text: '社内イントラネットに埋め込まれたページで、サインインページが表示され続けます',
-            model: 'ollama/deepseek-v4.1-flash',
-          },
-          opening: {
-            language: 'zh',
-            requested: null,
-            title: null,
-            text: '当社では、Perchwood ERP のページを社内ポータルに iframe で埋め込んでいます。すでにサインイン済みのユーザーでも、フレーム内ではサインインページが表示され続け、そこでサインインしても状態が保持されません。ページを直接開いた場合は問題なく動作します。',
-            model: 'ollama/deepseek-v4.1-flash',
-          },
-        },
-      },
+        'We embed a Perchwood ERP page in our intranet portal with an iframe. Users who are already signed in still see the sign-in page inside the frame, and signing in there does not stick. Opening the page directly works.',
       priority: 'normal',
       tags: [],
       owner: 'agentA',
@@ -17092,33 +17070,18 @@ const content: DemoContent = {
         {
           at: 2,
           kind: 'reply',
-          text: '除非 Cookie 标记为 SameSite=None 且 Secure，浏览器会拦截来自其他站点的框架里的 Cookie。内网门户和栖木 ERP 是不是在不同域名下？栖木 ERP 是否通过 HTTPS 访问？',
-          original:
-            'Browsers block cookies inside a frame from another site unless they are marked SameSite=None and Secure. Are the intranet portal and Perchwood ERP on different domains, and is Perchwood ERP served over HTTPS?',
+          text: 'Browsers block cookies inside a frame from another site unless they are marked SameSite=None and Secure. Are the intranet portal and Perchwood ERP on different domains, and is Perchwood ERP served over HTTPS?',
         },
         {
           at: 26,
           kind: 'customer',
           viaMail: true,
-          text: '是的，门户是 intranet.mingshi.example，栖木 ERP 在单独的域名下，使用 HTTPS。Cookie 的设置在哪里修改？',
-          translation:
-            'Yes, the portal is intranet.mingshi.example and Perchwood ERP is on its own domain over HTTPS. Where do we change the cookie setting?',
-          translatedInto: {
-            'ja-JP': {
-              language: 'zh',
-              requested: null,
-              title: null,
-              text: 'はい、ポータルは intranet.mingshi.example で、Perchwood ERP は独自のドメイン上にあり HTTPS で動作しています。Cookie の設定はどこで変更すればよいですか？',
-              model: 'ollama/deepseek-v4.1-flash',
-            },
-          },
+          text: 'Yes, the portal is intranet.mingshi.example and Perchwood ERP is on its own domain over HTTPS. Where do we change the cookie setting?',
         },
         {
           at: 27,
           kind: 'reply',
-          text: '这属于栖木 ERP 的登录设置。我们正在和工程师确认具体改法，确认后会回复操作步骤。',
-          original:
-            'It is part of the sign-in settings of Perchwood ERP. We are checking the exact change with our engineers and will reply with the steps.',
+          text: 'It is part of the sign-in settings of Perchwood ERP. We are checking the exact change with our engineers and will reply with the steps.',
         },
       ],
       triages: [
