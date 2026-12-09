@@ -109,6 +109,7 @@ function ServiceMeta({
       note={shownLabel}
       expiring={service.state === 'expiring'}
       title={title || undefined}
+      stacked
     />
   );
 }
