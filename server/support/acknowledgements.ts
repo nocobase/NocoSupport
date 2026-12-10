@@ -51,7 +51,7 @@ const PARTS: Record<AckLanguage, Parts> = {
         '感谢您联系我们。我们已收到您提交的请求，并为此新建了工单 #{{number}}。',
     },
     next: '我们会尽快处理，并通过邮件回复您。如需补充说明或附件，直接回复这封邮件即可，内容会加到同一个工单里。',
-    automatic: '这是一封自动确认邮件。',
+    automatic: '这是一封自动回执邮件。',
     regards: '此致\n支持团队',
   },
   'en-US': {
@@ -73,7 +73,7 @@ const PARTS: Record<AckLanguage, Parts> = {
         '感謝您與我們聯絡。我們已收到您提交的請求，並為此建立了工單 #{{number}}。',
     },
     next: '我們會盡快處理，並透過郵件回覆您。如需補充說明或附件，直接回覆這封郵件即可，內容會加到同一個工單中。',
-    automatic: '這是一封自動確認郵件。',
+    automatic: '這是一封自動回執郵件。',
     regards: '敬上\n支援團隊',
   },
   'ja-JP': {

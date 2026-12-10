@@ -15554,7 +15554,7 @@ MySQL 的授权示例：\`GRANT SELECT, INSERT, UPDATE, DELETE ON assets.* TO 'p
     // Signed by Perchwood Support in the two languages its customers write in most; the others are as shipped.
     acks: {
       'zh-CN':
-        '您好，\n\n感谢您联系栖木技术支持。我们已收到您的邮件，并为此新建了工单 #{{number}}。\n\n我们会尽快处理，并通过邮件回复您。如需补充说明或附件，直接回复这封邮件即可，内容会加到同一个工单里。\n\n这是一封自动确认邮件。\n\n此致\n栖木技术支持',
+        '您好，\n\n感谢您联系栖木技术支持。我们已收到您的邮件，并为此新建了工单 #{{number}}。\n\n我们会尽快处理，并通过邮件回复您。如需补充说明或附件，直接回复这封邮件即可，内容会加到同一个工单里。\n\n这是一封自动回执邮件。\n\n此致\n栖木技术支持',
       'en-US':
         'Hello,\n\nThank you for contacting Perchwood Support. We have received your email and opened ticket #{{number}} for it.\n\nWe will look into it and reply to you by email. To add details or attachments, reply to this email and they will be added to the same ticket.\n\nThis is an automatic confirmation.\n\nBest regards,\nPerchwood Support',
     },

@@ -227,7 +227,7 @@ const zhCN: AppResource = {
     },
     connectionsNote: '这个连接及其凭据、测试和最近的运行记录也可以在这里查看：',
     connectionsLink: '系统设置 › 连接',
-    ackLine: '确认消息{{status}}',
+    ackLine: '自动回执{{status}}',
     ackStatus: {
       pending: '发送中',
       processing: '发送中',
@@ -291,10 +291,10 @@ const zhCN: AppResource = {
     bindHintPerson: '这位客户发起的工单都属于这家公司，记在所选联系人名下。',
     contactHint: '只在识别不出是谁说话时使用，可以不填。',
     autoReplies: {
-      title: '固定回复',
-      hint: '机器人在特定时候发给客户的固定内容。每段都有 12 种语言版本，按客户的语言发送，判断不出时用英文。',
-      ackEnabled: '发送建单确认',
-      ack: '建单确认',
+      title: '自动回执',
+      hint: '机器人在特定时候自动发给客户的固定内容。每段都有 12 种语言版本，按客户的语言发送，判断不出时用英文。',
+      ackEnabled: '建单时发送自动回执',
+      ack: '建单',
       ackHint: '新工单建好后发送。{{number}} 会替换成工单编号。',
       unbound: '尚未确认身份',
       unboundHint: '第一次来信、还没绑定公司的人会收到。',
@@ -1193,7 +1193,7 @@ const zhCN: AppResource = {
       when: {
         triage: '新工单进来时自动运行',
         translate:
-          '客服手动运行；新工单发自动确认但本地判断不出客户语言时自动运行',
+          '客服手动运行；新工单发自动回执但本地判断不出客户语言时自动运行',
         nextStep:
           '时间线有更新时：有人开着工单就自动运行，没人开着就等下次打开时运行；客服手动运行',
         draft: '客服手动运行',
@@ -1242,7 +1242,7 @@ const zhCN: AppResource = {
     workingLanguageHint: 'Agent 输出的内容用这种语言。',
     translate: '多语言翻译',
     translateHint:
-      '翻译客户消息和 Agent 生成的内容；识别客户语言，新工单自动确认、自动回复和起草回复都用它。',
+      '翻译客户消息和 Agent 生成的内容；识别客户语言，新工单的自动回执、自动回复和起草回复都用它。',
     investigation: '调查工单',
     investigationHint:
       '查同公司近 7 天的工单、同类工单、知识库和关联的任务；是缺陷时，还查已授权仓库的 issue、版本改动和代码。结论、下一步和不该做的事写成一条内部备注。',
@@ -1748,8 +1748,8 @@ const zhCN: AppResource = {
       // A colleague's reply, put into the customer's language.
       replyInto: '已译成{{language}}：',
       // The language a new ticket's acknowledgement goes in.
-      ack: '确认邮件用{{language}}',
-      ackTeam: '没有客户自己的话，确认邮件用工作语言',
+      ack: '自动回执用{{language}}',
+      ackTeam: '没有客户自己的话，自动回执用工作语言',
     },
     held: {
       trust: '数据未达标，改为起草',
@@ -1780,7 +1780,7 @@ const zhCN: AppResource = {
       nextStep: '工单摘要',
       translate: '多语言翻译',
       translateReply: '回复翻译',
-      translateAck: '确认邮件翻译',
+      translateAck: '自动回执翻译',
       investigation: '调查工单',
       gapAdvice: '知识缺口补充建议',
     },
@@ -1838,10 +1838,10 @@ const zhCN: AppResource = {
     noMailbox: '还没有已启用的客服邮箱，请先在{{link}}里添加一个。',
     noMailboxLink: '连接 › 邮件',
     mailboxRequired: '开放表单前请先选择邮箱',
-    acknowledge: '确认邮件',
+    acknowledge: '自动回执',
     ackHint:
       '表单请求建成工单后，从“表单设置”里选的邮箱发给填写人。{{number}} 会替换成工单编号。',
-    sendAck: '发送确认邮件',
+    sendAck: '发送自动回执',
     address: '表单地址',
     addressHint: '可以从官网或帮助页面链接到这里。表单不支持上传附件。',
     embed: '嵌入到网页',
@@ -2121,13 +2121,13 @@ const zhCN: AppResource = {
     status: '状态',
     enabled: '启用',
     disabled: '停用',
-    acknowledge: '确认邮件',
+    acknowledge: '自动回执',
     sync: '邮件检查',
     pollHint: '每 15 秒检查一次',
     demo: '演示',
     demoNoMail: '演示邮箱，不收发邮件',
     demoHint:
-      '这是演示数据里的邮箱，没有连接真实账号：不会收取新邮件，回复和确认邮件只会记录、不会真的发出。移除演示数据时它会一起删除。',
+      '这是演示数据里的邮箱，没有连接真实账号：不会收取新邮件，回复和自动回执只会记录、不会真的发出。移除演示数据时它会一起删除。',
     addMailbox: '添加客服邮箱',
     editMailbox: '编辑客服邮箱',
     noMailboxes: '尚未配置客服邮箱',
@@ -2194,14 +2194,14 @@ const zhCN: AppResource = {
       '每行一个：完整地址，如 alerts@vendor.com；或 @域名，如 @newsletter.com，表示该域名下的所有地址（不含子域名）。',
     ignoredSendersInvalid: '以下内容不是有效的地址或 @域名：{{lines}}',
     ackHint:
-      '收到新邮件并建单后，自动发送带工单编号的确认邮件。确认邮件预设了 12 种语言，按客户来信的语言发送对应的一份；语言不在这 12 种里，或判断不出时，发送英文的那份。',
-    sendAck: '新工单自动发送确认邮件',
+      '收到新邮件并建单后，自动发送带工单编号的回执邮件。自动回执预设了 12 种语言，按客户来信的语言发送对应的一份；语言不在这 12 种里，或判断不出时，发送英文的那份。',
+    sendAck: '新工单发送自动回执',
     ackOn: '建单后自动发送',
     ackOff: '不发送',
     ackContent: '邮件内容',
     numberHint: '使用 {{number}} 插入工单编号。',
     connect: '连接邮箱',
-    connectHint: '先连接邮箱，再设置发件人名称、新工单默认值和确认邮件。',
+    connectHint: '先连接邮箱，再设置发件人名称、新工单默认值和自动回执。',
     authorizeFailed: '登录授权没有完成，邮箱还没有连接，请重试。',
     authorizeNotFound: '登录授权已完成，但没有找到连接的邮箱，请重新连接。',
     changeMailbox: '更换邮箱',
@@ -2372,7 +2372,7 @@ const zhCN: AppResource = {
       '暂时无法获取最新发送结果，请刷新确认后再决定是否重试。',
     retryDelivery: '重试发送',
     sentByMail: '邮件',
-    ackSent: '确认邮件{{status}}',
+    ackSent: '自动回执{{status}}',
     recipients: {
       to: '收件人',
       cc: '抄送',
