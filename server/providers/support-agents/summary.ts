@@ -278,8 +278,9 @@ export async function settledText(
     return typeof to === 'string' || typeof to === 'number' ? String(to) : '';
   };
   if (entry.action === 'merged') {
-    const into = changes.find((change) => change.field === 'mergedIntoId') as
-      { readonly from?: unknown; readonly to?: unknown } | undefined;
+    // A merge's change carries `from` too, which `Change` does not declare.
+    const into: { readonly from?: unknown; readonly to?: unknown } | undefined =
+      changes.find((change) => change.field === 'mergedIntoId');
     const other = value('otherNumber');
     // Written on both tickets: on the one that went on, the id it names is its own.
     return into?.from === into?.to

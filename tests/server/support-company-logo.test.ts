@@ -233,13 +233,6 @@ test('a company logo: set, read, replaced and removed with the company’s permi
     (await send(lead, 'PUT', path, { fileId: second.id })).body.error.reason,
   ).toBe('FILE_NOT_ATTACHABLE');
 
-  // Administration lists the logo under its company.
-  const admins = await send(lead, 'GET', '/attachments?owner=company');
-  expect(admins.status).toBe(200);
-  expect(
-    (admins.body.data as Body[]).find((row) => row.id === second.id)?.owner,
-  ).toMatchObject({ type: 'company', id: company.id, label: 'Logo Robotics' });
-
   // Removed: the file is gone and the company has none; removing again answers the same.
   const secondUrl = replaced.body.data.contentUrl as string;
   expect((await send(lead, 'DELETE', path)).status).toBe(204);

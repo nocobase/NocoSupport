@@ -210,8 +210,6 @@ function render(route: string, grants: Grants = workflows) {
   return renderSupport(<Pages />, { route, grants, api });
 }
 
-const location = () => screen.getByTestId('location').textContent ?? '';
-
 beforeEach(() => {
   api.mockClear();
   presetsAnswer = () => ({ data: presets() });
@@ -298,8 +296,8 @@ describe('parameter group Card', () => {
         .map(([call]) => call)
         .filter((call) => call.method === 'PUT');
       expect(puts).toHaveLength(2);
-      expect((puts[1]?.json as { requestId: string }).requestId).toBe(
-        (puts[0]?.json as { requestId: string }).requestId,
+      expect((puts[1]!.json as { requestId: string }).requestId).toBe(
+        (puts[0]!.json as { requestId: string }).requestId,
       );
     });
   });

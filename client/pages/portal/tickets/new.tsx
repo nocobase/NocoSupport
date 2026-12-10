@@ -240,7 +240,9 @@ function NewTicketForm({
   // Closed without submitting: the uploads go (best effort; the server's cleanup collects the rest).
   const createdRef = useRef(false);
   const discardRef = useRef(pending.discard);
-  discardRef.current = pending.discard;
+  useEffect(() => {
+    discardRef.current = pending.discard;
+  });
   useEffect(
     () => () => {
       if (!createdRef.current) discardRef.current();

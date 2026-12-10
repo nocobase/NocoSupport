@@ -228,7 +228,7 @@ it('opens the settings navigation from the Settings entry and leads back', async
     name: 'Settings navigation',
   });
   // Categories head their modules; the application's own menu is gone.
-  expect(within(menu).getByText('Accounts and permissions')).toBeVisible();
+  expect(within(menu).getByText('Accounts & permissions')).toBeVisible();
   const users = within(menu).getByRole('link', { name: 'Users' });
   expect(users).toHaveAttribute('href', '/settings/users');
   expect(screen.queryByRole('link', { name: 'Projects' })).toBeNull();
@@ -462,16 +462,18 @@ it('renders plugin personal settings pages in the full main content area', async
     screen.getByText('Plugin page'),
   );
   // Application change: the System settings column holds System settings pages only; a personal settings page is held to
-  // no width.
+  // no width. The template's content frame (`data-slot='app-content'`) is left out: its width token is `none` in this
+  // application's themes, whose pages span the whole column (`tests/client/theme-tokens.test.ts`).
   const widths: string[] = [];
   for (
     let element = screen.getByText('Plugin page').parentElement;
     element;
     element = element.parentElement
   )
-    widths.push(
-      ...[...element.classList].filter((token) => token.startsWith('max-w-')),
-    );
+    if (element.getAttribute('data-slot') !== 'app-content')
+      widths.push(
+        ...[...element.classList].filter((token) => token.startsWith('max-w-')),
+      );
   expect(widths).toEqual([]);
 });
 

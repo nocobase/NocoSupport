@@ -16,10 +16,10 @@ import {
   SupportWebhookService,
   webhookSignature,
 } from '../../server/providers/support-webhooks/service.js';
-import { createStandaloneServer } from '../../server/standalone.js';
+import { createSupportTestServer } from '../helpers/support-test-server.js';
 
 const test = createAppTest({
-  createServer: createStandaloneServer,
+  createServer: createSupportTestServer,
   config: {
     app: { publicOrigin: 'http://localhost', sampleData: true },
     auth: { secret: 'test-auth-secret-at-least-32-characters' },

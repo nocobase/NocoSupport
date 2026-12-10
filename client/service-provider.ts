@@ -104,9 +104,13 @@ export class DefaultClientServiceProvider extends ServiceProvider<ClientApplicat
         : 'NocoSupport';
     this.previousDocumentTitle = document.title;
     document.title = title;
+    // The cards and groups below are the Connections plugin's; an application started without it, such as a test of
+    // the shell alone, has neither.
+    if (!this.app.container.has(connectionTabsToken)) return Promise.resolve();
+    const tabs = this.app.container.resolve(connectionTabsToken);
     // A Notifications card on the page of a connection that posts notifications, beside the messaging plugin's Chats
     // card: neither the Connections plugin nor the notification plugin offers one (see the component).
-    this.app.container.resolve(connectionTabsToken).register({
+    tabs.register({
       id: 'nocosupport.notifications',
       title: { key: 'connectionNotifications.title', ns: 'nocosupport' },
       purposes: ['notifications'],
@@ -114,7 +118,7 @@ export class DefaultClientServiceProvider extends ServiceProvider<ClientApplicat
     });
     // What Support's bot says by itself on a chat platform, edited on the platform's own page before the Connections
     // page opened the connection's page instead (see the component).
-    this.app.container.resolve(connectionTabsToken).register({
+    tabs.register({
       id: 'nocosupport.autoReplies',
       title: { key: 'imChannel.autoReplies.title', ns: 'nocosupport' },
       purposes: ['messaging'],
@@ -122,7 +126,7 @@ export class DefaultClientServiceProvider extends ServiceProvider<ClientApplicat
     });
     // The repositories the agents read through Support's GitHub connection, on that connection's page (see the
     // component).
-    this.app.container.resolve(connectionTabsToken).register({
+    tabs.register({
       id: 'nocosupport.agentRepos',
       title: { key: 'github.purposes.agentRead.title', ns: 'nocosupport' },
       purposes: ['code', 'issues', 'pullRequests'],

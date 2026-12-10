@@ -910,6 +910,23 @@ const system: SystemResource = {
     previousPage: 'Aller à la page précédente',
     nextPage: 'Aller à la page suivante',
     lastPage: 'Aller à la dernière page',
+    filter: 'Filtrer',
+    conditionField: 'Champ',
+    conditionOp: 'Condition',
+    conditionValue: 'Valeur',
+    addCondition: 'Ajouter un filtre',
+    removeCondition: 'Retirer {{condition}}',
+    ops: {
+      eq: 'est',
+      ne: 'n’est pas',
+      contains: 'contient',
+      gte: 'est au moins',
+      lte: 'est au plus',
+      empty: 'est vide',
+      notEmpty: 'n’est pas vide',
+    },
+    resizeColumn:
+      'Faites glisser pour redimensionner ; double-cliquez pour ajuster au contenu',
   },
   datePicker: {
     placeholder: 'Choisir une date',

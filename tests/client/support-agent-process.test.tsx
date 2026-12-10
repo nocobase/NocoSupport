@@ -674,7 +674,9 @@ it('tells what a triage set as one line, tags and priority together, with its pr
   // Named as Ticket triage; only the tags it added and the priority it moved, each as its badge.
   // The name runs straight into what it did, as one phrase.
   const line = (
-    await screen.findByText('Ticket triage added the tags')
+    await screen.findByRole('link', {
+      name: `${source.view}: Ticket triage`,
+    })
   ).closest('p')!;
   expect(line.textContent).toMatch(
     /Ticket triage added the tagsWorkflowOutage, changed the priorityNormal→Urgent/u,
@@ -682,12 +684,12 @@ it('tells what a triage set as one line, tags and priority together, with its pr
   expect(within(line).queryByText('Old')).toBeNull();
   expect(line.querySelectorAll('svg').length).toBeGreaterThan(0);
   expect(screen.queryByText(source.ticketCreated)).toBeNull();
-  // The way into its process is the time on the line itself, not words after it or a row of its own.
-  const time = within(line).getByRole('link', {
-    name: new RegExp(`^${source.view}: `, 'u'),
-  });
-  expect(time.getAttribute('href')).toContain('agent-runs/run-9');
-  expect(time.querySelector('time')).toBeTruthy();
+  // The way into its process is the agent's name in the words, not the time, words after it or a row of its own.
+  const links = within(line).getAllByRole('link');
+  expect(links).toHaveLength(1);
+  expect(links[0]).toHaveTextContent('Ticket triage');
+  expect(links[0].getAttribute('href')).toContain('agent-runs/run-9');
+  expect(line.querySelector('time')?.closest('a')).toBeNull();
   expect(within(line).queryByText(source.view)).toBeNull();
   // Why is in its process, a click away: the line itself stays one line.
   expect(screen.queryByText(enUS.ticketAgent.triage.reason)).toBeNull();

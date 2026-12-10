@@ -4,7 +4,7 @@ import {
 } from '@nocobase/app-plugin-authentication/client';
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import { useMemo, type ReactElement } from 'react';
-import { Navigate, Outlet, Route, Routes } from 'react-router';
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
 
 import { AppLayout } from '../layouts/app-layout.js';
 import { InboxNavigationBadges } from '../pages/inbox/badge.js';
@@ -17,8 +17,9 @@ import {
   StaffOnly,
 } from './portal-identity.js';
 import { HistoryTrail } from './history-trail-tracker.js';
+import { RouteTreeProvider } from './route-context.js';
 import { withSettingsShell } from './settings-shell.js';
-import { filterRouteTree } from './route-navigation.js';
+import { filterRouteTree, matchRouteTree } from './route-navigation.js';
 import { renderRouteTree } from './route-tree.js';
 import { StandalonePageLayout } from './standalone-page-layout.js';
 import { SessionPreparation } from './session-preparation.js';
@@ -37,10 +38,47 @@ export interface AppRouterProps {
   readonly clientRoutes: readonly AppClientRegisteredRoute[];
 }
 
+function hasStandaloneRoutes(
+  routes: readonly AppClientRegisteredRoute[],
+): boolean {
+  return routes.some(
+    (route) =>
+      route.layout === 'none' ||
+      (route.children && hasStandaloneRoutes(route.children)),
+  );
+}
+
+function RequiredPageLayout({
+  routes,
+}: {
+  readonly routes: readonly AppClientRegisteredRoute[];
+}): ReactElement {
+  const { pathname } = useLocation();
+  // Select the layout from the same route tree that renders the pages, preserving match priority across layouts.
+  const standalone = matchRouteTree(routes, pathname)?.some(
+    ({ route }) => route.componentLoader && route.layout === 'none',
+  );
+  // Pages without the application layout still know the route tree, so a child page can find its parent (`BackButton`).
+  return standalone ? (
+    <RouteTreeProvider routes={routes}>
+      <StandalonePageLayout />
+    </RouteTreeProvider>
+  ) : (
+    <AppLayout routes={routes} />
+  );
+}
+
 export function AppRouter({ clientRoutes }: AppRouterProps): ReactElement {
   const routeGroups = useMemo(() => {
     // Settings pages render in the same shell, under the application's own Settings group.
     const routes = withSettingsShell(clientRoutes);
+    // Application change (portal design §3.1): the top-level group `portal` renders in the portal shell, every
+    // other signed-in route in the staff shell. The template has one signed-in shell; customers must never see
+    // the staff sidebar. Recorded in .agents/rules/shell.md.
+    const required = filterRouteTree(
+      routes,
+      (route) => route.auth === 'required',
+    ).filter((route) => route.name !== PORTAL_ROUTE);
     return {
       guest: routes.filter((route) => route.auth === 'guest'),
       optional: routes.filter(
@@ -51,13 +89,8 @@ export function AppRouter({ clientRoutes }: AppRouterProps): ReactElement {
         (route) =>
           route.auth === 'optional' && OPEN_TO_CUSTOMERS.has(route.name),
       ),
-      // Application change (portal design §3.1): the top-level group `portal` renders in the portal shell, every
-      // other signed-in route in the staff shell. The template has one signed-in shell; customers must never see
-      // the staff sidebar. Recorded in .agents/rules/shell.md.
-      required: filterRouteTree(
-        routes,
-        (route) => route.auth === 'required',
-      ).filter((route) => route.name !== PORTAL_ROUTE),
+      required,
+      hasStandalone: hasStandaloneRoutes(required),
       portal: filterRouteTree(
         routes.filter((route) => route.name === PORTAL_ROUTE),
         (route) => route.auth === 'required',
@@ -88,7 +121,15 @@ export function AppRouter({ clientRoutes }: AppRouterProps): ReactElement {
               <Route element={<TicketMenuTags />}>
                 {/* Application change (`.agents/rules/shell.md`): only the group channels in use under Channels. */}
                 <Route element={<ChannelGroupsMenu />}>
-                  <Route element={<AppLayout routes={routeGroups.required} />}>
+                  <Route
+                    element={
+                      routeGroups.hasStandalone ? (
+                        <RequiredPageLayout routes={routeGroups.required} />
+                      ) : (
+                        <AppLayout routes={routeGroups.required} />
+                      )
+                    }
+                  >
                     {renderRouteTree(routeGroups.required)}
                   </Route>
                 </Route>

@@ -933,6 +933,23 @@ const system: SystemResource = {
     previousPage: 'На предыдущую страницу',
     nextPage: 'На следующую страницу',
     lastPage: 'На последнюю страницу',
+    filter: 'Фильтр',
+    conditionField: 'Поле',
+    conditionOp: 'Условие',
+    conditionValue: 'Значение',
+    addCondition: 'Добавить фильтр',
+    removeCondition: 'Удалить {{condition}}',
+    ops: {
+      eq: 'равно',
+      ne: 'не равно',
+      contains: 'содержит',
+      gte: 'не меньше',
+      lte: 'не больше',
+      empty: 'пусто',
+      notEmpty: 'не пусто',
+    },
+    resizeColumn:
+      'Перетащите, чтобы изменить ширину; двойной щелчок подгоняет под содержимое',
   },
   datePicker: {
     placeholder: 'Выберите дату',

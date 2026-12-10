@@ -157,10 +157,10 @@ export async function recordNotices(
       for (const fact of wanted) {
         if (existing.has(fact.key)) continue;
         existing.add(fact.key);
-        const text = (inboxRuntime.current?.render ?? fallbackText)(
-          fact.type,
-          fact.params,
-        );
+        const runtime = inboxRuntime.current;
+        const text = runtime
+          ? runtime.render(fact.type, fact.params)
+          : fallbackText(fact.type, fact.params);
         await savepoint.query
           .insertInto('supportNotices')
           .values({

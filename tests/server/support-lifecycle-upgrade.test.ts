@@ -20,7 +20,7 @@ import {
   lifecycleParametersToken,
   lifecycleRuntimeToken,
 } from '../../server/providers/lifecycles.js';
-import { createStandaloneServer } from '../../server/standalone.js';
+import { createSupportTestServer } from '../helpers/support-test-server.js';
 
 // The upgrade that froze parameters at creation (`202611230200_freeze_lifecycle_parameters`), on a database as the
 // release before left it: settings saved per group, records without the parameters they run by. The old layout is
@@ -28,7 +28,7 @@ import { createStandaloneServer } from '../../server/standalone.js';
 // runtime, so the migration is checked against what the framework stores and accepts, not against its own reading.
 
 const test = createAppTest({
-  createServer: createStandaloneServer,
+  createServer: createSupportTestServer,
   config: {
     app: { publicOrigin: 'http://localhost', sampleData: true },
     auth: { secret: 'test-auth-secret-at-least-32-characters' },

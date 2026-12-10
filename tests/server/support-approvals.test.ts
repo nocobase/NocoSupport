@@ -9,11 +9,11 @@ import { createAppTest } from '@nocobase/app-testing/server';
 import { expect } from 'vitest';
 
 import fixedApprovalItems from '../../database/main/seeds/202611070040_support_fixed_approval_items.js';
-import { createStandaloneServer } from '../../server/standalone.js';
+import { createSupportTestServer } from '../helpers/support-test-server.js';
 import { approvalsResource } from '../../server/support/resources.js';
 
 const test = createAppTest({
-  createServer: createStandaloneServer,
+  createServer: createSupportTestServer,
   config: {
     // The example service catalog: tickets need a default service.
     app: { publicOrigin: 'http://localhost', sampleData: true },
@@ -237,17 +237,8 @@ test('declares every route and asks for a session', async ({
 test("an agent starts an approval on a ticket they handle; the item's approvers setting names the approver, who decides", async ({
   testApp,
 }) => {
-  const {
-    admin,
-    agent,
-    other,
-    lead,
-    nobody,
-    customerId,
-    ticket,
-    leadTicket,
-    refund,
-  } = await world(testApp);
+  const { admin, agent, other, lead, nobody, customerId, ticket, refund } =
+    await world(testApp);
   await setApprovers(admin, { refund: [user(lead.user.id)] });
 
   const input = {

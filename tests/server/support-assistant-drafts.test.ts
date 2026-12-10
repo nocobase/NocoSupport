@@ -15,7 +15,7 @@ import {
   personalMatchesIn,
   withSource,
 } from '../../server/providers/support-agents/assistant-drafts.js';
-import { createStandaloneServer } from '../../server/standalone.js';
+import { createSupportTestServer } from '../helpers/support-test-server.js';
 import { FakeModel } from './fixtures/fake-model.js';
 
 // The assistant drafting a task or an issue: the model is played by a local fake and GitHub by a local server, so a
@@ -81,7 +81,7 @@ beforeEach(() => {
 });
 
 const test = createAppTest({
-  createServer: createStandaloneServer,
+  createServer: createSupportTestServer,
   config: {
     app: { publicOrigin: 'http://localhost', sampleData: true },
     auth: { secret: 'test-auth-secret-at-least-32-characters' },

@@ -42,6 +42,7 @@ export type AssistantPreview = { readonly data: AssistantView };
  * The box's list read while it is closed, by the page that opens it, so it opens with its conversations in place rather
  * than growing once its read lands. Read again each time it closes, as something may have been asked.
  */
+// oxlint-disable-next-line react/only-export-components -- A helper of this component, kept beside it.
 export function useAssistantPreview(
   ticketId: string,
   active: boolean,
@@ -214,6 +215,7 @@ export function AssistantConversation({
   const followUpRunId = followUp?.runId;
   // A follow-up is asked in a new conversation, unless one is open.
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- A follow-up arriving from outside closes the list.
     if (followUpRunId) setListing(false);
   }, [followUpRunId]);
   useEffect(() => {

@@ -146,6 +146,7 @@ function EmojiPanel({
   const { locale } = useLocale();
   const rows = useEmojiRows(locale);
   const [query, setQuery] = useState('');
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [recent] = useState(readRecent);
   const labels = useMemo(
     () => new Map((rows ?? []).map((row) => [row.emoji, row.label])),

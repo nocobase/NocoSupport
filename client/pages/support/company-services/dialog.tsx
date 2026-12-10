@@ -390,6 +390,7 @@ function CompanyServiceForm({
     [t],
   );
   // A new term starts today by default (design I-3), read once when the form opens.
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [today] = useState(() => new Date());
   const form = useForm({
     shouldFocusError: false,

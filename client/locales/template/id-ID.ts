@@ -890,6 +890,23 @@ const system: SystemResource = {
     previousPage: 'Ke halaman sebelumnya',
     nextPage: 'Ke halaman berikutnya',
     lastPage: 'Ke halaman terakhir',
+    filter: 'Filter',
+    conditionField: 'Bidang',
+    conditionOp: 'Kondisi',
+    conditionValue: 'Nilai',
+    addCondition: 'Tambah filter',
+    removeCondition: 'Hapus {{condition}}',
+    ops: {
+      eq: 'adalah',
+      ne: 'bukan',
+      contains: 'berisi',
+      gte: 'paling sedikit',
+      lte: 'paling banyak',
+      empty: 'kosong',
+      notEmpty: 'tidak kosong',
+    },
+    resizeColumn:
+      'Seret untuk mengubah lebar; klik dua kali untuk menyesuaikan isi',
   },
   datePicker: {
     placeholder: 'Pilih tanggal',

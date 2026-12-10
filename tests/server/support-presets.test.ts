@@ -11,11 +11,11 @@ import { expect } from 'vitest';
 
 import { supportInboxToken } from '../../server/providers/inbox.js';
 import { lifecycleRuntimeToken } from '../../server/providers/lifecycles.js';
-import { createStandaloneServer } from '../../server/standalone.js';
+import { createSupportTestServer } from '../helpers/support-test-server.js';
 import { addDays, localDate } from '../../server/support/values.js';
 
 const test = createAppTest({
-  createServer: createStandaloneServer,
+  createServer: createSupportTestServer,
   config: {
     // The example service catalog: tickets need a default service.
     app: { publicOrigin: 'http://localhost', sampleData: true },

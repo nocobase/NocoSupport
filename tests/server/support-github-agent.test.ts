@@ -33,7 +33,7 @@ import {
   tagCandidates,
 } from '../../server/providers/support-github/agent-reader.js';
 import { isSourcePath, scopedQuery } from '@nocobase/app-plugin-github/server';
-import { createStandaloneServer } from '../../server/standalone.js';
+import { createSupportTestServer } from '../helpers/support-test-server.js';
 import { readerAuthorization } from '../../server/support/reader-authorization.js';
 import { createTicket } from '../../server/support/tickets.js';
 import { FakeModel } from './fixtures/fake-model.js';
@@ -366,7 +366,7 @@ beforeEach(() => {
 });
 
 const test = createAppTest({
-  createServer: createStandaloneServer,
+  createServer: createSupportTestServer,
   config: {
     app: { publicOrigin: 'http://localhost', sampleData: true },
     auth: { secret: 'test-auth-secret-at-least-32-characters' },

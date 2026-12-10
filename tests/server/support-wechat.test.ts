@@ -16,7 +16,7 @@ import { encrypt, signature } from '@nocobase/app-plugin-wechat/server';
 import { connectionsInternalToken } from '../../packages/app-plugin-connections/server/providers/connections.js';
 import { supportWechatToken } from '../../server/providers/support-wechat.js';
 import { wechatWebhookRoutes } from '../../server/routes/support/wechat.js';
-import { createStandaloneServer } from '../../server/standalone.js';
+import { createSupportTestServer } from '../helpers/support-test-server.js';
 import { FILES_COLLECTION } from '../../server/support/files.js';
 
 // WeCom is played by a local server, and the callback is encrypted and signed with what settings hand out, so the real
@@ -177,7 +177,7 @@ beforeEach(() => {
 });
 
 const test = createAppTest({
-  createServer: createStandaloneServer,
+  createServer: createSupportTestServer,
   config: {
     app: { publicOrigin: 'http://localhost', sampleData: true },
     auth: { secret: 'test-auth-secret-at-least-32-characters' },

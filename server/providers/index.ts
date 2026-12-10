@@ -1,3 +1,4 @@
+import CliActionGateProvider from './cli-action-gate.js';
 import ConversationSharingProvider from './conversation-sharing.js';
 import DemoProvider from './demo.js';
 import SupportDemoModeProvider from './support-demo-mode.js';
@@ -57,6 +58,7 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   SupportDemoModeProvider,
   SupportSampleDataProvider,
   ConversationSharingProvider,
+  CliActionGateProvider,
 ];
 
 export default serviceProviders;

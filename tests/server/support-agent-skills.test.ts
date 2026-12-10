@@ -18,11 +18,11 @@ import {
   shippedVersion,
   SHIPPED_SKILLS,
 } from '../../server/providers/support-agents/skills.js';
-import { createStandaloneServer } from '../../server/standalone.js';
+import { createSupportTestServer } from '../helpers/support-test-server.js';
 import { FakeModel } from './fixtures/fake-model.js';
 
 const test = createAppTest({
-  createServer: createStandaloneServer,
+  createServer: createSupportTestServer,
   config: {
     app: { publicOrigin: 'http://localhost', sampleData: true },
     auth: { secret: 'test-auth-secret-at-least-32-characters' },

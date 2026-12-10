@@ -8,13 +8,13 @@ import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { expect } from 'vitest';
 
-import { createStandaloneServer } from '../../server/standalone.js';
+import { createSupportTestServer } from '../helpers/support-test-server.js';
 import { addDays, localDate } from '../../server/support/values.js';
 
 // The company list's ticket counts, service summary and the orders they give it.
 
 const test = createAppTest({
-  createServer: createStandaloneServer,
+  createServer: createSupportTestServer,
   config: {
     // The example service catalog: tickets need a default service.
     app: { publicOrigin: 'http://localhost', sampleData: true },

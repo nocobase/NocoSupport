@@ -286,6 +286,7 @@ export function Composer({
   const userId = session?.user.id;
   // A draft comes back on the tab it was written in, with its files (attachments design §3.2): an internal note's
   // draft never reopens as a reply. Files past the server's retention are gone and dropped here.
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [restored] = useState(() => {
     const extras = readDraftExtras(userId, ticket.id);
     const fresh = freshFiles(extras.files ?? [], RETENTION_HOURS);

@@ -9,6 +9,7 @@ import {
 
 import { headerActionOverrides, headerActions } from './header-actions.js';
 import locales from './locales/index.js';
+import routeComponentOverrides from './overrides/index.js';
 import plugins from './plugins.js';
 import reactProviders from './react-providers.js';
 import { createApplicationRoutes } from './routes.js';
@@ -25,10 +26,13 @@ const appRuntime = defineAppRuntime({
   plugins,
   headerActions,
   headerActionOverrides,
+  // Plugin pages this application took over with `nocobase plugin eject` (the generated module), then the ones it
+  // replaced by hand before ejecting existed.
   // User management comes from the Users plugin; the application keeps its own list (a person's sign-in and password
   // reset, portal accounts told apart) and its own form (a role scope with no role to offer is not shown), changed from
   // the template's copies it had before the plugin took them over.
   routeComponentOverrides: [
+    ...routeComponentOverrides,
     {
       routeId: USERS_ROUTE_ID,
       componentLoader: () => import('./pages/settings/users.js'),
@@ -58,7 +62,7 @@ const appRuntime = defineAppRuntime({
     },
     {
       // The Agents plugin's skill page, with the application's back button before its title.
-      routeId: '@nocobase/app-plugin-agents:skills-detail',
+      routeId: '@nocobase/app-plugin-agents:skillsDetail',
       componentLoader: () => import('./pages/support/agent/skill-page.js'),
     },
   ],

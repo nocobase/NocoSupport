@@ -227,6 +227,7 @@ function SearchPanel({
 
   useEffect(() => {
     if (!term) {
+      // oxlint-disable-next-line react/set-state-in-effect -- Clearing the term empties what the last search showed.
       setGroups([]);
       setLoading(false);
       return;

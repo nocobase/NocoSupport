@@ -332,7 +332,7 @@ function TransitionLabel({
           ? flowLabelLines(label).map((line, index, lines) => (
               <tspan
                 // Label lines have no state; duplicate text needs a position key.
-                // eslint-disable-next-line @eslint-react/no-array-index-key
+                // eslint-disable-next-line react/no-array-index-key
                 key={`${index}:${line}`}
                 x={0}
                 y={(index - (lines.length - 1) / 2) * 16}
@@ -1380,16 +1380,17 @@ export function FlowDiagramTransitionNotes({
                           aria-label={note.detail}
                           className='min-w-0 flex-1'
                         >
-                          <button
-                            type='button'
-                            className='-mx-1 flex w-full min-w-0 items-center gap-1.5 rounded px-1 py-0.5 text-left transition-colors hover:bg-muted/80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
+                          <Button
+                            variant='ghost'
+                            size='xs'
+                            className='-mx-1 h-auto w-full min-w-0 justify-start gap-1.5 rounded border-0 px-1 py-0.5 text-left font-normal hover:bg-muted/80'
                             onClick={(event) => {
                               event.stopPropagation();
                               note.onClick?.();
                             }}
                           >
                             {rowContent}
-                          </button>
+                          </Button>
                         </span>
                       ) : (
                         <span

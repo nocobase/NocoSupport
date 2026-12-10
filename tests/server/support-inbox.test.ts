@@ -11,12 +11,12 @@ import { databaseManagerToken } from '@nocobase/db';
 import { expect, vi } from 'vitest';
 
 import { supportInboxToken } from '../../server/providers/inbox.js';
-import { createStandaloneServer } from '../../server/standalone.js';
+import { createSupportTestServer } from '../helpers/support-test-server.js';
 import { inboxRuntime, recordNotices } from '../../server/support/inbox.js';
 import { localDate, addDays } from '../../server/support/values.js';
 
 const test = createAppTest({
-  createServer: createStandaloneServer,
+  createServer: createSupportTestServer,
   config: {
     // The example service catalog: tickets need a default service.
     app: { publicOrigin: 'http://localhost', sampleData: true },

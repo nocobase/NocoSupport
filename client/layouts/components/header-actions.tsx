@@ -87,6 +87,7 @@ export function HeaderActionBar({
   // Each action's component and badge hook stay mounted once, whether the action sits in the bar, in the More popover
   // or nowhere: the component renders into an element of its own, which moves between those places as plain DOM, so
   // moving it never remounts the component or calls its hooks twice.
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [hosts] = useState(() => new Map<string, HTMLElement>());
   const hostOf = (name: string): HTMLElement => {
     let host = hosts.get(name);
@@ -130,12 +131,25 @@ export function HeaderActionBar({
     moreRef.current?.focus();
   });
   const shown = actions.filter((action) => rendered[action.name]);
+  const regular = shown.filter(
+    (action) => action.placement !== 'beforeAccount',
+  );
+  const pinned = shown.filter((action) => action.placement === 'beforeAccount');
   const inlineCount =
-    isMobile && shown.length > PHONE_INLINE_ACTIONS
+    isMobile && regular.length > PHONE_INLINE_ACTIONS
       ? PHONE_INLINE_ACTIONS - 1
-      : shown.length;
-  const inline = shown.slice(0, inlineCount);
-  const overflow = shown.slice(inlineCount);
+      : regular.length;
+  const inline = regular.slice(0, inlineCount);
+  const overflow = regular.slice(inlineCount);
+  const renderSlot = (action: AppClientRegisteredHeaderAction) => (
+    <HeaderActionSlot
+      key={action.name}
+      name={action.name}
+      host={hostOf(action.name)}
+      badge={badges[action.name]}
+      onFocusedDetach={onFocusedDetach}
+    />
+  );
   return (
     <TooltipProvider>
       <div
@@ -160,15 +174,7 @@ export function HeaderActionBar({
             />
           ) : null,
         )}
-        {inline.map((action) => (
-          <HeaderActionSlot
-            key={action.name}
-            name={action.name}
-            host={hostOf(action.name)}
-            badge={badges[action.name]}
-            onFocusedDetach={onFocusedDetach}
-          />
-        ))}
+        {inline.map(renderSlot)}
         {overflow.length ? (
           <MoreActions
             actions={overflow}
@@ -177,6 +183,7 @@ export function HeaderActionBar({
             triggerRef={moreRef}
           />
         ) : null}
+        {pinned.map(renderSlot)}
         {children}
       </div>
     </TooltipProvider>

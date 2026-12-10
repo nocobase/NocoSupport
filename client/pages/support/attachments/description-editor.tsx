@@ -180,12 +180,14 @@ export function DescriptionEditor({
       item.record ? [item.record] : [],
     ),
   ];
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [live] = useState(() => {
     // Known before the editor first draws its value.
     const created = new Live();
     created.know(held);
     return created;
   });
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [extensions] = useState(() => [
     ...inlineFileExtensions((fileId) => live.file(fileId)?.contentUrl),
     FileHandler.configure({

@@ -18,7 +18,6 @@ import {
   TicketStatusBadge,
 } from '../badges.js';
 import { LoadError } from '../load-error.js';
-import { FilterSelect } from '../tickets/filter-select.js';
 import { useTicketFormat } from '../tickets/format.js';
 import { useTicketOptions } from '../tickets/options.js';
 import { useApprovalFormat } from '../approvals/format.js';
@@ -32,7 +31,7 @@ import {
   type TicketState,
 } from '../tickets/types.js';
 import type { ListBody } from '../types.js';
-import { useWorkflowTitle, type WorkflowName } from './labels.js';
+import type { WorkflowName } from './labels.js';
 
 const PAGE_SIZE = 20;
 
@@ -68,7 +67,6 @@ export default function WorkflowExecutions({
   const { locale } = useLocale();
   const location = useLocation();
   const format = useTicketFormat();
-  const workflowTitle = useWorkflowTitle();
   const approvalFormat = useApprovalFormat();
   const { searchParams, search, inputProps, updateParams, clear } =
     useUrlSearch({

@@ -2,10 +2,10 @@ import type { ComponentProps, ReactElement } from 'react';
 import { cn } from 'cn';
 import { Badge } from '#components/ui/badge';
 
-// Colour alone marks a label: no border (the outline variant's is cleared below).
+// Colour alone marks a label: no border.
 const tones = {
   neutral: 'bg-muted text-muted-foreground',
-  info: 'bg-primary/8 text-primary',
+  info: 'bg-primary/8 text-primary dark:bg-primary/15',
   warning: 'bg-(--status-warning-background) text-(--status-warning)',
   success: 'bg-(--status-success-background) text-(--status-success)',
   // A state that is already wrong, such as a breached deadline: stronger than `warning`, still text first.
@@ -13,8 +13,8 @@ const tones = {
 };
 
 /**
- * Quiet semantic status labels; reserve solid primary fills for actions. `size='sm'` is the small badge, for a status
- * beside a title or on a dense card (`data-size` in `client/styles.css`).
+ * Quiet semantic status labels, a light ground and coloured text without an outline; reserve solid primary fills for
+ * actions. Every badge has one compact size (`client/styles.css`); `size='sm'` is still accepted and draws the same.
  */
 export function StatusBadge({
   tone = 'neutral',
@@ -29,7 +29,7 @@ export function StatusBadge({
     <Badge
       {...props}
       data-size={size}
-      variant='outline'
+      variant='secondary'
       className={cn('border-transparent', tones[tone], className)}
     />
   );

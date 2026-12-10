@@ -16,7 +16,7 @@ import { afterAll, beforeAll, beforeEach, expect } from 'vitest';
 import { connectionsInternalToken } from '../../packages/app-plugin-connections/server/providers/connections.js';
 import { supportWhatsappToken } from '../../server/providers/support-whatsapp.js';
 import { whatsappWebhookRoutes } from '../../server/routes/support/whatsapp.js';
-import { createStandaloneServer } from '../../server/standalone.js';
+import { createSupportTestServer } from '../helpers/support-test-server.js';
 
 // Meta is played by a local server, and deliveries go through the real webhook route with real signatures.
 const NUMBER = '1000000001';
@@ -218,7 +218,7 @@ beforeEach(() => {
 });
 
 const test = createAppTest({
-  createServer: createStandaloneServer,
+  createServer: createSupportTestServer,
   config: {
     app: { publicOrigin: 'http://localhost', sampleData: true },
     auth: { secret: 'test-auth-secret-at-least-32-characters' },

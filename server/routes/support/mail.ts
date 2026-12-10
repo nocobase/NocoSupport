@@ -1414,9 +1414,9 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
           : [];
         const match =
           matches.length === 1 &&
-          matches[0]!.employed &&
-          matches[0]!.companyStatus === 'active'
-            ? matches[0]!
+          matches[0].employed &&
+          matches[0].companyStatus === 'active'
+            ? matches[0]
             : undefined;
         const logo = match
           ? (

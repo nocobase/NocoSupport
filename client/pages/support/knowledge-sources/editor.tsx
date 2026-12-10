@@ -140,6 +140,7 @@ function SourceForm({
   const toaster = useToaster();
   const navigate = useNavigate();
   const parent = useOutletContext<{ reload(): void }>();
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [initial] = useState<Draft>(() =>
     existing ? draftOf(existing) : EMPTY,
   );

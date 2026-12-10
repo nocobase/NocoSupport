@@ -1057,7 +1057,7 @@ describe('tickets list', () => {
         const timers = setInterval.mock.calls.filter(
           ([, delay]) => delay === 60_000,
         );
-        (timers.at(-1)?.[0] as () => void)();
+        (timers.at(-1)![0] as () => void)();
       });
 
     listAnswer = () => page([{ ...summary, number: 1025 }]);

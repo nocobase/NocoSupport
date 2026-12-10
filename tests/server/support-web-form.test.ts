@@ -13,11 +13,11 @@ import { createAppTest } from '@nocobase/app-testing/server';
 import { expect, vi } from 'vitest';
 
 import { mailSubject } from '../../server/providers/support-mail/contracts.js';
-import { createStandaloneServer } from '../../server/standalone.js';
+import { createSupportTestServer } from '../helpers/support-test-server.js';
 import { send, world, type Session } from '../helpers/support-mail-world.js';
 
 const test = createAppTest({
-  createServer: createStandaloneServer,
+  createServer: createSupportTestServer,
   config: {
     app: { publicOrigin: 'http://localhost', sampleData: true },
     auth: { secret: 'test-auth-secret-at-least-32-characters' },

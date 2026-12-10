@@ -786,7 +786,7 @@ async function settleReminders(
   for (const row of open) {
     const data = dataOf(row);
     const type = str(row.type);
-    let holds = true;
+    let holds: boolean;
     if (type === 'ticketSlaWarning' || type === 'ticketSlaBreached') {
       const ticket = ticketById.get(str(row.subjectId));
       // Only its owner's: a reminder to someone who no longer owns the ticket no longer holds.

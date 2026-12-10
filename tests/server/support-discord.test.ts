@@ -16,7 +16,7 @@ import type { DiscordMessageEvent } from '@nocobase/app-plugin-discord/server';
 import { secretsServiceToken } from '@nocobase/app-server/secrets';
 
 import { supportDiscordToken } from '../../server/providers/support-discord.js';
-import { createStandaloneServer } from '../../server/standalone.js';
+import { createSupportTestServer } from '../helpers/support-test-server.js';
 
 // Discord is played by a local server, so the official libraries' real requests are what is tested. The plugin
 // `@nocobase/app-plugin-discord` tests the Gateway connection itself; this file tests support's tickets over it.
@@ -255,7 +255,7 @@ beforeEach(() => {
 });
 
 const test = createAppTest({
-  createServer: createStandaloneServer,
+  createServer: createSupportTestServer,
   config: {
     app: { publicOrigin: 'http://localhost', sampleData: true },
     auth: { secret: 'test-auth-secret-at-least-32-characters' },

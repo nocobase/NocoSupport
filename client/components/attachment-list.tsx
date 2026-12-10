@@ -235,6 +235,7 @@ export function AttachmentList({
         <ul className='flex flex-wrap gap-2' aria-label={labels.images}>
           {images.map((file) => (
             <li key={file.id} className='group relative'>
+              {/* ui-component-exception: the whole thumbnail is the preview target; Button's height, padding, centering, border, hover and press offset would all have to be overridden */}
               <button
                 type='button'
                 className='block size-20 overflow-hidden rounded-md border bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:size-24'

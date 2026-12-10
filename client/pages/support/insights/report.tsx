@@ -476,6 +476,7 @@ function Heatmap({
         </thead>
         <tbody>
           {hours.map((counts, weekday) => (
+            // oxlint-disable-next-line react/no-array-index-key -- A fixed seven-by-24 grid: the index is the weekday.
             <tr key={weekday}>
               <th
                 scope='row'
@@ -485,6 +486,7 @@ function Heatmap({
               </th>
               {counts.map((count, hour) => (
                 <Hint
+                  // oxlint-disable-next-line react/no-array-index-key -- The index is the hour of the day.
                   key={hour}
                   text={t('insights.reportTab.hourCell', {
                     weekday: t(`insights.reportTab.weekdays.${weekday}`),

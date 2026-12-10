@@ -14,7 +14,7 @@ import { BackButton } from '#components/back-button';
 // The Agents plugin's skill page, loaded as its own route loads it (with the plugin's query cache and translations).
 const SkillPage = lazy(() => {
   const detail = skillsRoute.children?.find(
-    (child) => child.name === 'skills-detail',
+    (child) => child.name === 'skillsDetail',
   );
   if (!detail?.componentLoader)
     throw new Error('The Agents plugin has no skill page.');

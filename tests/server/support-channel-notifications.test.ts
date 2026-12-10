@@ -25,7 +25,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { lifecycleRuntimeToken } from '../../server/providers/lifecycles.js';
 import { supportChannelNotificationsToken } from '../../server/providers/support-channel-notifications.js';
-import { createStandaloneServer } from '../../server/standalone.js';
+import { createSupportTestServer } from '../helpers/support-test-server.js';
 import type { ChannelNotificationSweepResult } from '../../server/support/channel-notification-sweep.js';
 import {
   channelNotificationKey,
@@ -43,7 +43,7 @@ import { createTicket } from '../../server/support/tickets.js';
 // real platform.
 
 const test = createAppTest({
-  createServer: createStandaloneServer,
+  createServer: createSupportTestServer,
   config: {
     // The example service catalog: tickets need a default service.
     app: { publicOrigin: 'http://localhost', sampleData: true },

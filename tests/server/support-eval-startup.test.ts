@@ -12,6 +12,10 @@ import {
   startupEvaluations,
 } from '../../server/providers/support-agents/eval-startup.js';
 import { configureAssistant } from '../../server/providers/support-agents/assistant.js';
+import {
+  MOST_OUTPUT_TOKENS,
+  MOST_OUTPUT_TOKENS_INVESTIGATION,
+} from '../../server/providers/support-agents/output-limits.js';
 import createEvalRuns from '../../database/main/migrations/202611161200_create_support_eval_runs.js';
 import createEvalJobs from '../../database/main/migrations/202611190200_create_support_eval_jobs.js';
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
@@ -113,7 +117,12 @@ test('four explicit synthetic cases run exactly 12 times and export diagnostics 
       usage: null,
     });
     expect(line.input.id).toBe(line.caseId);
-    expect(line.request.maxOutputTokens).toBe(4000);
+    // As much room as the product gives the capability: an investigation has more.
+    expect(line.request.maxOutputTokens).toBe(
+      line.file === 'ticket-investigation.json'
+        ? MOST_OUTPUT_TOKENS_INVESTIGATION
+        : MOST_OUTPUT_TOKENS,
+    );
     expect(line.request.model).toEqual({
       modelService: 'deepseek',
       model: 'deepseek-chat',
@@ -281,16 +290,17 @@ test.each([
   );
 });
 test.each([
-  ['assistant', ['assistant'], 11],
-  ['reply-draft,assistant', ['reply-draft', 'assistant'], 21],
+  ['assistant', ['assistant'], 11, 0],
+  ['reply-draft,assistant', ['reply-draft', 'assistant'], 32, 0],
   [
     'assistant,investigation,reply-draft',
     ['reply-draft', 'assistant', 'investigation'],
-    29,
+    43,
+    11,
   ],
 ])(
   'selection %s loads and runs only the requested sets',
-  async (sets, names, cases) => {
+  async (sets, names, cases, investigations) => {
     const deps = await fixture();
     expect(
       parseStartupEvaluation(
@@ -321,10 +331,19 @@ test.each([
         ([request]) =>
           request.model.modelService === 'deepseek' &&
           request.model.model === 'deepseek-chat' &&
-          request.maxOutputTokens === 4000 &&
           request.source === 'nocosupport.eval',
       ),
     ).toBe(true);
+    // Each call has the room the product gives its capability: an investigation's is larger.
+    const limits = deps.generate.mock.calls.map(
+      ([request]) => request.maxOutputTokens,
+    );
+    expect(
+      limits.filter((limit) => limit === MOST_OUTPUT_TOKENS_INVESTIGATION),
+    ).toHaveLength(investigations * 3);
+    expect(limits.filter((limit) => limit === MOST_OUTPUT_TOKENS)).toHaveLength(
+      (cases - investigations) * 3,
+    );
     const catalog = deps.log.mock.calls.find(
       ([, event]) => event === 'support-eval-catalog',
     )![0];
@@ -360,7 +379,7 @@ test.each([
     );
   },
 );
-test('probe records the five fixture sets, the separate investigation set and actual catalog with zero generation, once per instance', async () => {
+test('probe records the four fixture sets, the separate investigation set and actual catalog with zero generation, once per instance', async () => {
   const deps = await fixture();
   const evaluation = new StartupEvaluation();
   await Promise.all([
@@ -371,14 +390,15 @@ test('probe records the five fixture sets, the separate investigation set and ac
   expect(deps.catalog).toHaveBeenCalledTimes(1);
   const [data, event] = deps.log.mock.calls[0]!;
   expect(event).toBe('support-eval-catalog');
-  // The summary's set went into the next step's when the two became one answer.
-  expect(data.evaluations).toHaveLength(6);
+  // The summary's set went into the next step's when the two became one answer, and the follow-up's into the reply
+  // draft's when the draft took over what it wrote.
+  expect(data.evaluations).toHaveLength(5);
   expect(
     data.evaluations.reduce(
       (sum: number, item: { cases: number }) => sum + item.cases,
       0,
     ),
-  ).toBe(79);
+  ).toBe(83);
   for (const item of data.evaluations)
     expect(item).toMatchObject({
       skillHash: expect.stringMatching(/^[a-f0-9]{64}$/u),
@@ -396,19 +416,19 @@ test('probe records the five fixture sets, the separate investigation set and ac
       .execute(),
   ).toEqual([]);
 });
-test('run reuses the five fixture evaluators and the separate investigation evaluator and emits summaries and case attempts', async () => {
+test('run reuses the four fixture evaluators and the separate investigation evaluator and emits summaries and case attempts', async () => {
   const deps = await fixture();
   await new StartupEvaluation().start(
     'run=local;runs=1;model=deepseek/deepseek-chat;sets=all',
     deps,
   );
-  expect(deps.generate).toHaveBeenCalledTimes(79);
+  expect(deps.generate).toHaveBeenCalledTimes(83);
   expect(
     deps.log.mock.calls.filter(([, event]) => event === 'support-eval-report'),
-  ).toHaveLength(6);
+  ).toHaveLength(5);
   expect(
     deps.log.mock.calls.filter(([, event]) => event === 'support-eval-case'),
-  ).toHaveLength(79);
+  ).toHaveLength(83);
   expect(deps.log).toHaveBeenLastCalledWith(
     { id: 'local', mode: 'run' },
     'support-eval-done',

@@ -18,14 +18,14 @@ import {
   parseInvestigation,
   renderInvestigationNote,
 } from '../../server/providers/support-agents/investigation.js';
-import { createStandaloneServer } from '../../server/standalone.js';
+import { createSupportTestServer } from '../helpers/support-test-server.js';
 import { draftSubject } from '../../server/providers/support-agents/draft.js';
 import { writeSimilarOutcome } from '../../server/support/agent-runs.js';
 import { createTicket, appendEntry } from '../../server/support/tickets.js';
 import { FakeModel } from './fixtures/fake-model.js';
 
 const test = createAppTest({
-  createServer: createStandaloneServer,
+  createServer: createSupportTestServer,
   config: {
     app: { publicOrigin: 'http://localhost', sampleData: true },
     auth: { secret: 'test-auth-secret-at-least-32-characters' },

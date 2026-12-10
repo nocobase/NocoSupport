@@ -92,6 +92,7 @@ export interface DraftInsights {
 }
 
 /** The run a card shows unasked: the automatic reply's waiting draft or its handover, while it is open. */
+// oxlint-disable-next-line react/only-export-components -- A helper of this component, kept beside it.
 export const preparedRunOf = (
   insights: DraftInsights | undefined,
 ): string | undefined => {

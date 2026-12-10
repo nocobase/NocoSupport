@@ -904,6 +904,23 @@ const system: SystemResource = {
     previousPage: 'Ir para a página anterior',
     nextPage: 'Ir para a próxima página',
     lastPage: 'Ir para a última página',
+    filter: 'Filtrar',
+    conditionField: 'Campo',
+    conditionOp: 'Condição',
+    conditionValue: 'Valor',
+    addCondition: 'Adicionar filtro',
+    removeCondition: 'Remover {{condition}}',
+    ops: {
+      eq: 'é',
+      ne: 'não é',
+      contains: 'contém',
+      gte: 'é pelo menos',
+      lte: 'é no máximo',
+      empty: 'está vazio',
+      notEmpty: 'não está vazio',
+    },
+    resizeColumn:
+      'Arraste para redimensionar; clique duas vezes para ajustar ao conteúdo',
   },
   datePicker: {
     placeholder: 'Selecione uma data',

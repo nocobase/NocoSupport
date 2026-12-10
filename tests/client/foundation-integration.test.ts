@@ -40,6 +40,7 @@ describe('plugins page integration', () => {
       ),
     ).toEqual([
       'systemSettings.settingsBusiness',
+      'systemSettings.ai',
       'systemSettings.account',
       'systemSettings.automation',
       'systemSettings.messages',

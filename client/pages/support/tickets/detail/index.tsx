@@ -531,6 +531,8 @@ function TicketPageContent({
       focusTitle,
       tasksChanged,
       focusTasksTitle,
+      focusTask,
+      focusApproval,
       focusApprovalsTitle,
     ],
   );

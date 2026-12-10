@@ -8,11 +8,11 @@ import { findUndeclaredApiRoutes } from '@nocobase/app-server/router';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { expect } from 'vitest';
 
-import { createStandaloneServer } from '../../server/standalone.js';
+import { createSupportTestServer } from '../helpers/support-test-server.js';
 import { tasksResource } from '../../server/support/resources.js';
 
 const test = createAppTest({
-  createServer: createStandaloneServer,
+  createServer: createSupportTestServer,
   config: {
     // The example service catalog: tickets need a default service.
     app: { publicOrigin: 'http://localhost', sampleData: true },
@@ -171,8 +171,7 @@ test('declares every route and asks for a session', async ({
 test('a task is created from a ticket, and handled by its owner and creator only', async ({
   testApp,
 }) => {
-  const { agent, other, third, lead, nobody, ticket, leadTicket } =
-    await world(testApp);
+  const { agent, other, third, lead, nobody, ticket } = await world(testApp);
   const input = {
     title: '回访客户',
     description: '确认问题已解决。',

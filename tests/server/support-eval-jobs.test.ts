@@ -10,14 +10,14 @@ import { createAppTest } from '@nocobase/app-testing/server';
 import { databaseManagerToken, type DatabaseConnection } from '@nocobase/db';
 import { afterAll, beforeAll, beforeEach, expect, vi } from 'vitest';
 
-import { createStandaloneServer } from '../../server/standalone.js';
+import { createSupportTestServer } from '../helpers/support-test-server.js';
 import { FakeModel } from './fixtures/fake-model.js';
 
 // Evaluations started from the Evaluations page, on a model on this machine that speaks OpenAI's API: the real gateway
 // and the real eval sets, without a key or a charge.
 
 const test = createAppTest({
-  createServer: createStandaloneServer,
+  createServer: createSupportTestServer,
   config: {
     app: { publicOrigin: 'http://localhost', sampleData: true },
     auth: { secret: 'test-auth-secret-at-least-32-characters' },

@@ -1143,7 +1143,7 @@ describe('the list kept current', () => {
         const timers = setInterval.mock.calls.filter(
           ([, delay]) => delay === 60_000,
         );
-        (timers.at(-1)?.[0] as () => void)();
+        (timers.at(-1)![0] as () => void)();
       });
 
     listAnswer = () => page([{ ...row, title: 'Import fails' }]);

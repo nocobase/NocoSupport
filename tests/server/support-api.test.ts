@@ -9,7 +9,7 @@ import { createAppTest } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
 import { describe, expect, vi } from 'vitest';
 
-import { createStandaloneServer } from '../../server/standalone.js';
+import { createSupportTestServer } from '../helpers/support-test-server.js';
 import { take } from '../../server/support/api-limits.js';
 import { appendEntry } from '../../server/support/tickets.js';
 
@@ -20,7 +20,7 @@ const config = {
   users: { initialAdmin: DEFAULT_ADMIN_CREDENTIALS },
 };
 
-const test = createAppTest({ createServer: createStandaloneServer, config });
+const test = createAppTest({ createServer: createSupportTestServer, config });
 
 type TestApp = Parameters<typeof signIn>[0];
 type Session = Awaited<ReturnType<typeof signIn>>;
@@ -1091,7 +1091,7 @@ test('past the reopen period a finished ticket takes no more messages', async ({
 });
 
 const limited = createAppTest({
-  createServer: createStandaloneServer,
+  createServer: createSupportTestServer,
   config: {
     ...config,
     supportApi: {
@@ -1137,7 +1137,8 @@ describe('API access limits', () => {
     const { secret, client } = await w.issue(w.company.id);
     const other = await w.issue(w.company.id, 'Another integration');
     const now = Date.now();
-    const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(now);
     try {
       const input = {
         title: 'First',
@@ -1221,7 +1222,7 @@ describe('API access limits', () => {
         metadata: { limit: 'read' },
       });
 
-      clock.mockReturnValue(now + 60_000);
+      vi.setSystemTime(now + 60_000);
       const retry = await w.call(
         secret,
         'POST',
@@ -1243,7 +1244,7 @@ describe('API access limits', () => {
       ).toBe(429);
       expect((await w.call(secret, 'GET', messages)).status).toBe(200);
 
-      clock.mockReturnValue(now + 120_000);
+      vi.setSystemTime(now + 120_000);
       const replay = await w.call(
         secret,
         'POST',
@@ -1259,7 +1260,7 @@ describe('API access limits', () => {
         (await w.call(secret, 'POST', messages, message, messageKey)).status,
       ).toBe(429);
     } finally {
-      clock.mockRestore();
+      vi.useRealTimers();
     }
   });
 
@@ -1270,7 +1271,8 @@ describe('API access limits', () => {
   }) => {
     const w = await limitedWorld(testApp, request);
     const { secret } = await w.issue(w.company.id);
-    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now());
     try {
       const fromAddress = (
         forwarded: string,
@@ -1323,7 +1325,7 @@ describe('API access limits', () => {
       expect(inactiveLimit.status).toBe(429);
       expect((await inactiveLimit.json()).error.metadata.limit).toBe('read');
     } finally {
-      clock.mockRestore();
+      vi.useRealTimers();
     }
   });
 
@@ -1335,7 +1337,8 @@ describe('API access limits', () => {
     const w = await limitedWorld(testApp, request);
     const { secret } = await w.issue(w.company.id);
     const other = await w.issue(w.company.id, 'Another uploader');
-    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now());
     try {
       const upload = async (key = secret, bytes = 5) => {
         const form = new FormData();
@@ -1402,7 +1405,7 @@ describe('API access limits', () => {
           .execute(),
       ).toHaveLength(5);
     } finally {
-      clock.mockRestore();
+      vi.useRealTimers();
     }
   });
 

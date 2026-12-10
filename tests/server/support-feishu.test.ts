@@ -10,7 +10,7 @@ import { findUndeclaredApiRoutes } from '@nocobase/app-server/router';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { afterAll, beforeAll, beforeEach, expect, vi } from 'vitest';
 
-import { createStandaloneServer } from '../../server/standalone.js';
+import { createSupportTestServer } from '../helpers/support-test-server.js';
 import { supportFeishuToken } from '../../server/providers/support-feishu.js';
 import {
   FeishuGateway,
@@ -174,7 +174,7 @@ beforeEach(() => {
 });
 
 const test = createAppTest({
-  createServer: createStandaloneServer,
+  createServer: createSupportTestServer,
   config: {
     app: { publicOrigin: 'http://localhost', sampleData: true },
     auth: { secret: 'test-auth-secret-at-least-32-characters' },
@@ -893,11 +893,12 @@ test('a renamed group takes its new name, from the event or as its ticket is ope
   const { ticketId } = await ticketOfMessage(connection, await w.open());
   chats.set(w.chatId, { name: '第三个名字', external: false });
   const later = Date.now() + 11 * 60_000;
-  const clock = vi.spyOn(Date, 'now').mockReturnValue(later);
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(later);
   try {
     await send(w.lead, 'GET', `/tickets/${ticketId}/imThread`);
   } finally {
-    clock.mockRestore();
+    vi.useRealTimers();
   }
   expect((await w.groupOf()).name).toBe('第三个名字');
 });

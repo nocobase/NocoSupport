@@ -142,6 +142,7 @@ function ReopensOnReplyNote({
   readonly until: string;
 }): ReactElement {
   const { t } = useTranslation();
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [now] = useState(() => Date.now());
   const minutes = Math.max(1, Math.floor((Date.parse(until) - now) / 60_000));
   const days = Math.floor(minutes / 1440);
@@ -848,6 +849,7 @@ function PortalComposer({
   const outcome = usePendingOutcome<ReplyInput>(
     `${userId}:portal:message:${ticket.id}`,
   );
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [restored] = useState(() =>
     freshFiles(readDraftExtras(userId, draftKey).files ?? [], RETENTION_HOURS),
   );

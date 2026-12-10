@@ -43,7 +43,7 @@ export function diagnoseInvestigation(text: string): ParseDiagnostic {
     if (!Array.isArray(value))
       errors.push({ path: [key], code: 'invalid_type' });
     else
-      value.forEach((one, index) => {
+      value.forEach((one: unknown, index) => {
         // A related item may be {"text", "bearsOnProblem"}.
         const text =
           key === 'related' && one && typeof one === 'object'

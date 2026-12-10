@@ -2,8 +2,8 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
-import ts from 'typescript';
 import userEvent from '@testing-library/user-event';
+import { parseSync } from 'oxc-parser';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { Hint } from '../../client/components/hint.js';
@@ -66,31 +66,36 @@ describe('the application tooltip', () => {
     const offending: string[] = [];
     for (const path of sources(join(root, 'client'))) {
       if (!path.endsWith('.tsx') || path.includes('/components/ui/')) continue;
-      const file = ts.createSourceFile(
-        path,
-        readFileSync(path, 'utf8'),
-        ts.ScriptTarget.Latest,
-        true,
-        ts.ScriptKind.TSX,
-      );
-      const visit = (node: ts.Node): void => {
-        if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
-          const tag = node.tagName.getText(file);
-          const titled = node.attributes.properties.some(
+      // TypeScript 7 has no compiler API to read the source with; oxc's parser, which the framework's tooling uses
+      // too, gives the same JSX elements.
+      const source = readFileSync(path, 'utf8');
+      const { program } = parseSync(path, source, { lang: 'tsx' });
+      const nameOf = (name: { type: string; [key: string]: unknown }) =>
+        source.slice(name.start as number, name.end as number);
+      const visit = (node: unknown): void => {
+        if (Array.isArray(node)) {
+          for (const child of node) visit(child);
+          return;
+        }
+        if (!node || typeof node !== 'object') return;
+        const element = node as Record<string, any>;
+        if (element.type === 'JSXOpeningElement') {
+          const tag = nameOf(element.name);
+          const titled = (element.attributes as Record<string, any>[]).some(
             (attribute) =>
-              ts.isJsxAttribute(attribute) &&
-              attribute.name.getText(file) === 'title',
+              attribute.type === 'JSXAttribute' &&
+              attribute.name.type === 'JSXIdentifier' &&
+              attribute.name.name === 'title',
           );
           if (titled && /^[a-z]/u.test(tag) && !own.has(tag)) {
-            const { line } = file.getLineAndCharacterOfPosition(
-              node.getStart(file),
-            );
-            offending.push(`${relative(root, path)}:${line + 1} <${tag}>`);
+            const line = source.slice(0, element.start).split('\n').length;
+            offending.push(`${relative(root, path)}:${line} <${tag}>`);
           }
         }
-        ts.forEachChild(node, visit);
+        for (const [key, value] of Object.entries(element))
+          if (key !== 'parent') visit(value);
       };
-      visit(file);
+      visit(program);
     }
     expect(offending).toEqual([]);
   });

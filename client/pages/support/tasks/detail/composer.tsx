@@ -94,6 +94,7 @@ export function TaskComposer({
   const outcome = usePendingOutcome<NoteInput>(
     `${userId}:support:task-entry:${task.id}`,
   );
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [restored] = useState(() =>
     freshFiles(readDraftExtras(userId, draftKey).files ?? [], RETENTION_HOURS),
   );

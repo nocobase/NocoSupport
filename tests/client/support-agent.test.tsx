@@ -396,7 +396,7 @@ it('saves the background with the basics, counting up to its 4000-character limi
   await waitFor(() => {
     const saved = api.mock.calls.find(([call]) => call.method === 'PUT');
     expect(
-      (saved?.[0].json as { values: { background: string } }).values.background,
+      (saved![0].json as { values: { background: string } }).values.background,
     ).toBe('We sell NocoBase 2.x.');
   });
 });
@@ -429,8 +429,7 @@ it('saves each card on its own, leaving what is being changed in another as it i
       values: { insights: 'off' },
     });
     expect(
-      (saved?.[0].json as { values: { background?: string } }).values
-        .background,
+      (saved![0].json as { values: { background?: string } }).values.background,
     ).toBeUndefined();
   });
   // The other card keeps its change, still to save, now over the new version.

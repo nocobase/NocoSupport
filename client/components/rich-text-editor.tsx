@@ -270,6 +270,7 @@ export function RichTextEditor({
   const lastEmittedRef = useRef(value);
 
   // The extensions are created once; they reach the current props and list through this.
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [live] = useState(
     () =>
       new Latest({
@@ -293,6 +294,7 @@ export function RichTextEditor({
   });
 
   // Read once, like every extension: a consumer passes a module constant or a memo.
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [extra] = useState(extensions);
   const hasUpload = onUpload !== undefined;
   const allExtensions = useMemo(() => {
@@ -968,6 +970,7 @@ export function RichTextToolbarSeparator(): ReactElement {
  * too.
  */
 /** Whether the editor this is in fills the window, for what it shows (its `aside`, its footer) to lay itself out. */
+// oxlint-disable-next-line react/only-export-components -- A helper of this component, kept beside it.
 export function useRichTextFullscreen(): boolean {
   return useContext(FullscreenContext)?.on ?? false;
 }

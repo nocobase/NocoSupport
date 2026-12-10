@@ -16,7 +16,7 @@ import {
 } from '@nocobase/app-plugin-slack/server';
 
 import { supportSlackToken } from '../../server/providers/support-slack.js';
-import { createStandaloneServer } from '../../server/standalone.js';
+import { createSupportTestServer } from '../helpers/support-test-server.js';
 
 // Slack is played by a local server, so the official SDKs' real requests are what is tested, the Socket Mode connection
 // included.
@@ -185,7 +185,7 @@ beforeEach(() => {
 });
 
 const test = createAppTest({
-  createServer: createStandaloneServer,
+  createServer: createSupportTestServer,
   config: {
     app: { publicOrigin: 'http://localhost', sampleData: true },
     auth: { secret: 'test-auth-secret-at-least-32-characters' },

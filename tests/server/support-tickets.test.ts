@@ -15,12 +15,12 @@ import { expect } from 'vitest';
 
 import renameMigration from '../../database/main/migrations/202611050003_rename_ticket_pending_to_open.js';
 import { lifecycleSweepToken } from '../../server/providers/lifecycles.js';
-import { createStandaloneServer } from '../../server/standalone.js';
+import { createSupportTestServer } from '../helpers/support-test-server.js';
 import { ticketsResource } from '../../server/support/resources.js';
 import { appendEntry } from '../../server/support/tickets.js';
 
 const test = createAppTest({
-  createServer: createStandaloneServer,
+  createServer: createSupportTestServer,
   config: {
     // The example service catalog: tickets need a default service.
     app: { publicOrigin: 'http://localhost', sampleData: true },
@@ -953,9 +953,13 @@ test('a search by number puts that ticket first, ahead of those whose numbers on
       })
     ).body.data as Body;
   const first = await make();
-  // Made until a later ticket's number holds the first one's digits (ticket 1, then 10).
+  // Made until a later ticket's number holds the first one's digits (ticket 1, then 10). Tests earlier in this file
+  // made tickets too, so the first may be 15, whose digits come back first in 115: the bound is the next number that
+  // puts a 1 before them.
+  const digits = String(first.number);
+  const bound = 10 ** digits.length + 1;
   let later: Body | undefined;
-  for (let count = 0; count < 30 && !later; count += 1) {
+  for (let count = 0; count < bound && !later; count += 1) {
     const made = await make();
     if (String(made.number).includes(String(first.number))) later = made;
   }

@@ -66,6 +66,7 @@ export function ApproversField({
     [t],
   );
   // Named once from the stored choices; what is picked afterwards brings its own name.
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [initialKeys] = useState(() => value.map(keyOf));
   const known = useListData<{ data: ApproverOptionRow[] }>(
     initialKeys.length

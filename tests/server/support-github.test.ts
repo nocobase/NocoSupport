@@ -17,7 +17,7 @@ import { issueTrackingToken } from '@nocobase/app-plugin-issue-tracking/server';
 
 import { supportGithubToken } from '../../server/providers/support-github.js';
 import { githubWebhookRoutes } from '../../server/routes/support/github.js';
-import { createStandaloneServer } from '../../server/standalone.js';
+import { createSupportTestServer } from '../helpers/support-test-server.js';
 
 // GitHub is played by a local server, so the gateway's real requests are what is tested.
 const GOOD_TOKEN = 'github_pat_good';
@@ -160,7 +160,7 @@ beforeEach(() => {
 });
 
 const test = createAppTest({
-  createServer: createStandaloneServer,
+  createServer: createSupportTestServer,
   config: {
     app: { publicOrigin: 'http://localhost', sampleData: true },
     auth: { secret: 'test-auth-secret-at-least-32-characters' },

@@ -249,7 +249,7 @@ export function withoutNextSteps(note: string): string {
   const lines = note.split('\n');
   const at = lines.findIndex((line) => {
     const heading = /^#{2,4}\s+(.+?)\s*$/u.exec(line);
-    return Boolean(heading && headings.has(heading[1]!));
+    return Boolean(heading && headings.has(heading[1]));
   });
   return at < 0 ? note : lines.slice(0, at).join('\n').trimEnd();
 }

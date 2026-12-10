@@ -66,6 +66,7 @@ export function Citations({
 }
 
 /** Citations as a run's result stores them; anything else is left out. */
+// oxlint-disable-next-line react/only-export-components -- A helper of this component, kept beside it.
 export function citationsOf(value: unknown): readonly Citation[] {
   if (!Array.isArray(value)) return [];
   return value.filter(

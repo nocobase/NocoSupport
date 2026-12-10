@@ -10,10 +10,10 @@ import { databaseManagerToken } from '@nocobase/db';
 import { expect } from 'vitest';
 
 import { supportFilesToken } from '../../server/providers/files.js';
-import { createStandaloneServer } from '../../server/standalone.js';
+import { createSupportTestServer } from '../helpers/support-test-server.js';
 
 const test = createAppTest({
-  createServer: createStandaloneServer,
+  createServer: createSupportTestServer,
   config: {
     // The example service catalog: tickets need a default service.
     app: { publicOrigin: 'http://localhost', sampleData: true },

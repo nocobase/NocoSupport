@@ -138,7 +138,7 @@ export function Breadcrumbs({
           samePath(entry.pathname, declaredStart),
       )
     : -1;
-  const own = anchor >= 0 ? routeLevels(trail[anchor]!) : [];
+  const own = anchor >= 0 ? routeLevels(trail[anchor]) : [];
   const anchored =
     declared && declaredStart && anchor >= 0
       ? [

@@ -66,6 +66,7 @@ const colors = [
 ];
 const sharedTokens = [
   'radius',
+  'app-content-max-width',
   'spacing',
   'font-sans',
   'font-serif',
@@ -156,6 +157,8 @@ describe('theme token contract', () => {
       expect(
         declarations(root, `:root.dark .theme-preview[data-theme='${id}']`),
       ).toEqual(dark);
+      // Application change: Support's pages span the whole content column, where the template holds them to 1440px.
+      expect(light['--app-content-max-width']).toBe('none');
     });
   }
 });

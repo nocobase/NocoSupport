@@ -56,19 +56,19 @@
   },
   "peerDependencies": {
     "@nocobase/app-plugin-connections": "workspace:*",
-    "@nocobase/app-server": "5.0.0-beta.11",
-    "@nocobase/db": "1.0.0-beta.30",
-    "@nocobase/i18n": "2.0.0-beta.2",
+    "@nocobase/app-server": "5.0.0-beta.17",
+    "@nocobase/db": "1.0.0-beta.32",
+    "@nocobase/i18n": "2.0.0-beta.3",
     "@nocobase/service-provider": "0.0.2-beta.2"
   },
   "devDependencies": {
-    "@nocobase/app-testing": "0.1.0-beta.11",
-    "@nocobase/dev-config": "0.1.0-beta.27",
+    "@nocobase/app-testing": "0.1.0-beta.12",
+    "@nocobase/dev-config": "0.1.0-beta.30",
     "@types/node": "24.19.2",
     "oxlint": "1.95.0",
     "oxlint-tsgolint": "7.0.2009",
     "prettier": "3.9.10",
-    "typescript": "^6.0.3",
+    "typescript": "^7.0.2",
     "vitest": "4.1.12"
   }
 }

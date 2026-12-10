@@ -13,7 +13,7 @@ import {
   parseTranslation,
   type TranslationSubject,
 } from '../../server/providers/support-agents/translate.js';
-import { createStandaloneServer } from '../../server/standalone.js';
+import { createSupportTestServer } from '../helpers/support-test-server.js';
 import {
   customerLanguageOf,
   languageName,
@@ -23,7 +23,7 @@ import { appendEntry } from '../../server/support/tickets.js';
 import { FakeModel } from './fixtures/fake-model.js';
 
 const test = createAppTest({
-  createServer: createStandaloneServer,
+  createServer: createSupportTestServer,
   config: {
     app: { publicOrigin: 'http://localhost', sampleData: true },
     auth: { secret: 'test-auth-secret-at-least-32-characters' },

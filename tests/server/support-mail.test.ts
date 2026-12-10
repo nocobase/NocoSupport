@@ -14,7 +14,7 @@ import { createAppTest } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
 import { expect, vi } from 'vitest';
 import { conversationOf } from '../../server/providers/support-agents/summary.js';
-import { createStandaloneServer } from '../../server/standalone.js';
+import { createSupportTestServer } from '../helpers/support-test-server.js';
 import {
   key,
   send,
@@ -26,7 +26,7 @@ import { lifecycleRuntimeToken } from '../../server/providers/lifecycles.js';
 import { mailSubject } from '../../server/providers/support-mail/contracts.js';
 
 const test = createAppTest({
-  createServer: createStandaloneServer,
+  createServer: createSupportTestServer,
   config: {
     app: { publicOrigin: 'http://localhost', sampleData: true },
     auth: { secret: 'test-auth-secret-at-least-32-characters' },

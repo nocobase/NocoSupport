@@ -220,7 +220,7 @@ export function useSkillVersionLabel(): (version: string | null) => string {
       ? '—'
       : /^v\d+(\+|$)/u.test(version)
         ? t('agentRuns.skillVersion', {
-            version: version.split('+')[0]!.slice(1),
+            version: version.split('+')[0].slice(1),
           })
         : t('agentRuns.skillShipped');
 }

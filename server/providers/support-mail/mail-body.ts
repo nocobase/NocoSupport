@@ -133,9 +133,9 @@ export function quotingMail(
 export function unquotedText(text: string): string {
   const lines = text.replace(/\r\n?/gu, '\n').split('\n');
   let end = lines.length;
-  while (end > 0 && lines[end - 1]!.startsWith('>')) end -= 1;
+  while (end > 0 && lines[end - 1].startsWith('>')) end -= 1;
   if (end === lines.length) return text;
   // The attribution stands on the line above the quote, after a blank line.
-  if (end > 1 && lines[end - 1]!.trim() && !lines[end - 2]!.trim()) end -= 1;
+  if (end > 1 && lines[end - 1].trim() && !lines[end - 2].trim()) end -= 1;
   return lines.slice(0, end).join('\n').trimEnd();
 }

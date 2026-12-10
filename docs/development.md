@@ -10,9 +10,9 @@ Ask the application agent to upgrade NocoBase using the application-local [templ
 
 Complete the target’s requirements in that same upgrade: reconcile dependencies, copied template and Registry sources, application-owned table/card consumers and translations while preserving business customizations, grants, records and executed migrations. For list feedback, follow the target Skill’s `references/list-feedback-upgrade.md`. Do not finish with only a version bump, dependency update or Skill sync. Missing targets, unresolved business conflicts or failed acceptance stop completion; confirm `defaultTemplateVersion` only after the checks pass. See the target Skill’s `references/versioned-upgrade-verification.md` for package integrity records and verification after publication.
 
-## Default and Examples
+## Default template scope
 
-Default provides the application shell and product capabilities without example plugins or business demo pages. Application-owned business API routes start empty, and new databases receive no article sample data. A bare create-app shows Home and, for administrators, System settings with Users and Permission management (Accounts and permissions), Workflow management for unrestricted administrators (Workflows and automation), Database Explorer (Data and files) and Plugins (System); each module is shown to those its grant admits, such as anyone granted `page:database-explorer/access` for Database Explorer, or the «Plugins · View» settings item (`foundation.plugins` / `read`) for Plugins. Plugins, from `@nocobase/app-plugin-foundation` registered on both Client and Server, lists the plugins the application uses, their versions and states, at `/settings/plugins` under the application base path, with the commands that enable, update or disable each one. The Users and Authorization plugins register their respective settings pages from the start; as business capabilities are developed, the app development skill reconciles missing administration on every iteration, and each actually used configurable capability includes its administration as part of feature delivery. Its built-in Users integration lists direct Authorization Permission Sets as application roles, while access assigned to all authenticated users remains separate. Use `app-template-examples` for article management and runnable plugin demonstrations.
+Default provides the application shell and product capabilities without example plugins or business demo pages. Application-owned business API routes start empty, and new databases receive no article sample data. A bare create-app shows Home and, for administrators, System settings with Users and Permission management (Accounts and permissions), Workflow management for unrestricted administrators (Workflows and automation), Database Explorer (Data and files) and Plugins (System); each module is shown to those its grant admits, such as anyone granted `page:database-explorer/access` for Database Explorer, or the «Plugins · View» settings item (`foundation.plugins` / `read`) for Plugins. Plugins, from `@nocobase/app-plugin-foundation` registered on both Client and Server, lists the plugins the application uses, their versions and states, at `/settings/plugins` under the application base path, with the commands that enable, update or disable each one. The Users and Authorization plugins register their respective settings pages from the start; as business capabilities are developed, the app development skill reconciles missing administration on every iteration, and each actually used configurable capability includes its administration as part of feature delivery. Its built-in Users integration lists direct Authorization Permission Sets as application roles, while access assigned to all authenticated users remains separate.
 
 Existing Default installations retain their data when example plugins are unregistered. If an installation already ran the article migration, retain its original migration sources as described in the [upgrade migration rules](../.agents/skills/nocobase-app-upgrade/references/edge-cases.md#migrations) before upgrading. Do not erase migration history or delete existing data to make an upgrade start.
 
@@ -101,6 +101,7 @@ client/                  Browser application
 ├── locales/             Your translated strings
 ├── theme/               App-wide theme and light/dark selector
 ├── extensions/          Application-owned copies of plugin-published UI
+├── overrides/           Pages taken over from plugins; index.ts is generated
 ├── plugins.ts           Which plugins the browser loads
 ├── react-providers.ts   Your React context providers
 ├── service-provider.ts  Your client startup logic
@@ -109,6 +110,7 @@ client/                  Browser application
 server/                  API server
 ├── routes/              Your HTTP endpoints
 ├── providers/           Your services and their lifecycle
+├── overrides/           API routes taken over from plugins or the framework; index.ts is generated
 ├── config/              Application configuration composition
 ├── plugins.ts           Which plugins the server loads
 ├── app.ts               Application assembly
@@ -187,6 +189,7 @@ Preinstalled plugins belong in devDependencies and provide Skills. Run `pnpm noc
 | `pnpm nocobase plugin remove <name>`   | Remove a plugin and its wiring                              |
 | `pnpm nocobase plugin update [name]`   | Upgrade one or all registered plugins and re-sync skills    |
 | `pnpm nocobase plugin inspect <name>`  | Report a plugin's registration state; read-only             |
+| `pnpm nocobase plugin eject <name>`    | Copy a plugin's page or API route here to change it         |
 | `pnpm nocobase package remove <name>`  | Remove a direct NocoBase package and its synchronized Skill |
 | `pnpm nocobase skills sync`            | Sync direct NocoBase package Skills into `.agents/skills/`  |
 
@@ -204,6 +207,8 @@ pnpm nocobase plugin update @nocobase/app-plugin-authentication --dry-run  # Pre
 With no arguments, the command updates every plugin registered in `client/plugins.ts`, `server/plugins.ts` or `cli/plugins.ts`. To update a preinstalled plugin in `devDependencies`, pass its name explicitly. The command uses the application's package manager. With pnpm, it follows the declared version ranges. After a successful update, the application synchronizes its agent Skills.
 
 Ordering in `client/plugins.ts` and `server/plugins.ts` is contribution order, and a plugin is enabled by appearing in the array. Reorder entries or pass a plugin its options by hand; leave adding and removing entries to the commands.
+
+To change a page or an API route a plugin provides, eject it: `pnpm nocobase plugin eject <name> --list` names what the plugin offers, and `pnpm nocobase plugin eject <name> <unit...>` copies those files to `client/overrides/` and `server/overrides/`, where the application's copy takes the place of the plugin's.
 
 ### Removing a NocoBase package
 
@@ -405,9 +410,11 @@ Two settings decide where the application is reachable:
 - `APP_BASE_PATH` is the public path the application is mounted at, `/main` by default. The browser API base URL is derived from it as `<APP_BASE_PATH>/api`.
 - `APP_PUBLIC_ORIGIN` is the external origin used to build callback and redirect URLs. Set it in production. It must not repeat the base path — the runtime joins the two.
 
-An environment variable a section declares takes precedence over the file, and the file over the code defaults. `pnpm nocobase config env` lists the variables and whether each is set; `pnpm nocobase config variables` describes each one — what it sets, whether it is a secret, whether a deployment must supply it — and `pnpm build` writes that description to `dist/variables.json`. `DB_*` set the main database connection, `INITIAL_ADMIN_USERNAME`, `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` the first administrator, and `APP_SAMPLE_DATA=true` loads the sample data when the database is first installed. `${NAME}` in `config.yml` is not expanded.
+An environment variable a section declares takes precedence over the file, and the file over the code defaults. `pnpm nocobase config env` lists the variables and whether each is set; `pnpm nocobase config variables` describes each one — what it sets, whether it is a secret, whether a deployment must supply it — and `pnpm build` writes that description to `dist/variables.json`. `DB_*` set the main database connection, `INITIAL_ADMIN_USERNAME`, `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` the first administrator, and `APP_SAMPLE_DATA=true` loads sample data that has yet to run, including samples previously skipped. `${NAME}` in `config.yml` is not expanded.
 
 ## Testing
+
+For a visual check, run `pnpm exec playwright install chromium` once, then `pnpm nocobase screenshot / --widths 1440,390 --locales en-US,zh-CN`. The command starts and discards an isolated development instance and writes images under `output/screenshots/`. See [development screenshots](.agents/skills/nocobase-app-development/references/screenshots.md) for warm reuse and interaction hooks.
 
 Tests live in `tests/`, never beside the source they cover. Group tests by the source they cover: `tests/client/` for pages, components and client logic; `tests/server/` for services and routes; `tests/database/` for migrations and seeds; `tests/cli/` for application commands; and `tests/project/` for package configuration and build artifacts. Create optional directories with their first test. Vitest projects select jsdom for client tests and Node for the other groups, so no per-file environment override is needed. Both projects run files sequentially because client integration tests also provision databases; client setup files apply only to the client project. Keep shared helpers and data in `tests/helpers/` and `tests/fixtures/`, without test files. Browser tests belong in `tests/playwright/`, which Vitest skips. Playwright does not start the application: start it first (`pnpm dev`, or `pnpm build` and then the built application), then run `pnpm test:e2e`; each test reads the application URL, including its base path, from `APP_URL`. Tests that only need a real server, real authentication, or a real database run under Vitest with `createAppTest()` from `@nocobase/app-testing/server`.
 

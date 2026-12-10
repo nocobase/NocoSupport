@@ -72,6 +72,7 @@ export default function SupportRequestPage(): ReactElement {
   );
   const [sentTo, setSentTo] = useState<string | null>(null);
   const open = request.data?.data.open;
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [framed] = useState(inFrame);
   const body =
     request.loading && !request.data ? (

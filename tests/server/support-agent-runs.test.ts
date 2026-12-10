@@ -15,7 +15,7 @@ import { afterAll, beforeAll, beforeEach, expect, vi } from 'vitest';
 
 import { supportAgentsToken } from '../../server/providers/support-agents.js';
 import { MOST_ATTEMPTS } from '../../server/providers/support-agents/service.js';
-import { createStandaloneServer } from '../../server/standalone.js';
+import { createSupportTestServer } from '../helpers/support-test-server.js';
 import {
   leaveUnfoundGroup,
   queueGroupBrief,
@@ -33,7 +33,7 @@ import { appendEntry } from '../../server/support/tickets.js';
 import { FakeModel } from './fixtures/fake-model.js';
 
 const test = createAppTest({
-  createServer: createStandaloneServer,
+  createServer: createSupportTestServer,
   config: {
     app: { publicOrigin: 'http://localhost', sampleData: true },
     auth: { secret: 'test-auth-secret-at-least-32-characters' },
@@ -1156,7 +1156,7 @@ test('the next step reads what an investigation concluded, with what it said not
   const sent = JSON.parse(
     String(
       (
-        model.requests.at(-1)?.messages as { role: string; content: string }[]
+        model.requests.at(-1)!.messages as { role: string; content: string }[]
       ).find((message) => message.role === 'user')?.content,
     ),
   );
@@ -1189,7 +1189,7 @@ test('the next step reads what an investigation concluded, with what it said not
   const later2 = JSON.parse(
     String(
       (
-        model.requests.at(-1)?.messages as { role: string; content: string }[]
+        model.requests.at(-1)!.messages as { role: string; content: string }[]
       ).find((message) => message.role === 'user')?.content,
     ),
   );
@@ -1301,7 +1301,7 @@ test('a next step reads the other tickets that report the same problem and their
   const sent = JSON.parse(
     String(
       (
-        model.requests.at(-1)?.messages as { role: string; content: string }[]
+        model.requests.at(-1)!.messages as { role: string; content: string }[]
       ).find((message) => message.role === 'user')?.content,
     ),
   );
@@ -3334,7 +3334,7 @@ const lastAsked = () =>
   JSON.parse(
     String(
       (
-        model.requests.at(-1)?.messages as { role: string; content: string }[]
+        model.requests.at(-1)!.messages as { role: string; content: string }[]
       ).find((message) => message.role === 'user')?.content,
     ),
   );
@@ -6051,7 +6051,7 @@ test('what a group’s tickets share is written again when the group gains or lo
   const asked = JSON.parse(
     String(
       (
-        model.groupRequests.at(-1)?.messages as {
+        model.groupRequests.at(-1)!.messages as {
           role: string;
           content: string;
         }[]

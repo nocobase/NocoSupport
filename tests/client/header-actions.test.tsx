@@ -156,6 +156,7 @@ describe('header actions', () => {
           action('assistant'),
           action('inbox', () => ({ count: 3, tone: 'attention' })),
           action('mail', mail.useBadge),
+          { ...action('settings'), placement: 'beforeAccount' },
         ]}
       />,
       { wrapper: I18n },
@@ -163,6 +164,7 @@ describe('header actions', () => {
     expect(screen.getByRole('button', { name: 'assistant' })).toBeVisible();
     expect(screen.queryByRole('button', { name: /^inbox/ })).toBeNull();
     const more = screen.getByRole('button', { name: 'More actions' });
+    expect(slotOf('settings').previousElementSibling).toContainElement(more);
     const moreBadge = more.querySelector('[data-slot="header-action-badge"]');
     expect(moreBadge).toHaveTextContent('5');
     expect(moreBadge).toHaveAttribute('data-tone', 'attention');
@@ -443,11 +445,14 @@ describe('signed-in state', () => {
   });
 });
 
-// Application change: the template registers no header action; this application puts its own inbox button there in
-// place of the in-app plugin's (`client/header-actions.ts`).
+// Application change: the template registers no header action; this application puts Demo Mode's menu there, and its
+// own inbox button in place of the in-app plugin's (`client/header-actions.ts`).
 it('registers its own inbox button and hides the in-app plugin one', async () => {
   const { headerActions, headerActionOverrides } =
     await import('../../client/header-actions.js');
-  expect(headerActions.map(({ name }) => name)).toEqual(['supportInbox']);
+  expect(headerActions.map(({ name }) => name)).toEqual([
+    'supportDemoMode',
+    'supportInbox',
+  ]);
   expect(headerActionOverrides).toEqual([{ name: 'inbox', hidden: true }]);
 });
