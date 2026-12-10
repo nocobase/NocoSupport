@@ -495,9 +495,7 @@ export async function importDemo(
   await context.progress(10);
 
   const { tags, services, companies, contacts, portalUsers, customers } =
-    await database.transaction((connection) =>
-      createCustomers(connection, context, staff),
-    );
+    await createCustomers(context, staff);
   // Before the tickets: the email tickets came through it.
   const mailbox = await database.transaction((connection) =>
     createDemoMailbox(
@@ -1333,11 +1331,58 @@ interface Customers {
   customers: DemoAccount[];
 }
 
+/**
+ * The catalog, the companies and their contacts in one transaction; then each portal contact's account in one of its
+ * own. Making an account hashes a password twice (the account's own, then the demo's), which takes a busy server
+ * seconds: in the one transaction, 23 accounts held SQLite's only connection past the 60 seconds everything else
+ * waits for it, and the mail, notification and Demo Mode jobs running meanwhile failed.
+ */
 async function createCustomers(
-  connection: DatabaseConnection,
   context: DemoImportContext,
   staff: Map<StaffKey, DemoAccount>,
 ): Promise<Customers> {
+  const { database } = context;
+  const created = await database.transaction((connection) =>
+    createCatalogAndContacts(connection, context, staff),
+  );
+  const portalUsers = new Map<string, string>();
+  const customers: DemoAccount[] = [];
+  for (const portal of created.portals) {
+    const customer = await database.transaction((connection) =>
+      createPortalAccount(connection, context, portal),
+    );
+    if (!customer) continue;
+    portalUsers.set(portal.key, customer.userId);
+    customers.push(customer);
+  }
+  return {
+    tags: created.tags,
+    services: created.services,
+    companies: created.companies,
+    contacts: created.contacts,
+    portalUsers,
+    customers,
+  };
+}
+
+/** A contact given a portal account, and what its account is made from. */
+interface PortalContact {
+  readonly key: string;
+  readonly name: string;
+  readonly email: string;
+  readonly record: Row;
+  readonly company: Row;
+}
+
+async function createCatalogAndContacts(
+  connection: DatabaseConnection,
+  context: DemoImportContext,
+  staff: Map<StaffKey, DemoAccount>,
+): Promise<
+  Pick<Customers, 'tags' | 'services' | 'companies' | 'contacts'> & {
+    portals: PortalContact[];
+  }
+> {
   const { content, now } = context;
   const today = localDate(now);
   const owner = (key: StaffKey) => staff.get(key)!.userId;
@@ -1459,9 +1504,7 @@ async function createCustomers(
   }
 
   const contacts = new Map<string, Row>();
-  const portalUsers = new Map<string, string>();
-  const customers: DemoAccount[] = [];
-  const accounts = context.accounts.withConnection(connection);
+  const portals: PortalContact[] = [];
   for (const contact of content.contacts) {
     const company = companies.get(contact.company)!;
     const email = contact.email?.trim().toLowerCase() ?? null;
@@ -1486,50 +1529,12 @@ async function createCustomers(
     await track(connection, 'contacts', [str(record.id)]);
     contacts.set(contact.key, record);
     if (!contact.portal || !email || !isDemoEmail(email)) continue;
-    // The portal account an earlier import made is linked again; any other account at that address stops the import.
-    const existing = await userByEmail(connection, email);
-    const linked = existing
-      ? await connection.query
-          .selectFrom('contacts')
-          .select('id')
-          .where('userId', '=', str(existing.id))
-          .executeTakeFirst()
-      : undefined;
-    if (existing && (linked || existing.username))
-      throw new DemoImportError(
-        'DEMO_EMAIL_TAKEN',
-        `The address ${email} belongs to another account.`,
-      );
-    const portal = await syncPortalAccount(
-      accounts,
-      {
-        contact: {
-          ...record,
-          portalAccess: true,
-          userId: existing ? str(existing.id) : null,
-        },
-        previous: existing ? { ...record, portalAccess: false } : null,
-        company,
-        requested: true,
-      },
-      (userId) => context.withoutRoles(connection, userId),
-    );
-    if (!portal.userId) continue;
-    await markCustomerAccount(connection, portal.userId);
-    await accounts.resetPassword(portal.userId, demoPasswordOf(email));
-    await connection.query
-      .updateTable('contacts')
-      .set({ portalAccess: portal.portalAccess, userId: portal.userId })
-      .where('id', '=', str(record.id))
-      .execute();
-    await track(connection, 'user', [portal.userId]);
-    portalUsers.set(contact.key, portal.userId);
-    customers.push({
-      userId: portal.userId,
-      username: null,
-      email,
+    portals.push({
+      key: contact.key,
       name: contact.name,
-      role: 'customer',
+      email,
+      record,
+      company,
     });
   }
 
@@ -1550,7 +1555,62 @@ async function createCustomers(
     });
     await track(connection, 'companyServices', [id]);
   }
-  return { tags, services, companies, contacts, portalUsers, customers };
+  return { tags, services, companies, contacts, portals };
+}
+
+/**
+ * A portal contact's account: the one an earlier import made is linked again; any other account at that address stops
+ * the import. Nothing when the account could not be given portal access.
+ */
+async function createPortalAccount(
+  connection: DatabaseConnection,
+  context: DemoImportContext,
+  { name, email, record, company }: PortalContact,
+): Promise<DemoAccount | null> {
+  const accounts = context.accounts.withConnection(connection);
+  const existing = await userByEmail(connection, email);
+  const linked = existing
+    ? await connection.query
+        .selectFrom('contacts')
+        .select('id')
+        .where('userId', '=', str(existing.id))
+        .executeTakeFirst()
+    : undefined;
+  if (existing && (linked || existing.username))
+    throw new DemoImportError(
+      'DEMO_EMAIL_TAKEN',
+      `The address ${email} belongs to another account.`,
+    );
+  const portal = await syncPortalAccount(
+    accounts,
+    {
+      contact: {
+        ...record,
+        portalAccess: true,
+        userId: existing ? str(existing.id) : null,
+      },
+      previous: existing ? { ...record, portalAccess: false } : null,
+      company,
+      requested: true,
+    },
+    (userId) => context.withoutRoles(connection, userId),
+  );
+  if (!portal.userId) return null;
+  await markCustomerAccount(connection, portal.userId);
+  await accounts.resetPassword(portal.userId, demoPasswordOf(email));
+  await connection.query
+    .updateTable('contacts')
+    .set({ portalAccess: portal.portalAccess, userId: portal.userId })
+    .where('id', '=', str(record.id))
+    .execute();
+  await track(connection, 'user', [portal.userId]);
+  return {
+    userId: portal.userId,
+    username: null,
+    email,
+    name,
+    role: 'customer',
+  };
 }
 
 // Tickets.
