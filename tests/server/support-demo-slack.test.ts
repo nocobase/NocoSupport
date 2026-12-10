@@ -135,12 +135,9 @@ test('imports Slack demo connection, channels, timeline, attachments and transla
   const demo = app.container.resolve(supportDemoToken);
   const query = () =>
     app.container.resolve(databaseManagerToken).connection().query;
-  expect(
-    (await send(admin, 'POST', '/demoData/import', { language: 'zh-CN' }))
-      .status,
-  ).toBe(202);
+  await demo.generate({ actorId: admin.user.id, language: 'zh-CN' });
   await demo.idle();
-  expect((await send(admin, 'GET', '/demoData')).body.data).toMatchObject({
+  expect(await demo.status(true)).toMatchObject({
     status: 'present',
     error: null,
   });
@@ -394,9 +391,9 @@ test('imports Slack demo connection, channels, timeline, attachments and transla
       .execute(),
   ).toEqual([]);
 
-  expect((await send(admin, 'POST', '/demoData/clear', {})).status).toBe(202);
+  await demo.clear({ actorId: admin.user.id });
   await demo.idle();
-  expect((await send(admin, 'GET', '/demoData')).body.data).toMatchObject({
+  expect(await demo.status(true)).toMatchObject({
     status: 'none',
     error: null,
   });
@@ -476,20 +473,17 @@ test('preserves a replacement Slack connection and an existing connection on the
   const query = () =>
     app.container.resolve(databaseManagerToken).connection().query;
   const imported = async () => {
-    expect(
-      (await send(admin, 'POST', '/demoData/import', { language: 'zh-CN' }))
-        .status,
-    ).toBe(202);
+    await demo.generate({ actorId: admin.user.id, language: 'zh-CN' });
     await demo.idle();
-    expect((await send(admin, 'GET', '/demoData')).body.data).toMatchObject({
+    expect(await demo.status(true)).toMatchObject({
       status: 'present',
       error: null,
     });
   };
   const cleared = async () => {
-    expect((await send(admin, 'POST', '/demoData/clear', {})).status).toBe(202);
+    await demo.clear({ actorId: admin.user.id });
     await demo.idle();
-    expect((await send(admin, 'GET', '/demoData')).body.data).toMatchObject({
+    expect(await demo.status(true)).toMatchObject({
       status: 'none',
       error: null,
     });

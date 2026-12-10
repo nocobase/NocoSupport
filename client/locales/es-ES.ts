@@ -2869,7 +2869,7 @@ const esES: AppResource = {
       agentEvals:
         'Cómo funciona la habilidad de cada capacidad con un modelo real frente a su conjunto de evaluación, y cada resultado.',
       demoData:
-        'Importa un conjunto de datos de demostración para probar la aplicación, y elimínalo después.',
+        'El estado de la demostración pública, su restablecimiento diario y las cuentas para entrar.',
     },
   },
   app: { ...system.app, title: 'NocoSupport' },
@@ -3015,7 +3015,6 @@ const esES: AppResource = {
       workflows: 'Gestión de flujos de trabajo',
       assignmentRules: 'Reglas de asignación',
       channelNotifications: 'Avisos de tickets',
-      demoData: 'Datos de demostración',
     },
     permissionSets: { agent: 'Agente', supervisor: 'Supervisor' },
   },
@@ -5863,92 +5862,6 @@ const esES: AppResource = {
     },
     readOnly:
       'Puedes ver las reglas; para cambiarlas hace falta un administrador.',
-  },
-  demoData: {
-    banner: {
-      offer:
-        'Aún no hay datos de demostración. Importa un conjunto de datos de ejemplo para probar tickets, tareas y aprobaciones con registros realistas.',
-      importing: 'Importando los datos de demostración…',
-      open: 'Importar datos de demostración',
-      dismiss: 'Descartar',
-    },
-    title: 'Datos de demostración',
-    description:
-      'Importa un conjunto de datos de demostración para probar el servicio de soporte y vuelve a eliminarlo. Nunca toca tus propios registros.',
-    statusTitle: 'Conjunto de datos de demostración',
-    status: {
-      none: 'Sin importar',
-      importing: 'Importando',
-      present: 'Importado',
-      removing: 'Eliminando',
-      failed: 'Error',
-    },
-    statusHint: {
-      none: 'No hay nada del conjunto de datos de demostración en esta instalación.',
-      importing: 'Se está importando el conjunto de datos de demostración.',
-      removing: 'Se está eliminando el conjunto de datos de demostración.',
-      failed: 'La última ejecución no terminó.',
-    },
-    presentSince: 'Importado el {{date}}.',
-    contents:
-      'Quince empresas cliente con sus contactos y condiciones de servicio; 99 tickets del portal del cliente, el correo electrónico, grupos de Feishu, canales de Slack, Discord y Teams, la atención al cliente de WeCom, WhatsApp, el formulario web y la entrada manual, en todos los estados, con sus conversaciones y temporizadores de SLA; tareas, aprobaciones, artículos de conocimiento, tres cuentas de compañeros y más de veinte cuentas del portal del cliente.',
-    importing: 'Importando…',
-    removing: 'Eliminando…',
-    failedHint:
-      'Elimina los datos de demostración para limpiar lo que dejó la ejecución y vuelve a importarlos.',
-    counts: {
-      companies: 'Empresas',
-      contacts: 'Contactos',
-      companyServices: 'Condiciones de servicio',
-      tickets: 'Tickets',
-      tasks: 'Tareas',
-      approvals: 'Aprobaciones',
-      services: 'Servicios del catálogo',
-      tags: 'Etiquetas',
-      accounts: 'Cuentas de demostración',
-    },
-    accountsTitle: 'Cuentas de demostración',
-    roles: {
-      supervisor: 'Supervisor',
-      agent: 'Agente',
-      customer: 'Portal del cliente',
-    },
-    password: 'Contraseña',
-    moreCustomers_one: 'Y {{count}} cuenta más del portal del cliente.',
-    moreCustomers_other: 'Y {{count}} cuentas más del portal del cliente.',
-    accountsHint:
-      'Al eliminar los datos de demostración se desactivan estas cuentas.',
-    language: 'Idioma',
-    languages: { 'zh-CN': 'Chino', 'en-US': 'Inglés' },
-    readOnly:
-      'Puedes ver los datos de demostración; para importarlos o eliminarlos hace falta un administrador.',
-    import: 'Importar datos de demostración',
-    remove: 'Eliminar datos de demostración',
-    cancel: 'Cancelar',
-    confirmImport: {
-      title: '¿Importar los datos de demostración?',
-      description:
-        'Se añaden empresas, contactos, tickets, tareas, aprobaciones, artículos de conocimiento y cuentas de demostración junto a tus propios registros. Puedes volver a eliminarlos en cualquier momento. El administrador también pasa a ser supervisor y recibe algunos tickets y tareas.',
-      action: 'Importar',
-    },
-    confirmRemove: {
-      title: '¿Eliminar los datos de demostración?',
-      description:
-        'Se eliminan todos los registros que creó la importación, junto con lo que se haya añadido desde entonces a las empresas y tickets de demostración, y se desactivan las cuentas de demostración. No se puede deshacer.',
-      action: 'Eliminar',
-    },
-    imported: 'Datos de demostración importados',
-    removed: 'Datos de demostración eliminados',
-    importFailed: 'No se pudieron importar los datos de demostración',
-    removeFailed: 'No se pudieron eliminar los datos de demostración',
-    problems: {
-      forbidden:
-        'No tienes permiso para importar ni eliminar los datos de demostración.',
-      refused:
-        'El estado de los datos de demostración cambió mientras tanto; la página muestra cómo están ahora.',
-      failed:
-        'No se pudo contactar con el servidor. La página muestra cómo están ahora los datos de demostración.',
-    },
   },
   globalSearch: {
     label: 'Buscar en todo',

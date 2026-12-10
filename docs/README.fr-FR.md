@@ -50,20 +50,18 @@ git clone https://github.com/nocobase/NocoSupport.git
 cd NocoSupport
 pnpm install
 pnpm nocobase config init --dialect sqlite
-pnpm dev
+APP_SAMPLE_DATA=true pnpm dev
 ```
 
 La langue par défaut est l’anglais. Pour passer en français, exécutez `pnpm nocobase config set i18n.defaultLocale=fr-FR` avant le premier `pnpm dev`. Chacun peut aussi changer sa propre langue dans le menu du compte.
+
+`APP_SAMPLE_DATA=true` ajoute les données d’exemple au premier démarrage : l’équipe de support d’un éditeur de logiciels avec ses entreprises clientes et leurs contacts, ses services, des tickets de tous les canaux, des tâches, des approbations et des articles de connaissance, ainsi que des connexions de démonstration aux applications de messagerie qui n’atteignent jamais les vraies plateformes. Elles sont en chinois simplifié quand la langue par défaut est le chinois, en anglais sinon. Elles sont ajoutées une seule fois et les démarrages suivants les laissent telles quelles ; pour commencer pour de bon, démarrez sans la variable sur une nouvelle base de données.
 
 ### 2. Se connecter
 
 Ouvrez l’adresse `Local:` qu’affiche `pnpm dev`, normalement `http://127.0.0.1:13000/main/`, et connectez-vous en tant que `nocobase` avec le mot de passe `admin123`. Changez le mot de passe avant que quiconque d’autre puisse accéder à l’application.
 
-### 3. Importer les données de démonstration
-
-Ouvrez **Paramètres système → Données de démonstration**. Elles apportent l’équipe support d’un éditeur de logiciels avec ses entreprises clientes et leurs contacts, ses services, des tickets venus de tous les canaux, des tâches, des approbations et des articles de connaissances, ainsi que des connexions de démonstration aux messageries, qui n’atteignent jamais les vraies plateformes. L’histoire est rédigée en chinois pour l’instant. Supprimez-la au même endroit quand vous démarrez pour de bon.
-
-### 4. Configurer un modèle d’IA
+### 3. Configurer un modèle d’IA
 
 Ajoutez un service de modèles avec sa clé dans **Paramètres système → AI → Modèles**, par exemple DeepSeek, OpenAI, Claude, Gemini ou Qwen. Les agents en ont besoin ; tout le reste fonctionne sans.
 

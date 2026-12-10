@@ -2889,7 +2889,7 @@ const frFR: AppResource = {
       agentEvals:
         'Les résultats de la compétence de chaque capacité sur un vrai modèle face à son jeu d’évaluation, et chaque résultat.',
       demoData:
-        'Importer un jeu de données de démonstration pour essayer l’application, puis le supprimer.',
+        'L’état de la démo publique, sa réinitialisation quotidienne et les comptes pour se connecter.',
     },
   },
   app: { ...system.app, title: 'NocoSupport' },
@@ -3035,7 +3035,6 @@ const frFR: AppResource = {
       workflows: 'Gestion des workflows',
       assignmentRules: 'Règles d’assignation',
       channelNotifications: 'Diffusion des tickets',
-      demoData: 'Données de démonstration',
     },
     permissionSets: { agent: 'Agent', supervisor: 'Superviseur' },
   },
@@ -5918,91 +5917,6 @@ const frFR: AppResource = {
     },
     readOnly:
       'Vous pouvez consulter les règles ; leur modification nécessite un administrateur.',
-  },
-  demoData: {
-    banner: {
-      offer:
-        'Aucune donnée de démonstration pour le moment. Importez un jeu d’exemple pour essayer les tickets, les tâches et les approbations avec des enregistrements réalistes.',
-      importing: 'Importation des données de démonstration…',
-      open: 'Importer les données de démonstration',
-      dismiss: 'Ignorer',
-    },
-    title: 'Données de démonstration',
-    description:
-      'Importez un jeu de données de démonstration pour essayer le support, puis retirez-le. Il ne touche jamais à vos propres enregistrements.',
-    statusTitle: 'Jeu de démonstration',
-    status: {
-      none: 'Non importé',
-      importing: 'Importation en cours',
-      present: 'Importé',
-      removing: 'Retrait en cours',
-      failed: 'Échec',
-    },
-    statusHint: {
-      none: 'Aucune partie du jeu de démonstration n’est présente dans cette installation.',
-      importing: 'Le jeu de démonstration est en cours d’importation.',
-      removing: 'Le jeu de démonstration est en cours de retrait.',
-      failed: 'La dernière exécution ne s’est pas terminée.',
-    },
-    presentSince: 'Importé le {{date}}.',
-    contents:
-      'Quinze entreprises clientes avec leurs contacts et leurs conditions de service ; 99 tickets issus du portail client, de l’e-mail, de groupes Feishu, de canaux Slack, Discord et Teams, du service client WeCom, de WhatsApp, du formulaire web et de la saisie manuelle, dans tous les statuts, avec leurs conversations et leurs minuteurs SLA ; des tâches, des approbations, des articles de connaissances, trois comptes de collègues et plus de vingt comptes du portail client.',
-    importing: 'Importation…',
-    removing: 'Retrait…',
-    failedHint:
-      'Retirez les données de démonstration pour nettoyer ce que l’exécution a laissé, puis importez-les à nouveau.',
-    counts: {
-      companies: 'Entreprises',
-      contacts: 'Contacts',
-      companyServices: 'Conditions de service',
-      tickets: 'Tickets',
-      tasks: 'Tâches',
-      approvals: 'Approbations',
-      services: 'Services du catalogue',
-      tags: 'Étiquettes',
-      accounts: 'Comptes de démonstration',
-    },
-    accountsTitle: 'Comptes de démonstration',
-    roles: {
-      supervisor: 'Superviseur',
-      agent: 'Agent',
-      customer: 'Portail client',
-    },
-    password: 'Mot de passe',
-    moreCustomers_one: 'Et {{count}} autre compte du portail client.',
-    moreCustomers_other: 'Et {{count}} autres comptes du portail client.',
-    accountsHint: 'Retirer les données de démonstration désactive ces comptes.',
-    language: 'Langue',
-    languages: { 'zh-CN': 'Chinois', 'en-US': 'Anglais' },
-    readOnly:
-      'Vous pouvez consulter les données de démonstration ; leur importation ou leur retrait nécessite un administrateur.',
-    import: 'Importer les données de démonstration',
-    remove: 'Retirer les données de démonstration',
-    cancel: 'Annuler',
-    confirmImport: {
-      title: 'Importer les données de démonstration ?',
-      description:
-        'Des entreprises, contacts, tickets, tâches, approbations, articles de connaissances et comptes de démonstration sont ajoutés à côté de vos propres enregistrements. Vous pouvez les retirer à tout moment. L’administrateur devient aussi superviseur et reçoit quelques tickets et tâches.',
-      action: 'Importer',
-    },
-    confirmRemove: {
-      title: 'Retirer les données de démonstration ?',
-      description:
-        'Tous les enregistrements créés par l’importation sont supprimés, ainsi que tout ce qui a été ajouté depuis aux entreprises et tickets de démonstration, et les comptes de démonstration sont désactivés. Cette action est irréversible.',
-      action: 'Retirer',
-    },
-    imported: 'Données de démonstration importées',
-    removed: 'Données de démonstration retirées',
-    importFailed: 'Impossible d’importer les données de démonstration',
-    removeFailed: 'Impossible de retirer les données de démonstration',
-    problems: {
-      forbidden:
-        'Vous n’avez pas l’autorisation d’importer ou de retirer les données de démonstration.',
-      refused:
-        'L’état des données de démonstration a changé entre-temps ; la page affiche leur état actuel.',
-      failed:
-        'Impossible de joindre le serveur. La page affiche l’état actuel des données de démonstration.',
-    },
   },
   globalSearch: {
     label: 'Tout rechercher',

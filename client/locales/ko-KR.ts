@@ -2776,8 +2776,7 @@ const koKR: AppResource = {
       models: 'Agent가 호출하는 AI 모델 서비스와 키입니다.',
       agentEvals:
         '각 기능의 스킬이 실제 모델에서 평가 세트에 대해 얼마나 잘 하는지와 모든 결과입니다.',
-      demoData:
-        '데모 데이터 세트를 가져와 애플리케이션을 체험하고 다시 제거합니다.',
+      demoData: '공개 데모의 상태, 매일 초기화, 로그인할 계정.',
     },
   },
   app: { ...system.app, title: 'NocoSupport' },
@@ -2920,7 +2919,6 @@ const koKR: AppResource = {
       workflows: '워크플로 관리',
       assignmentRules: '배정 규칙',
       channelNotifications: '티켓 푸시',
-      demoData: '데모 데이터',
     },
     permissionSets: { agent: '상담원', supervisor: '감독자' },
   },
@@ -5683,90 +5681,6 @@ const koKR: AppResource = {
       readOnly: '관리자에게 배정 규칙 추가를 요청하세요.',
     },
     readOnly: '규칙을 볼 수 있습니다. 변경하려면 관리자가 필요합니다.',
-  },
-  demoData: {
-    banner: {
-      offer:
-        '아직 데모 데이터가 없습니다. 샘플 데이터 세트를 가져와 실제와 비슷한 레코드로 티켓, 작업, 승인을 체험해 보세요.',
-      importing: '데모 데이터를 가져오는 중…',
-      open: '데모 데이터 가져오기',
-      dismiss: '닫기',
-    },
-    title: '데모 데이터',
-    description:
-      '데모 데이터 세트를 가져와 지원 데스크를 체험하고 다시 제거합니다. 기존 레코드는 건드리지 않습니다.',
-    statusTitle: '데모 데이터 세트',
-    status: {
-      none: '가져오지 않음',
-      importing: '가져오는 중',
-      present: '가져옴',
-      removing: '제거하는 중',
-      failed: '실패',
-    },
-    statusHint: {
-      none: '이 설치에는 데모 데이터 세트가 없습니다.',
-      importing: '데모 데이터 세트를 가져오는 중입니다.',
-      removing: '데모 데이터 세트를 제거하는 중입니다.',
-      failed: '마지막 실행이 끝나지 않았습니다.',
-    },
-    presentSince: '{{date}}에 가져왔습니다.',
-    contents:
-      '고객 회사 15곳과 연락처, 서비스 기간. 고객 포털, 이메일, Feishu 그룹, Slack·Discord·Teams 채널, WeCom 고객 서비스, WhatsApp, 웹 양식, 직접 입력에서 온 모든 상태의 티켓 99개와 대화 및 SLA 타이머. 작업, 승인, 지식 문서, 동료 계정 3개, 고객 포털 계정 20개 이상.',
-    importing: '가져오는 중…',
-    removing: '제거하는 중…',
-    failedHint:
-      '데모 데이터를 제거해 실행이 남긴 것을 정리한 뒤 다시 가져오세요.',
-    counts: {
-      companies: '회사',
-      contacts: '연락처',
-      companyServices: '서비스 기간',
-      tickets: '티켓',
-      tasks: '작업',
-      approvals: '승인',
-      services: '카탈로그 서비스',
-      tags: '태그',
-      accounts: '데모 계정',
-    },
-    accountsTitle: '데모 계정',
-    roles: {
-      supervisor: '감독자',
-      agent: '상담원',
-      customer: '고객 포털',
-    },
-    password: '비밀번호',
-    moreCustomers_one: '고객 포털 계정 {{count}}개가 더 있습니다.',
-    moreCustomers_other: '고객 포털 계정 {{count}}개가 더 있습니다.',
-    accountsHint: '데모 데이터를 제거하면 이 계정은 비활성화됩니다.',
-    language: '언어',
-    languages: { 'zh-CN': '중국어', 'en-US': '영어' },
-    readOnly:
-      '데모 데이터를 볼 수 있습니다. 가져오거나 제거하려면 관리자가 필요합니다.',
-    import: '데모 데이터 가져오기',
-    remove: '데모 데이터 제거',
-    cancel: '취소',
-    confirmImport: {
-      title: '데모 데이터를 가져올까요?',
-      description:
-        '데모 회사, 연락처, 티켓, 작업, 승인, 지식 문서, 계정이 기존 레코드와 함께 추가됩니다. 언제든 다시 제거할 수 있습니다. 관리자는 감독자도 되며 몇 개의 티켓과 작업을 배정받습니다.',
-      action: '가져오기',
-    },
-    confirmRemove: {
-      title: '데모 데이터를 제거할까요?',
-      description:
-        '가져오기로 만든 모든 레코드와 이후 데모 회사 및 티켓에 추가된 내용이 삭제되고, 데모 계정은 비활성화됩니다. 되돌릴 수 없습니다.',
-      action: '제거',
-    },
-    imported: '데모 데이터를 가져왔습니다',
-    removed: '데모 데이터를 제거했습니다',
-    importFailed: '데모 데이터를 가져오지 못했습니다',
-    removeFailed: '데모 데이터를 제거하지 못했습니다',
-    problems: {
-      forbidden: '데모 데이터를 가져오거나 제거할 권한이 없습니다.',
-      refused:
-        '그사이 데모 데이터 상태가 바뀌었습니다. 페이지에 현재 상태를 표시합니다.',
-      failed:
-        '서버에 연결할 수 없습니다. 페이지에 데모 데이터의 현재 상태를 표시합니다.',
-    },
   },
   globalSearch: {
     label: '전체 검색',

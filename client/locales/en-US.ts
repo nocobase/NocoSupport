@@ -2861,7 +2861,7 @@ const enUS = {
       agentEvals:
         'How each capability’s skill does on a real model against its eval set, and every result.',
       demoData:
-        'Import a demo dataset to try the application, and remove it again.',
+        "The public demo's status, its daily reset and the accounts to sign in with.",
     },
   },
   // The application's name, read out for the logo on the sign-in pages.
@@ -3011,7 +3011,6 @@ const enUS = {
       workflows: 'Workflow management',
       assignmentRules: 'Assignment rules',
       channelNotifications: 'Ticket push',
-      demoData: 'Demo data',
     },
     permissionSets: { agent: 'Agent', supervisor: 'Supervisor' },
   },
@@ -5791,91 +5790,6 @@ const enUS = {
       readOnly: 'Ask an administrator to add assignment rules.',
     },
     readOnly: 'You can view the rules; changing them needs an administrator.',
-  },
-  // Settings → Demo data (.agents/rules/demo-data.md).
-  demoData: {
-    banner: {
-      offer:
-        'No demo data yet. Import a sample dataset to try tickets, tasks and approvals with realistic records.',
-      importing: 'Importing the demo data…',
-      open: 'Import demo data',
-      dismiss: 'Dismiss',
-    },
-    title: 'Demo data',
-    description:
-      'Import a demo dataset to try the support desk, and remove it again. It never touches your own records.',
-    statusTitle: 'Demo dataset',
-    status: {
-      none: 'Not imported',
-      importing: 'Importing',
-      present: 'Imported',
-      removing: 'Removing',
-      failed: 'Failed',
-    },
-    statusHint: {
-      none: 'Nothing of the demo dataset is in this installation.',
-      importing: 'The demo dataset is being imported.',
-      removing: 'The demo dataset is being removed.',
-      failed: 'The last run did not finish.',
-    },
-    presentSince: 'Imported {{date}}.',
-    contents:
-      'Fifteen customer companies with their contacts and service terms; 99 tickets from the customer portal, email, Feishu groups, Slack, Discord and Teams channels, WeCom customer service, WhatsApp, the web form and manual entry, in every status, with their conversations and SLA timers; tasks, approvals, knowledge articles, three colleague accounts and over twenty customer portal accounts.',
-    importing: 'Importing…',
-    removing: 'Removing…',
-    failedHint:
-      'Remove the demo data to clean up what the run left, then import it again.',
-    counts: {
-      companies: 'Companies',
-      contacts: 'Contacts',
-      companyServices: 'Service terms',
-      tickets: 'Tickets',
-      tasks: 'Tasks',
-      approvals: 'Approvals',
-      services: 'Catalog services',
-      tags: 'Tags',
-      accounts: 'Demo accounts',
-    },
-    accountsTitle: 'Demo accounts',
-    roles: {
-      supervisor: 'Supervisor',
-      agent: 'Agent',
-      customer: 'Customer portal',
-    },
-    password: 'Password',
-    moreCustomers_one: 'And {{count}} more customer portal account.',
-    moreCustomers_other: 'And {{count}} more customer portal accounts.',
-    accountsHint: 'Removing the demo data disables these accounts.',
-    language: 'Language',
-    languages: { 'zh-CN': 'Chinese', 'en-US': 'English' },
-    readOnly:
-      'You can view the demo data; importing or removing it needs an administrator.',
-    import: 'Import demo data',
-    remove: 'Remove demo data',
-    cancel: 'Cancel',
-    confirmImport: {
-      title: 'Import the demo data?',
-      description:
-        'Demo companies, contacts, tickets, tasks, approvals, knowledge articles and accounts are added beside your own records. You can remove them again at any time. The administrator also becomes a supervisor and is given a few tickets and tasks.',
-      action: 'Import',
-    },
-    confirmRemove: {
-      title: 'Remove the demo data?',
-      description:
-        'Every record the import created is deleted, with anything added to the demo companies and tickets since, and the demo accounts are disabled. This cannot be undone.',
-      action: 'Remove',
-    },
-    imported: 'Demo data imported',
-    removed: 'Demo data removed',
-    importFailed: 'The demo data could not be imported',
-    removeFailed: 'The demo data could not be removed',
-    problems: {
-      forbidden: "You don't have permission to import or remove the demo data.",
-      refused:
-        'The demo data changed state meanwhile; the page shows how it stands now.',
-      failed:
-        "Couldn't reach the server. The page shows how the demo data stands now.",
-    },
   },
   // The header's search across tickets, tasks, approvals and customers.
   globalSearch: {

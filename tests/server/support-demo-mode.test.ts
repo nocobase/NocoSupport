@@ -7,12 +7,13 @@ import {
 import { createAppTest } from '@nocobase/app-testing/server';
 import { afterAll, beforeAll, expect, vi } from 'vitest';
 
+import { supportDemoToken } from '../../server/providers/demo.js';
 import { knowledgeSourcesRuntime } from '../../server/providers/support-knowledge-sources.js';
 import { FetchRefused } from '../../server/support/knowledge-sources/fetch.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 
 // A public demo deployment (Demo Mode, .agents/rules/demo-data.md): the plugin imports, clears and resets the dataset
-// Settings → Demo data imports, and refuses the visitors' writes. The import writes a whole dataset.
+// sample data builds, and refuses the visitors' writes. The import writes a whole dataset.
 vi.setConfig({ testTimeout: 240_000 });
 
 const test = createAppTest({
@@ -80,9 +81,11 @@ async function settled(admin: Session): Promise<Record<string, any>> {
 }
 
 test('Demo Mode imports, refuses writes and clears the support dataset', async ({
+  app,
   testApp,
 }) => {
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const demo = app.container.resolve(supportDemoToken);
   expect((await send(admin, 'GET', '/demoMode/status')).body.data).toEqual({
     enabled: true,
   });
@@ -96,10 +99,8 @@ test('Demo Mode imports, refuses writes and clears the support dataset', async (
   expect(afterImport.present).toBe(true);
   const tickets = await send(admin, 'GET', '/tickets?view=all');
   expect(tickets.body.meta.total).toBeGreaterThan(0);
-  // The application's own demo state follows, so its page and banner agree.
-  expect((await send(admin, 'GET', '/demoData')).body.data.status).toBe(
-    'present',
-  );
+  // The application's own demo state follows the plugin's.
+  expect((await demo.status(true)).status).toBe('present');
 
   // The agents are on, on the plugin's simulated model: a public demo has no model of its own.
   const agent = (await send(admin, 'GET', '/supportSettings/agent')).body.data;
@@ -144,7 +145,7 @@ test('Demo Mode imports, refuses writes and clears the support dataset', async (
   expect((await send(admin, 'GET', '/tickets?view=all')).body.meta.total).toBe(
     0,
   );
-  expect((await send(admin, 'GET', '/demoData')).body.data.status).toBe('none');
+  expect((await demo.status(true)).status).toBe('none');
 
   // Clearing again finds nothing to remove and still succeeds.
   await send(admin, 'POST', '/demoMode/data/clear');

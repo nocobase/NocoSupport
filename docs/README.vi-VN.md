@@ -50,20 +50,18 @@ git clone https://github.com/nocobase/NocoSupport.git
 cd NocoSupport
 pnpm install
 pnpm nocobase config init --dialect sqlite
-pnpm dev
+APP_SAMPLE_DATA=true pnpm dev
 ```
 
 Ngôn ngữ mặc định là tiếng Anh. Để chuyển sang tiếng Việt, chạy `pnpm nocobase config set i18n.defaultLocale=vi-VN` trước lần `pnpm dev` đầu tiên. Mỗi người cũng có thể tự đổi ngôn ngữ của mình trong menu tài khoản.
+
+`APP_SAMPLE_DATA=true` thêm dữ liệu mẫu ở lần khởi động đầu tiên: đội hỗ trợ của một nhà cung cấp phần mềm cùng các công ty khách hàng và người liên hệ, dịch vụ, phiếu hỗ trợ từ mọi kênh, công việc, phê duyệt và bài viết tri thức, cùng các kết nối demo tới các ứng dụng chat không bao giờ chạm tới nền tảng thật. Dữ liệu bằng tiếng Trung giản thể khi ngôn ngữ mặc định là tiếng Trung, còn lại là tiếng Anh. Dữ liệu chỉ được thêm một lần, các lần khởi động sau giữ nguyên; khi bắt đầu dùng thật, hãy khởi động không có biến này trên một cơ sở dữ liệu mới.
 
 ### 2. Đăng nhập
 
 Mở địa chỉ `Local:` mà `pnpm dev` in ra, thường là `http://127.0.0.1:13000/main/`, và đăng nhập bằng `nocobase` với mật khẩu `admin123`. Hãy đổi mật khẩu trước khi người khác có thể truy cập ứng dụng.
 
-### 3. Nhập dữ liệu mẫu
-
-Mở **Cài đặt hệ thống → Dữ liệu mẫu**. Dữ liệu này mang đến đội hỗ trợ của một nhà cung cấp phần mềm cùng các công ty khách hàng và người liên hệ, dịch vụ, ticket từ mọi kênh, công việc, phê duyệt và bài viết tri thức, cộng thêm các kết nối mẫu tới ứng dụng chat không bao giờ chạm tới nền tảng thật. Hiện tại câu chuyện được viết bằng tiếng Trung. Hãy gỡ bỏ ngay tại đó khi bạn bắt đầu dùng thật.
-
-### 4. Thiết lập mô hình AI
+### 3. Thiết lập mô hình AI
 
 Thêm một dịch vụ mô hình cùng khóa của nó trong **Cài đặt hệ thống → AI → Mô hình**, chẳng hạn DeepSeek, OpenAI, Claude, Gemini hoặc Qwen. Agent cần nó; mọi thứ khác vẫn chạy mà không cần.
 

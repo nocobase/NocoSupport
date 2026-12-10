@@ -1,6 +1,7 @@
 import ConversationSharingProvider from './conversation-sharing.js';
 import DemoProvider from './demo.js';
 import SupportDemoModeProvider from './support-demo-mode.js';
+import SupportSampleDataProvider from './support-sample-data.js';
 import FilesProvider from './files.js';
 import InboxProvider from './inbox.js';
 import SupportChannelNotificationsProvider from './support-channel-notifications.js';
@@ -54,6 +55,7 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   SupportAgentsProvider,
   DemoProvider,
   SupportDemoModeProvider,
+  SupportSampleDataProvider,
   ConversationSharingProvider,
 ];
 

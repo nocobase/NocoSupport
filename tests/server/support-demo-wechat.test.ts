@@ -139,20 +139,17 @@ test('imports the WeCom demo connection, its conversations and tickets without r
   const query = () =>
     app.container.resolve(databaseManagerToken).connection().query;
   const imported = async () => {
-    expect(
-      (await send(admin, 'POST', '/demoData/import', { language: 'zh-CN' }))
-        .status,
-    ).toBe(202);
+    await demo.generate({ actorId: admin.user.id, language: 'zh-CN' });
     await demo.idle();
-    expect((await send(admin, 'GET', '/demoData')).body.data).toMatchObject({
+    expect(await demo.status(true)).toMatchObject({
       status: 'present',
       error: null,
     });
   };
   const cleared = async () => {
-    expect((await send(admin, 'POST', '/demoData/clear', {})).status).toBe(202);
+    await demo.clear({ actorId: admin.user.id });
     await demo.idle();
-    expect((await send(admin, 'GET', '/demoData')).body.data).toMatchObject({
+    expect(await demo.status(true)).toMatchObject({
       status: 'none',
       error: null,
     });
@@ -303,20 +300,17 @@ test("preserves a WeCom connection of one's own on removal and the next import",
   const query = () =>
     app.container.resolve(databaseManagerToken).connection().query;
   const imported = async () => {
-    expect(
-      (await send(admin, 'POST', '/demoData/import', { language: 'zh-CN' }))
-        .status,
-    ).toBe(202);
+    await demo.generate({ actorId: admin.user.id, language: 'zh-CN' });
     await demo.idle();
-    expect((await send(admin, 'GET', '/demoData')).body.data).toMatchObject({
+    expect(await demo.status(true)).toMatchObject({
       status: 'present',
       error: null,
     });
   };
   const cleared = async () => {
-    expect((await send(admin, 'POST', '/demoData/clear', {})).status).toBe(202);
+    await demo.clear({ actorId: admin.user.id });
     await demo.idle();
-    expect((await send(admin, 'GET', '/demoData')).body.data).toMatchObject({
+    expect(await demo.status(true)).toMatchObject({
       status: 'none',
       error: null,
     });

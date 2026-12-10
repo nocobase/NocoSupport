@@ -50,20 +50,18 @@ git clone https://github.com/nocobase/NocoSupport.git
 cd NocoSupport
 pnpm install
 pnpm nocobase config init --dialect sqlite
-pnpm dev
+APP_SAMPLE_DATA=true pnpm dev
 ```
 
 The default language is English. To make it Simplified Chinese, run `pnpm nocobase config set i18n.defaultLocale=zh-CN` before the first `pnpm dev`. Each person can also switch their own language in the account menu.
+
+`APP_SAMPLE_DATA=true` adds the sample data on the first start: a software vendor's support team with its customer companies and contacts, services, tickets from every channel, tasks, approvals and knowledge articles, plus demo connections to the chat apps that never reach the real platforms. It is in Simplified Chinese when the default language is Chinese, and in English otherwise. It is added once, and later starts leave it as it is; when you start for real, start without it on a new database.
 
 ### 2. Sign in
 
 Open the `Local:` address `pnpm dev` prints, normally `http://127.0.0.1:13000/main/`, and sign in as `nocobase` with the password `admin123`. Change the password before anyone else can reach the application.
 
-### 3. Import the demo data
-
-Open **System settings → Demo data**. It brings a software vendor's support team with its customer companies and contacts, services, tickets from every channel, tasks, approvals and knowledge articles, plus demo connections to the chat apps that never reach the real platforms. The story is written in Chinese for now. Remove it there when you start for real.
-
-### 4. Set up an AI model
+### 3. Set up an AI model
 
 Add a model service with its key in **System settings → AI → Models**, such as DeepSeek, OpenAI, Claude, Gemini or Qwen. The agents need it; everything else works without it.
 

@@ -116,6 +116,8 @@ vi.mock('../../server/support/demo/content/index.js', async (original) => {
         sources: [],
         mails: [],
         formRequests: [],
+        // The week summed up is a recorded run of its own, not one of these tickets'.
+        insight: undefined,
       },
     },
   };
@@ -129,12 +131,9 @@ test('imports Discord connection, channel counts, thread conversations and files
   const demo = app.container.resolve(supportDemoToken);
   const discord = app.container.resolve(supportDiscordToken);
   const query = app.container.resolve(databaseManagerToken).connection().query;
-  expect(
-    (await send(admin, 'POST', '/demoData/import', { language: 'zh-CN' }))
-      .status,
-  ).toBe(202);
+  await demo.generate({ actorId: admin.user.id, language: 'zh-CN' });
   await demo.idle();
-  expect((await send(admin, 'GET', '/demoData')).body.data).toMatchObject({
+  expect(await demo.status(true)).toMatchObject({
     status: 'present',
     error: null,
   });
@@ -391,9 +390,9 @@ test('imports Discord connection, channel counts, thread conversations and files
       (g: Body) => g.id === pending.id,
     ),
   ).toMatchObject({ waiting: 0, tickets: 1 });
-  expect((await send(admin, 'POST', '/demoData/clear', {})).status).toBe(202);
+  await demo.clear({ actorId: admin.user.id });
   await demo.idle();
-  expect((await send(admin, 'GET', '/demoData')).body.data).toMatchObject({
+  expect(await demo.status(true)).toMatchObject({
     status: 'none',
     error: null,
   });
@@ -429,20 +428,17 @@ test('preserves a replacement and preexisting real Discord connection', async ({
   const discord = app.container.resolve(supportDiscordToken);
   const query = app.container.resolve(databaseManagerToken).connection().query;
   const imported = async () => {
-    expect(
-      (await send(admin, 'POST', '/demoData/import', { language: 'zh-CN' }))
-        .status,
-    ).toBe(202);
+    await demo.generate({ actorId: admin.user.id, language: 'zh-CN' });
     await demo.idle();
-    expect((await send(admin, 'GET', '/demoData')).body.data).toMatchObject({
+    expect(await demo.status(true)).toMatchObject({
       status: 'present',
       error: null,
     });
   };
   const cleared = async () => {
-    expect((await send(admin, 'POST', '/demoData/clear', {})).status).toBe(202);
+    await demo.clear({ actorId: admin.user.id });
     await demo.idle();
-    expect((await send(admin, 'GET', '/demoData')).body.data).toMatchObject({
+    expect(await demo.status(true)).toMatchObject({
       status: 'none',
       error: null,
     });

@@ -164,21 +164,17 @@ for (const configured of [false, true]) {
       'ru-RU',
     ]);
     {
-      expect(
-        (await send(admin, 'POST', '/demoData/import', { language: 'zh-CN' }))
-          .status,
-      ).toBe(202);
+      await demo.generate({ actorId: admin.user.id, language: 'zh-CN' });
       await demo.idle();
-      expect((await send(admin, 'GET', '/demoData')).body.data).toMatchObject({
+      expect(await demo.status(true)).toMatchObject({
         status: 'present',
         error: null,
       });
       expect(await translationRuns()).toEqual([]);
       // Repeated import is refused before it can duplicate messages or translations.
-      expect(
-        (await send(admin, 'POST', '/demoData/import', { language: 'zh-CN' }))
-          .status,
-      ).toBe(400);
+      await expect(
+        demo.generate({ actorId: admin.user.id, language: 'zh-CN' }),
+      ).rejects.toMatchObject({ reason: 'DEMO_PRESENT' });
       for (const story of stories) {
         const ticket = await query
           .selectFrom('tickets')
@@ -339,11 +335,9 @@ for (const configured of [false, true]) {
         .resolve(supportAgentsToken)
         .drain(new Date(Date.now() + 60_000));
       expect(model.requests).toHaveLength(0);
-      expect((await send(admin, 'POST', '/demoData/clear', {})).status).toBe(
-        202,
-      );
+      await demo.clear({ actorId: admin.user.id });
       await demo.idle();
-      expect((await send(admin, 'GET', '/demoData')).body.data).toMatchObject({
+      expect(await demo.status(true)).toMatchObject({
         status: 'none',
         error: null,
       });
@@ -362,10 +356,7 @@ for (const configured of [false, true]) {
     if (configured) {
       // The demo's translations are its own: a new customer message after it is not translated by itself, since nothing
       // is until a colleague asks.
-      expect(
-        (await send(admin, 'POST', '/demoData/import', { language: 'zh-CN' }))
-          .status,
-      ).toBe(202);
+      await demo.generate({ actorId: admin.user.id, language: 'zh-CN' });
       await demo.idle();
       // Every piece the story translated, into each language it was translated into: the opening (and a mail's first
       // message, which repeats it), the title by itself, and each customer message.

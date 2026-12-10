@@ -1,5 +1,3 @@
-import { randomUUID } from 'node:crypto';
-
 import {
   DEFAULT_ADMIN_CREDENTIALS,
   signIn,
@@ -8,6 +6,7 @@ import { createAppTest } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
 import { expect, vi } from 'vitest';
 
+import { supportDemoToken } from '../../server/providers/demo.js';
 import { asksForAPerson } from '../../server/providers/support-agents/draft.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import enUS from '../../server/support/demo/content/en-US.js';
@@ -128,35 +127,9 @@ test('imports the English dataset with English as the team’s language, and rem
   testApp,
 }) => {
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
-  const send = async (method: string, path: string, body?: unknown) => {
-    const response = await admin.fetch(path, {
-      method,
-      headers: {
-        'content-type': 'application/json',
-        origin: 'http://localhost',
-        'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
-    const text = await response.text();
-    return {
-      status: response.status,
-      body: (text ? JSON.parse(text) : undefined) as Record<string, any>,
-    };
-  };
-  const settle = (from: string) =>
-    vi.waitFor(
-      async () => {
-        const state = (await send('GET', '/demoData')).body.data;
-        expect(state.status).not.toBe(from);
-        return state;
-      },
-      { timeout: 150_000, interval: 500 },
-    );
-  expect(
-    (await send('POST', '/demoData/import', { language: 'en-US' })).status,
-  ).toBe(202);
-  expect(await settle('importing')).toMatchObject({
+  const demo = app.container.resolve(supportDemoToken);
+  await demo.generate({ actorId: admin.user.id, language: 'en-US' });
+  expect(await demo.status(false)).toMatchObject({
     status: 'present',
     language: 'en-US',
   });
@@ -212,7 +185,7 @@ test('imports the English dataset with English as the team’s language, and rem
   });
   expect(titles.map((t) => t.targetLanguage)).toContain('zh-CN');
 
-  expect((await send('POST', '/demoData/clear', {})).status).toBe(202);
-  expect((await settle('removing')).status).toBe('none');
+  await demo.clear({ actorId: admin.user.id });
+  expect((await demo.status(false)).status).toBe('none');
   expect(await query.selectFrom('tickets').select('id').execute()).toEqual([]);
 });

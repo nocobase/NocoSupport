@@ -135,17 +135,6 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   const query = () =>
     app.container.resolve(databaseManagerToken).connection().query;
 
-  // Signed out: 401. An agent holds no `support.demoData`: 403 before any validation.
-  expect((await request('/demoData')).status).toBe(401);
-  expect((await send(agent, 'GET', '/demoData')).status).toBe(403);
-  const bare = await agent.fetch('/demoData/import', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', origin: 'http://localhost' },
-    body: '{"language":"xx"}',
-  });
-  expect(bare.status).toBe(403);
-  expect((await send(agent, 'POST', '/demoData/clear', {})).status).toBe(403);
-
   // Real records from before the import.
   const service = await send(lead, 'POST', '/services', {
     name: 'Real support',
@@ -190,37 +179,24 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   });
   expect(realTicket.status).toBe(201);
 
-  const empty = await send(lead, 'GET', '/demoData');
-  expect(empty.status).toBe(200);
-  expect(empty.body.data).toMatchObject({
+  expect(await demo.status(true)).toMatchObject({
     status: 'none',
     languages: ['zh-CN', 'en-US'],
     counts: { companies: 0, tickets: 0 },
     accounts: [],
   });
 
-  const key = `${Date.now()}.${randomUUID()}`;
-  const started = await send(
-    lead,
-    'POST',
-    '/demoData/import',
-    { language: 'zh-CN' },
-    key,
-  );
-  expect(started.status).toBe(202);
-  expect(['importing', 'present']).toContain(started.body.data.status);
-  // The same request again starts nothing; another one is refused while it runs or once it is there.
-  expect(
-    (await send(lead, 'POST', '/demoData/import', { language: 'zh-CN' }, key))
-      .status,
-  ).toBe(202);
-  const second = await send(lead, 'POST', '/demoData/import', {
+  // A second import is refused while one runs, and once the story is there.
+  const generating = demo.generate({
+    actorId: lead.user.id,
     language: 'zh-CN',
   });
-  expect([400, 409]).toContain(second.status);
-  await demo.idle();
+  await expect(
+    demo.generate({ actorId: lead.user.id, language: 'zh-CN' }),
+  ).rejects.toBeDefined();
+  await generating;
 
-  const present = (await send(lead, 'GET', '/demoData')).body.data;
+  const present = await demo.status(true);
   expect(present.error).toBeNull();
   expect(present.status).toBe('present');
   expect(present.language).toBe('zh-CN');
@@ -429,11 +405,9 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     .set({ logoFileId: logoId })
     .where('id', '=', String(demoCompanies[0].id))
     .execute();
-  const again = await send(lead, 'POST', '/demoData/import', {
-    language: 'zh-CN',
-  });
-  expect(again.status).toBe(400);
-  expect(again.body.error.reason).toBe('DEMO_PRESENT');
+  await expect(
+    demo.generate({ actorId: lead.user.id, language: 'zh-CN' }),
+  ).rejects.toMatchObject({ reason: 'DEMO_PRESENT' });
 
   // The story went through the lifecycles: every status is there, and the approvals were decided.
   const tickets = await query()
@@ -1934,9 +1908,7 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     ])
     .execute();
 
-  const clearing = await send(lead, 'POST', '/demoData/clear', {});
-  expect(clearing.status).toBe(202);
-  await demo.idle();
+  await demo.clear({ actorId: lead.user.id });
   // The week citing the demo goes with it, and so does the one citing nothing left; the one citing real tickets stays.
   expect(
     (await query().selectFrom('supportInsights').select('id').execute()).map(
@@ -1953,7 +1925,7 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     await query().selectFrom('supportApiRefusals').select('id').execute(),
   ).toEqual([]);
   expect((await viaKey()).status).toBeGreaterThanOrEqual(401);
-  const cleared = (await send(lead, 'GET', '/demoData')).body.data;
+  const cleared = await demo.status(true);
   expect(cleared.error).toBeNull();
   expect(cleared.status).toBe('none');
   expect(
@@ -2147,12 +2119,9 @@ test('reimport enables the same demo accounts after removal', async ({
   const demo = app.container.resolve(supportDemoToken);
   const query = () =>
     app.container.resolve(databaseManagerToken).connection().query;
-  expect(
-    (await send(lead, 'POST', '/demoData/import', { language: 'zh-CN' }))
-      .status,
-  ).toBe(202);
+  await demo.generate({ actorId: lead.user.id, language: 'zh-CN' });
   await demo.idle();
-  const initial = (await send(lead, 'GET', '/demoData')).body.data;
+  const initial = await demo.status(true);
   expect(initial.error).toBeNull();
   expect(initial.status).toBe('present');
   // The articles, in each space, as the dataset has them.
@@ -2192,7 +2161,7 @@ test('reimport enables the same demo accounts after removal', async ({
       .select(['id', 'title', 'authorId'])
       .execute();
   expect(await docsSources()).toEqual([]);
-  expect((await send(lead, 'POST', '/demoData/clear', {})).status).toBe(202);
+  await demo.clear({ actorId: lead.user.id });
   await demo.idle();
   expect(await docsSources()).toEqual([]);
   // The plugin deletes no article: removal archives them.
@@ -2246,10 +2215,7 @@ test('reimport enables the same demo accounts after removal', async ({
     .where('key', '=', 'agent')
     .execute();
   // Importing again enables the same accounts.
-  expect(
-    (await send(lead, 'POST', '/demoData/import', { language: 'zh-CN' }))
-      .status,
-  ).toBe(202);
+  await demo.generate({ actorId: lead.user.id, language: 'zh-CN' });
   await demo.idle();
   const joining = zhCN.groupings!.at(-1)!;
   const briefRuns = await query()
@@ -2281,7 +2247,7 @@ test('reimport enables the same demo accounts after removal', async ({
       .where('status', '!=', 'succeeded')
       .execute(),
   ).toEqual([]);
-  const reimported = (await send(lead, 'GET', '/demoData')).body.data;
+  const reimported = await demo.status(true);
   expect(reimported.error).toBeNull();
   expect(reimported.status).toBe('present');
   expect(reimported.accounts.map((a: Body) => a.userId).sort()).toEqual(
@@ -2312,7 +2278,7 @@ test('reimport enables the same demo accounts after removal', async ({
   );
   expect(back.every((doc) => !doc.archivedAt)).toBe(true);
   expect((await docsSources()).map((row) => row.id)).toEqual([kept]);
-  expect((await send(lead, 'POST', '/demoData/clear', {})).status).toBe(202);
+  await demo.clear({ actorId: lead.user.id });
   await demo.idle();
   expect((await docsSources()).map((row) => row.id)).toEqual([kept]);
   // The description's run is of no one ticket, and goes with the dataset all the same.
@@ -2323,5 +2289,5 @@ test('reimport enables the same demo accounts after removal', async ({
       .where('capability', '=', 'groupBrief')
       .execute(),
   ).toEqual([]);
-  expect((await send(lead, 'GET', '/demoData')).body.data.status).toBe('none');
+  expect((await demo.status(true)).status).toBe('none');
 });

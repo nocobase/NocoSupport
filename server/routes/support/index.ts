@@ -35,9 +35,7 @@ import { companyRoutes } from './companies.js';
 import { companyServiceRoutes } from './company-services.js';
 import { mailRecipientRoutes } from './mail-recipients.js';
 import { contactRoutes } from './contacts.js';
-import { demoDataRoutes } from './demo-data.js';
 import { supportMailToken } from '../../providers/support-mail.js';
-import { supportDemoToken } from '../../providers/demo.js';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 import { knowledgeToken } from '@nocobase/app-plugin-knowledge/server/tokens';
 import {
@@ -424,14 +422,6 @@ export const supportRoutes: AppApiRouteContribution<Application> =
         authorization,
         () => app.container.resolve(agentsToken),
         () => app.container.resolve(supportEvalJobsToken),
-      ),
-    );
-    router.route(
-      '/',
-      demoDataRoutes(
-        () => app.container.resolve(supportDemoToken),
-        authenticate,
-        authorization,
       ),
     );
     router.route(

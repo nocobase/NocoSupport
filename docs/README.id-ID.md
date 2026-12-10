@@ -50,20 +50,18 @@ git clone https://github.com/nocobase/NocoSupport.git
 cd NocoSupport
 pnpm install
 pnpm nocobase config init --dialect sqlite
-pnpm dev
+APP_SAMPLE_DATA=true pnpm dev
 ```
 
 Bahasa default adalah bahasa Inggris. Untuk menggantinya ke bahasa Indonesia, jalankan `pnpm nocobase config set i18n.defaultLocale=id-ID` sebelum `pnpm dev` yang pertama. Setiap orang juga bisa mengganti bahasanya sendiri di menu akun.
+
+`APP_SAMPLE_DATA=true` menambahkan data contoh pada start pertama: tim dukungan sebuah vendor perangkat lunak dengan perusahaan pelanggan dan kontaknya, layanan, tiket dari setiap kanal, tugas, persetujuan, dan artikel pengetahuan, serta koneksi demo ke aplikasi chat yang tidak pernah menjangkau platform sungguhan. Data ini dalam bahasa Mandarin Sederhana bila bahasa bawaan adalah Mandarin, dan dalam bahasa Inggris bila bukan. Data ini ditambahkan sekali, dan start berikutnya membiarkannya apa adanya; saat mulai sungguhan, jalankan tanpa variabel ini pada database baru.
 
 ### 2. Masuk
 
 Buka alamat `Local:` yang dicetak `pnpm dev`, biasanya `http://127.0.0.1:13000/main/`, lalu masuk sebagai `nocobase` dengan kata sandi `admin123`. Ganti kata sandi sebelum orang lain bisa mengakses aplikasi.
 
-### 3. Impor data demo
-
-Buka **Pengaturan sistem → Data demo**. Data ini berisi tim dukungan sebuah vendor perangkat lunak beserta perusahaan pelanggan dan kontaknya, layanan, tiket dari semua saluran, tugas, persetujuan, dan artikel pengetahuan, ditambah koneksi demo ke aplikasi chat yang tidak pernah terhubung ke platform sungguhan. Untuk saat ini ceritanya ditulis dalam bahasa Mandarin. Hapus di tempat yang sama saat Anda mulai memakainya sungguhan.
-
-### 4. Siapkan model AI
+### 3. Siapkan model AI
 
 Tambahkan layanan model beserta kuncinya di **Pengaturan sistem → AI → Model**, seperti DeepSeek, OpenAI, Claude, Gemini, atau Qwen. Agen memerlukannya; semua fitur lain berjalan tanpanya.
 

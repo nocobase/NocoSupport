@@ -1,9 +1,7 @@
-// The demo dataset's state and its runs. An import or a removal is claimed in a short idempotent transaction (one
-// row, `supportDemoState`, moved on only from the state it was read in), then runs in the background, phase by
-// phase, each phase in its own transactions, moving the row's progress and heartbeat on as it goes. The page asks
-// for the status until the run is over. A run whose heartbeat stopped (the process ended) reads as failed, and a
-// failed dataset is removed like a present one.
-
+// The demo dataset's state and its runs. An import or a removal is claimed in a short transaction (one row,
+// `supportDemoState`, moved on only from the state it was read in), then runs phase by phase, each phase in its own
+// transactions, moving the row's progress and heartbeat on as it goes. A run whose heartbeat stopped (the process
+// ended) reads as failed, and a failed dataset is removed like a present one.
 import { randomUUID } from 'node:crypto';
 
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication';
@@ -378,57 +376,40 @@ export class SupportDemo {
     });
   };
 
-  /** Starts an import in the background; a replayed request starts nothing. */
-  async startImport(input: {
-    key: string;
-    actorId: string;
-    language: DemoLanguage;
-  }): Promise<void> {
-    const { started } = await this.claim(input.key, input.actorId, 'import', {
-      language: input.language,
-    });
-    if (!started || this.running) return;
-    this.running = this.runImport(input.language, input.actorId)
-      .then(() => undefined)
-      .finally(() => {
-        this.running = undefined;
-      });
-  }
-
-  /** Starts a removal in the background; a replayed request starts nothing. */
-  async startClear(input: { key: string; actorId: string }): Promise<void> {
-    const { started } = await this.claim(input.key, input.actorId, 'clear', {});
-    if (!started || this.running) return;
-    this.running = this.runClear(input.actorId)
-      .then(() => undefined)
-      .finally(() => {
-        this.running = undefined;
-      });
-  }
-
   /**
-   * Demo Mode's import (`server/providers/support-demo-mode.ts`): the same run as `startImport`, waited for, throwing
-   * what fails, so the plugin's generate, reset and daily reset know how it ended.
+   * The demo story's one generator (`.agents/rules/demo-data.md`), shared by NocoBase's two mechanisms: the sample data an
+   * installation started with `app.sampleData` builds (`server/providers/support-sample-data.ts`) and the dataset Demo
+   * Mode generates and resets (`server/providers/support-demo-mode.ts`). Waited for, throwing what fails. What an
+   * earlier import left behind when it failed or was interrupted is removed first, and a failed import removes what it
+   * wrote before it throws, so it can run again.
    */
-  async importForDemoMode(input: {
+  async generate(input: {
     actorId: string;
     language: DemoLanguage;
   }): Promise<void> {
     await this.idle();
+    if (this.stateOf(await this.row()).status === 'failed')
+      await this.clear({ actorId: input.actorId });
     await this.claim(`${Date.now()}.${randomUUID()}`, input.actorId, 'import', {
       language: input.language,
     });
     const failure = await this.track(
       this.runImport(input.language, input.actorId),
     );
-    if (failure) throw new Error(failure);
+    if (!failure) return;
+    await this.clear({ actorId: input.actorId }).catch((error: unknown) =>
+      this.deps.warn('Removing a failed demo import failed.', {
+        error: this.failure(error),
+      }),
+    );
+    throw new Error(failure);
   }
 
   /**
-   * Demo Mode's clear, run for clear, reset and a failed import alike: the same run as `startClear`, waited for and
-   * throwing what fails. Nothing imported is nothing to do, so it may run again after a failure.
+   * Removes the demo story: Demo Mode's clear, run for clear, reset and a failed import alike, and a failed import's own
+   * clean-up. Waited for, throwing what fails. Nothing imported is nothing to do, so it may run again after a failure.
    */
-  async clearForDemoMode(input: { actorId: string }): Promise<void> {
+  async clear(input: { actorId: string }): Promise<void> {
     await this.idle();
     try {
       await this.claim(

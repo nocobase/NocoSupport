@@ -2905,7 +2905,7 @@ const deDE: AppResource = {
       agentEvals:
         'Wie der Skill jeder Fähigkeit mit einem echten Modell bei seinem Evaluierungsset abschneidet, und jedes Ergebnis.',
       demoData:
-        'Einen Demodatensatz importieren, um die Anwendung auszuprobieren, und ihn wieder entfernen.',
+        'Status, tägliches Zurücksetzen und Anmeldekonten der öffentlichen Demo.',
     },
   },
   app: { ...system.app, title: 'NocoSupport' },
@@ -3053,7 +3053,6 @@ const deDE: AppResource = {
       workflows: 'Workflow-Verwaltung',
       assignmentRules: 'Zuweisungsregeln',
       channelNotifications: 'Ticket-Push',
-      demoData: 'Demodaten',
     },
     permissionSets: { agent: 'Supportmitarbeiter', supervisor: 'Supervisor' },
   },
@@ -5964,92 +5963,6 @@ const deDE: AppResource = {
     },
     readOnly:
       'Sie können die Regeln ansehen; zum Ändern ist ein Administrator nötig.',
-  },
-  demoData: {
-    banner: {
-      offer:
-        'Noch keine Demodaten. Importieren Sie einen Beispieldatensatz, um Tickets, Aufgaben und Genehmigungen mit realistischen Datensätzen auszuprobieren.',
-      importing: 'Demodaten werden importiert…',
-      open: 'Demodaten importieren',
-      dismiss: 'Ausblenden',
-    },
-    title: 'Demodaten',
-    description:
-      'Einen Demodatensatz importieren, um den Support-Desk auszuprobieren, und ihn wieder entfernen. Ihre eigenen Datensätze werden nie berührt.',
-    statusTitle: 'Demodatensatz',
-    status: {
-      none: 'Nicht importiert',
-      importing: 'Wird importiert',
-      present: 'Importiert',
-      removing: 'Wird entfernt',
-      failed: 'Fehlgeschlagen',
-    },
-    statusHint: {
-      none: 'Nichts vom Demodatensatz ist in dieser Installation.',
-      importing: 'Der Demodatensatz wird importiert.',
-      removing: 'Der Demodatensatz wird entfernt.',
-      failed: 'Der letzte Lauf wurde nicht abgeschlossen.',
-    },
-    presentSince: 'Importiert am {{date}}.',
-    contents:
-      'Fünfzehn Kundenunternehmen mit ihren Kontakten und Leistungslaufzeiten; 99 Tickets aus Kundenportal, E-Mail, Feishu-Gruppen, Slack-, Discord- und Teams-Kanälen, WeCom-Kundenservice, WhatsApp, Webformular und manueller Erfassung, in jedem Status, mit ihren Unterhaltungen und SLA-Timern; Aufgaben, Genehmigungen, Wissensartikel, drei Mitarbeiterkonten und über zwanzig Kundenportal-Konten.',
-    importing: 'Wird importiert…',
-    removing: 'Wird entfernt…',
-    failedHint:
-      'Entfernen Sie die Demodaten, um aufzuräumen, was der Lauf hinterlassen hat, und importieren Sie sie dann erneut.',
-    counts: {
-      companies: 'Unternehmen',
-      contacts: 'Kontakte',
-      companyServices: 'Leistungslaufzeiten',
-      tickets: 'Tickets',
-      tasks: 'Aufgaben',
-      approvals: 'Genehmigungen',
-      services: 'Katalogleistungen',
-      tags: 'Tags',
-      accounts: 'Demokonten',
-    },
-    accountsTitle: 'Demokonten',
-    roles: {
-      supervisor: 'Supervisor',
-      agent: 'Supportmitarbeiter',
-      customer: 'Kundenportal',
-    },
-    password: 'Passwort',
-    moreCustomers_one: 'Und {{count}} weiteres Kundenportal-Konto.',
-    moreCustomers_other: 'Und {{count}} weitere Kundenportal-Konten.',
-    accountsHint:
-      'Beim Entfernen der Demodaten werden diese Konten deaktiviert.',
-    language: 'Sprache',
-    languages: { 'zh-CN': 'Chinesisch', 'en-US': 'Englisch' },
-    readOnly:
-      'Sie können die Demodaten ansehen; zum Importieren oder Entfernen ist ein Administrator nötig.',
-    import: 'Demodaten importieren',
-    remove: 'Demodaten entfernen',
-    cancel: 'Abbrechen',
-    confirmImport: {
-      title: 'Demodaten importieren?',
-      description:
-        'Demo-Unternehmen, Kontakte, Tickets, Aufgaben, Genehmigungen, Wissensartikel und Konten werden neben Ihren eigenen Datensätzen angelegt. Sie können sie jederzeit wieder entfernen. Der Administrator wird außerdem Supervisor und erhält einige Tickets und Aufgaben.',
-      action: 'Importieren',
-    },
-    confirmRemove: {
-      title: 'Demodaten entfernen?',
-      description:
-        'Jeder vom Import erstellte Datensatz wird gelöscht, samt allem, was seitdem zu den Demo-Unternehmen und -Tickets hinzugefügt wurde, und die Demokonten werden deaktiviert. Dies kann nicht rückgängig gemacht werden.',
-      action: 'Entfernen',
-    },
-    imported: 'Demodaten importiert',
-    removed: 'Demodaten entfernt',
-    importFailed: 'Die Demodaten konnten nicht importiert werden',
-    removeFailed: 'Die Demodaten konnten nicht entfernt werden',
-    problems: {
-      forbidden:
-        'Sie haben keine Berechtigung, die Demodaten zu importieren oder zu entfernen.',
-      refused:
-        'Der Zustand der Demodaten hat sich inzwischen geändert; die Seite zeigt den aktuellen Stand.',
-      failed:
-        'Der Server war nicht erreichbar. Die Seite zeigt den aktuellen Stand der Demodaten.',
-    },
   },
   globalSearch: {
     label: 'Alles durchsuchen',

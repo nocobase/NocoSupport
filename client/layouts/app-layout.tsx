@@ -50,7 +50,6 @@ import {
   selectedNavigationId,
 } from '../routing/route-navigation.js';
 // Application change (`.agents/rules/shell.md`): the sidebar's counts come from the application, above the layout.
-import { AppLayoutBannerContext } from './app-layout-banner.js';
 import { AppNavigationBadgesContext } from './app-navigation-badges.js';
 import { AppNavigationItemsContext } from './app-navigation-items.js';
 import { SETTINGS_HOME } from '../lib/navigation-transform.js';
@@ -117,7 +116,6 @@ export function AppLayout({
     inSettings ? settingsItems : extendMenu,
   );
   const badges = useContext(AppNavigationBadgesContext);
-  const banner = useContext(AppLayoutBannerContext);
   const navigationLabel = inPersonalSettings
     ? t('settings.personal.navigation')
     : inSettings
@@ -199,8 +197,6 @@ export function AppLayout({
                     {/* Application change (`.agents/rules/shell.md`): `app-scroll` marks the page's scrolling area for
                         `use-stuck`; its bar is the global one, shown while scrolling. */}
                     <div className='app-scroll h-full overflow-y-auto'>
-                      {/* Application change (`.agents/rules/shell.md`): the application's notice above every page. */}
-                      {banner}
                       <Background>
                         <RememberSettingsReturn inSettings={inSettings} />
                         {/* Application change (`.agents/rules/shell.md`): every page of System settings keeps to the

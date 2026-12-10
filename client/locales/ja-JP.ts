@@ -2833,8 +2833,7 @@ const jaJP: AppResource = {
       models: 'エージェントが呼び出す AI モデルサービスとそのキー。',
       agentEvals:
         '各機能のスキルが実際のモデルで評価セットに対してどの程度の成績か、およびすべての結果。',
-      demoData:
-        'デモデータセットをインポートしてアプリケーションを試し、また削除します。',
+      demoData: '公開デモの状態、毎日のリセット、サインイン用のアカウント。',
     },
   },
   app: { ...system.app, title: 'NocoSupport' },
@@ -2979,7 +2978,6 @@ const jaJP: AppResource = {
       workflows: 'ワークフロー管理',
       assignmentRules: '割り当てルール',
       channelNotifications: 'チケットのプッシュ',
-      demoData: 'デモデータ',
     },
     permissionSets: { agent: 'サポート担当', supervisor: 'スーパーバイザー' },
   },
@@ -5782,91 +5780,6 @@ const jaJP: AppResource = {
       readOnly: '管理者に割り当てルールの追加を依頼してください。',
     },
     readOnly: 'ルールは閲覧できます。変更には管理者が必要です。',
-  },
-  demoData: {
-    banner: {
-      offer:
-        'まだデモデータはありません。サンプルデータセットをインポートすると、リアルなレコードでチケット、タスク、承認を試せます。',
-      importing: 'デモデータをインポート中…',
-      open: 'デモデータをインポート',
-      dismiss: '閉じる',
-    },
-    title: 'デモデータ',
-    description:
-      'デモデータセットをインポートしてサポートデスクを試し、また削除します。自分のレコードには一切影響しません。',
-    statusTitle: 'デモデータセット',
-    status: {
-      none: '未インポート',
-      importing: 'インポート中',
-      present: 'インポート済み',
-      removing: '削除中',
-      failed: '失敗',
-    },
-    statusHint: {
-      none: 'このインストールにはデモデータセットが含まれていません。',
-      importing: 'デモデータセットをインポートしています。',
-      removing: 'デモデータセットを削除しています。',
-      failed: '前回の実行は完了しませんでした。',
-    },
-    presentSince: '{{date}} にインポート。',
-    contents:
-      '顧客企業 15 社とその連絡先、サービス契約。顧客ポータル、メール、Feishu グループ、Slack・Discord・Teams のチャンネル、WeCom カスタマーサービス、WhatsApp、Web フォーム、手動入力からの、あらゆるステータスのチケット 99 件とその会話、SLA タイマー。タスク、承認、ナレッジ記事、同僚アカウント 3 件、顧客ポータルアカウント 20 件以上。',
-    importing: 'インポート中…',
-    removing: '削除中…',
-    failedHint:
-      'デモデータを削除して実行の残りを片付けてから、再度インポートしてください。',
-    counts: {
-      companies: '会社',
-      contacts: '連絡先',
-      companyServices: 'サービス契約',
-      tickets: 'チケット',
-      tasks: 'タスク',
-      approvals: '承認',
-      services: 'カタログのサービス',
-      tags: 'タグ',
-      accounts: 'デモアカウント',
-    },
-    accountsTitle: 'デモアカウント',
-    roles: {
-      supervisor: 'スーパーバイザー',
-      agent: 'サポート担当',
-      customer: '顧客ポータル',
-    },
-    password: 'パスワード',
-    moreCustomers_one: 'ほかに顧客ポータルアカウント {{count}} 件。',
-    moreCustomers_other: 'ほかに顧客ポータルアカウント {{count}} 件。',
-    accountsHint:
-      'デモデータを削除すると、これらのアカウントは無効になります。',
-    language: '言語',
-    languages: { 'zh-CN': '中国語', 'en-US': '英語' },
-    readOnly:
-      'デモデータは閲覧できます。インポートや削除には管理者が必要です。',
-    import: 'デモデータをインポート',
-    remove: 'デモデータを削除',
-    cancel: 'キャンセル',
-    confirmImport: {
-      title: 'デモデータをインポートしますか？',
-      description:
-        'デモ用の会社、連絡先、チケット、タスク、承認、ナレッジ記事、アカウントが、自分のレコードとは別に追加されます。いつでも削除できます。管理者もスーパーバイザーになり、いくつかのチケットとタスクが割り当てられます。',
-      action: 'インポート',
-    },
-    confirmRemove: {
-      title: 'デモデータを削除しますか？',
-      description:
-        'インポートで作成したすべてのレコードが、その後デモの会社やチケットに追加されたものと一緒に削除され、デモアカウントは無効になります。この操作は元に戻せません。',
-      action: '削除',
-    },
-    imported: 'デモデータをインポートしました',
-    removed: 'デモデータを削除しました',
-    importFailed: 'デモデータをインポートできませんでした',
-    removeFailed: 'デモデータを削除できませんでした',
-    problems: {
-      forbidden: 'デモデータをインポートまたは削除する権限がありません。',
-      refused:
-        'その間にデモデータの状態が変わりました。現在の状態をページに表示しています。',
-      failed:
-        'サーバーに接続できませんでした。デモデータの現在の状態をページに表示しています。',
-    },
   },
   globalSearch: {
     label: 'すべてを検索',

@@ -50,20 +50,18 @@ git clone https://github.com/nocobase/NocoSupport.git
 cd NocoSupport
 pnpm install
 pnpm nocobase config init --dialect sqlite
-pnpm dev
+APP_SAMPLE_DATA=true pnpm dev
 ```
 
 O idioma padrão é o inglês. Para usar português, execute `pnpm nocobase config set i18n.defaultLocale=pt-BR` antes do primeiro `pnpm dev`. Cada pessoa também pode trocar o próprio idioma no menu da conta.
+
+`APP_SAMPLE_DATA=true` adiciona os dados de exemplo na primeira inicialização: a equipe de suporte de um fornecedor de software com suas empresas clientes e contatos, serviços, tickets de todos os canais, tarefas, aprovações e artigos de conhecimento, além de conexões de demonstração aos apps de chat que nunca chegam às plataformas reais. Eles ficam em chinês simplificado quando o idioma padrão é chinês, e em inglês caso contrário. São adicionados uma única vez, e as inicializações seguintes os deixam como estão; quando for usar de verdade, inicie sem a variável em um banco de dados novo.
 
 ### 2. Entrar
 
 Abra o endereço `Local:` que o `pnpm dev` exibe, normalmente `http://127.0.0.1:13000/main/`, e entre como `nocobase` com a senha `admin123`. Troque a senha antes que qualquer outra pessoa possa acessar a aplicação.
 
-### 3. Importar os dados de demonstração
-
-Abra **Configurações do sistema → Dados de demonstração**. Eles trazem a equipe de suporte de um fornecedor de software com suas empresas clientes e contatos, serviços, tickets de todos os canais, tarefas, aprovações e artigos de conhecimento, além de conexões de demonstração com os apps de chat que nunca chegam às plataformas reais. Por enquanto, a história está escrita em chinês. Remova-os ali mesmo quando começar para valer.
-
-### 4. Configurar um modelo de IA
+### 3. Configurar um modelo de IA
 
 Adicione um serviço de modelos com sua chave em **Configurações do sistema → AI → Modelos**, como DeepSeek, OpenAI, Claude, Gemini ou Qwen. Os agentes precisam dele; todo o resto funciona sem ele.
 

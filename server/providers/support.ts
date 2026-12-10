@@ -40,7 +40,6 @@ import {
   WECHAT_SETTINGS,
   AGENT_SETTINGS,
   HELP_CENTER_SETTINGS,
-  DEMO_DATA_SETTINGS,
   approvalsApplied,
   approvalsAssigned,
   approvalsResource,
@@ -376,7 +375,6 @@ export default class SupportProvider extends ServiceProvider<Application> {
       [STUDIO_SETTINGS, 'studio'],
       [AGENT_SETTINGS, 'agent'],
       [HELP_CENTER_SETTINGS, 'helpCenter'],
-      [DEMO_DATA_SETTINGS, 'demoData'],
     ] as const) {
       authz.settings.add({
         id,

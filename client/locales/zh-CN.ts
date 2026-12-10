@@ -2680,7 +2680,7 @@ const zhCN: AppResource = {
       models: 'Agent 调用的 AI 模型服务及其密钥。',
       agentEvals:
         '用评测集在真实模型上检查各项能力的技能，以及每次评测的结果。',
-      demoData: '导入一套演示数据来试用应用，用完再清除。',
+      demoData: '公开演示站的状态、每日重置和可登录的账号。',
     },
   },
   app: { ...systemZhCN.app, title: 'NocoSupport' },
@@ -2824,7 +2824,6 @@ const zhCN: AppResource = {
       workflows: '工作流管理',
       assignmentRules: '分配规则',
       channelNotifications: '工单推送',
-      demoData: '演示数据',
     },
     permissionSets: { agent: '客服', supervisor: '主管' },
   },
@@ -5466,86 +5465,6 @@ const zhCN: AppResource = {
       readOnly: '请联系管理员添加分配规则。',
     },
     readOnly: '你可以查看分配规则，修改需要管理员权限。',
-  },
-  demoData: {
-    banner: {
-      offer:
-        '还没有演示数据。导入一套演示数据，用接近真实的记录体验工单、任务和审批。',
-      importing: '正在导入演示数据……',
-      open: '导入演示数据',
-      dismiss: '不再显示',
-    },
-    title: '演示数据',
-    description:
-      '导入一套演示数据来体验支持系统，用完可以随时清除，不会影响你自己的数据。',
-    statusTitle: '演示数据集',
-    status: {
-      none: '未导入',
-      importing: '导入中',
-      present: '已导入',
-      removing: '清除中',
-      failed: '失败',
-    },
-    statusHint: {
-      none: '当前系统中没有演示数据。',
-      importing: '正在导入演示数据。',
-      removing: '正在清除演示数据。',
-      failed: '上一次操作没有完成。',
-    },
-    presentSince: '导入于 {{date}}。',
-    contents:
-      '包含十五家客户公司及其联系人和服务期，99 张来自客户门户、邮件、飞书群、Slack、Discord 和 Teams 频道、企业微信客服、WhatsApp、网页表单和手动录入的工单，覆盖各种状态，含沟通记录和 SLA 计时；还有任务、审批、知识库文章、三个同事账号和二十多个客户门户账号。',
-    importing: '正在导入…',
-    removing: '正在清除…',
-    failedHint: '请先清除演示数据，清理掉这次留下的内容，再重新导入。',
-    counts: {
-      companies: '公司',
-      contacts: '联系人',
-      companyServices: '服务期',
-      tickets: '工单',
-      tasks: '任务',
-      approvals: '审批',
-      services: '服务目录',
-      tags: '标签',
-      accounts: '演示账号',
-    },
-    accountsTitle: '演示账号',
-    roles: {
-      supervisor: '主管',
-      agent: '客服',
-      customer: '客户门户',
-    },
-    password: '密码',
-    moreCustomers_one: '另有 {{count}} 个客户门户账号',
-    moreCustomers_other: '另有 {{count}} 个客户门户账号',
-    accountsHint: '清除演示数据后，这些账号会被停用。',
-    language: '语言',
-    languages: { 'zh-CN': '中文', 'en-US': '英文' },
-    readOnly: '你可以查看演示数据，导入或清除需要管理员权限。',
-    import: '导入演示数据',
-    remove: '清除演示数据',
-    cancel: '取消',
-    confirmImport: {
-      title: '导入演示数据？',
-      description:
-        '演示用的公司、联系人、工单、任务、审批、知识库文章和账号会添加到你现有的数据旁边，之后可以随时清除。系统管理员会同时成为主管，并分到几张工单和任务。',
-      action: '导入',
-    },
-    confirmRemove: {
-      title: '清除演示数据？',
-      description:
-        '导入时创建的所有记录都会被删除，之后在演示公司和工单下新增的内容也会一并删除，演示账号会被停用。此操作无法撤销。',
-      action: '清除',
-    },
-    imported: '演示数据已导入',
-    removed: '演示数据已清除',
-    importFailed: '演示数据导入失败',
-    removeFailed: '演示数据清除失败',
-    problems: {
-      forbidden: '你没有导入或清除演示数据的权限。',
-      refused: '演示数据的状态刚刚发生了变化，页面已显示最新状态。',
-      failed: '无法连接服务器，页面已显示演示数据的当前状态。',
-    },
   },
   // The header's search across tickets, tasks, approvals and customers.
   globalSearch: {

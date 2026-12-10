@@ -319,15 +319,12 @@ it('lists the application settings in categories, Business first and AI after it
     // pages.
     ['systemSettings.automation', [['workflows', '/settings/workflows']]],
   ];
-  const own = [['demoData', '/settings/demo-data']];
+  // Demo data has a page on a public demo deployment (Demo Mode) only.
   expect(catalog(routes)).toEqual([
     ...before,
-    system([...own, ['databaseExplorer', '/settings/database-explorer']]),
+    system([['databaseExplorer', '/settings/database-explorer']]),
   ]);
-  expect(catalog(routes, new Set([routeKey(page)]))).toEqual([
-    ...before,
-    system(own),
-  ]);
+  expect(catalog(routes, new Set([routeKey(page)]))).toEqual(before);
   expect(
     buildRouteNavigation(routes, new Set()).map(({ route }) => route.name),
   ).toEqual(['support', 'knowledgeSection', 'settingsHome']);
@@ -336,7 +333,7 @@ it('lists the application settings in categories, Business first and AI after it
 it('keeps the application settings URLs and grants in their categories', () => {
   const routes = applicationRoutes();
   expect(
-    ['serviceCatalog', 'ticketTags', 'workflows', 'demoData'].map((name) => {
+    ['serviceCatalog', 'ticketTags', 'workflows'].map((name) => {
       const route = find(routes, name);
       return [name, route.path, route.authz];
     }),
@@ -359,14 +356,6 @@ it('keeps the application settings URLs and grants in their categories', () => {
       '/settings/workflows',
       {
         resource: { type: 'settings', id: 'support.workflows' },
-        action: 'read',
-      },
-    ],
-    [
-      'demoData',
-      '/settings/demo-data',
-      {
-        resource: { type: 'settings', id: 'support.demoData' },
         action: 'read',
       },
     ],

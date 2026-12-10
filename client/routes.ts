@@ -26,6 +26,7 @@ import {
   Workflow,
 } from 'lucide-react';
 import { skillsRoute } from '@nocobase/app-plugin-agents/client/routes';
+import { demoModeRoutes } from '@nocobase/app-plugin-demo-mode/client';
 import databaseExplorerRoutes from './pages/settings/database-explorer/routes.js';
 import settingsShellRoutes from './pages/settings/shell-routes.js';
 import {
@@ -1828,24 +1829,27 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
     authz: 'skip',
     componentLoader: () => import('./pages/support/mail/settings-legacy.js'),
   },
-  {
-    // The demo dataset (.agents/rules/demo-data.md): import it into this installation and remove it again. The settings
-    // item `support.demoData` its endpoints check, `read` to open and `update` to import or remove.
-    parent: SYSTEM_SETTINGS_CATEGORIES.system,
-    name: 'demoData',
-    path: '/demo-data',
-    auth: 'required',
-    authz: {
-      resource: { type: 'settings', id: 'support.demoData' },
-      action: 'read',
+  // The Demo Mode dataset's page (.agents/rules/demo-data.md), on a public demo deployment only: the plugin's
+  // read-only status, daily reset and account entry. An ordinary installation gets the demo story as sample data and
+  // has no demo data page.
+  ...demoModeRoutes([
+    {
+      parent: SYSTEM_SETTINGS_CATEGORIES.system,
+      name: 'demoData',
+      path: '/demo-data',
+      auth: 'required',
+      authz: {
+        resource: { type: 'settings', id: 'demoMode.data' },
+        action: 'read',
+      },
+      navigation: {
+        title: 'navigation.demoData',
+        description: 'navigation.descriptions.demoData',
+        icon: DatabaseZap,
+      },
+      componentLoader: () => import('./pages/support/demo-data/index.js'),
     },
-    navigation: {
-      title: 'navigation.demoData',
-      description: 'navigation.descriptions.demoData',
-      icon: DatabaseZap,
-    },
-    componentLoader: () => import('./pages/support/demo-data/index.js'),
-  },
+  ]),
 ]);
 
 // AI follows the application's Business category (order 50) rather than sitting at its built-in place between

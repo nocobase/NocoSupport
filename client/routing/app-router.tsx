@@ -8,7 +8,6 @@ import { Navigate, Outlet, Route, Routes } from 'react-router';
 
 import { AppLayout } from '../layouts/app-layout.js';
 import { InboxNavigationBadges } from '../pages/inbox/badge.js';
-import { DemoDataBannerProvider } from '../pages/support/demo-data/banner.js';
 import { ChannelGroupsMenu } from '../pages/support/channel-groups/menu.js';
 import { TicketMenuTags } from '../pages/support/tickets/menu-tags.js';
 import { PortalLayout } from '../layouts/portal-layout.js';
@@ -85,17 +84,12 @@ export function AppRouter({ clientRoutes }: AppRouterProps): ReactElement {
           <Route element={<StaffOnly />}>
             {/* Application change (`.agents/rules/shell.md`): the Inbox entry's count, given to the layout's sidebar. */}
             <Route element={<InboxNavigationBadges />}>
-              {/* Application change (`.agents/rules/demo-data.md`): the demo-data banner above every staff page. */}
-              <Route element={<DemoDataBannerProvider />}>
-                {/* Application change (`.agents/rules/shell.md`): the tags in All tickets' menu. */}
-                <Route element={<TicketMenuTags />}>
-                  {/* Application change (`.agents/rules/shell.md`): only the group channels in use under Channels. */}
-                  <Route element={<ChannelGroupsMenu />}>
-                    <Route
-                      element={<AppLayout routes={routeGroups.required} />}
-                    >
-                      {renderRouteTree(routeGroups.required)}
-                    </Route>
+              {/* Application change (`.agents/rules/shell.md`): the tags in All tickets' menu. */}
+              <Route element={<TicketMenuTags />}>
+                {/* Application change (`.agents/rules/shell.md`): only the group channels in use under Channels. */}
+                <Route element={<ChannelGroupsMenu />}>
+                  <Route element={<AppLayout routes={routeGroups.required} />}>
+                    {renderRouteTree(routeGroups.required)}
                   </Route>
                 </Route>
               </Route>

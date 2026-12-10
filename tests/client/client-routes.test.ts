@@ -310,10 +310,9 @@ describe('app client routes', () => {
         'workflowDefinition',
         'workflowExecution',
       ].map((name) => ({ name, authorizedAs: 'settings:support.workflows' })),
-      // Settings → Demo data: import and remove the demo dataset.
       // System settings › Mail's old address, which goes to the support mailboxes, whose page checks the grant.
       { name: 'mailSettingsLegacy', authorizedAs: null },
-      { name: 'demoData', authorizedAs: 'settings:support.demoData' },
+      // Demo data has a page on a public demo deployment (Demo Mode) only, behind the plugin's grant.
       // The template's Database Explorer, last in the System category.
       { name: 'databaseExplorer', authorizedAs: 'database-explorer' },
       // Personal settings belong to whoever is signed in, so they stay out of page authorization.

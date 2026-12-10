@@ -2813,7 +2813,8 @@ const viVN: AppResource = {
       models: 'Các dịch vụ mô hình AI mà Agent gọi, và khóa của chúng.',
       agentEvals:
         'Kỹ năng của từng năng lực hoạt động thế nào trên mô hình thật với bộ đánh giá của nó, và mọi kết quả.',
-      demoData: 'Nhập bộ dữ liệu mẫu để dùng thử ứng dụng, rồi gỡ bỏ khi xong.',
+      demoData:
+        'Trạng thái của bản demo công khai, lần đặt lại hằng ngày và các tài khoản để đăng nhập.',
     },
   },
   app: { ...system.app, title: 'NocoSupport' },
@@ -2959,7 +2960,6 @@ const viVN: AppResource = {
       workflows: 'Quản lý quy trình',
       assignmentRules: 'Quy tắc phân công',
       channelNotifications: 'Đẩy ticket',
-      demoData: 'Dữ liệu mẫu',
     },
     permissionSets: { agent: 'Nhân viên hỗ trợ', supervisor: 'Giám sát viên' },
   },
@@ -5754,88 +5754,6 @@ const viVN: AppResource = {
       readOnly: 'Hãy nhờ quản trị viên thêm quy tắc phân công.',
     },
     readOnly: 'Bạn có thể xem các quy tắc; cần quản trị viên để thay đổi.',
-  },
-  demoData: {
-    banner: {
-      offer:
-        'Chưa có dữ liệu mẫu. Nhập bộ dữ liệu mẫu để dùng thử ticket, công việc và phê duyệt với bản ghi giống thực tế.',
-      importing: 'Đang nhập dữ liệu mẫu…',
-      open: 'Nhập dữ liệu mẫu',
-      dismiss: 'Bỏ qua',
-    },
-    title: 'Dữ liệu mẫu',
-    description:
-      'Nhập bộ dữ liệu mẫu để dùng thử bộ phận hỗ trợ, và gỡ đi khi xong. Dữ liệu của bạn không bao giờ bị ảnh hưởng.',
-    statusTitle: 'Bộ dữ liệu mẫu',
-    status: {
-      none: 'Chưa nhập',
-      importing: 'Đang nhập',
-      present: 'Đã nhập',
-      removing: 'Đang gỡ',
-      failed: 'Thất bại',
-    },
-    statusHint: {
-      none: 'Bản cài đặt này không có dữ liệu mẫu nào.',
-      importing: 'Bộ dữ liệu mẫu đang được nhập.',
-      removing: 'Bộ dữ liệu mẫu đang được gỡ.',
-      failed: 'Lần chạy gần nhất chưa hoàn tất.',
-    },
-    presentSince: 'Đã nhập {{date}}.',
-    contents:
-      'Mười lăm công ty khách hàng cùng liên hệ và điều khoản dịch vụ; 99 ticket từ cổng khách hàng, email, nhóm Feishu, kênh Slack, Discord và Teams, chăm sóc khách hàng WeCom, WhatsApp, biểu mẫu web và nhập thủ công, ở mọi trạng thái, kèm hội thoại và bộ đếm SLA; công việc, phê duyệt, bài viết tri thức, ba tài khoản đồng nghiệp và hơn hai mươi tài khoản cổng khách hàng.',
-    importing: 'Đang nhập…',
-    removing: 'Đang gỡ…',
-    failedHint: 'Gỡ dữ liệu mẫu để dọn những gì lần chạy để lại, rồi nhập lại.',
-    counts: {
-      companies: 'Công ty',
-      contacts: 'Liên hệ',
-      companyServices: 'Điều khoản dịch vụ',
-      tickets: 'Ticket',
-      tasks: 'Công việc',
-      approvals: 'Phê duyệt',
-      services: 'Dịch vụ trong danh mục',
-      tags: 'Thẻ',
-      accounts: 'Tài khoản mẫu',
-    },
-    accountsTitle: 'Tài khoản mẫu',
-    roles: {
-      supervisor: 'Giám sát viên',
-      agent: 'Nhân viên hỗ trợ',
-      customer: 'Cổng khách hàng',
-    },
-    password: 'Mật khẩu',
-    moreCustomers_one: 'Và thêm {{count}} tài khoản cổng khách hàng.',
-    moreCustomers_other: 'Và thêm {{count}} tài khoản cổng khách hàng.',
-    accountsHint: 'Gỡ dữ liệu mẫu sẽ vô hiệu hóa các tài khoản này.',
-    language: 'Ngôn ngữ',
-    languages: { 'zh-CN': 'Tiếng Trung', 'en-US': 'Tiếng Anh' },
-    readOnly: 'Bạn có thể xem dữ liệu mẫu; cần quản trị viên để nhập hoặc gỡ.',
-    import: 'Nhập dữ liệu mẫu',
-    remove: 'Gỡ dữ liệu mẫu',
-    cancel: 'Hủy',
-    confirmImport: {
-      title: 'Nhập dữ liệu mẫu?',
-      description:
-        'Công ty, liên hệ, ticket, công việc, phê duyệt, bài viết tri thức và tài khoản mẫu sẽ được thêm bên cạnh dữ liệu của bạn. Bạn có thể gỡ chúng bất cứ lúc nào. Quản trị viên cũng trở thành giám sát viên và được giao một số ticket và công việc.',
-      action: 'Nhập',
-    },
-    confirmRemove: {
-      title: 'Gỡ dữ liệu mẫu?',
-      description:
-        'Mọi bản ghi do lần nhập tạo ra sẽ bị xóa, cùng mọi thứ được thêm vào công ty và ticket mẫu từ đó, và các tài khoản mẫu bị vô hiệu hóa. Không thể hoàn tác.',
-      action: 'Gỡ',
-    },
-    imported: 'Đã nhập dữ liệu mẫu',
-    removed: 'Đã gỡ dữ liệu mẫu',
-    importFailed: 'Không thể nhập dữ liệu mẫu',
-    removeFailed: 'Không thể gỡ dữ liệu mẫu',
-    problems: {
-      forbidden: 'Bạn không có quyền nhập hoặc gỡ dữ liệu mẫu.',
-      refused:
-        'Trạng thái dữ liệu mẫu đã thay đổi trong lúc đó; trang đang hiển thị tình trạng hiện tại.',
-      failed:
-        'Không kết nối được máy chủ. Trang đang hiển thị tình trạng hiện tại của dữ liệu mẫu.',
-    },
   },
   globalSearch: {
     label: 'Tìm kiếm mọi thứ',

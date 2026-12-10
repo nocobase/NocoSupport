@@ -50,20 +50,18 @@ git clone https://github.com/nocobase/NocoSupport.git
 cd NocoSupport
 pnpm install
 pnpm nocobase config init --dialect sqlite
-pnpm dev
+APP_SAMPLE_DATA=true pnpm dev
 ```
 
 Die Standardsprache ist Englisch. Um Deutsch einzustellen, führen Sie vor dem ersten `pnpm dev` den Befehl `pnpm nocobase config set i18n.defaultLocale=de-DE` aus. Jede Person kann ihre eigene Sprache außerdem im Kontomenü wechseln.
+
+`APP_SAMPLE_DATA=true` fügt beim ersten Start die Beispieldaten hinzu: das Support-Team eines Softwareherstellers mit seinen Kundenunternehmen und Kontakten, Services, Tickets aus allen Kanälen, Aufgaben, Genehmigungen und Wissensartikeln sowie Demo-Verbindungen zu den Chat-Apps, die die echten Plattformen nie erreichen. Ist die Standardsprache Chinesisch, sind sie in vereinfachtem Chinesisch, sonst auf Englisch. Sie werden einmal hinzugefügt, spätere Starts lassen sie unverändert; für den echten Betrieb starten Sie ohne die Variable mit einer neuen Datenbank.
 
 ### 2. Anmelden
 
 Öffnen Sie die `Local:`-Adresse, die `pnpm dev` ausgibt, normalerweise `http://127.0.0.1:13000/main/`, und melden Sie sich als `nocobase` mit dem Passwort `admin123` an. Ändern Sie das Passwort, bevor andere die Anwendung erreichen können.
 
-### 3. Die Demodaten importieren
-
-Öffnen Sie **Systemeinstellungen → Demodaten**. Sie bringen das Support-Team eines Softwareherstellers mit seinen Kundenunternehmen und Kontakten, Leistungen, Tickets aus allen Kanälen, Aufgaben, Genehmigungen und Wissensartikeln, dazu Demo-Verbindungen zu den Chat-Apps, die die echten Plattformen nie erreichen. Die Geschichte ist vorerst auf Chinesisch geschrieben. Entfernen Sie sie dort, wenn Sie richtig loslegen.
-
-### 4. Ein KI-Modell einrichten
+### 3. Ein KI-Modell einrichten
 
 Fügen Sie unter **Systemeinstellungen → AI → Modelle** einen Modelldienst mit seinem Schlüssel hinzu, etwa DeepSeek, OpenAI, Claude, Gemini oder Qwen. Die Agenten brauchen ihn; alles andere funktioniert ohne.
 

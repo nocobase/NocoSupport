@@ -50,20 +50,18 @@ git clone https://github.com/nocobase/NocoSupport.git
 cd NocoSupport
 pnpm install
 pnpm nocobase config init --dialect sqlite
-pnpm dev
+APP_SAMPLE_DATA=true pnpm dev
 ```
 
 El idioma predeterminado es el inglés. Para usar español, ejecuta `pnpm nocobase config set i18n.defaultLocale=es-ES` antes del primer `pnpm dev`. Cada persona también puede cambiar su propio idioma en el menú de la cuenta.
+
+`APP_SAMPLE_DATA=true` añade los datos de ejemplo en el primer arranque: el equipo de soporte de un fabricante de software con sus empresas cliente y contactos, servicios, tickets de todos los canales, tareas, aprobaciones y artículos de conocimiento, además de conexiones de demostración a las apps de chat que nunca llegan a las plataformas reales. Están en chino simplificado cuando el idioma predeterminado es el chino, y en inglés en otro caso. Se añaden una sola vez y los arranques posteriores los dejan como están; cuando empieces de verdad, arranca sin la variable con una base de datos nueva.
 
 ### 2. Iniciar sesión
 
 Abre la dirección `Local:` que muestra `pnpm dev`, normalmente `http://127.0.0.1:13000/main/`, e inicia sesión como `nocobase` con la contraseña `admin123`. Cambia la contraseña antes de que nadie más pueda acceder a la aplicación.
 
-### 3. Importar los datos de demostración
-
-Abre **Configuración del sistema → Datos de demostración**. Traen el equipo de soporte de un proveedor de software con sus empresas clientes y contactos, servicios, tickets de todos los canales, tareas, aprobaciones y artículos de conocimiento, además de conexiones de demostración a las apps de chat que nunca llegan a las plataformas reales. Por ahora, la historia está escrita en chino. Elimínalos ahí mismo cuando empieces de verdad.
-
-### 4. Configurar un modelo de IA
+### 3. Configurar un modelo de IA
 
 Añade un servicio de modelos con su clave en **Configuración del sistema → AI → Modelos**, por ejemplo DeepSeek, OpenAI, Claude, Gemini o Qwen. Los agentes lo necesitan; todo lo demás funciona sin él.
 

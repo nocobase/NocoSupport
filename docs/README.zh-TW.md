@@ -50,20 +50,18 @@ git clone https://github.com/nocobase/NocoSupport.git
 cd NocoSupport
 pnpm install
 pnpm nocobase config init --dialect sqlite
-pnpm dev
+APP_SAMPLE_DATA=true pnpm dev
 ```
 
 預設語言是英文。要改用繁體中文，在第一次 `pnpm dev` 之前執行 `pnpm nocobase config set i18n.defaultLocale=zh-TW`。每個人也可以在帳號選單裡切換自己的語言。
+
+`APP_SAMPLE_DATA=true` 會在第一次啟動時加入範例資料：一家軟體公司的支援團隊，包括客戶公司和聯絡人、服務、來自各管道的工單、任務、審批和知識庫文章，以及連接各聊天軟體的示範連線（不會真正連到這些平台）。預設語言是中文時，範例資料是簡體中文，否則是英文。範例資料只加入一次，之後啟動不會再改動它；正式使用時，請在新的資料庫上不帶這個變數啟動。
 
 ### 2. 登入
 
 打開 `pnpm dev` 輸出的 `Local:` 位址，通常是 `http://127.0.0.1:13000/main/`，使用者名稱 `nocobase`，密碼 `admin123`。在其他人能存取應用程式之前，請先變更密碼。
 
-### 3. 匯入示範資料
-
-打開**系統設定 → 示範資料**。示範資料是一家軟體廠商的支援團隊：客戶公司和聯絡人、服務、來自各管道的工單、任務、審批和知識庫文章，以及連到各聊天工具的示範連線（不會真的連到這些平台）。目前示範內容只有簡體中文。正式使用時，在同一頁面移除即可。
-
-### 4. 設定 AI 模型
+### 3. 設定 AI 模型
 
 在**系統設定 → AI → 模型**新增模型服務及其金鑰，例如 DeepSeek、OpenAI、Claude、Gemini 或通義千問。Agent 需要它，其他功能不需要。
 

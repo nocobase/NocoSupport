@@ -19,9 +19,10 @@ const isDemoLanguage = (language: string | null): language is DemoLanguage =>
   (DEMO_LANGUAGES as readonly string[]).includes(language ?? '');
 
 /**
- * A public demo deployment (Demo Mode, `.agents/rules/demo-data.md`): the plugin generates, clears and resets the same
- * dataset Settings → Demo data imports, through the demo service. Its import creates the demo's accounts itself, so the
- * plugin is given none to create; quick sign-in offers every enabled person account anyway.
+ * A public demo deployment (Demo Mode, `.agents/rules/demo-data.md`): the plugin generates, clears and resets the demo
+ * story through the demo service's one generator, which an ordinary installation's sample data runs too. Its import
+ * creates the demo's accounts itself, so the plugin is given none to create; quick sign-in offers every enabled person
+ * account anyway.
  */
 export default class SupportDemoModeProvider extends ServiceProvider<Application> {
   readonly name = 'app/support-demo-mode';
@@ -36,7 +37,7 @@ export default class SupportDemoModeProvider extends ServiceProvider<Application
       accounts: () => [],
       generate: async (context) => {
         await this.chooseDemoModel(context.actorId);
-        await demo().importForDemoMode({
+        await demo().generate({
           actorId: context.actorId,
           language: isDemoLanguage(context.language)
             ? context.language
@@ -44,7 +45,7 @@ export default class SupportDemoModeProvider extends ServiceProvider<Application
         });
       },
       clear: async (context) => {
-        await demo().clearForDemoMode({ actorId: context.actorId });
+        await demo().clear({ actorId: context.actorId });
       },
     });
   }

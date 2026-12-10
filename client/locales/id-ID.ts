@@ -2839,7 +2839,7 @@ const idID: AppResource = {
       models: 'Layanan model AI yang dipanggil Agent, beserta kuncinya.',
       agentEvals:
         'Seberapa baik keterampilan setiap kemampuan pada model sungguhan terhadap set evaluasinya, dan setiap hasilnya.',
-      demoData: 'Impor set data demo untuk mencoba aplikasi, lalu hapus lagi.',
+      demoData: 'Status demo publik, reset hariannya, dan akun untuk masuk.',
     },
   },
   app: { ...system.app, title: 'NocoSupport' },
@@ -2984,7 +2984,6 @@ const idID: AppResource = {
       workflows: 'Manajemen alur kerja',
       assignmentRules: 'Aturan penugasan',
       channelNotifications: 'Push tiket',
-      demoData: 'Data demo',
     },
     permissionSets: { agent: 'Staf dukungan', supervisor: 'Supervisor' },
   },
@@ -5813,91 +5812,6 @@ const idID: AppResource = {
     },
     readOnly:
       'Anda dapat melihat aturan; mengubahnya memerlukan administrator.',
-  },
-  demoData: {
-    banner: {
-      offer:
-        'Belum ada data demo. Impor set data contoh untuk mencoba tiket, tugas, dan persetujuan dengan data yang realistis.',
-      importing: 'Mengimpor data demo…',
-      open: 'Impor data demo',
-      dismiss: 'Tutup',
-    },
-    title: 'Data demo',
-    description:
-      'Impor set data demo untuk mencoba layanan dukungan, lalu hapus lagi. Data Anda sendiri tidak pernah tersentuh.',
-    statusTitle: 'Set data demo',
-    status: {
-      none: 'Belum diimpor',
-      importing: 'Mengimpor',
-      present: 'Diimpor',
-      removing: 'Menghapus',
-      failed: 'Gagal',
-    },
-    statusHint: {
-      none: 'Tidak ada bagian set data demo di instalasi ini.',
-      importing: 'Set data demo sedang diimpor.',
-      removing: 'Set data demo sedang dihapus.',
-      failed: 'Proses terakhir tidak selesai.',
-    },
-    presentSince: 'Diimpor {{date}}.',
-    contents:
-      'Lima belas perusahaan pelanggan beserta kontak dan masa layanannya; 99 tiket dari portal pelanggan, email, grup Feishu, kanal Slack, Discord, dan Teams, layanan pelanggan WeCom, WhatsApp, formulir web, dan input manual, dalam semua status, lengkap dengan percakapan dan timer SLA-nya; tugas, persetujuan, artikel pengetahuan, tiga akun rekan kerja, dan lebih dari dua puluh akun portal pelanggan.',
-    importing: 'Mengimpor…',
-    removing: 'Menghapus…',
-    failedHint:
-      'Hapus data demo untuk membersihkan sisa proses, lalu impor lagi.',
-    counts: {
-      companies: 'Perusahaan',
-      contacts: 'Kontak',
-      companyServices: 'Masa layanan',
-      tickets: 'Tiket',
-      tasks: 'Tugas',
-      approvals: 'Persetujuan',
-      services: 'Layanan katalog',
-      tags: 'Tag',
-      accounts: 'Akun demo',
-    },
-    accountsTitle: 'Akun demo',
-    roles: {
-      supervisor: 'Supervisor',
-      agent: 'Staf dukungan',
-      customer: 'Portal pelanggan',
-    },
-    password: 'Kata sandi',
-    moreCustomers_one: 'Dan {{count}} akun portal pelanggan lagi.',
-    moreCustomers_other: 'Dan {{count}} akun portal pelanggan lagi.',
-    accountsHint: 'Menghapus data demo akan menonaktifkan akun-akun ini.',
-    language: 'Bahasa',
-    languages: { 'zh-CN': 'Tionghoa', 'en-US': 'Inggris' },
-    readOnly:
-      'Anda dapat melihat data demo; mengimpor atau menghapusnya memerlukan administrator.',
-    import: 'Impor data demo',
-    remove: 'Hapus data demo',
-    cancel: 'Batal',
-    confirmImport: {
-      title: 'Impor data demo?',
-      description:
-        'Perusahaan, kontak, tiket, tugas, persetujuan, artikel pengetahuan, dan akun demo ditambahkan di samping data Anda sendiri. Anda dapat menghapusnya lagi kapan saja. Administrator juga menjadi supervisor dan mendapat beberapa tiket dan tugas.',
-      action: 'Impor',
-    },
-    confirmRemove: {
-      title: 'Hapus data demo?',
-      description:
-        'Setiap data yang dibuat oleh impor dihapus, beserta apa pun yang ditambahkan ke perusahaan dan tiket demo sejak itu, dan akun demo dinonaktifkan. Tindakan ini tidak dapat dibatalkan.',
-      action: 'Hapus',
-    },
-    imported: 'Data demo diimpor',
-    removed: 'Data demo dihapus',
-    importFailed: 'Data demo tidak dapat diimpor',
-    removeFailed: 'Data demo tidak dapat dihapus',
-    problems: {
-      forbidden:
-        'Anda tidak memiliki izin untuk mengimpor atau menghapus data demo.',
-      refused:
-        'Status data demo berubah sementara itu; halaman menampilkan keadaannya sekarang.',
-      failed:
-        'Tidak dapat menjangkau server. Halaman menampilkan keadaan data demo sekarang.',
-    },
   },
   globalSearch: {
     label: 'Cari semuanya',

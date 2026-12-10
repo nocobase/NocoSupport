@@ -2862,7 +2862,7 @@ const ptBR: AppResource = {
       agentEvals:
         'Como a habilidade de cada recurso se sai em um modelo real no seu conjunto de avaliação, e cada resultado.',
       demoData:
-        'Importe um conjunto de dados de demonstração para experimentar a aplicação e remova-o depois.',
+        'O estado da demonstração pública, sua redefinição diária e as contas para entrar.',
     },
   },
   app: { ...system.app, title: 'NocoSupport' },
@@ -3006,7 +3006,6 @@ const ptBR: AppResource = {
       workflows: 'Gestão de fluxos de trabalho',
       assignmentRules: 'Regras de atribuição',
       channelNotifications: 'Push de tickets',
-      demoData: 'Dados de demonstração',
     },
     permissionSets: { agent: 'Atendente', supervisor: 'Supervisor' },
   },
@@ -5845,91 +5844,6 @@ const ptBR: AppResource = {
     },
     readOnly:
       'Você pode ver as regras; para alterá-las, é preciso um administrador.',
-  },
-  demoData: {
-    banner: {
-      offer:
-        'Ainda não há dados de demonstração. Importe um conjunto de exemplo para experimentar tickets, tarefas e aprovações com registros realistas.',
-      importing: 'Importando os dados de demonstração…',
-      open: 'Importar dados de demonstração',
-      dismiss: 'Dispensar',
-    },
-    title: 'Dados de demonstração',
-    description:
-      'Importe um conjunto de dados de demonstração para experimentar o suporte e remova-o depois. Ele nunca mexe nos seus próprios registros.',
-    statusTitle: 'Conjunto de demonstração',
-    status: {
-      none: 'Não importado',
-      importing: 'Importando',
-      present: 'Importado',
-      removing: 'Removendo',
-      failed: 'Com falha',
-    },
-    statusHint: {
-      none: 'Nada do conjunto de demonstração está nesta instalação.',
-      importing: 'O conjunto de demonstração está sendo importado.',
-      removing: 'O conjunto de demonstração está sendo removido.',
-      failed: 'A última execução não terminou.',
-    },
-    presentSince: 'Importado em {{date}}.',
-    contents:
-      'Quinze empresas clientes com seus contatos e contratos de serviço; 99 tickets do portal do cliente, e-mail, grupos do Feishu, canais do Slack, Discord e Teams, atendimento do WeCom, WhatsApp, formulário web e registro manual, em todos os status, com conversas e prazos de SLA; tarefas, aprovações, artigos de conhecimento, três contas de colegas e mais de vinte contas do portal do cliente.',
-    importing: 'Importando…',
-    removing: 'Removendo…',
-    failedHint:
-      'Remova os dados de demonstração para limpar o que a execução deixou e importe-os de novo.',
-    counts: {
-      companies: 'Empresas',
-      contacts: 'Contatos',
-      companyServices: 'Contratos de serviço',
-      tickets: 'Tickets',
-      tasks: 'Tarefas',
-      approvals: 'Aprovações',
-      services: 'Serviços do catálogo',
-      tags: 'Etiquetas',
-      accounts: 'Contas de demonstração',
-    },
-    accountsTitle: 'Contas de demonstração',
-    roles: {
-      supervisor: 'Supervisor',
-      agent: 'Atendente',
-      customer: 'Portal do cliente',
-    },
-    password: 'Senha',
-    moreCustomers_one: 'E mais {{count}} conta do portal do cliente.',
-    moreCustomers_other: 'E mais {{count}} contas do portal do cliente.',
-    accountsHint: 'Remover os dados de demonstração desativa estas contas.',
-    language: 'Idioma',
-    languages: { 'zh-CN': 'Chinês', 'en-US': 'Inglês' },
-    readOnly:
-      'Você pode ver os dados de demonstração; para importá-los ou removê-los, é preciso um administrador.',
-    import: 'Importar dados de demonstração',
-    remove: 'Remover dados de demonstração',
-    cancel: 'Cancelar',
-    confirmImport: {
-      title: 'Importar os dados de demonstração?',
-      description:
-        'Empresas, contatos, tickets, tarefas, aprovações, artigos de conhecimento e contas de demonstração são adicionados ao lado dos seus registros. Você pode removê-los a qualquer momento. O administrador também vira supervisor e recebe alguns tickets e tarefas.',
-      action: 'Importar',
-    },
-    confirmRemove: {
-      title: 'Remover os dados de demonstração?',
-      description:
-        'Todos os registros criados pela importação são excluídos, junto com o que foi adicionado desde então às empresas e aos tickets de demonstração, e as contas de demonstração são desativadas. Isto não pode ser desfeito.',
-      action: 'Remover',
-    },
-    imported: 'Dados de demonstração importados',
-    removed: 'Dados de demonstração removidos',
-    importFailed: 'Não foi possível importar os dados de demonstração',
-    removeFailed: 'Não foi possível remover os dados de demonstração',
-    problems: {
-      forbidden:
-        'Você não tem permissão para importar ou remover os dados de demonstração.',
-      refused:
-        'Os dados de demonstração mudaram de estado nesse meio-tempo; a página mostra a situação atual.',
-      failed:
-        'Não foi possível acessar o servidor. A página mostra a situação atual dos dados de demonstração.',
-    },
   },
   globalSearch: {
     label: 'Pesquisar em tudo',
