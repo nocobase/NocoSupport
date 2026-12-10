@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 
 import { describeMigration } from '@nocobase/app-testing/server';
@@ -66,7 +67,7 @@ describeMigration('202611090020_add_support_knowledge_source_progress', {
   up: async ({ connection }) => {
     const now = new Date();
     // Up runs again after the rollback, over the row the first run left.
-    const id = `source-${now.getTime()}-${Math.random()}`;
+    const id = randomUUID();
     await connection.query
       .insertInto('supportKnowledgeSources')
       .values({
@@ -106,7 +107,7 @@ describeMigration('202611090040_add_support_knowledge_page_menu_order', {
   up: async ({ connection }) => {
     const now = new Date();
     // Up runs again after the rollback, over the row the first run left.
-    const id = `page-${now.getTime()}-${Math.random()}`;
+    const id = randomUUID();
     await connection.query
       .insertInto('supportKnowledgePages')
       .values({
@@ -142,7 +143,7 @@ describeMigration('202611090050_add_support_knowledge_source_exclusions', {
   up: async ({ connection }) => {
     const now = new Date();
     // Up runs again after the rollback, over the row the first run left.
-    const id = `source-${now.getTime()}-${Math.random()}`;
+    const id = randomUUID();
     await connection.query
       .insertInto('supportKnowledgeSources')
       .values({

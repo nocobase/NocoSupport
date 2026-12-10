@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 
 import {
   DEFAULT_ADMIN_CREDENTIALS,
@@ -37,6 +37,13 @@ import {
 } from '../../server/support/channel-notifications.js';
 import { readSetting, saveSetting } from '../../server/support/settings.js';
 import { createTicket } from '../../server/support/tickets.js';
+
+/**
+ * The notification's id the stubbed sender answers, one per key and as short as a real one: the column holds 64
+ * characters, which SQLite does not enforce and PostgreSQL does.
+ */
+const notificationIdOf = (key: string): string =>
+  `n-${createHash('sha256').update(key).digest('hex').slice(0, 32)}`;
 
 // The channel notification rules (server/support/channel-notifications.ts): their routes, and a new ticket posted once
 // per enabled rule after it commits. Connections, Discord and the notification service are fakes: nothing reaches a
@@ -194,7 +201,7 @@ function fakes(app: unknown) {
   const sent = vi
     .spyOn(notifications, 'send')
     .mockImplementation(async (input: any) => ({
-      notificationId: `n-${input.idempotencyKey}`,
+      notificationId: notificationIdOf(input.idempotencyKey),
       idempotencyKey: input.idempotencyKey,
       deduplicated: false,
       status: 'completed',
@@ -1157,7 +1164,7 @@ test('an SLA breach is posted once per timer, due time and rule, owned or not, w
       (row) => row.factKey === `${owned.id}:firstResponse:${ownedTimer.dueAt}`,
     ),
   ).toMatchObject({
-    notificationId: `n-${toBot.idempotencyKey}`,
+    notificationId: notificationIdOf(toBot.idempotencyKey),
   });
 
   // Never twice across sweeps.

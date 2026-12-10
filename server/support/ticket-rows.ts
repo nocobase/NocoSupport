@@ -17,6 +17,35 @@ export function toDate(value: unknown): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+/**
+ * The time a `max()` or `min()` of a time column returned. The query layer decodes a selected column's time but not an
+ * aggregate's, and MySQL's driver reads the UTC time stored there as local time, so on MySQL it is read again as UTC.
+ */
+export function aggregateInstant(
+  connection: { readonly dialect: string },
+  value: unknown,
+): Date | null {
+  if (connection.dialect !== 'mysql') return toDate(value);
+  if (value instanceof Date)
+    return toDate(
+      Date.UTC(
+        value.getFullYear(),
+        value.getMonth(),
+        value.getDate(),
+        value.getHours(),
+        value.getMinutes(),
+        value.getSeconds(),
+        value.getMilliseconds(),
+      ),
+    );
+  if (
+    typeof value === 'string' &&
+    /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/u.test(value)
+  )
+    return toDate(`${value.replace(' ', 'T')}Z`);
+  return toDate(value);
+}
+
 /** A JSON column, which some dialects hand back as text. */
 export function parseJson<T>(value: unknown): T | null {
   let current = value;

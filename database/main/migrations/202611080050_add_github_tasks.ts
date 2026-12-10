@@ -42,7 +42,9 @@ const migration: MigrationDefinition = defineMigration({
     await builder.dropCollection('supportGithubApps');
     await builder.alterCollection('tasks', (collection) => {
       collection.dropIndex('idx_tasks_synced_at');
-      collection.dropIndex('uq_tasks_external');
+      // unique() made a constraint, which PostgreSQL will not drop as an index; where the constraint is an
+      // index (SQLite, MySQL) this drops the index.
+      collection.dropConstraint('uq_tasks_external');
     });
     await builder.alterCollection('tasks', (collection) => {
       collection.dropField('externalUpdatedAt');

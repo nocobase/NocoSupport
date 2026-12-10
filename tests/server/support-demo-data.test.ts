@@ -186,15 +186,16 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     accounts: [],
   });
 
-  // A second import is refused while one runs, and once the story is there.
-  const generating = demo.generate({
-    actorId: lead.user.id,
-    language: 'zh-CN',
-  });
-  await expect(
+  // Of two imports started together one runs and the other is refused. Which one is the database's to decide: on
+  // MySQL the second can take the claim first.
+  const together = await Promise.allSettled([
     demo.generate({ actorId: lead.user.id, language: 'zh-CN' }),
-  ).rejects.toBeDefined();
-  await generating;
+    demo.generate({ actorId: lead.user.id, language: 'zh-CN' }),
+  ]);
+  expect(together.map((one) => one.status).sort()).toEqual([
+    'fulfilled',
+    'rejected',
+  ]);
 
   const present = await demo.status(true);
   expect(present.error).toBeNull();

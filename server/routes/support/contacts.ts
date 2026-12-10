@@ -26,6 +26,7 @@ import {
 import { IM_CHAT_CONTACTS } from '../../providers/support-im/values.js';
 
 import { companyLogos, type CompanyLogoView } from '../../support/files.js';
+import { aggregateInstant } from '../../support/ticket-rows.js';
 import { normalizePhone } from '../../support/values.js';
 import {
   Contact as ContactSchema,
@@ -92,7 +93,12 @@ async function lastSignIns(
     .groupBy('userId')
     .execute();
   return new Map(
-    rows.filter((row) => row.at).map((row) => [str(row.userId), iso(row.at)]),
+    rows
+      .filter((row) => row.at)
+      .map((row) => [
+        str(row.userId),
+        iso(aggregateInstant(database.connection(), row.at)),
+      ]),
   );
 }
 
@@ -182,7 +188,9 @@ async function contactView(
     portal: {
       enabled: Boolean(row.portalAccess) && Boolean(row.userId),
       userId: text(row.userId),
-      lastSignInAt: session?.at ? iso(session.at) : null,
+      lastSignInAt: session?.at
+        ? iso(aggregateInstant(database.connection(), session.at))
+        : null,
     },
     createdAt: iso(row.createdAt),
     version: Number(row.version),

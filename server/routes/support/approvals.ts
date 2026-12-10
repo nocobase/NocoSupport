@@ -448,9 +448,13 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
         );
       if (q) {
         // A `%` or `_` the person typed widens the match a little; it reveals nothing beyond the list itself.
-        const pattern = `%${q}%`;
+        // Lower-cased on both sides: LIKE ignores case on SQLite and MySQL but not on PostgreSQL.
+        const pattern = `%${q.toLowerCase()}%`;
         query = query.where((eb) =>
-          eb.or([eb('name', 'like', pattern), eb('email', 'like', pattern)]),
+          eb.or([
+            eb(eb.fn.lower('name'), 'like', pattern),
+            eb(eb.fn.lower('email'), 'like', pattern),
+          ]),
         );
       }
       // Only whoever may decide approvals: read in name order until the page is full.

@@ -781,9 +781,13 @@ export function presetRoutes(
         .where('deletedAt', 'is', null)
         .where(notCustomer);
       if (q) {
-        const pattern = `%${q}%`;
+        // Lower-cased on both sides: LIKE ignores case on SQLite and MySQL but not on PostgreSQL.
+        const pattern = `%${q.toLowerCase()}%`;
         query = query.where((eb) =>
-          eb.or([eb('name', 'like', pattern), eb('email', 'like', pattern)]),
+          eb.or([
+            eb(eb.fn.lower('name'), 'like', pattern),
+            eb(eb.fn.lower('email'), 'like', pattern),
+          ]),
         );
       }
       const rows = await query.orderBy('name', 'asc').limit(limit).execute();

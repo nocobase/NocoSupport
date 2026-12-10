@@ -37,8 +37,11 @@ export default defineMigration({
     });
   },
   async down({ builder }) {
+    // Apart: in one change PostgreSQL drops the column first, and the index with it, before the index is dropped.
     await builder.alterCollection('tickets', (c) => {
       c.dropIndex('ix_tickets_status_due');
+    });
+    await builder.alterCollection('tickets', (c) => {
       c.dropField('lifecycleDueAt');
     });
     for (const [collection] of [...BINDINGS].reverse())

@@ -375,7 +375,11 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
         .query.selectFrom('companies')
         .select(['id', 'name', 'logoFileId'])
         .where('status', '=', 'active');
-      if (q) query = query.where('name', 'like', `%${q}%`);
+      // Lower-cased on both sides: LIKE ignores case on SQLite and MySQL but not on PostgreSQL.
+      if (q)
+        query = query.where((eb) =>
+          eb(eb.fn.lower('name'), 'like', `%${q.toLowerCase()}%`),
+        );
       const rows = await query.orderBy('name', 'asc').limit(20).execute();
       // With its logo, as every company picker shows one.
       const logos = await companyLogos(root(), rows);
@@ -415,7 +419,11 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
         .select(['id', 'name'])
         .where('companyId', '=', companyId)
         .where('employed', '=', true);
-      if (q) query = query.where('name', 'like', `%${q}%`);
+      // Lower-cased on both sides: LIKE ignores case on SQLite and MySQL but not on PostgreSQL.
+      if (q)
+        query = query.where((eb) =>
+          eb(eb.fn.lower('name'), 'like', `%${q.toLowerCase()}%`),
+        );
       const rows = await query.orderBy('name', 'asc').limit(20).execute();
       return c.json({
         data: rows.map((row) => ({ id: str(row.id), name: str(row.name) })),

@@ -387,20 +387,35 @@ export function evalRunRoutes(
       const rows = await root()
         .query.selectFrom('supportEvalRuns')
         .select([...SUMMARY_COLUMNS])
+        // Each set's latest: no RECENT_RUNS-th newer run of its set exists, rather than `id in (… limit n)`, which
+        // MySQL refuses.
         .where((eb) =>
-          eb.or(
-            counts.map((count) =>
-              eb(
-                'supportEvalRuns.id',
-                'in',
-                eb
-                  .selectFrom('supportEvalRuns as recent')
-                  .select('recent.id')
-                  .where('recent.evalSet', '=', str(count.evalSet))
-                  .orderBy('recent.startedAt', 'desc')
-                  .orderBy('recent.id', 'desc')
-                  .limit(RECENT_RUNS),
-              ),
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom('supportEvalRuns as newer')
+                .select('newer.id')
+                .whereRef('newer.evalSet', '=', 'supportEvalRuns.evalSet')
+                .where((inner) =>
+                  inner.or([
+                    inner(
+                      'newer.startedAt',
+                      '>',
+                      inner.ref('supportEvalRuns.startedAt'),
+                    ),
+                    inner.and([
+                      inner(
+                        'newer.startedAt',
+                        '=',
+                        inner.ref('supportEvalRuns.startedAt'),
+                      ),
+                      inner('newer.id', '>', inner.ref('supportEvalRuns.id')),
+                    ]),
+                  ]),
+                )
+                .orderBy('newer.id')
+                .limit(1)
+                .offset(RECENT_RUNS - 1),
             ),
           ),
         )

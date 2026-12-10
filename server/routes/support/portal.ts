@@ -37,7 +37,7 @@ import {
   type CustomerStatus,
 } from '../../support/customer-status.js';
 import { excerpt } from '../../support/inbox.js';
-import { toDate } from '../../support/ticket-rows.js';
+import { aggregateInstant, toDate } from '../../support/ticket-rows.js';
 import {
   reopenWithinDays,
   createTicket,
@@ -521,6 +521,11 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
         .groupBy('ticketId')
         .execute(),
     ]);
+    // The aggregates' times, read as the instants they are.
+    const latestOf = latest.map((row) => ({
+      ticketId: str(row.ticketId),
+      at: aggregateInstant(root(), row.at),
+    }));
     // The latest message of each ticket, read only for those that have one.
     const latestRows = latest.length
       ? await root()
@@ -529,12 +534,12 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
           .where(
             'ticketId',
             'in',
-            latest.map((row) => str(row.ticketId)),
+            latestOf.map((row) => row.ticketId),
           )
           .where(
             'at',
             'in',
-            latest.map((row) => row.at),
+            latestOf.map((row) => row.at),
           )
           .where('customerVisible', '=', true)
           .where('type', 'in', ['reply', 'customerMessage'])
@@ -542,7 +547,7 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
           .execute()
       : [];
     const latestAt = new Map(
-      latest.map((row) => [str(row.ticketId), iso(row.at)]),
+      latestOf.map((row) => [row.ticketId, iso(row.at)]),
     );
     const latestWords = new Map(
       latestRows
@@ -552,7 +557,10 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
     const keys = new Map(substatuses.map((row) => [str(row.id), str(row.key)]));
     const names = new Map(contacts.map((row) => [str(row.id), str(row.name)]));
     const last = new Map(
-      replies.map((row) => [str(row.ticketId), row.lastSupportReplyAt]),
+      replies.map((row) => [
+        str(row.ticketId),
+        aggregateInstant(root(), row.lastSupportReplyAt),
+      ]),
     );
     const readAt = new Map(
       reads.map((row) => [str(row.ticketId), iso(row.readAt)]),
@@ -986,7 +994,8 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
         if (q)
           query = query.where((eb) =>
             eb.or([
-              eb('title', 'like', `%${q}%`),
+              // Lower-cased on both sides: LIKE ignores case on SQLite and MySQL but not on PostgreSQL.
+              eb(eb.fn.lower('title'), 'like', `%${q.toLowerCase()}%`),
               ...(numbered.length > 0 ? [eb('id', 'in', numbered)] : []),
             ]),
           );

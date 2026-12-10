@@ -16,6 +16,13 @@ import { toDate } from './ticket-rows.js';
 type Row = Record<string, unknown>;
 
 export const FILES_COLLECTION = 'supportFiles';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+/**
+ * Whether an id from a request can name a file. A file's id is a UUID column on PostgreSQL, which refuses other text
+ * with an error rather than finding no row, so an id is checked before it is queried.
+ */
+export const isFileId = (id: string): boolean => UUID.test(id);
 export const FILES_EXPOSURE = 'supportFiles';
 export const FILES_ACCESS_PATH = '/uploads/support';
 export const FILES_DISK = 'local';
@@ -302,11 +309,14 @@ export async function attachFiles(
       `At most ${policy.maxFiles} files can be attached here.`,
       ids,
     );
-  const rows = await connection.query
-    .selectFrom(FILES_COLLECTION)
-    .select(['id', 'uploadedById', 'ownerType', 'createdAt'])
-    .where('id', 'in', ids)
-    .execute();
+  const named = ids.filter(isFileId);
+  const rows = named.length
+    ? await connection.query
+        .selectFrom(FILES_COLLECTION)
+        .select(['id', 'uploadedById', 'ownerType', 'createdAt'])
+        .where('id', 'in', named)
+        .execute()
+    : [];
   const oldest = now.getTime() - UNATTACHED_RETENTION_HOURS * 3600_000;
   const usable = rows.filter(
     (row) =>
@@ -362,11 +372,14 @@ export async function attachableFiles(
 ): Promise<readonly Row[]> {
   const ids = [...new Set(fileIds)];
   if (!ids.length) return [];
-  const rows = await connection.query
-    .selectFrom(FILES_COLLECTION)
-    .selectAll()
-    .where('id', 'in', ids)
-    .execute();
+  const named = ids.filter(isFileId);
+  const rows = named.length
+    ? await connection.query
+        .selectFrom(FILES_COLLECTION)
+        .selectAll()
+        .where('id', 'in', named)
+        .execute()
+    : [];
   const oldest = now.getTime() - UNATTACHED_RETENTION_HOURS * 3600_000;
   const usable = (rows as Row[]).filter(
     (row) =>

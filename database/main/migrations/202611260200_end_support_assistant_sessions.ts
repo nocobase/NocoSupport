@@ -11,7 +11,9 @@ export default defineMigration({
       c.datetimeTz('lastUsedAt', { nullable: true });
     });
     await builder.alterCollection('supportAssistantSessions', (c) => {
-      c.dropIndex('uq_support_assistant_sessions_ticket_user');
+      // unique() made a constraint, which PostgreSQL will not drop as an index; where the constraint is an
+      // index (SQLite, MySQL) this drops the index.
+      c.dropConstraint('uq_support_assistant_sessions_ticket_user');
     });
     await builder.alterCollection('supportAssistantSessions', (c) => {
       c.index(['ticketId', 'userId'], {

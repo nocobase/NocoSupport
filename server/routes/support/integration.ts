@@ -37,6 +37,7 @@ import {
   attachFiles,
   FILES_ACCESS_PATH,
   FILES_COLLECTION,
+  isFileId,
   FILES_DISK,
   filesOf,
   filesRuntime,
@@ -1192,10 +1193,12 @@ export function integrationRoutes(
     }),
     apiValidator('param', FileParams),
     async (c) => {
+      const { fileId } = c.req.valid('param');
+      if (!isFileId(fileId)) throw fileNotFound();
       const file = await root()
         .query.selectFrom(FILES_COLLECTION)
         .selectAll()
-        .where('id', '=', c.req.valid('param').fileId)
+        .where('id', '=', fileId)
         .executeTakeFirst();
       const disk = filesRuntime.current?.disk();
       if (!file || !disk || !(await reachesFile(c, file))) throw fileNotFound();

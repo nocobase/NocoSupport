@@ -40,7 +40,9 @@ const migration: MigrationDefinition = defineMigration({
       .where('key', '=', TASK_NUMBER_COUNTER)
       .execute();
     await builder.alterCollection('tasks', (collection) => {
-      collection.dropIndex('uq_tasks_number');
+      // unique() made a constraint, which PostgreSQL will not drop as an index; where the constraint is an
+      // index (SQLite, MySQL) this drops the index.
+      collection.dropConstraint('uq_tasks_number');
     });
     await builder.alterCollection('tasks', (collection) => {
       collection.dropField('number');

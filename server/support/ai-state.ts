@@ -1,4 +1,4 @@
-import type { DatabaseConnection } from '@nocobase/db';
+import type { DatabaseConnection, ExpressionBuilder } from '@nocobase/db';
 import {
   conversationOf,
   type ConversationEntry,
@@ -23,6 +23,29 @@ const resultOf = (v: unknown) => parseJson<Record<string, unknown>>(v) ?? null;
  * investigation writes none: its conclusion is its note's first section, which the next step reads.
  */
 const SUMMARY_SOURCES = ['nextStep', 'summary'];
+
+/**
+ * Whether a run of this ticket has fewer than `count` newer runs of its capability: its latest `count` of each. No
+ * `count`-th newer run exists, rather than `id in (… limit n)`, which MySQL refuses.
+ */
+const fewerThanNewer = (
+  eb: ExpressionBuilder,
+  ticketId: string,
+  count: number,
+) =>
+  eb.not(
+    eb.exists(
+      eb
+        .selectFrom('supportAgentRuns as newer')
+        .select('newer.id')
+        .where('newer.ticketId', '=', ticketId)
+        .whereRef('newer.capability', '=', 'supportAgentRuns.capability')
+        .whereRef('newer.id', '>', 'supportAgentRuns.id')
+        .orderBy('newer.id')
+        .limit(1)
+        .offset(count - 1),
+    ),
+  );
 
 /** The summary a run wrote: a next step's, or, from before they were one answer, a summary run's own. */
 const summaryTextOf = (run: Record<string, unknown>): string => {
@@ -71,23 +94,8 @@ export async function summaryOf(
         'authorizedById',
       ])
       .where('supportAgentRuns.ticketId', '=', ticketId)
-      .where((eb) =>
-        eb.or(
-          SUMMARY_SOURCES.map((capability) =>
-            eb(
-              'supportAgentRuns.id',
-              'in',
-              eb
-                .selectFrom('supportAgentRuns as recent')
-                .select('recent.id')
-                .where('recent.ticketId', '=', ticketId)
-                .where('recent.capability', '=', capability)
-                .orderBy('recent.id', 'desc')
-                .limit(10),
-            ),
-          ),
-        ),
-      )
+      .where('supportAgentRuns.capability', 'in', [...SUMMARY_SOURCES])
+      .where((eb) => fewerThanNewer(eb, ticketId, 10))
       .orderBy('supportAgentRuns.id', 'desc')
       .execute());
   const entries =
@@ -438,23 +446,12 @@ export async function ticketAiStateOf(
       'nextMapping.skillId as nextSkillId',
     ])
     .where('supportAgentRuns.ticketId', '=', ticketId)
-    .where((eb) =>
-      eb.or(
-        ['summary', 'nextStep', 'investigation'].map((capability) =>
-          eb(
-            'supportAgentRuns.id',
-            'in',
-            eb
-              .selectFrom('supportAgentRuns as recent')
-              .select('recent.id')
-              .where('recent.ticketId', '=', ticketId)
-              .where('recent.capability', '=', capability)
-              .orderBy('recent.id', 'desc')
-              .limit(10),
-          ),
-        ),
-      ),
-    )
+    .where('supportAgentRuns.capability', 'in', [
+      'summary',
+      'nextStep',
+      'investigation',
+    ])
+    .where((eb) => fewerThanNewer(eb, ticketId, 10))
     .orderBy('supportAgentRuns.id', 'desc')
     .execute();
   // One skill writes both where the ticket stands and what to do next.

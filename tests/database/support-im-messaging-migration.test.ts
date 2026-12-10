@@ -281,7 +281,8 @@ describeMigration('202612010200_move_support_im_to_messaging', {
       query
         .selectFrom('messagingSenders')
         .select(['platform', 'senderId', 'name'])
-        .orderBy('senderId')
+        // Not by the id: PostgreSQL's collation puts `ou_9` before `U1`, SQLite's after.
+        .orderBy('platform', 'desc')
         .execute(),
     ).resolves.toEqual([
       { platform: 'slack', senderId: 'U1', name: 'Ada' },

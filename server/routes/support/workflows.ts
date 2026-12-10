@@ -33,7 +33,7 @@ import {
   savedConfiguration,
 } from '../../support/lifecycle-parameters.js';
 import { WORKFLOWS_SETTINGS } from '../../support/resources.js';
-import { toDate } from '../../support/ticket-rows.js';
+import { aggregateInstant, toDate } from '../../support/ticket-rows.js';
 import { userNames } from '../../support/tickets.js';
 import {
   fieldError,
@@ -328,7 +328,9 @@ export function workflowRoutes(
           stateCount: described.states.length,
           transitionCount: described.transitions.length,
           executionCount,
-          lastActivityAt: iso(last?.at),
+          lastActivityAt: iso(
+            aggregateInstant(database.connection(), last?.at),
+          ),
         });
       }
       return c.json({ data, meta: { total: data.length } });

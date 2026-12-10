@@ -71,6 +71,7 @@ import {
   slaPolicyOfRow,
   slaRecordOf,
   slaValues,
+  aggregateInstant,
   sortableId,
   toDate,
 } from '../ticket-rows.js';
@@ -1651,7 +1652,10 @@ async function leaveFewUnread(
   ]);
   const keys = new Map(substatuses.map((row) => [str(row.id), str(row.key)]));
   const repliedAt = new Map(
-    replies.map((row) => [str(row.ticketId), new Date(str(row.at)).getTime()]),
+    replies.map((row) => [
+      str(row.ticketId),
+      aggregateInstant(connection, row.at)?.getTime() ?? Number.NaN,
+    ]),
   );
   for (const [contactKey, userId] of portalUsers) {
     const companyId = str(contacts.get(contactKey)?.companyId);

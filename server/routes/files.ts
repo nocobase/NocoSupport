@@ -33,6 +33,7 @@ import {
   deleteFiles,
   FILES_ACCESS_PATH,
   FILES_COLLECTION,
+  isFileId,
   FILES_DISK,
   FILES_EXPOSURE,
   filesOf,
@@ -560,6 +561,11 @@ export const fileGuardRoutes: AppRouteContribution<Application> =
       apiValidator('param', CompanyFileParams),
       async (c) => {
         const { companyId, fileId } = c.req.valid('param');
+        if (!isFileId(fileId))
+          throw notFound(
+            'ATTACHMENT_NOT_FOUND',
+            `File ${fileId} was not found.`,
+          );
         const rows = await root()
           .query.selectFrom(FILES_COLLECTION)
           .select(['id', 'key'])
@@ -644,11 +650,13 @@ export const fileGuardRoutes: AppRouteContribution<Application> =
           authorize: () => undefined,
           authorizeReplay: async () => undefined,
           execute: async (connection) => {
-            const file = await connection.query
-              .selectFrom(FILES_COLLECTION)
-              .select(['id', 'ext', 'size', 'uploadedById', 'ownerType'])
-              .where('id', '=', fileId)
-              .executeTakeFirst();
+            const file = isFileId(fileId)
+              ? await connection.query
+                  .selectFrom(FILES_COLLECTION)
+                  .select(['id', 'ext', 'size', 'uploadedById', 'ownerType'])
+                  .where('id', '=', fileId)
+                  .executeTakeFirst()
+              : undefined;
             // Only the caller's own waiting upload is described; anything else is refused as not attachable below.
             if (file && str(file.uploadedById) === me && !file.ownerType) {
               if (!LOGO_EXTENSIONS.includes(str(file.ext).toLowerCase()))
@@ -759,7 +767,7 @@ export const fileContentGuardRoutes: AppRouteContribution<Application> =
         const match = /^([0-9a-f-]{36})(?:\.[a-z0-9]{1,32})?$/.exec(
           c.req.param('file') ?? '',
         );
-        if (!match) return c.notFound();
+        if (!match || !isFileId(match[1])) return c.notFound();
         const connection = database.connection();
         const file = await connection.query
           .selectFrom(FILES_COLLECTION)

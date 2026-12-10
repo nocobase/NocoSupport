@@ -203,12 +203,14 @@ export function reportRoutes(
         .where('mergedIntoId', 'is', null)
         .execute();
       const kept = new Set(rows.map((row) => str(row.id)));
-      // A finished ticket opened again: its status changed from finished, by the customer writing or a colleague.
+      // A finished ticket opened again: its status changed from finished, by the customer writing or a colleague. The
+      // changes are read here, not matched with LIKE: PostgreSQL refuses LIKE on a JSON column, and writes its text
+      // with spaces SQLite's has not.
       const reopens = (
         await root()
           .query.selectFrom('ticketEntries')
           .select(['ticketId', 'at', 'changes'])
-          .where('changes', 'like', '%"from":"done"%')
+          .where('action', '=', 'statusChanged')
           .execute()
       ).flatMap((entry) =>
         kept.has(str(entry.ticketId)) &&

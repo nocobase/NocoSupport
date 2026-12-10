@@ -229,8 +229,9 @@ export function ticketOptionRoutes(
       if (q)
         rows = rows.where((eb) =>
           eb.or([
-            eb('name', 'like', `%${q}%`),
-            eb('shortName', 'like', `%${q}%`),
+            // Lower-cased on both sides: LIKE ignores case on SQLite and MySQL but not on PostgreSQL.
+            eb(eb.fn.lower('name'), 'like', `%${q.toLowerCase()}%`),
+            eb(eb.fn.lower('shortName'), 'like', `%${q.toLowerCase()}%`),
           ]),
         );
       const result = await rows.orderBy('name', 'asc').limit(limit).execute();
@@ -273,7 +274,10 @@ export function ticketOptionRoutes(
         .select(['id', 'name', 'email', 'phone', 'jobTitle'])
         .where('companyId', '=', companyId)
         .where('employed', '=', true);
-      if (q) rows = rows.where('name', 'like', `%${q}%`);
+      if (q)
+        rows = rows.where((eb) =>
+          eb(eb.fn.lower('name'), 'like', `%${q.toLowerCase()}%`),
+        );
       const result = await rows.orderBy('name', 'asc').limit(limit).execute();
       return c.json({
         data: result.map((row) => ({

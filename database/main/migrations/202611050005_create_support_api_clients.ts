@@ -27,7 +27,9 @@ export default defineMigration({
   },
   async down({ builder }) {
     await builder.alterCollection('tickets', (c) => {
-      c.dropIndex('uq_tickets_company_external_id');
+      // unique() made a constraint, which PostgreSQL will not drop as an index; where the constraint is an
+      // index (SQLite, MySQL) this drops the index.
+      c.dropConstraint('uq_tickets_company_external_id');
     });
     await builder.alterCollection('tickets', (c) => {
       c.dropField('externalId');

@@ -8,7 +8,11 @@ import type { Agents } from '@nocobase/app-plugin-agents/server/tokens';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import { randomUUID } from 'node:crypto';
 
-import { sortableId, toDate } from '../../support/ticket-rows.js';
+import {
+  aggregateInstant,
+  sortableId,
+  toDate,
+} from '../../support/ticket-rows.js';
 import { DEFAULT_MIN_PASS, EVAL_UNVERIFIED_CODES } from './eval-record.js';
 import {
   EVAL_ROOT_DIR,
@@ -241,7 +245,9 @@ export class EvalJobs {
       .execute();
     const stale = Date.now() - EVAL_JOB_STALE_MS;
     const batches = beats
-      .filter((row) => toDate(row.beat)!.getTime() < stale)
+      .filter(
+        (row) => aggregateInstant(connection, row.beat)!.getTime() < stale,
+      )
       .map((row) => String(row.batchId));
     if (batches.length)
       await connection.query

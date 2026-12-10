@@ -6,6 +6,15 @@ import { defineConfig } from 'vitest/config';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 
+// Application change (Support, 2026-12-10): NOCOBASE_TEST_DB_DIALECT=postgres or mysql runs the server tests on a
+// database server (.agents/rules/databases.md), where each test application's migrations and a demo import take far
+// longer than on SQLite: longer than the preset's 30 seconds.
+const dialect = process.env.NOCOBASE_TEST_DB_DIALECT?.trim();
+const serverTimeouts =
+  dialect && dialect !== 'sqlite'
+    ? { testTimeout: 300_000, hookTimeout: 300_000 }
+    : {};
+
 export default defineConfig({
   test: {
     root,
@@ -15,6 +24,7 @@ export default defineConfig({
           root,
           name: 'node',
           include: ['tests/{server,database,cli,project}/**/*.test.{ts,tsx}'],
+          ...serverTimeouts,
           setupFiles: ['./tests/setup/foundation-scan.ts'],
         },
       }),
