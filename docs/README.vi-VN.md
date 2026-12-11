@@ -20,6 +20,8 @@
 
 NocoSupport là hệ thống hỗ trợ khách hàng mã nguồn mở dành cho các công ty có khách hàng là doanh nghiệp, xây dựng trên [NocoBase](https://www.nocobase.com). Ticket đến từ email, cổng ticket khách hàng, biểu mẫu web, hệ thống riêng của khách hàng và các ứng dụng chat mà họ vốn đang dùng. Agent phân loại, tìm hiểu từng ticket và soạn sẵn phản hồi. Đội của bạn quyết định điều gì được gửi đi, còn điều khoản dịch vụ của từng khách hàng quyết định thời hạn.
 
+https://github.com/user-attachments/assets/0259a249-f541-4176-b7c9-35c248e5cd11
+
 ## Tính năng
 
 - **Mọi kênh trên một dòng thời gian.** Hộp thư hỗ trợ (Gmail, Microsoft 365 hoặc bất kỳ máy chủ IMAP/SMTP nào), cổng ticket khách hàng có sẵn, biểu mẫu web, API cho hệ thống riêng của khách hàng, cùng các nhóm và cuộc trò chuyện trên Slack, Discord, Microsoft Teams, WhatsApp, Feishu / Lark và WeChat Customer Service. Mỗi nhóm hoặc cuộc trò chuyện gắn với một công ty; mỗi tin nhắn nằm trên dòng thời gian của ticket, và phản hồi quay về đúng đường nó đến.

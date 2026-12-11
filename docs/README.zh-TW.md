@@ -20,6 +20,8 @@
 
 NocoSupport 是基於 [NocoBase](https://www.nocobase.com) 打造的開源客戶支援系統，適合客戶是企業的公司。工單來自郵件、客戶工單中心、網頁表單、客戶自己的系統，以及客戶原本就在用的聊天工具。Agent 負責分診、調查、起草回覆；發什麼由你的團隊決定，時限依每個客戶的服務條款計算。
 
+https://github.com/user-attachments/assets/1e13d974-b692-43ad-b2bb-2967637c52eb
+
 ## 功能
 
 - **所有管道，一條時間軸。** 支援信箱（Gmail、Microsoft 365 或任何 IMAP/SMTP 伺服器）、內建的客戶工單中心、網頁表單、供客戶系統串接的 API，以及 Slack、Discord、Microsoft Teams、WhatsApp、飛書 / Lark 和微信客服的群組與對話。每個群組或對話都綁定一家公司，每則訊息都落在工單時間軸上，回覆從哪裡來就回到哪裡去。

@@ -20,6 +20,8 @@
 
 NocoSupport es un sistema de soporte al cliente de código abierto para empresas cuyos clientes son empresas, construido sobre [NocoBase](https://www.nocobase.com). Los tickets llegan por correo, por el portal de tickets para clientes, por el formulario web, desde los propios sistemas de tus clientes y por las apps de chat que ya usan. Los agentes los clasifican, investigan cada uno y redactan las respuestas. Tu equipo decide qué se envía, y las condiciones de servicio de cada cliente marcan los plazos.
 
+https://github.com/user-attachments/assets/c5e7e31d-e349-40a1-9893-208dee7a2ec1
+
 ## Funcionalidades
 
 - **Todos los canales en una sola cronología.** Buzones de soporte (Gmail, Microsoft 365 o cualquier servidor IMAP/SMTP), un portal de tickets para clientes integrado, un formulario web, una API para los propios sistemas de tus clientes, y los grupos y chats de Slack, Discord, Microsoft Teams, WhatsApp, Feishu / Lark y WeChat Customer Service. Cada grupo o chat está vinculado a una empresa; cada mensaje llega a la cronología del ticket, y las respuestas vuelven por donde vinieron.

@@ -20,6 +20,8 @@
 
 NocoSupport는 고객이 기업인 회사를 위한 오픈소스 고객 지원 시스템으로, [NocoBase](https://www.nocobase.com) 위에 만들어졌습니다. 티켓은 이메일, 고객 티켓 포털, 웹 양식, 고객사의 자체 시스템, 그리고 고객이 이미 쓰고 있는 메신저에서 들어옵니다. 에이전트가 티켓을 분류하고, 하나하나 조사하고, 답변 초안을 씁니다. 무엇을 보낼지는 팀이 정하고, 기한은 고객마다의 서비스 조건으로 정해집니다.
 
+https://github.com/user-attachments/assets/d9880a17-de8c-4967-837c-c038c59d2717
+
 ## 기능
 
 - **모든 채널을 하나의 타임라인에.** 지원 메일함(Gmail, Microsoft 365 또는 모든 IMAP/SMTP 서버), 내장 고객 티켓 포털, 웹 양식, 고객사 시스템을 위한 API, 그리고 Slack, Discord, Microsoft Teams, WhatsApp, Feishu / Lark, WeChat Customer Service의 그룹과 채팅. 각 그룹이나 채팅은 한 회사에 연결되고, 모든 메시지는 티켓 타임라인에 쌓이며, 답변은 들어온 길로 돌아갑니다.

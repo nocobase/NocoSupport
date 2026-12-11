@@ -20,6 +20,8 @@
 
 NocoSupport は [NocoBase](https://www.nocobase.com) で構築された、顧客が企業である会社のためのオープンソースのカスタマーサポートシステムです。チケットは、メール、顧客向けチケットポータル、Web フォーム、顧客自身のシステム、そして顧客が普段から使っているチャットアプリから届きます。エージェントがチケットを振り分け、一件ずつ調査し、返信を下書きします。何を送るかはチームが決め、期限は顧客ごとのサービス条件で決まります。
 
+https://github.com/user-attachments/assets/8a005aa9-041b-43a2-a7bf-9aa7088be871
+
 ## 機能
 
 - **すべてのチャネルを 1 本のタイムラインに。** サポート用メールボックス（Gmail、Microsoft 365、任意の IMAP/SMTP サーバー）、組み込みの顧客向けチケットポータル、Web フォーム、顧客のシステムからつなぐ API、そして Slack、Discord、Microsoft Teams、WhatsApp、Feishu / Lark、WeChat Customer Service のグループとチャット。グループやチャットはそれぞれ会社にひも付き、メッセージはすべてチケットのタイムラインに載り、返信は届いた経路で返されます。

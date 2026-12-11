@@ -20,6 +20,8 @@
 
 NocoSupport adalah sistem dukungan pelanggan sumber terbuka untuk perusahaan yang pelanggannya adalah bisnis, dibangun di atas [NocoBase](https://www.nocobase.com). Tiket masuk dari email, portal tiket pelanggan, formulir web, sistem milik pelanggan Anda sendiri, dan aplikasi chat yang sudah mereka gunakan. Agen memilahnya, menelusuri setiap tiket, dan menyusun draf balasan. Tim Anda yang memutuskan apa yang dikirim, dan ketentuan layanan tiap pelanggan yang menentukan tenggat waktunya.
 
+https://github.com/user-attachments/assets/9d9c7596-150f-459d-a459-68386d34f962
+
 ## Fitur
 
 - **Semua saluran dalam satu linimasa.** Kotak surat dukungan (Gmail, Microsoft 365, atau server IMAP/SMTP apa pun), portal tiket pelanggan bawaan, formulir web, API untuk sistem milik pelanggan Anda, serta grup dan obrolan di Slack, Discord, Microsoft Teams, WhatsApp, Feishu / Lark, dan WeChat Customer Service. Setiap grup atau obrolan terikat pada satu perusahaan; setiap pesan masuk ke linimasa tiket, dan balasan kembali lewat jalur asalnya.
