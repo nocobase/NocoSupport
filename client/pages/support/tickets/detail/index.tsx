@@ -1189,8 +1189,12 @@ function TicketPageContent({
                       ? {
                           open: asking,
                           onOpenChange: setAsking,
-                          button: (open, toggle) => (
-                            <AskAssistantButton open={open} onClick={toggle} />
+                          button: (open, toggle, compact) => (
+                            <AskAssistantButton
+                              open={open}
+                              onClick={toggle}
+                              compact={compact}
+                            />
                           ),
                           box: (close) => (
                             <TicketAssistantBox

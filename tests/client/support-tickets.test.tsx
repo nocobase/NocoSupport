@@ -5252,6 +5252,81 @@ describe('ticket page', () => {
     }
   });
 
+  it('drops the assistant button\u2019s words first when the row is too narrow, and takes them back when it widens', async () => {
+    const answer = api.getMockImplementation()!;
+    api.mockImplementation((call: ApiCall) => {
+      if (call.path === 'tickets/t-1/agentInsights')
+        return {
+          data: {
+            enabled: true,
+            summary: { state: 'none', text: null, at: null },
+            triagePending: false,
+            customerReply: null,
+            suggestions: [],
+          },
+        };
+      if (call.path === 'tickets/t-1/assistant')
+        return { data: { enabled: true, running: false, messages: [] } };
+      return answer(call);
+    });
+    // The DOM here lays nothing out: each label reports itself cut short (40 of its 80) until the row is widened.
+    let narrow = true;
+    const observers: Array<() => void> = [];
+    const original = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      constructor(private readonly callback: () => void) {
+        observers.push(() => this.callback());
+      }
+      observe(): void {}
+      disconnect(): void {}
+    } as unknown as typeof ResizeObserver;
+    const label = (element: HTMLElement) =>
+      element.hasAttribute('data-row-label');
+    const clientWidth = vi
+      .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        if (label(this)) return narrow ? 40 : 80;
+        return narrow ? 300 : 500;
+      });
+    const scrollWidth = vi
+      .spyOn(HTMLElement.prototype, 'scrollWidth', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return label(this) ? 80 : 0;
+      });
+    try {
+      await render('/tickets/all/t-1');
+      const composer = await screen.findByRole('region', {
+        name: enUS.tickets.composer.label,
+      });
+      // Narrow: the assistant's icon alone, still named, its name on hover; Reply and Note keep their words.
+      const ask = await within(composer).findByRole('button', {
+        name: enUS.ticketAgent.ask,
+      });
+      await vi.waitFor(() =>
+        expect(ask).toHaveAttribute('title', enUS.ticketAgent.ask),
+      );
+      expect(ask).not.toHaveTextContent(enUS.ticketAgent.ask);
+      expect(
+        within(composer).getByRole('tab', {
+          name: enUS.tickets.composer.modes.reply,
+        }),
+      ).toHaveTextContent(enUS.tickets.composer.modes.reply);
+      // Wide enough for every label again: the words come back.
+      narrow = false;
+      act(() => observers.forEach((notify) => notify()));
+      await vi.waitFor(() =>
+        expect(
+          within(composer).getByRole('button', { name: enUS.ticketAgent.ask }),
+        ).toHaveTextContent(enUS.ticketAgent.ask),
+      );
+    } finally {
+      clientWidth.mockRestore();
+      scrollWidth.mockRestore();
+      globalThis.ResizeObserver = original;
+      api.mockImplementation(answer);
+    }
+  });
+
   it('puts the number and the actions in a bar across the page from lg up, once', async () => {
     const original = window.matchMedia;
     window.matchMedia = ((query: string) => ({

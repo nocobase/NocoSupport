@@ -16,8 +16,10 @@ import {
   Fragment,
   type ReactElement,
   type ReactNode,
+  type RefObject,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -182,7 +184,12 @@ export interface ComposerProps {
   readonly assistant?: {
     readonly open: boolean;
     readonly onOpenChange: (open: boolean) => void;
-    readonly button: (open: boolean, toggle: () => void) => ReactNode;
+    /** `compact`: the row is too narrow for every button's words, so the assistant's shows its icon alone. */
+    readonly button: (
+      open: boolean,
+      toggle: () => void,
+      compact: boolean,
+    ) => ReactNode;
     readonly box: (close: () => void) => ReactNode;
   };
   /**
@@ -746,6 +753,8 @@ export function Composer({
   );
   // The assistant's box, in place of the reply and note box while it is open.
   const asked = assistant?.open === true;
+  const rowRef = useRef<HTMLDivElement>(null);
+  const crowded = useCrowdedRow(rowRef, assistant !== undefined);
   const closeAssistant = (): void => assistant?.onOpenChange(false);
   // A box opened by choosing an action takes the caret; one opened by a restored draft leaves the page's focus alone.
   useEffect(() => {
@@ -1157,6 +1166,7 @@ export function Composer({
       {/* What to write: always here, so one can change it. The one open is marked. */}
       {/* Reply, Note and the assistant in one row: they are the three things to do here. */}
       <div
+        ref={rowRef}
         className={cn(
           'flex items-center justify-center gap-2',
           actionsPending && 'invisible',
@@ -1213,7 +1223,7 @@ export function Composer({
                 }}
               >
                 <Icon data-icon='inline-start' className={MODE_COLORS[item]} />
-                <span className='truncate'>
+                <span data-row-label='' className='truncate'>
                   {t(`tickets.composer.modes.${item}`)}
                 </span>
                 {marked ? (
@@ -1240,15 +1250,19 @@ export function Composer({
             );
           })}
         </div>
-        {assistant?.button(asked, () => {
-          if (asked) {
-            closeAssistant();
-            return;
-          }
-          // Set aside, what was written kept, unless a send is still to settle.
-          if (!mustStayOpen) setOpened(false);
-          assistant.onOpenChange(true);
-        })}
+        {assistant?.button(
+          asked,
+          () => {
+            if (asked) {
+              closeAssistant();
+              return;
+            }
+            // Set aside, what was written kept, unless a send is still to settle.
+            if (!mustStayOpen) setOpened(false);
+            assistant.onOpenChange(true);
+          },
+          crowded,
+        )}
       </div>
       {replyLanguage.customer ? (
         <UntranslatedReplyQuestion
@@ -1431,4 +1445,45 @@ function ReplyDestination({
       ) : null}
     </div>
   );
+}
+
+/**
+ * Whether the row of Reply, Note and the assistant is too narrow for every button's words. Shrinking all three alike
+ * cut even a two-character Reply short (Japanese at a 1280-wide window), so the assistant's button, the longest and
+ * the one beside the composer's own two, gives up its words first; it takes them back once the row has the width
+ * they needed. Measured from the labels (`data-row-label`), and again whenever the row or a button changes size.
+ */
+function useCrowdedRow(
+  rowRef: RefObject<HTMLDivElement | null>,
+  enabled: boolean,
+): boolean {
+  const [crowded, setCrowded] = useState(false);
+  // The row's width at which every label was whole, kept while the assistant's words are away.
+  const needRef = useRef(0);
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    if (!enabled || !row) return;
+    const check = (): void => {
+      if (crowded) {
+        if (row.clientWidth >= needRef.current) setCrowded(false);
+        return;
+      }
+      let short = 0;
+      for (const label of row.querySelectorAll<HTMLElement>('[data-row-label]'))
+        short += Math.max(0, label.scrollWidth - label.clientWidth);
+      if (short > 1) {
+        needRef.current = row.clientWidth + short;
+        setCrowded(true);
+      }
+    };
+    check();
+    // Measured once where nothing reports a size change (tests' DOM).
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(check);
+    observer.observe(row);
+    for (const button of row.querySelectorAll('button'))
+      observer.observe(button);
+    return () => observer.disconnect();
+  }, [rowRef, enabled, crowded]);
+  return enabled && crowded;
 }

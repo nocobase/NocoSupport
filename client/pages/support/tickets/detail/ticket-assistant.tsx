@@ -729,24 +729,37 @@ export function TicketAssistantBox({
 export function AskAssistantButton({
   open,
   onClick,
+  compact = false,
 }: {
   readonly open: boolean;
   readonly onClick: () => void;
+  /** The row is too narrow for every button's words: the icon alone, its name on hover and to assistive technology. */
+  readonly compact?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   return (
     <Button
       variant='outline'
+      size={compact ? 'icon' : 'default'}
       aria-expanded={open}
       aria-label={t('ticketAgent.ask')}
+      title={compact ? t('ticketAgent.ask') : undefined}
       className={cn(
-        'min-w-0 shrink shadow-md shadow-foreground/5',
+        'shadow-md shadow-foreground/5',
+        compact ? 'shrink-0' : 'min-w-0 shrink',
         open && 'bg-tint',
       )}
       onClick={onClick}
     >
-      <MessageCircleIcon data-icon='inline-start' className='text-(--ai)' />
-      <span className='truncate'>{t('ticketAgent.ask')}</span>
+      <MessageCircleIcon
+        data-icon={compact ? undefined : 'inline-start'}
+        className='text-(--ai)'
+      />
+      {compact ? null : (
+        <span data-row-label='' className='truncate'>
+          {t('ticketAgent.ask')}
+        </span>
+      )}
     </Button>
   );
 }
