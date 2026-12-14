@@ -67,7 +67,7 @@ import {
   TICKETS_RESOURCE,
   WEB_FORM_SETTINGS,
 } from '../../support/resources.js';
-import { readSetting } from '../../support/settings.js';
+import { agentWorking, readSetting } from '../../support/settings.js';
 import { parseJson, sortableId, toDate } from '../../support/ticket-rows.js';
 import { companyLogos } from '../../support/files.js';
 import { wordsLanguage } from '../../support/im-auto-replies.js';
@@ -2350,6 +2350,7 @@ export function agentRunRoutes(
       const { ticketId } = c.req.valid('param');
       const ticket = await viewable(c, ticketId);
       const { values } = await readSetting(root(), 'agent');
+      const works = await agentWorking(root(), values);
       const [summary, triage, reply, investigation] = await Promise.all([
         // The next step's run writes the summary too: one skill, under one switch.
         service()
@@ -2358,7 +2359,7 @@ export function agentRunRoutes(
             summaryOf(
               root(),
               ticket,
-              values.enabled && values.nextStep === 'on',
+              works && values.nextStep === 'on',
               version,
             ),
           ),
@@ -2370,7 +2371,7 @@ export function agentRunRoutes(
           .where('status', 'in', ['queued', 'running'])
           .limit(1)
           .execute(),
-        values.enabled &&
+        works &&
         (values.customerAgent === 'suggest' || values.customerAgent === 'auto')
           ? root()
               .query.selectFrom('supportAgentRuns')
@@ -2381,16 +2382,12 @@ export function agentRunRoutes(
               .limit(1)
               .executeTakeFirst()
           : Promise.resolve(undefined),
-        investigationOf(
-          root(),
-          ticket,
-          values.enabled && values.investigation === 'on',
-        ),
+        investigationOf(root(), ticket, works && values.investigation === 'on'),
       ]);
       const nextStep = await nextStepOf(
         root(),
         ticket,
-        values.enabled && values.nextStep === 'on',
+        works && values.nextStep === 'on',
         await service().skillVersion('ticket-brief'),
       );
       const replyResult = agentRunResult(reply?.result);
@@ -2432,7 +2429,7 @@ export function agentRunRoutes(
           : null;
       // The latest draft prepared on something settled, a task done or an approval decided, and still waiting: a newer
       // one sets the older aside. A draft a person asked for is theirs, in their own reply box, and is not this.
-      const followUp = values.enabled
+      const followUp = works
         ? await root()
             .query.selectFrom('supportAgentSuggestions')
             .leftJoin(
@@ -2492,15 +2489,12 @@ export function agentRunRoutes(
       };
       return c.json({
         data: {
-          enabled: values.enabled,
-          draft: values.enabled && values.draft === 'on',
-          assistant: values.enabled && values.assistant === 'on',
+          enabled: works,
+          draft: works && values.draft === 'on',
+          assistant: works && values.assistant === 'on',
           investigation: {
             ...investigation,
-            on:
-              values.enabled &&
-              values.investigation === 'on' &&
-              Boolean(values.model),
+            on: works && values.investigation === 'on' && Boolean(values.model),
           },
           summary: {
             ...summary,
@@ -2525,7 +2519,7 @@ export function agentRunRoutes(
           groups: groups.map((group) => ({ ...group, ...source(group.runId) })),
           maybeSame,
           similar: {
-            on: values.enabled && values.grouping !== 'off',
+            on: works && values.grouping !== 'off',
             pending: looks.some(
               (run) => run.status === 'queued' || run.status === 'running',
             ),
@@ -2599,6 +2593,7 @@ export function agentRunRoutes(
       const { ticketId } = c.req.valid('param');
       const ticket = await viewable(c, ticketId);
       const { values } = await readSetting(root(), 'agent');
+      const works = await agentWorking(root(), values);
       const team = values.workingLanguage;
       const [rows, runs] = await Promise.all([
         // Every language a piece was translated into; the latest of each is the one shown.
@@ -2739,7 +2734,7 @@ export function agentRunRoutes(
           };
         }),
         meta: {
-          enabled: values.enabled && values.translate === 'on',
+          enabled: works && values.translate === 'on',
           teamLanguage: team,
           ...found,
         },
@@ -2897,7 +2892,9 @@ export function agentRunRoutes(
       const { again } = c.req.valid('query');
       const ticket = await viewable(c, ticketId);
       const setting = await readSetting(root(), 'agent');
-      const on = setting.values.enabled && setting.values.nextStep === 'on';
+      const on =
+        (await agentWorking(root(), setting.values)) &&
+        setting.values.nextStep === 'on';
       const version = await service().skillVersion('ticket-brief');
       const [step, summary] = await Promise.all([
         nextStepOf(root(), ticket, on, version),

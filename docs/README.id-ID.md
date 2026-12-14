@@ -44,7 +44,7 @@ https://github.com/user-attachments/assets/9d9c7596-150f-459d-a459-68386d34f962
 Untuk mencobanya dengan data contoh:
 
 ```text
-Instal NocoSupport dari https://github.com/nocobase/NocoSupport, jadikan Bahasa Indonesia sebagai bahasa default, lalu jalankan dengan data contoh, mengikuti AGENTS.md dan README-nya.
+Instal NocoSupport dari https://github.com/nocobase/NocoSupport, lalu jalankan dengan data contoh, mengikuti AGENTS.md dan README-nya. Data contoh tidak tersedia dalam Bahasa Indonesia, jadi biarkan bahasa Inggris sebagai bahasa default.
 ```
 
 Untuk penggunaan sungguhan, pada database baru tanpa data contoh:

@@ -167,7 +167,17 @@ async function world(testApp: TestApp) {
     });
     expect(saved.status).toBe(200);
   };
-  return { admin, lead, agent, tag, company, contact, newTicket, turn };
+  return {
+    admin,
+    lead,
+    agent,
+    tag,
+    company,
+    contact,
+    service,
+    newTicket,
+    turn,
+  };
 }
 
 const runsOf = (app: any, ticketId: string): Promise<Body[]> =>
@@ -195,7 +205,7 @@ const noticesOf = (app: any, ticketId: string): Promise<Body[]> =>
 /** Past any retry's wait. */
 const later = (minutes: number) => new Date(Date.now() + minutes * 60_000);
 
-test('reading runs and turning the agents on need the settings item', async ({
+test('reading runs and changing the agent settings need the settings item; the agents start on, with no model', async ({
   testApp,
   request,
 }) => {
@@ -207,7 +217,7 @@ test('reading runs and turning the agents on need the settings item', async ({
 
   const current = await send(lead, 'GET', '/supportSettings/agent');
   expect(current.body.data.values).toEqual({
-    enabled: false,
+    enabled: true,
     background: '',
     model: null,
     triage: 'auto',
@@ -224,12 +234,50 @@ test('reading runs and turning the agents on need the settings item', async ({
     workingLanguage: 'zh-CN',
     customerTrust: { sample: 30, unchangedPercent: 90 },
   });
-  const refused = await send(lead, 'PUT', '/supportSettings/agent', {
+  // On with no model may be saved, as a new installation starts: the agents just do nothing until one is chosen.
+  const saved = await send(lead, 'PUT', '/supportSettings/agent', {
     version: current.body.data.version,
-    values: { enabled: true, model: null },
+    values: { enabled: true, model: null, workingLanguage: 'en-US' },
   });
-  expect(refused.status).toBe(400);
-  expect(refused.body.error.reason).toBe('AGENT_MODEL_REQUIRED');
+  expect(saved.status).toBe(200);
+  expect(saved.body.data.values).toMatchObject({
+    enabled: true,
+    model: null,
+    workingLanguage: 'en-US',
+  });
+});
+
+test('on by default with no model chosen, a new ticket queues nothing and the ticket offers nothing of the agents', async ({
+  app,
+  testApp,
+}) => {
+  const { agent, newTicket } = await world(testApp);
+  const ticketId = await newTicket();
+  expect(await runsOf(app, ticketId)).toEqual([]);
+  expect(await insightsOf(agent, ticketId)).toMatchObject({
+    enabled: false,
+    draft: false,
+    assistant: false,
+    investigation: { on: false },
+  });
+});
+
+test('with its model service turned off, a new ticket queues nothing and the ticket offers nothing of the agents', async ({
+  app,
+  testApp,
+}) => {
+  const { agent, service, newTicket, turn } = await world(testApp);
+  await turn(true);
+  await app.container
+    .resolve(agentsToken)
+    .models.services.update(service.name, { enabled: false });
+  const ticketId = await newTicket();
+  expect(await runsOf(app, ticketId)).toEqual([]);
+  expect(await insightsOf(agent, ticketId)).toMatchObject({
+    enabled: false,
+    draft: false,
+    assistant: false,
+  });
 });
 
 test('an investigation is listed by its conclusion, the first section of its note, not the whole note', async ({

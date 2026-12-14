@@ -1113,6 +1113,13 @@ const zhCN: AppResource = {
     noModels: '还没有可用的模型，先添加一个模型服务。',
     manageModels: '管理模型服务',
     modelRequired: '开启前请先选择模型。',
+    noModel: {
+      title: '还没有配置 AI 模型',
+      unavailable: '所选的模型不可用',
+      choose: '在下方选择一个模型并保存后，Agent 就会开始工作。',
+      add: '管理员配置好 AI 模型服务后，Agent 才能开始工作。',
+      configure: '配置模型服务',
+    },
     boundary: '边界',
     action: '动作',
     level: '档位',

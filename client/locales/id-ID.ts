@@ -1210,6 +1210,13 @@ const idID: AppResource = {
       'Belum ada model yang tersedia. Tambahkan layanan model terlebih dahulu.',
     manageModels: 'Kelola layanan model',
     modelRequired: 'Pilih model sebelum mengaktifkan Agent.',
+    noModel: {
+      title: 'Belum ada model AI',
+      unavailable: 'Model yang dipilih tidak tersedia',
+      choose: 'Pilih model di bawah lalu simpan, dan agen mulai bekerja.',
+      add: 'Agen mulai bekerja setelah administrator menyiapkan layanan model AI.',
+      configure: 'Siapkan layanan model',
+    },
     boundary: 'Batasan',
     action: 'Tindakan',
     level: 'Tingkat',

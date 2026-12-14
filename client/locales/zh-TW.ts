@@ -1115,6 +1115,13 @@ const zhTW: AppResource = {
     noModels: '還沒有可用的模型，請先新增一個模型服務。',
     manageModels: '管理模型服務',
     modelRequired: '開啟前請先選擇模型。',
+    noModel: {
+      title: '還沒有設定 AI 模型',
+      unavailable: '所選的模型無法使用',
+      choose: '在下方選擇一個模型並儲存後，Agent 就會開始工作。',
+      add: '管理員設定好 AI 模型服務後，Agent 才能開始工作。',
+      configure: '設定模型服務',
+    },
     boundary: '邊界',
     action: '動作',
     level: '檔位',

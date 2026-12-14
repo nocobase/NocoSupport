@@ -1205,6 +1205,13 @@ const jaJP: AppResource = {
       '利用できるモデルがまだありません。先にモデルサービスを追加してください。',
     manageModels: 'モデルサービスを管理',
     modelRequired: 'エージェントをオンにする前にモデルを選択してください。',
+    noModel: {
+      title: 'AI モデルがまだ設定されていません',
+      unavailable: '選んだモデルは使用できません',
+      choose: '下でモデルを選んで保存すると、Agent が動き始めます。',
+      add: '管理者が AI モデルサービスを設定すると、Agent が動き始めます。',
+      configure: 'モデルサービスを設定',
+    },
     boundary: '範囲',
     action: '操作',
     level: 'レベル',

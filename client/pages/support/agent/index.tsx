@@ -3,12 +3,18 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, type ReactNode, useState } from 'react';
 import { Link, Outlet } from 'react-router';
-import { Settings2Icon } from 'lucide-react';
+import { BrainCircuitIcon, Settings2Icon } from 'lucide-react';
 import { cn } from 'cn';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { StatusBadge } from '#components/status-badge';
+import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+  AlertTitle,
+} from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 import {
   Field,
@@ -264,6 +270,11 @@ function Form({
     options.map(({ key, label }) => [key, label]),
   );
   if (model && !items[refKey(model)]) items[refKey(model)] = model.model;
+  // The model saved, if a service still offers it: one whose service was turned off or removed answers nothing.
+  const savedModel = saved.values.model;
+  const usable = savedModel
+    ? options.some(({ key }) => key === refKey(savedModel))
+    : false;
 
   const bar = {
     sample: Number(sample),
@@ -344,10 +355,6 @@ function Form({
             : t('supportEdit.saveFailed');
 
   async function save(card: Card): Promise<void> {
-    if (card === 'basics' && saved.values.enabled && !model) {
-      failed(card, t('agentSettings.modelRequired'));
-      return;
-    }
     if (card === 'capabilities' && customerWorks && !barValid) {
       failed(card, t('agentSettings.trust.invalid', SAMPLE));
       return;
@@ -374,15 +381,11 @@ function Form({
   }
   /**
    * Turns the agent on or off, at once and by itself: the switch stands on the page's heading, away from any Save, and
-   * what is being changed in the parts below stays as it is. Turning on needs a model, so one chosen below and not
-   * saved yet goes with it, and with none the basics say so where the model is chosen.
+   * what is being changed in the parts below stays as it is. A model chosen below and not saved yet goes with turning
+   * on; with none it may still be on, and the banner says nothing works until one is chosen.
    */
   async function turn(next: boolean): Promise<void> {
     const chosen = saved.values.model ?? model;
-    if (next && !chosen) {
-      failed('basics', t('agentSettings.modelRequired'));
-      return;
-    }
     failed('basics', undefined);
     try {
       const { data } = await api.request<{ data: Setting }>({
@@ -393,7 +396,7 @@ function Form({
           values: {
             ...saved.values,
             enabled: next,
-            ...(next ? { model: chosen } : {}),
+            ...(next && chosen ? { model: chosen } : {}),
           },
         },
       });
@@ -435,6 +438,34 @@ function Form({
             onChange={turn}
           />
         </div>,
+      )}
+      {/* On by default, but nothing works until a model is chosen that a service offers: said over the parts, with the
+          way to the model services for whoever may set them up. */}
+      {usable ? null : (
+        <Alert className='mb-6 border-(--status-warning)/25 bg-(--status-warning-background) *:[svg]:text-(--status-warning)'>
+          <BrainCircuitIcon />
+          <AlertTitle>
+            {savedModel
+              ? t('agentSettings.noModel.unavailable')
+              : t('agentSettings.noModel.title')}
+          </AlertTitle>
+          <AlertDescription>
+            {options.length
+              ? t('agentSettings.noModel.choose')
+              : t('agentSettings.noModel.add')}
+          </AlertDescription>
+          {manages.can && !options.length ? (
+            <AlertAction>
+              <Button
+                variant='outline'
+                nativeButton={false}
+                render={<Link to='/settings/models' />}
+              >
+                {t('agentSettings.noModel.configure')}
+              </Button>
+            </AlertAction>
+          ) : null}
+        </Alert>
       )}
       <div className='divide-y border-t'>
         <CardForm

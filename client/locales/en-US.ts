@@ -1195,6 +1195,13 @@ const enUS = {
     noModels: 'No model is available yet. Add a model service first.',
     manageModels: 'Manage model services',
     modelRequired: 'Choose a model before turning the agent on.',
+    noModel: {
+      title: 'No AI model yet',
+      unavailable: 'The chosen model is not available',
+      choose: 'Choose a model below and save it, and the agent starts working.',
+      add: 'The agent starts working once an administrator adds an AI model service.',
+      configure: 'Set up model services',
+    },
     boundary: 'Boundary',
     action: 'Action',
     level: 'Level',

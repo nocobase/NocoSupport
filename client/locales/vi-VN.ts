@@ -1202,6 +1202,13 @@ const viVN: AppResource = {
     noModels: 'Chưa có mô hình nào. Hãy thêm một dịch vụ mô hình trước.',
     manageModels: 'Quản lý dịch vụ mô hình',
     modelRequired: 'Chọn một mô hình trước khi bật Agent.',
+    noModel: {
+      title: 'Chưa có mô hình AI',
+      unavailable: 'Mô hình đã chọn không khả dụng',
+      choose: 'Chọn một mô hình bên dưới và lưu, agent sẽ bắt đầu làm việc.',
+      add: 'Agent sẽ bắt đầu làm việc khi quản trị viên thiết lập dịch vụ mô hình AI.',
+      configure: 'Thiết lập dịch vụ mô hình',
+    },
     boundary: 'Giới hạn',
     action: 'Hành động',
     level: 'Mức',

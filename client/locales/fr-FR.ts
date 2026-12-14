@@ -1230,6 +1230,14 @@ const frFR: AppResource = {
       'Aucun modèle n’est encore disponible. Ajoutez d’abord un service de modèle.',
     manageModels: 'Gérer les services de modèle',
     modelRequired: 'Choisissez un modèle avant d’activer l’Agent.',
+    noModel: {
+      title: 'Aucun modèle d’IA pour l’instant',
+      unavailable: 'Le modèle choisi n’est pas disponible',
+      choose:
+        'Choisissez un modèle ci-dessous et enregistrez-le : l’agent se met alors au travail.',
+      add: 'L’agent se met au travail dès qu’un administrateur configure un service de modèles d’IA.',
+      configure: 'Configurer les services de modèles',
+    },
     boundary: 'Limite',
     action: 'Action',
     level: 'Niveau',

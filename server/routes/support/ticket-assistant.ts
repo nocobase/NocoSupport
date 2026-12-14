@@ -24,7 +24,7 @@ import {
 import { parseJson, toDate } from '../../support/ticket-rows.js';
 import { answerText } from '../../support/assistant-answer.js';
 import { TICKETS_RESOURCE } from '../../support/resources.js';
-import { readSetting } from '../../support/settings.js';
+import { agentWorking, readSetting } from '../../support/settings.js';
 import {
   requireAction,
   str,
@@ -262,6 +262,7 @@ export function ticketAssistantRoutes(
     requested?: string,
   ) => {
     const { values } = await readSetting(root(), 'agent');
+    const works = await agentWorking(root(), values);
     const { all, current } = await conversationOf(
       ticketId,
       userIdOf(c),
@@ -291,7 +292,7 @@ export function ticketAssistantRoutes(
     }));
     if (!current)
       return {
-        enabled: values.enabled && values.assistant === 'on',
+        enabled: works && values.assistant === 'on',
         conversationId: null,
         conversations,
         running: false,
@@ -305,7 +306,7 @@ export function ticketAssistantRoutes(
       chat.status(),
     ]);
     return {
-      enabled: values.enabled && values.assistant === 'on',
+      enabled: works && values.assistant === 'on',
       conversationId: current.id,
       conversations,
       running: status === 'running',

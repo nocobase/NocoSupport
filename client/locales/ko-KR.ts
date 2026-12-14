@@ -1179,6 +1179,13 @@ const koKR: AppResource = {
       '아직 사용할 수 있는 모델이 없습니다. 먼저 모델 서비스를 추가하세요.',
     manageModels: '모델 서비스 관리',
     modelRequired: 'Agent를 켜기 전에 모델을 선택하세요.',
+    noModel: {
+      title: '아직 AI 모델이 설정되지 않았습니다',
+      unavailable: '선택한 모델을 사용할 수 없습니다',
+      choose: '아래에서 모델을 선택하고 저장하면 Agent가 작동을 시작합니다.',
+      add: '관리자가 AI 모델 서비스를 설정하면 Agent가 작동을 시작합니다.',
+      configure: '모델 서비스 설정',
+    },
     boundary: '범위',
     action: '동작',
     level: '수준',

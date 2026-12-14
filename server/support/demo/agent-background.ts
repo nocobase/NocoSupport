@@ -40,7 +40,7 @@ export async function importAgentBackground(
 /**
  * Turns the agents on at the end of an import, so the story shows its Agent cards and the ticket assistant, when a
  * model is chosen and they are off: never at the start, where the import's own writes would set them working on every
- * ticket. Without a model they stay off, as Agent settings require one to turn them on. The customer agent, when off,
+ * ticket. Without a model nothing changes: they do nothing until one is chosen (`agentWorks`). The customer agent, when off,
  * goes on trial, as the story's untaken tickets show it: its drafts wait for a person and nothing goes out by itself.
  * What else is on is left as it is, and removal leaves them as they are.
  */
