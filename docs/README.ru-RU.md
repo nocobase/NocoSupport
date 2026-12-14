@@ -44,7 +44,7 @@ https://github.com/user-attachments/assets/07f73469-6777-47f0-be62-6b9aca85afd3
 Чтобы попробовать с примерными данными:
 
 ```text
-Установи NocoSupport из https://github.com/nocobase/NocoSupport, сделай русский языком по умолчанию и запусти его с примерными данными, следуя его AGENTS.md и README.
+Установи NocoSupport из https://github.com/nocobase/NocoSupport и запусти его с примерными данными, следуя его AGENTS.md и README. Примерных данных нет на русском, поэтому оставь английский языком по умолчанию.
 ```
 
 Для настоящей работы, на новой базе данных без примерных данных:

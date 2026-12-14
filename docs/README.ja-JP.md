@@ -44,7 +44,7 @@ https://github.com/user-attachments/assets/8a005aa9-041b-43a2-a7bf-9aa7088be871
 サンプルデータ付きで試すには：
 
 ```text
-https://github.com/nocobase/NocoSupport から NocoSupport をインストールし、既定の言語を日本語にして、サンプルデータ付きで起動してください。AGENTS.md と README に従ってください。
+https://github.com/nocobase/NocoSupport から NocoSupport をインストールし、サンプルデータ付きで起動してください。サンプルデータには日本語版がないため、既定の言語は英語のままにしてください。AGENTS.md と README に従ってください。
 ```
 
 本番で使うには、サンプルデータを入れずに新しいデータベースで：

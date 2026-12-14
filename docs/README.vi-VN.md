@@ -44,7 +44,7 @@ https://github.com/user-attachments/assets/0259a249-f541-4176-b7c9-35c248e5cd11
 Để dùng thử với dữ liệu mẫu:
 
 ```text
-Cài đặt NocoSupport từ https://github.com/nocobase/NocoSupport, đặt tiếng Việt làm ngôn ngữ mặc định và khởi động với dữ liệu mẫu, làm theo AGENTS.md và README của nó.
+Cài đặt NocoSupport từ https://github.com/nocobase/NocoSupport và khởi động với dữ liệu mẫu, làm theo AGENTS.md và README của nó. Dữ liệu mẫu không có bản tiếng Việt, nên hãy giữ tiếng Anh làm ngôn ngữ mặc định.
 ```
 
 Để dùng thật, trên một cơ sở dữ liệu mới không có dữ liệu mẫu:

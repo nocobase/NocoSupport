@@ -44,7 +44,7 @@ https://github.com/user-attachments/assets/c5e7e31d-e349-40a1-9893-208dee7a2ec1
 Para probarlo con los datos de ejemplo:
 
 ```text
-Instala NocoSupport desde https://github.com/nocobase/NocoSupport, pon el español como idioma predeterminado e inícialo con los datos de ejemplo, siguiendo su AGENTS.md y su README.
+Instala NocoSupport desde https://github.com/nocobase/NocoSupport e inícialo con los datos de ejemplo, siguiendo su AGENTS.md y su README. Los datos de ejemplo no existen en español: deja el inglés como idioma predeterminado.
 ```
 
 Para usarlo de verdad, en una base de datos nueva sin datos de ejemplo:

@@ -44,7 +44,7 @@ https://github.com/user-attachments/assets/d9880a17-de8c-4967-837c-c038c59d2717
 샘플 데이터와 함께 사용해 보려면:
 
 ```text
-https://github.com/nocobase/NocoSupport 에서 NocoSupport를 설치하고, 기본 언어를 한국어로 설정한 뒤 샘플 데이터와 함께 시작해 줘. AGENTS.md와 README를 따라 줘.
+https://github.com/nocobase/NocoSupport 에서 NocoSupport를 설치하고 샘플 데이터와 함께 시작해 줘. 샘플 데이터에는 한국어 버전이 없으니 기본 언어는 영어로 둬. AGENTS.md와 README를 따라 줘.
 ```
 
 실제로 사용하려면, 샘플 데이터 없이 새 데이터베이스에서:
