@@ -8,22 +8,12 @@ import type { DatabaseConnection } from '@nocobase/db';
 import {
   SUPPORT_CHANNEL_CONNECTIONS,
   supportChannelApp,
-  supportChannelRow,
 } from './channel-connection.js';
 
 export { imConnectionId, imServiceUserId } from './channel-connection.js';
 
 export const SUPPORT_DISCORD_CONNECTIONS: string =
   SUPPORT_CHANNEL_CONNECTIONS.discord;
-
-type Row = Record<string, unknown>;
-
-/** Support's own row for its Discord connection, if it has been made. */
-export function supportDiscordRow(
-  connection: DatabaseConnection,
-): Promise<Row | undefined> {
-  return supportChannelRow(connection, 'discord');
-}
 
 /**
  * Support's Discord connection as saved, when it is connected: whether it is on, the bot's id and name, and the account

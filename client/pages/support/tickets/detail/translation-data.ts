@@ -28,17 +28,6 @@ export interface Translation {
   readonly text: string | null;
 }
 
-/**
- * The ticket's translations by what they translate. Read again whenever `revision` moves (the timeline was read again,
- * which a finished translation causes), and every few seconds while one is on its way.
- */
-export function useTicketTranslations(
-  ticketId: string,
-  revision: unknown,
-): ReadonlyMap<string, Translation> {
-  return useTicketTranslationState(ticketId, revision).items;
-}
-
 /** `GET /tickets/:ticketId/translations`'s `meta`: whether translating is on, and the team's language. */
 export interface TranslationMeta {
   readonly enabled: boolean;

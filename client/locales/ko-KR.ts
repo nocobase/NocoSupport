@@ -431,13 +431,8 @@ const koKR: AppResource = {
   },
   github: {
     purposes: {
-      tasks: {
-        title: '작업',
-        hint: '작업은 GitHub의 이슈와 풀 리퀘스트를 열거나 따라갑니다. 토큰에는 Issues 읽기 및 쓰기 권한이 필요하고, 풀 리퀘스트를 따라가려면 Pull requests 읽기 전용 권한을 추가하세요.',
-      },
       agentRead: {
         title: 'Agent 읽기',
-        hint: '읽기 전용입니다. 토큰에는 Issues와 Pull requests 읽기 전용 권한이 필요하고, 코드와 릴리스를 읽으려면 Contents 읽기 전용 권한을 추가하세요.',
       },
     },
     repoInvalid: '저장소는 owner/repository 형식으로 입력하세요.',
@@ -2020,7 +2015,6 @@ const koKR: AppResource = {
     accountsFailed: 'WeCom에서 계정을 읽지 못했습니다.',
     getLink: '링크 받기',
     groups: '고객',
-    bind: '연결',
   },
   apiClients: {
     title: 'API 접근',
@@ -2542,16 +2536,8 @@ const koKR: AppResource = {
   'inbox.outcomes.approved': '승인됨',
   'inbox.outcomes.rejected': '반려됨',
   integrations: {
-    status: {
-      connected: '연결됨',
-      off: '꺼짐',
-      error: '오류',
-      notConfigured: '설정 안 됨',
-    },
     setUp: '설정',
     manage: '관리',
-    view: '보기',
-    failed: '불러오지 못함',
   },
   connectionNotifications: {
     title: '알림',
@@ -3531,7 +3517,6 @@ const koKR: AppResource = {
       tickets: '티켓 검색',
       tasks: '작업 검색',
       approvals: '승인 검색',
-      files: '파일 검색',
       users: '사용자 검색',
       groups: '그룹 검색',
       mail: '메일 검색',
@@ -5432,7 +5417,6 @@ const koKR: AppResource = {
     invalid:
       '"{{preset}}"을(를) 저장하지 못했습니다. 새로 고친 뒤 다시 시도하세요.',
     forbidden: '프리셋을 변경할 권한이 없습니다.',
-    readOnly: '프리셋을 볼 수 있습니다. 변경하려면 관리자가 필요합니다.',
   },
   channelNotifications: {
     title: '티켓 푸시',

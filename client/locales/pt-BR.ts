@@ -439,13 +439,8 @@ const ptBR: AppResource = {
   },
   github: {
     purposes: {
-      tasks: {
-        title: 'Tarefas',
-        hint: 'As tarefas abrem ou acompanham issues e pull requests no GitHub. O token precisa de Issues com leitura e gravação; para acompanhar pull requests, adicione Pull requests somente leitura.',
-      },
       agentRead: {
         title: 'Leitura do Agent',
-        hint: 'Somente leitura. O token precisa de Issues e Pull requests somente leitura; para ler código e releases, adicione Contents somente leitura.',
       },
     },
     repoInvalid: 'Escreva o repositório como dono/repositório.',
@@ -2083,7 +2078,6 @@ const ptBR: AppResource = {
     accountsFailed: 'Não foi possível ler as contas do WeCom.',
     getLink: 'Obter link',
     groups: 'Clientes',
-    bind: 'Vincular',
   },
   apiClients: {
     title: 'Acesso à API',
@@ -2621,16 +2615,8 @@ const ptBR: AppResource = {
   'inbox.outcomes.approved': 'Aprovada',
   'inbox.outcomes.rejected': 'Rejeitada',
   integrations: {
-    status: {
-      connected: 'Conectado',
-      off: 'Desativado',
-      error: 'Com falha',
-      notConfigured: 'Não configurado',
-    },
     setUp: 'Configurar',
     manage: 'Gerenciar',
-    view: 'Ver',
-    failed: 'Não foi possível carregar',
   },
   connectionNotifications: {
     title: 'Notificações',
@@ -3638,7 +3624,6 @@ const ptBR: AppResource = {
       tickets: 'Pesquisar tickets',
       tasks: 'Pesquisar tarefas',
       approvals: 'Pesquisar aprovações',
-      files: 'Pesquisar arquivos',
       users: 'Pesquisar usuários',
       groups: 'Pesquisar grupos',
       mail: 'Pesquisar e-mails',
@@ -5585,8 +5570,6 @@ const ptBR: AppResource = {
     invalid:
       'Não foi possível salvar "{{preset}}". Atualize e tente novamente.',
     forbidden: 'Você não tem permissão para alterar as predefinições.',
-    readOnly:
-      'Você pode ver as predefinições; para alterá-las, é preciso um administrador.',
   },
   channelNotifications: {
     title: 'Push de tickets',

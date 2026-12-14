@@ -1,4 +1,4 @@
-import { useLocale, useTranslation } from '@nocobase/i18n/client';
+import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement, SVGProps } from 'react';
 import {
   ArchiveIcon,
@@ -21,7 +21,6 @@ import { cn } from 'cn';
 import type { CustomerStatus } from '../portal/types.js';
 import type { ApprovalState } from './approvals/types.js';
 import type { TaskState } from './tasks/types.js';
-import type { ContactPortalSummary } from './types.js';
 import { useTicketFormat } from './tickets/format.js';
 import {
   isPresetTagColor,
@@ -72,60 +71,6 @@ export function ServiceTermBadge({
     <StatusBadge tone={TERM_TONE[status]}>
       {t(`companyServices.status.${status}`)}
     </StatusBadge>
-  );
-}
-
-/** A contact's flags in a list: "Primary contact" and "Left". */
-/**
- * "Can sign in" for a contact whose customer portal access is on, with the latest sign-in in its tooltip; nothing to
- * see for one whose access is off, so the lists show who can reach the portal (and a departed contact still able to).
- */
-export function ContactPortalBadge({
-  portal,
-  size,
-}: {
-  readonly portal: ContactPortalSummary;
-  /** `sm` beside a name, as in the company's address book. */
-  readonly size?: 'sm';
-}): ReactElement {
-  const { t } = useTranslation();
-  const { locale } = useLocale();
-  // Without access the cell stays empty, so the few who can sign in stand out; a screen reader still hears why.
-  if (!portal.enabled)
-    return <span className='sr-only'>{t('contacts.portalBadge.off')}</span>;
-  const signedIn = portal.lastSignInAt
-    ? t('contacts.portalBadge.lastSignIn', {
-        time: new Intl.DateTimeFormat(locale, {
-          dateStyle: 'medium',
-          timeStyle: 'short',
-        }).format(new Date(portal.lastSignInAt)),
-      })
-    : t('contacts.portalBadge.neverSignedIn');
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        // The trigger renders the badge and would mark it `tooltip-trigger`; it stays a `badge`, so the application's
-        // badge shape (`client/styles.css`) applies, as on every other badge.
-        data-slot='badge'
-        render={
-          <StatusBadge
-            tone='success'
-            size={size}
-            aria-label={`${t('contacts.fields.portalAccess')} · ${signedIn}`}
-          />
-        }
-      >
-        {t('contacts.portalBadge.on')}
-      </TooltipTrigger>
-      {/* Says in full what the short badge means, then when the contact last signed in. */}
-      <TooltipContent>
-        {/* Two lines, one under the other: the tooltip lays its children out in a row. */}
-        <span className='flex flex-col items-start gap-0.5 text-left'>
-          <span>{t('contacts.fields.portalAccess')}</span>
-          <span className='opacity-70'>{signedIn}</span>
-        </span>
-      </TooltipContent>
-    </Tooltip>
   );
 }
 
@@ -538,16 +483,6 @@ export function ApprovalStatusMark({
         : { role: 'img', 'aria-label': t(`approvals.status.${status}`) })}
       className={cn('size-4 shrink-0', tone, className)}
     />
-  );
-}
-
-/** Overdue: a task still to do past its due time (design §3.11). The caller decides when it shows. */
-export function OverdueBadge({ size }: { readonly size?: 'sm' }): ReactElement {
-  const { t } = useTranslation();
-  return (
-    <StatusBadge tone='danger' size={size}>
-      {t('tasks.due.overdue')}
-    </StatusBadge>
   );
 }
 

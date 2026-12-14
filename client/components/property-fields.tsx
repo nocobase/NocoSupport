@@ -9,16 +9,13 @@
 // `PropertyLink`'s `display`, what its chip says. Reapply them when the item is updated.
 import { copyText } from '@nocobase/app-client';
 
-import { format, type Locale } from 'date-fns';
 import {
   BotIcon,
-  CalendarIcon,
   CheckIcon,
   CopyIcon,
   ExternalLinkIcon,
   Loader2Icon,
   PencilLineIcon,
-  XIcon,
 } from 'lucide-react';
 import {
   createContext,
@@ -37,8 +34,7 @@ import {
   AvatarGroupCount,
   AvatarImage,
 } from '#components/ui/avatar';
-import { Button, buttonVariants } from '#components/ui/button';
-import { Calendar } from '#components/ui/calendar';
+import { buttonVariants } from '#components/ui/button';
 import {
   Combobox,
   ComboboxChip,
@@ -809,213 +805,6 @@ export function PropertyMultiSelect({
   );
 }
 
-function fromDateOnly(value: string | null): Date | undefined {
-  if (!value) return undefined;
-  const [year, month, day] = value.split('-').map(Number);
-  return year && month && day ? new Date(year, month - 1, day) : undefined;
-}
-
-function toDateOnly(date: Date | undefined): string | null {
-  if (!date) return null;
-  const pad = (value: number): string => String(value).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
-/**
- * A calendar date (`YYYY-MM-DD`) with a clear button: the shadcn Date Picker composition, a `Button` that opens a
- * `Calendar` in a `Popover`.
- */
-export function PropertyDate({
-  id,
-  value,
-  disabled,
-  clearLabel,
-  dateLocale,
-  onChange,
-  'aria-label': ariaLabel,
-}: {
-  readonly id: string;
-  readonly value: string | null;
-  readonly disabled?: boolean;
-  readonly clearLabel: string;
-  /** A `date-fns` locale for the trigger and the calendar. */
-  readonly dateLocale?: Locale;
-  readonly onChange: (value: string | null) => void;
-  /** The value's accessible name while an inline card shows it as text. */
-  readonly 'aria-label'?: string;
-}): ReactElement {
-  const { variant, labels } = useCard();
-  const [editing, setEditing] = useState(false);
-  const [open, setOpen] = useState(false);
-  const selected = fromDateOnly(value);
-  const inline = variant === 'inline';
-  const text = selected ? format(selected, 'PP', { locale: dateLocale }) : null;
-  if (inline && !editing)
-    return (
-      <InlineValue
-        id={id}
-        label={ariaLabel}
-        editable={!disabled}
-        onEdit={() => {
-          setEditing(true);
-          setOpen(true);
-        }}
-      >
-        {text ?? <Empty />}
-      </InlineValue>
-    );
-  return (
-    <div
-      className='flex w-full min-w-0 items-center gap-1'
-      data-editing={inline ? '' : undefined}
-    >
-      <Popover
-        open={open}
-        onOpenChange={(next) => {
-          setOpen(next);
-          if (inline && !next) setEditing(false);
-        }}
-      >
-        <PopoverTrigger
-          render={
-            <Button
-              id={id}
-              variant='outline'
-              disabled={disabled}
-              data-empty={!selected}
-              className='h-7 min-w-0 flex-1 justify-start px-2.5 text-left text-sm font-normal data-[empty=true]:text-muted-foreground'
-            />
-          }
-        >
-          <CalendarIcon data-icon='inline-start' />
-          {text ? (
-            <span className='truncate'>{text}</span>
-          ) : (
-            <span>{labels.empty}</span>
-          )}
-        </PopoverTrigger>
-        <PopoverContent className='w-auto p-0' align='start'>
-          <Calendar
-            mode='single'
-            locale={dateLocale}
-            selected={selected}
-            defaultMonth={selected}
-            onSelect={(date) => {
-              onChange(toDateOnly(date));
-              setOpen(false);
-              if (inline) setEditing(false);
-            }}
-          />
-          {inline && value ? (
-            // Inline, a click beside the calendar ends editing, so clearing is offered under it.
-            <div className='border-t p-2'>
-              <Button
-                variant='ghost'
-                size='sm'
-                className='w-full'
-                onClick={() => {
-                  onChange(null);
-                  setOpen(false);
-                  setEditing(false);
-                }}
-              >
-                <XIcon data-icon='inline-start' />
-                {clearLabel}
-              </Button>
-            </div>
-          ) : null}
-        </PopoverContent>
-      </Popover>
-      {!inline && value ? (
-        <Button
-          variant='ghost'
-          size='icon-xs'
-          className='shrink-0'
-          aria-label={clearLabel}
-          disabled={disabled}
-          onClick={() => onChange(null)}
-        >
-          <XIcon />
-        </Button>
-      ) : null}
-    </div>
-  );
-}
-
-/** A whole number from 0 to `max`, or empty; saved on blur or Enter, anything else goes back. */
-export function PropertyNumber({
-  id,
-  value,
-  max,
-  disabled,
-  placeholder,
-  invalidText,
-  onChange,
-  'aria-label': ariaLabel,
-}: {
-  readonly id: string;
-  readonly value: number | null;
-  readonly max: number;
-  readonly disabled?: boolean;
-  readonly placeholder?: string;
-  readonly invalidText?: string;
-  readonly onChange: (value: number | null) => void;
-  /** The value's accessible name while an inline card shows it as text. */
-  readonly 'aria-label'?: string;
-}): ReactElement {
-  const { variant } = useCard();
-  const [editing, setEditing] = useState(false);
-  const inline = variant === 'inline';
-  const draft = useDraft(
-    value === null ? '' : String(value),
-    (text) => {
-      const trimmed = text.trim();
-      return {
-        valid:
-          trimmed === '' ||
-          (/^\d{1,6}$/u.test(trimmed) && Number(trimmed) <= max),
-        value: trimmed === '' ? null : Number(trimmed),
-      };
-    },
-    onChange,
-    inline ? () => setEditing(false) : undefined,
-  );
-  if (inline && !editing)
-    return (
-      <InlineValue
-        id={id}
-        label={ariaLabel}
-        editable={!disabled}
-        onEdit={() => setEditing(true)}
-        className='tabular-nums'
-      >
-        {value === null ? <Empty placeholder={placeholder} /> : value}
-      </InlineValue>
-    );
-  return (
-    <Input
-      id={id}
-      inputMode='numeric'
-      autoFocus={inline}
-      value={draft.text}
-      disabled={disabled}
-      placeholder={placeholder}
-      aria-label={ariaLabel}
-      aria-invalid={draft.valid ? undefined : true}
-      title={draft.valid ? undefined : invalidText}
-      data-editing={inline ? '' : undefined}
-      className={inline ? 'h-7' : 'h-8'}
-      onChange={(event) => draft.setText(event.target.value)}
-      onBlur={draft.commit}
-      onKeyDown={(event) => {
-        if (composing(event)) return;
-        if (event.key === 'Enter') draft.commit();
-        if (event.key === 'Escape') draft.cancel();
-      }}
-    />
-  );
-}
-
 // Enter and Escape that an input method uses to choose or dismiss a candidate (Chinese pinyin, Japanese kana) belong
 // to the composition, not to the editor: they neither save half-typed text nor throw the edit away.
 function composing(event: React.KeyboardEvent): boolean {
@@ -1574,11 +1363,6 @@ export function PropertyLink({
       <RefusedSave id={id} shown={draft.rejected} error={error} />
     </>
   );
-}
-
-/** An agent's icon, for options of a kind other than a person. */
-export function AgentIcon(): ReactElement {
-  return <BotIcon aria-hidden='true' />;
 }
 
 export interface AvatarPerson {

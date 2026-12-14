@@ -437,13 +437,8 @@ const idID: AppResource = {
   },
   github: {
     purposes: {
-      tasks: {
-        title: 'Tugas',
-        hint: 'Tugas membuka atau mengikuti issue dan pull request di GitHub. Token memerlukan Issues read and write; untuk mengikuti pull request, tambahkan Pull requests read-only.',
-      },
       agentRead: {
         title: 'Bacaan Agent',
-        hint: 'Hanya baca. Token memerlukan Issues dan Pull requests read-only; untuk membaca kode dan rilis, tambahkan Contents read-only.',
       },
     },
     repoInvalid: 'Tulis repositori sebagai owner/repository.',
@@ -2068,7 +2063,6 @@ const idID: AppResource = {
     accountsFailed: 'Akun tidak dapat dibaca dari WeCom.',
     getLink: 'Ambil tautan',
     groups: 'Pelanggan',
-    bind: 'Kaitkan',
   },
   apiClients: {
     title: 'Akses API',
@@ -2601,16 +2595,8 @@ const idID: AppResource = {
   'inbox.outcomes.approved': 'Disetujui',
   'inbox.outcomes.rejected': 'Ditolak',
   integrations: {
-    status: {
-      connected: 'Terhubung',
-      off: 'Nonaktif',
-      error: 'Bermasalah',
-      notConfigured: 'Belum dikonfigurasi',
-    },
     setUp: 'Siapkan',
     manage: 'Kelola',
-    view: 'Lihat',
-    failed: 'Tidak dapat dimuat',
   },
   connectionNotifications: {
     title: 'Notifikasi',
@@ -3613,7 +3599,6 @@ const idID: AppResource = {
       tickets: 'Cari tiket',
       tasks: 'Cari tugas',
       approvals: 'Cari persetujuan',
-      files: 'Cari berkas',
       users: 'Cari pengguna',
       groups: 'Cari grup',
       mail: 'Cari surat',
@@ -5551,8 +5536,6 @@ const idID: AppResource = {
     unknown: 'Tidak dapat memastikan "{{preset}}" telah diubah.',
     invalid: '"{{preset}}" tidak dapat disimpan. Muat ulang dan coba lagi.',
     forbidden: 'Anda tidak memiliki izin untuk mengubah preset.',
-    readOnly:
-      'Anda dapat melihat preset; mengubahnya memerlukan administrator.',
   },
   channelNotifications: {
     title: 'Push tiket',

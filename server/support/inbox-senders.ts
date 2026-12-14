@@ -74,8 +74,6 @@ export const myApprovalPath = (approvalId: string): string =>
   `/approvals/mine/${approvalId}`;
 export const approverApprovalPath = (approvalId: string): string =>
   `/approvals/approver/${approvalId}`;
-export const companyServicesPath = (companyId: string): string =>
-  `/companies/${companyId}/services`;
 
 // Tickets.
 

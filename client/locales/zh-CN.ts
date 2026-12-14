@@ -403,13 +403,8 @@ const zhCN: AppResource = {
   },
   github: {
     purposes: {
-      tasks: {
-        title: '任务',
-        hint: '任务在 GitHub 上新建或跟随 Issue 和 PR。令牌需要 Issues 读写；要跟随 PR，再加 Pull requests 只读。',
-      },
       agentRead: {
         title: 'Agent 读取',
-        hint: '只读。令牌需要 Issues 和 Pull requests 只读；要读代码和发布说明，再加 Contents 只读。',
       },
     },
     repoInvalid: '仓库请写成 owner/repository。',
@@ -1961,7 +1956,6 @@ const zhCN: AppResource = {
     accountsFailed: '无法从企业微信读取客服账号。',
     getLink: '获取链接',
     groups: '客户',
-    bind: '绑定',
   },
   apiClients: {
     title: 'API 接入',
@@ -2459,16 +2453,8 @@ const zhCN: AppResource = {
   'inbox.outcomes.approved': '已通过',
   'inbox.outcomes.rejected': '已拒绝',
   integrations: {
-    status: {
-      connected: '已连接',
-      off: '已关闭',
-      error: '出错',
-      notConfigured: '未配置',
-    },
     setUp: '设置',
     manage: '管理',
-    view: '查看',
-    failed: '加载失败',
   },
   connectionNotifications: {
     title: '通知',
@@ -3416,7 +3402,6 @@ const zhCN: AppResource = {
       tickets: '搜索工单',
       tasks: '搜索任务',
       approvals: '搜索审批',
-      files: '搜索文件',
       users: '搜索用户',
       groups: '搜索群',
       mail: '搜索邮件',
@@ -5229,7 +5214,6 @@ const zhCN: AppResource = {
     unknown: '没有确认“{{preset}}”是否已改好。',
     invalid: '没能保存“{{preset}}”，请刷新后重试。',
     forbidden: '你没有修改预置流程的权限。',
-    readOnly: '你可以查看预置流程，修改需要管理员权限。',
   },
   // System settings › Business › Channel notifications (client/pages/support/channel-notifications/).
   channelNotifications: {

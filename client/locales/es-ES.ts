@@ -442,13 +442,8 @@ const esES: AppResource = {
   },
   github: {
     purposes: {
-      tasks: {
-        title: 'Tareas',
-        hint: 'Las tareas abren o siguen incidencias y pull requests en GitHub. El token necesita Issues de lectura y escritura; para seguir pull requests, añade Pull requests de solo lectura.',
-      },
       agentRead: {
         title: 'Lectura del agente',
-        hint: 'Solo lectura. El token necesita Issues y Pull requests de solo lectura; para leer código y versiones, añade Contents de solo lectura.',
       },
     },
     repoInvalid: 'Escribe el repositorio como propietario/repositorio.',
@@ -2086,7 +2081,6 @@ const esES: AppResource = {
     accountsFailed: 'No se pudieron leer las cuentas de WeCom.',
     getLink: 'Obtener enlace',
     groups: 'Clientes',
-    bind: 'Vincular',
   },
   apiClients: {
     title: 'Acceso a la API',
@@ -2626,16 +2620,8 @@ const esES: AppResource = {
   'inbox.outcomes.approved': 'Aprobada',
   'inbox.outcomes.rejected': 'Rechazada',
   integrations: {
-    status: {
-      connected: 'Conectado',
-      off: 'Desactivado',
-      error: 'Con errores',
-      notConfigured: 'Sin configurar',
-    },
     setUp: 'Configurar',
     manage: 'Gestionar',
-    view: 'Ver',
-    failed: 'No se pudo cargar',
   },
   connectionNotifications: {
     title: 'Notificaciones',
@@ -3647,7 +3633,6 @@ const esES: AppResource = {
       tickets: 'Buscar tickets',
       tasks: 'Buscar tareas',
       approvals: 'Buscar aprobaciones',
-      files: 'Buscar archivos',
       users: 'Buscar usuarios',
       groups: 'Buscar grupos',
       mail: 'Buscar correo',
@@ -5603,8 +5588,6 @@ const esES: AppResource = {
     unknown: 'No se pudo confirmar que «{{preset}}» se cambiara.',
     invalid: 'No se pudo guardar «{{preset}}». Actualiza e inténtalo de nuevo.',
     forbidden: 'No tienes permiso para cambiar los ajustes predefinidos.',
-    readOnly:
-      'Puedes ver los ajustes predefinidos; para cambiarlos hace falta un administrador.',
   },
   channelNotifications: {
     title: 'Avisos de tickets',

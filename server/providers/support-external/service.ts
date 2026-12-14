@@ -149,10 +149,6 @@ export async function writeDemoLink(
     .execute();
 }
 
-export interface TaskTrackingLogger {
-  warn(context: Record<string, unknown>, message: string): void;
-}
-
 /** Tasks that follow issues: following, stopping, reading again, and what a change to an issue does to its task. */
 export class SupportTaskTracking {
   constructor(

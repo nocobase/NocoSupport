@@ -441,13 +441,8 @@ const deDE: AppResource = {
   },
   github: {
     purposes: {
-      tasks: {
-        title: 'Aufgaben',
-        hint: 'Aufgaben eröffnen oder verfolgen Issues und Pull Requests auf GitHub. Das Token braucht Issues mit Lese- und Schreibzugriff; um Pull Requests zu verfolgen, fügen Sie Pull requests mit Lesezugriff hinzu.',
-      },
       agentRead: {
         title: 'Lesezugriff für Agenten',
-        hint: 'Nur Lesezugriff. Das Token braucht Issues und Pull requests mit Lesezugriff; um Code und Releases zu lesen, fügen Sie Contents mit Lesezugriff hinzu.',
       },
     },
     repoInvalid: 'Schreiben Sie das Repository als owner/repository.',
@@ -2111,7 +2106,6 @@ const deDE: AppResource = {
     accountsFailed: 'Die Konten konnten nicht aus WeCom gelesen werden.',
     getLink: 'Link holen',
     groups: 'Kunden',
-    bind: 'Zuordnen',
   },
   apiClients: {
     title: 'API-Zugang',
@@ -2661,16 +2655,8 @@ const deDE: AppResource = {
   'inbox.outcomes.approved': 'Genehmigt',
   'inbox.outcomes.rejected': 'Abgelehnt',
   integrations: {
-    status: {
-      connected: 'Verbunden',
-      off: 'Aus',
-      error: 'Fehlerhaft',
-      notConfigured: 'Nicht konfiguriert',
-    },
     setUp: 'Einrichten',
     manage: 'Verwalten',
-    view: 'Anzeigen',
-    failed: 'Laden fehlgeschlagen',
   },
   connectionNotifications: {
     title: 'Benachrichtigungen',
@@ -3706,7 +3692,6 @@ const deDE: AppResource = {
       tickets: 'Tickets suchen',
       tasks: 'Aufgaben suchen',
       approvals: 'Genehmigungen suchen',
-      files: 'Dateien suchen',
       users: 'Benutzer suchen',
       groups: 'Gruppen suchen',
       mail: 'E-Mails suchen',
@@ -5701,8 +5686,6 @@ const deDE: AppResource = {
     invalid:
       '„{{preset}}“ konnte nicht gespeichert werden. Aktualisieren Sie und versuchen Sie es erneut.',
     forbidden: 'Sie haben keine Berechtigung, Voreinstellungen zu ändern.',
-    readOnly:
-      'Sie können die Voreinstellungen ansehen; zum Ändern ist ein Administrator nötig.',
   },
   channelNotifications: {
     title: 'Ticket-Push',

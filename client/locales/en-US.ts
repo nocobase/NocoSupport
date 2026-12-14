@@ -437,13 +437,8 @@ const enUS = {
   },
   github: {
     purposes: {
-      tasks: {
-        title: 'Tasks',
-        hint: 'Tasks open or follow issues and pull requests on GitHub. The token needs Issues read and write; to follow pull requests, add Pull requests read-only.',
-      },
       agentRead: {
         title: 'Agent reading',
-        hint: 'Read-only. The token needs Issues and Pull requests read-only; to read code and releases, add Contents read-only.',
       },
     },
     repoInvalid: 'Write the repository as owner/repository.',
@@ -2077,7 +2072,6 @@ const enUS = {
     accountsFailed: 'The accounts could not be read from WeCom.',
     getLink: 'Get link',
     groups: 'Customers',
-    bind: 'Bind',
   },
   apiClients: {
     title: 'API access',
@@ -2620,16 +2614,8 @@ const enUS = {
   // spreading the system one first, `navigation: { ...systemEnUS.navigation, orders: 'Orders' }`, since a group
   // written here replaces the system group of the same name rather than merging with it.
   integrations: {
-    status: {
-      connected: 'Connected',
-      off: 'Off',
-      error: 'Failing',
-      notConfigured: 'Not configured',
-    },
     setUp: 'Set up',
     manage: 'Manage',
-    view: 'View',
-    failed: 'Could not load',
   },
   connectionNotifications: {
     title: 'Notifications',
@@ -3638,7 +3624,6 @@ const enUS = {
       tickets: 'Search tickets',
       tasks: 'Search tasks',
       approvals: 'Search approvals',
-      files: 'Search files',
       users: 'Search users',
       groups: 'Search groups',
       mail: 'Search mail',
@@ -5538,7 +5523,6 @@ const enUS = {
     unknown: 'Couldn\'t confirm that "{{preset}}" was changed.',
     invalid: 'Couldn\'t save "{{preset}}". Refresh and try again.',
     forbidden: "You don't have permission to change presets.",
-    readOnly: 'You can view presets; changing them needs an administrator.',
   },
   // System settings › Business › Ticket push (client/pages/support/channel-notifications/).
   channelNotifications: {

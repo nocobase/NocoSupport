@@ -444,13 +444,8 @@ const frFR: AppResource = {
   },
   github: {
     purposes: {
-      tasks: {
-        title: 'Tâches',
-        hint: 'Les tâches ouvrent ou suivent des issues et des pull requests sur GitHub. Le jeton a besoin de Issues en lecture et écriture ; pour suivre les pull requests, ajoutez Pull requests en lecture seule.',
-      },
       agentRead: {
         title: 'Lecture par l’Agent',
-        hint: 'Lecture seule. Le jeton a besoin de Issues et Pull requests en lecture seule ; pour lire le code et les versions publiées, ajoutez Contents en lecture seule.',
       },
     },
     repoInvalid: 'Écrivez le dépôt sous la forme propriétaire/dépôt.',
@@ -2101,7 +2096,6 @@ const frFR: AppResource = {
     accountsFailed: 'Impossible de lire les comptes depuis WeCom.',
     getLink: 'Obtenir le lien',
     groups: 'Clients',
-    bind: 'Associer',
   },
   apiClients: {
     title: 'Accès API',
@@ -2647,16 +2641,8 @@ const frFR: AppResource = {
   'inbox.outcomes.approved': 'Approuvé',
   'inbox.outcomes.rejected': 'Rejeté',
   integrations: {
-    status: {
-      connected: 'Connecté',
-      off: 'Désactivé',
-      error: 'En échec',
-      notConfigured: 'Non configuré',
-    },
     setUp: 'Configurer',
     manage: 'Gérer',
-    view: 'Voir',
-    failed: 'Impossible de charger',
   },
   connectionNotifications: {
     title: 'Notifications',
@@ -3677,7 +3663,6 @@ const frFR: AppResource = {
       tickets: 'Rechercher des tickets',
       tasks: 'Rechercher des tâches',
       approvals: 'Rechercher des approbations',
-      files: 'Rechercher des fichiers',
       users: 'Rechercher des utilisateurs',
       groups: 'Rechercher des groupes',
       mail: 'Rechercher des e-mails',
@@ -5652,8 +5637,6 @@ const frFR: AppResource = {
     invalid:
       'Impossible d’enregistrer « {{preset}} ». Actualisez et réessayez.',
     forbidden: 'Vous n’avez pas l’autorisation de modifier les préréglages.',
-    readOnly:
-      'Vous pouvez consulter les préréglages ; leur modification nécessite un administrateur.',
   },
   channelNotifications: {
     title: 'Diffusion des tickets',

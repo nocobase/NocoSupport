@@ -439,13 +439,8 @@ const ruRU: AppResource = {
   },
   github: {
     purposes: {
-      tasks: {
-        title: 'Задачи',
-        hint: 'Задачи открывают Issue и Pull Request на GitHub или следят за ними. Токену нужны права Issues на чтение и запись; чтобы следить за Pull Request, добавьте Pull requests только на чтение.',
-      },
       agentRead: {
         title: 'Чтение для Agent',
-        hint: 'Только чтение. Токену нужны права Issues и Pull requests только на чтение; чтобы читать код и релизы, добавьте Contents только на чтение.',
       },
     },
     repoInvalid: 'Укажите репозиторий в виде владелец/репозиторий.',
@@ -2132,7 +2127,6 @@ const ruRU: AppResource = {
     accountsFailed: 'Не удалось прочитать аккаунты из WeCom.',
     getLink: 'Получить ссылку',
     groups: 'Клиенты',
-    bind: 'Привязать',
   },
   apiClients: {
     title: 'Доступ к API',
@@ -2674,16 +2668,8 @@ const ruRU: AppResource = {
   'inbox.outcomes.approved': 'Одобрено',
   'inbox.outcomes.rejected': 'Отклонено',
   integrations: {
-    status: {
-      connected: 'Подключено',
-      off: 'Выкл.',
-      error: 'Сбой',
-      notConfigured: 'Не настроено',
-    },
     setUp: 'Настроить',
     manage: 'Управлять',
-    view: 'Просмотр',
-    failed: 'Не удалось загрузить',
   },
   connectionNotifications: {
     title: 'Уведомления',
@@ -3735,7 +3721,6 @@ const ruRU: AppResource = {
       tickets: 'Поиск тикетов',
       tasks: 'Поиск задач',
       approvals: 'Поиск согласований',
-      files: 'Поиск файлов',
       users: 'Поиск пользователей',
       groups: 'Поиск групп',
       mail: 'Поиск писем',
@@ -5687,8 +5672,6 @@ const ruRU: AppResource = {
     invalid:
       'Не удалось сохранить «{{preset}}». Обновите страницу и повторите попытку.',
     forbidden: 'У вас нет прав на изменение предустановок.',
-    readOnly:
-      'Вы можете просматривать предустановки; для их изменения нужен администратор.',
   },
   channelNotifications: {
     title: 'Рассылка тикетов',

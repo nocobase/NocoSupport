@@ -14,11 +14,6 @@ const listeners = new Set<
   (ticketId: string, request: ComposerRequest) => void
 >();
 
-/** Asks the ticket's composer to open, as a next step on the Agent card does: the card and the composer are apart. */
-export function askComposer(ticketId: string, request: ComposerRequest): void {
-  for (const listener of [...listeners]) listener(ticketId, request);
-}
-
 /** For the composer: `onRequest` whenever something on its ticket's page asks it to open. */
 export function useComposerRequests(
   ticketId: string,

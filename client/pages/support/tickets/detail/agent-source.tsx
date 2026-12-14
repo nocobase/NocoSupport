@@ -2,7 +2,6 @@ import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 import { Link, useLocation } from 'react-router';
 
-import { StatusBadge } from '#components/status-badge';
 import { cn } from 'cn';
 
 import { relativeTime } from '../../list-row-styles.js';
@@ -189,36 +188,5 @@ export function AutoReplyMark({
       {link}
       {after}
     </span>
-  );
-}
-
-/**
- * Under an agent's output in the Agent card: whether newer timeline entries came after what it read, and what started
- * it with its process a click away.
- */
-export function AgentStateMeta({
-  stale,
-  source,
-  runId,
-}: {
-  readonly stale?: boolean;
-  readonly source: AgentSourceValue;
-  readonly runId?: string | null;
-}): ReactElement | null {
-  const { t } = useTranslation();
-  if (!stale && !runId && !agentSourceText(source, t)) return null;
-  return (
-    <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
-      {stale ? (
-        <StatusBadge
-          tone='warning'
-          size='sm'
-          title={t('ticketAgent.staleHint')}
-        >
-          {t('ticketAgent.stale')}
-        </StatusBadge>
-      ) : null}
-      <AgentSource source={source} target={runId ? { runId } : null} />
-    </div>
   );
 }

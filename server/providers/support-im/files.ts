@@ -140,34 +140,6 @@ export async function storeImFiles(
   return { stored, refused };
 }
 
-/** Reads a remote file with a hard bound, including chunked responses without Content-Length. */
-export async function readChatFile(
-  response: Response,
-  maxBytes: number,
-): Promise<Uint8Array> {
-  if (!response.ok) throw new Error('FILE_NOT_FETCHED');
-  if (Number(response.headers.get('content-length')) > maxBytes) {
-    await response.body?.cancel();
-    throw new Error('FILE_TOO_LARGE');
-  }
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  const reader = response.body?.getReader();
-  if (!reader) return new Uint8Array();
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.length;
-      if (size > maxBytes) throw new Error('FILE_TOO_LARGE');
-      chunks.push(value);
-    }
-  } finally {
-    await reader.cancel();
-  }
-  return Buffer.concat(chunks);
-}
-
 export interface ChatFileRef {
   readonly url: string;
   readonly name: string;

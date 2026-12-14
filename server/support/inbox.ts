@@ -17,9 +17,6 @@ import { parseJson, toDate } from './ticket-rows.js';
 import { activeUsers, userNames, type Named } from './tickets.js';
 
 type Row = Record<string, unknown>;
-
-/** The notification channel the inbox reads: an `in-app` channel of the notification plugin. */
-export const INBOX_CHANNEL = 'inbox';
 /** The contributor id the inbox block knows the support feature's items by. */
 export const NOTICE_SOURCE = 'support';
 /** The realtime topic (user audience) that tells a person's inbox to refresh what the support feature answers. */

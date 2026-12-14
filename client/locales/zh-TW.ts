@@ -405,13 +405,8 @@ const zhTW: AppResource = {
   },
   github: {
     purposes: {
-      tasks: {
-        title: '任務',
-        hint: '任務在 GitHub 上新增或追蹤 Issue 和 PR。權杖需要 Issues 讀寫；要追蹤 PR，再加上 Pull requests 唯讀。',
-      },
       agentRead: {
         title: 'Agent 讀取',
-        hint: '唯讀。權杖需要 Issues 和 Pull requests 唯讀；要讀取程式碼和發行說明，再加上 Contents 唯讀。',
       },
     },
     repoInvalid: '儲存庫請寫成 owner/repository。',
@@ -1929,7 +1924,6 @@ const zhTW: AppResource = {
     accountsFailed: '無法從企業微信讀取客服帳號。',
     getLink: '取得連結',
     groups: '客戶',
-    bind: '綁定',
   },
   apiClients: {
     title: 'API 接入',
@@ -2425,16 +2419,8 @@ const zhTW: AppResource = {
   'inbox.outcomes.approved': '已通過',
   'inbox.outcomes.rejected': '已拒絕',
   integrations: {
-    status: {
-      connected: '已連線',
-      off: '已關閉',
-      error: '出錯',
-      notConfigured: '未設定',
-    },
     setUp: '設定',
     manage: '管理',
-    view: '檢視',
-    failed: '載入失敗',
   },
   connectionNotifications: {
     title: '通知',
@@ -2704,18 +2690,6 @@ const zhTW: AppResource = {
       customers: '客戶帳號',
     },
     customerCompany: '所屬公司',
-    defaultAccess: {
-      ...system.settings.defaultAccess,
-      kindBusiness: '業務操作',
-      kindTable: '資料表',
-      kindLabel: '{{title}}（{{kind}}）',
-    },
-    copyOfRole: '{{name}}（副本）',
-    selectRole: '選擇角色',
-    duplicateRole: '複製為新角色',
-    discardChanges: '捨棄變更',
-    unrestrictedRole: '全部權限',
-    openPage: '開啟頁面',
     escalation: {
       ...system.settings.escalation,
       roles:
@@ -2725,28 +2699,19 @@ const zhTW: AppResource = {
     },
     permissionEditor: {
       ...system.settings.permissionEditor,
-      settingsTab: '系統設定',
-      tabCount: '{{count}} / {{total}}',
       openView: '開啟「{{action}}」',
       opensWith: '隨「{{action}}」顯示',
-      clearSearch: '清除搜尋',
       objectEnabled: '已開啟 {{enabled}} / {{total}}',
       objectOff: '關閉',
       sameAsView: '同檢視（{{scope}}）',
       sameAsObjectView: '同{{object}}檢視（{{scope}}）',
       needsView: '需要{{object}}檢視',
-      scopeFor: '{{action}}的資料範圍',
-      scopeForSlot: '{{action}}：{{scope}}',
       managed: '由應用程式管理',
       unrestrictedTitle: '全部權限（不受限制）',
-      confirmDisable_one: '關閉{{actions}}也會關閉依賴它的{{dependents}}。',
-      confirmDisable_other: '關閉{{actions}}也會關閉依賴它的{{dependents}}。',
-      confirm: '關閉',
       dismiss: '關閉提示',
       noticeScopeReset_one: '{{actions}}已重新跟隨檢視範圍（{{view}}）。',
       noticeScopeReset_other: '{{actions}}已重新跟隨檢視範圍（{{view}}）。',
       noticeAutoEnabled: '也開啟了此項所需的{{actions}}。',
-      noticeStaysOff: '{{action}}保持關閉。',
       noticeTurnOnFirst_one:
         '它需要{{actions}}，這一項不會自動開啟。請先開啟它。',
       noticeTurnOnFirst_other:
@@ -3425,7 +3390,6 @@ const zhTW: AppResource = {
       tickets: '搜尋工單',
       tasks: '搜尋任務',
       approvals: '搜尋審批',
-      files: '搜尋檔案',
       users: '搜尋使用者',
       groups: '搜尋群組',
       mail: '搜尋郵件',
@@ -5225,7 +5189,6 @@ const zhTW: AppResource = {
     unknown: '無法確認「{{preset}}」是否已修改完成。',
     invalid: '無法儲存「{{preset}}」，請重新整理後重試。',
     forbidden: '你沒有修改預設流程的權限。',
-    readOnly: '你可以檢視預設流程，修改需要管理員權限。',
   },
   channelNotifications: {
     title: '工單推播',

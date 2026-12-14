@@ -53,11 +53,6 @@ export const discordSettingsSchema: z.ZodType<Record<string, unknown>> =
     staffRoleIds: z.array(z.string().regex(ROLE_ID)).max(50).default([]),
   });
 
-/** Whom a test of a connection found, kept as its identity. */
-export interface DiscordIdentity extends DiscordBotIdentity {
-  readonly [key: string]: unknown;
-}
-
 export class DefaultDiscordService implements DiscordService {
   private readonly made = new Map<string, DiscordChannel>();
   private hooks: DiscordBusiness = {};

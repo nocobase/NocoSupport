@@ -436,13 +436,8 @@ const viVN: AppResource = {
   },
   github: {
     purposes: {
-      tasks: {
-        title: 'Công việc',
-        hint: 'Công việc mở hoặc theo dõi issue và pull request trên GitHub. Token cần quyền đọc và ghi Issues; để theo dõi pull request, thêm quyền chỉ đọc Pull requests.',
-      },
       agentRead: {
         title: 'Agent đọc',
-        hint: 'Chỉ đọc. Token cần quyền chỉ đọc Issues và Pull requests; để đọc mã và bản phát hành, thêm quyền chỉ đọc Contents.',
       },
     },
     repoInvalid: 'Viết repository theo dạng owner/repository.',
@@ -2048,7 +2043,6 @@ const viVN: AppResource = {
     accountsFailed: 'Không thể đọc các tài khoản từ WeCom.',
     getLink: 'Lấy liên kết',
     groups: 'Khách hàng',
-    bind: 'Gắn',
   },
   apiClients: {
     title: 'Truy cập API',
@@ -2576,16 +2570,8 @@ const viVN: AppResource = {
   'inbox.outcomes.approved': 'Đã phê duyệt',
   'inbox.outcomes.rejected': 'Đã từ chối',
   integrations: {
-    status: {
-      connected: 'Đã kết nối',
-      off: 'Tắt',
-      error: 'Đang lỗi',
-      notConfigured: 'Chưa cấu hình',
-    },
     setUp: 'Thiết lập',
     manage: 'Quản lý',
-    view: 'Xem',
-    failed: 'Không thể tải',
   },
   connectionNotifications: {
     title: 'Thông báo',
@@ -3588,7 +3574,6 @@ const viVN: AppResource = {
       tickets: 'Tìm ticket',
       tasks: 'Tìm công việc',
       approvals: 'Tìm phê duyệt',
-      files: 'Tìm tệp',
       users: 'Tìm người dùng',
       groups: 'Tìm nhóm',
       mail: 'Tìm email',
@@ -5499,7 +5484,6 @@ const viVN: AppResource = {
     unknown: 'Không thể xác nhận "{{preset}}" đã được thay đổi.',
     invalid: 'Không thể lưu "{{preset}}". Hãy làm mới rồi thử lại.',
     forbidden: 'Bạn không có quyền thay đổi thiết lập sẵn.',
-    readOnly: 'Bạn có thể xem thiết lập sẵn; cần quản trị viên để thay đổi.',
   },
   channelNotifications: {
     title: 'Đẩy ticket',

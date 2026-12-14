@@ -438,13 +438,8 @@ const jaJP: AppResource = {
   },
   github: {
     purposes: {
-      tasks: {
-        title: 'タスク',
-        hint: 'タスクで GitHub の Issue やプルリクエストを作成・フォローします。トークンには Issues の読み取りと書き込みが必要です。プルリクエストをフォローするには Pull requests の読み取り専用を追加します。',
-      },
       agentRead: {
         title: 'エージェントの読み取り',
-        hint: '読み取り専用です。トークンには Issues と Pull requests の読み取り専用が必要です。コードとリリースを読むには Contents の読み取り専用を追加します。',
       },
     },
     repoInvalid: 'リポジトリは owner/repository の形式で入力してください。',
@@ -2057,7 +2052,6 @@ const jaJP: AppResource = {
     accountsFailed: 'WeCom からアカウントを読み取れませんでした。',
     getLink: 'リンクを取得',
     groups: '顧客',
-    bind: '紐付け',
   },
   apiClients: {
     title: 'API アクセス',
@@ -2594,16 +2588,8 @@ const jaJP: AppResource = {
   'inbox.outcomes.approved': '承認済み',
   'inbox.outcomes.rejected': '却下',
   integrations: {
-    status: {
-      connected: '接続済み',
-      off: 'オフ',
-      error: 'エラー',
-      notConfigured: '未設定',
-    },
     setUp: '設定',
     manage: '管理',
-    view: '表示',
-    failed: '読み込めませんでした',
   },
   connectionNotifications: {
     title: '通知',
@@ -3593,7 +3579,6 @@ const jaJP: AppResource = {
       tickets: 'チケットを検索',
       tasks: 'タスクを検索',
       approvals: '承認を検索',
-      files: 'ファイルを検索',
       users: 'ユーザーを検索',
       groups: 'グループを検索',
       mail: 'メールを検索',
@@ -5524,7 +5509,6 @@ const jaJP: AppResource = {
     invalid:
       '「{{preset}}」を保存できませんでした。更新して再試行してください。',
     forbidden: 'プリセットを変更する権限がありません。',
-    readOnly: 'プリセットは閲覧できます。変更には管理者が必要です。',
   },
   channelNotifications: {
     title: 'チケットのプッシュ',
