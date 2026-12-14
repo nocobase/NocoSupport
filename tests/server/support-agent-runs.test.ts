@@ -167,7 +167,17 @@ async function world(testApp: TestApp) {
     });
     expect(saved.status).toBe(200);
   };
-  return { admin, lead, agent, tag, company, contact, newTicket, turn };
+  return {
+    admin,
+    lead,
+    agent,
+    tag,
+    company,
+    contact,
+    service,
+    newTicket,
+    turn,
+  };
 }
 
 const runsOf = (app: any, ticketId: string): Promise<Body[]> =>
@@ -249,6 +259,24 @@ test('on by default with no model chosen, a new ticket queues nothing and the ti
     draft: false,
     assistant: false,
     investigation: { on: false },
+  });
+});
+
+test('with its model service turned off, a new ticket queues nothing and the ticket offers nothing of the agents', async ({
+  app,
+  testApp,
+}) => {
+  const { agent, service, newTicket, turn } = await world(testApp);
+  await turn(true);
+  await app.container
+    .resolve(agentsToken)
+    .models.services.update(service.name, { enabled: false });
+  const ticketId = await newTicket();
+  expect(await runsOf(app, ticketId)).toEqual([]);
+  expect(await insightsOf(agent, ticketId)).toMatchObject({
+    enabled: false,
+    draft: false,
+    assistant: false,
   });
 });
 

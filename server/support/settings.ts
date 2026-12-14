@@ -241,6 +241,22 @@ export function agentWorks(
   return values.enabled && values.model !== null;
 }
 
+/**
+ * Whether the agents can work now: `agentWorks`, and the chosen model's service still there and enabled in Models. A
+ * service turned off or removed answers nothing, so nothing is queued or offered until it is back or another model is
+ * chosen, rather than runs failing and a person being told each day that the agents cannot reach their model.
+ */
+export async function agentWorking(
+  connection: DatabaseConnection,
+  values: Pick<AgentSettings, 'enabled' | 'model'>,
+): Promise<boolean> {
+  if (!agentWorks(values) || !values.model) return false;
+  const service = await connection
+    .repository('agModelServices')
+    .findOne({ filter: { name: values.model.modelService } });
+  return Boolean(service?.enabled);
+}
+
 /** The record as saved, merged over its defaults (a value added to the code later reads as its default). */
 export async function readSetting<K extends SettingKey>(
   connection: DatabaseConnection,

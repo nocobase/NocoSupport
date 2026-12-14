@@ -13,6 +13,7 @@ import { createAppTest } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
 import { afterAll, beforeAll, expect, vi } from 'vitest';
 
+import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 import { knowledgeToken } from '@nocobase/app-plugin-knowledge/server/tokens';
 
 import { supportDemoToken } from '../../server/providers/demo.js';
@@ -2200,6 +2201,15 @@ test('reimport enables the same demo accounts after removal', async ({
     .execute();
   // With the agents working (on, with a model), a look that joins a group queues its description to be written again:
   // the import finishes that run with what the story recorded, asking no model.
+  const modelService = await app.container
+    .resolve(agentsToken)
+    .models.services.create({
+      title: 'Demo test',
+      provider: 'openai-compatible',
+      baseUrl: 'http://127.0.0.1:9/v1',
+      apiKey: 'test-key',
+      models: [{ value: 'demo-chat', kind: 'chat' }],
+    });
   const agentRow = await query()
     .selectFrom('supportSettings')
     .select('values')
@@ -2211,7 +2221,7 @@ test('reimport enables the same demo accounts after removal', async ({
       values: JSON.stringify({
         ...JSON.parse(String(agentRow.values)),
         enabled: true,
-        model: { modelService: 'demo-models', model: 'demo-chat' },
+        model: { modelService: modelService.name, model: 'demo-chat' },
       }),
     })
     .where('key', '=', 'agent')

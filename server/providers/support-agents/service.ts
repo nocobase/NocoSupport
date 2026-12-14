@@ -40,7 +40,7 @@ import {
   ticketLabel,
 } from '../../support/inbox.js';
 import {
-  agentWorks,
+  agentWorking,
   readSetting,
   type AgentSettings,
 } from '../../support/settings.js';
@@ -544,8 +544,9 @@ export class SupportAgentService {
       this.root(),
       'agent',
     );
-    // Turned off since it was queued: no more calls are made in its name.
-    if (!agentWorks(values)) return this.finish(id, 'skipped', 'agentDisabled');
+    // Turned off, or its model's service turned off, since it was queued: no more calls are made in its name.
+    if (!(await agentWorking(this.root(), values)))
+      return this.finish(id, 'skipped', 'agentDisabled');
     // Merged into another since it was queued: it is worked on there, and nothing is written of this one any more.
     if (
       run.ticketId &&
