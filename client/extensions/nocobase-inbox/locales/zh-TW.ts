@@ -2,7 +2,7 @@
 import type { InboxLocale } from './en-US.js';
 
 const zhTW: InboxLocale = {
-  'inbox.title': '收件匣',
+  'inbox.title': '站內信',
   'inbox.description': '發給你的通知和請求。',
   'inbox.views.all': '全部',
   'inbox.views.todo': '待處理',
@@ -17,9 +17,9 @@ const zhTW: InboxLocale = {
   'inbox.readAll': '全部標為已讀',
   'inbox.allRead': '已全部標為已讀。',
   'inbox.loading': '載入中',
-  'inbox.loadFailed': '無法載入收件匣',
+  'inbox.loadFailed': '無法載入站內信',
   'inbox.loadFailedDescription': '請檢查網路後重試。',
-  'inbox.refreshFailed': '收件匣未能重新整理',
+  'inbox.refreshFailed': '站內信未能重新整理',
   'inbox.refreshFailedDescription': '下方內容可能不是最新的。',
   'inbox.loadMoreFailed': '無法載入更多內容，請重試。',
   'inbox.retry': '重試',

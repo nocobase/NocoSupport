@@ -357,7 +357,7 @@ describe('app client routes', () => {
       });
   });
 
-  it('keeps 收件箱 out of the sidebar, and has no reminder rules page', () => {
+  it('keeps the inbox out of the sidebar, and has no reminder rules page', () => {
     // The inbox opens from the header's button beside the account menu, which carries its unread count. Notifications
     // in System settings and in Personal settings are the notification plugin's pages; the application keeps only
     // its reminder rules, at their former address, behind the workflow settings item.

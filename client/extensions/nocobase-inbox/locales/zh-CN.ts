@@ -1,7 +1,7 @@
 import type { InboxLocale } from './en-US.js';
 
 const zhCN: InboxLocale = {
-  'inbox.title': '收件箱',
+  'inbox.title': '站内信',
   'inbox.description': '发给你的通知和请求。',
   'inbox.views.all': '全部',
   'inbox.views.todo': '待处理',
@@ -16,9 +16,9 @@ const zhCN: InboxLocale = {
   'inbox.readAll': '全部标为已读',
   'inbox.allRead': '已全部标为已读。',
   'inbox.loading': '加载中',
-  'inbox.loadFailed': '无法加载收件箱',
+  'inbox.loadFailed': '无法加载站内信',
   'inbox.loadFailedDescription': '请检查网络后重试。',
-  'inbox.refreshFailed': '收件箱没有刷新成功',
+  'inbox.refreshFailed': '站内信没有刷新成功',
   'inbox.refreshFailedDescription': '下面的内容可能不是最新的。',
   'inbox.loadMoreFailed': '没有加载出更多内容，请重试。',
   'inbox.retry': '重试',
