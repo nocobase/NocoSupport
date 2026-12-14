@@ -183,7 +183,7 @@ export const SETTINGS = {
   agent: {
     schema: AgentSettings,
     defaults: {
-      enabled: false,
+      enabled: true,
       model: null,
       triage: 'auto',
       customerAgent: 'off',
@@ -228,6 +228,17 @@ export interface SettingRecord<K extends SettingKey> {
   readonly version: number;
   readonly updatedAt: string | null;
   readonly updatedById: string | null;
+}
+
+/**
+ * Whether the agents work: switched on and with a model to call. The switch is on by default, as the agents are meant
+ * to be, but a new installation has no model yet, so until one is chosen nothing is queued and nothing that needs a
+ * model is offered; the Agent page says a model is needed.
+ */
+export function agentWorks(
+  values: Pick<AgentSettings, 'enabled' | 'model'>,
+): boolean {
+  return values.enabled && values.model !== null;
 }
 
 /** The record as saved, merged over its defaults (a value added to the code later reads as its default). */

@@ -915,7 +915,7 @@ export function presetRoutes(
         ...apiErrorResponses,
         '400': apiErrorResponse(
           400,
-          'A value is invalid (`INVALID_INPUT`, under `values`), the web form is being opened with no enabled mailbox (`WEB_FORM_MAILBOX_REQUIRED`), or the agents are being turned on with no model (`AGENT_MODEL_REQUIRED`), or the customer agent is being let send while its latest decided drafts fall short of `customerTrust` (`AGENT_TRUST_NOT_MET`).',
+          'A value is invalid (`INVALID_INPUT`, under `values`), the web form is being opened with no enabled mailbox (`WEB_FORM_MAILBOX_REQUIRED`), or the customer agent is being let send while its latest decided drafts fall short of `customerTrust` (`AGENT_TRUST_NOT_MET`).',
         ),
         '409': apiErrorResponse(
           409,
@@ -942,15 +942,9 @@ export function presetRoutes(
           })),
         });
       if (key === 'agent') {
-        const { enabled, model, customerAgent, customerTrust } =
-          parsed.data as AgentSettings;
-        if (enabled && !model)
-          throw new ApiError({
-            status: 'INVALID_ARGUMENT',
-            reason: 'AGENT_MODEL_REQUIRED',
-            domain: SUPPORT_DOMAIN,
-            message: 'Choose a model before turning the agents on.',
-          });
+        // On with no model is allowed: it is how a new installation starts, and the agents simply do nothing until a
+        // model is chosen (`agentWorks`).
+        const { customerAgent, customerTrust } = parsed.data as AgentSettings;
         // Sending directly is earned by the figures. Once on, each reply reads them again and drafts while they fall short.
         if (
           customerAgent === 'auto' &&

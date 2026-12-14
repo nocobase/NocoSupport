@@ -1239,6 +1239,14 @@ const deDE: AppResource = {
       'Noch kein Modell verfügbar. Fügen Sie zuerst einen Modelldienst hinzu.',
     manageModels: 'Modelldienste verwalten',
     modelRequired: 'Wählen Sie ein Modell, bevor Sie den Agenten einschalten.',
+    noModel: {
+      title: 'Noch kein KI-Modell',
+      unavailable: 'Das gewählte Modell ist nicht verfügbar',
+      choose:
+        'Wählen Sie unten ein Modell und speichern Sie es, dann beginnt der Agent zu arbeiten.',
+      add: 'Der Agent beginnt zu arbeiten, sobald eine Administratorin oder ein Administrator einen KI-Modelldienst einrichtet.',
+      configure: 'Modelldienste einrichten',
+    },
     boundary: 'Grenze',
     action: 'Aktion',
     level: 'Stufe',

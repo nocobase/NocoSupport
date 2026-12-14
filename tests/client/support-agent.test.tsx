@@ -174,23 +174,64 @@ function settingsApi(
   });
 }
 
-it('asks for a model before the agent can be turned on, and says where ticket content goes', async () => {
-  const api = settingsApi();
-  renderSupport(<AgentSettingsPage />, { api, grants: lead });
-  const user = userEvent.setup();
+it('is on by default, and says over the page that nothing works until a model is chosen, and where ticket content goes', async () => {
+  const api = settingsApi({ enabled: true, model: null });
+  await renderSupport(<AgentSettingsPage />, { api, grants: lead });
 
   expect(await screen.findByText(copy.enabledHint)).toBeTruthy();
-  // The switch stands on the page's heading, outside the parts that save.
+  // The switch stands on the page's heading, outside the parts that save, and is on.
   const toggle = screen.getByRole('switch', { name: copy.enabled });
   expect(toggle.closest('form')).toBeNull();
-  await user.click(toggle);
-
-  // With no model it is not sent, and the basics say so where the model is chosen.
+  expect(toggle.getAttribute('aria-checked')).toBe('true');
+  // With models to choose from, the banner says to choose one below, and leads nowhere else.
+  const banner = screen.getByRole('alert');
+  expect(within(banner).getByText(copy.noModel.title)).toBeTruthy();
+  expect(within(banner).getByText(copy.noModel.choose)).toBeTruthy();
   expect(
-    await card(copy.sections.basics).findByText(copy.modelRequired),
-  ).toBeTruthy();
-  expect(toggle.getAttribute('aria-checked')).toBe('false');
-  expect(api.mock.calls.some(([call]) => call.method === 'PUT')).toBe(false);
+    within(banner).queryByRole('button', { name: copy.noModel.configure }),
+  ).toBeNull();
+});
+
+it('leads whoever may set up model services to them when there are none, and shows no banner once a model is chosen', async () => {
+  const none = settingsApi({ enabled: true, model: null }, { services: [] });
+  await renderSupport(<AgentSettingsPage />, {
+    api: none,
+    grants: { ...lead, 'settings:agents.services': ['read'] },
+  });
+  const banner = await screen.findByRole('alert');
+  expect(within(banner).getByText(copy.noModel.add)).toBeTruthy();
+  expect(
+    within(banner)
+      .getByRole('button', { name: copy.noModel.configure })
+      .getAttribute('href'),
+  ).toMatch(/\/settings\/models$/u);
+  cleanup();
+
+  await renderSupport(<AgentSettingsPage />, {
+    api: settingsApi({
+      enabled: true,
+      model: {
+        modelService: services[0]!.name,
+        model: services[0]!.models[0]!.value,
+      },
+    }),
+    grants: lead,
+  });
+  await screen.findByText(copy.enabledHint);
+  expect(screen.queryByText(copy.noModel.title)).toBeNull();
+});
+
+it('says the chosen model is not available once no service offers it any more, as when its service is turned off', async () => {
+  await renderSupport(<AgentSettingsPage />, {
+    api: settingsApi(
+      { enabled: true, model: { modelService: 'ollama', model: 'gone' } },
+      { services: [] },
+    ),
+    grants: lead,
+  });
+  const banner = await screen.findByRole('alert');
+  expect(within(banner).getByText(copy.noModel.unavailable)).toBeTruthy();
+  expect(within(banner).getByText(copy.noModel.add)).toBeTruthy();
 });
 
 it('says under each thing the agent does which skill it follows, by the library’s name for it and linked there, how it is carried out and when it runs', async () => {

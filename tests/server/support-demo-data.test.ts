@@ -2198,8 +2198,8 @@ test('reimport enables the same demo accounts after removal', async ({
       updatedAt: new Date(),
     })
     .execute();
-  // With the agents turned on, a look that joins a group queues its description to be written again: the import
-  // finishes that run with what the story recorded, asking no model.
+  // With the agents working (on, with a model), a look that joins a group queues its description to be written again:
+  // the import finishes that run with what the story recorded, asking no model.
   const agentRow = await query()
     .selectFrom('supportSettings')
     .select('values')
@@ -2211,6 +2211,7 @@ test('reimport enables the same demo accounts after removal', async ({
       values: JSON.stringify({
         ...JSON.parse(String(agentRow.values)),
         enabled: true,
+        model: { modelService: 'demo-models', model: 'demo-chat' },
       }),
     })
     .where('key', '=', 'agent')

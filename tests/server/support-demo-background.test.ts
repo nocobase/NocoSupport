@@ -189,14 +189,15 @@ test('fills the sender name alone where the background is another person’s, an
   expect(await clearAgentBackground(connection, 'remover')).toBe('unchanged');
 });
 
-test('turns the agents on at the end of an import only once a model is chosen, and leaves the rest as it is', async ({
+test('turns the agents back on at the end of an import once a model is chosen, and leaves the rest as it is', async ({
   connection,
 }) => {
-  // Without a model they stay off, as Agent settings require one to turn them on; the customer agent still goes on
-  // trial, which the story's untaken tickets show.
+  // On by default, with no model yet: the switch stays as it is, and the customer agent still goes on trial, which
+  // the story's untaken tickets show.
   expect(await turnDemoAgentsOn(connection, 'importer')).toBe('saved');
   expect((await readSetting(connection, 'agent')).values).toMatchObject({
-    enabled: false,
+    enabled: true,
+    model: null,
     customerAgent: 'suggest',
   });
   const initial = await readSetting(connection, 'agent');
@@ -205,6 +206,8 @@ test('turns the agents on at the end of an import only once a model is chosen, a
     'agent',
     {
       ...initial.values,
+      // Someone turned them off; with a model chosen, the import turns them back on.
+      enabled: false,
       model: { modelService: 'ollama', model: 'chat' },
       draft: 'off',
     },

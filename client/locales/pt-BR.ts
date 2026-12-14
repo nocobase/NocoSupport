@@ -1219,6 +1219,14 @@ const ptBR: AppResource = {
       'Ainda não há modelo disponível. Adicione um serviço de modelo primeiro.',
     manageModels: 'Gerenciar serviços de modelo',
     modelRequired: 'Escolha um modelo antes de ativar o Agent.',
+    noModel: {
+      title: 'Ainda não há um modelo de IA',
+      unavailable: 'O modelo escolhido não está disponível',
+      choose:
+        'Escolha um modelo abaixo e salve, e o agente começa a trabalhar.',
+      add: 'O agente começa a trabalhar quando um administrador configura um serviço de modelos de IA.',
+      configure: 'Configurar serviços de modelos',
+    },
     boundary: 'Limite',
     action: 'Ação',
     level: 'Nível',

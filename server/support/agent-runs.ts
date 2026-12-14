@@ -11,7 +11,7 @@ import {
   ticketLabel,
 } from './inbox.js';
 import type { AgentTrigger, GroupingConfidence } from './ai-values.js';
-import { readSetting } from './settings.js';
+import { agentWorks, readSetting } from './settings.js';
 import { parseJson, sortableId, toDate } from './ticket-rows.js';
 import { lowerPriority, priorityChosenOnEntry } from './values.js';
 
@@ -161,7 +161,7 @@ async function queueTriage(
   read?: AgentSettingRecord,
 ): Promise<void> {
   const setting = read ?? (await readSetting(connection, 'agent'));
-  if (!setting.values.enabled || setting.values.triage === 'off') return;
+  if (!agentWorks(setting.values) || setting.values.triage === 'off') return;
   await insertRun(connection, {
     capability: 'triage',
     trigger,
@@ -280,7 +280,8 @@ async function queueCustomerReply(
   read?: AgentSettingRecord,
 ): Promise<void> {
   const setting = read ?? (await readSetting(connection, 'agent'));
-  if (!setting.values.enabled || setting.values.customerAgent === 'off') return;
+  if (!agentWorks(setting.values) || setting.values.customerAgent === 'off')
+    return;
   // Once a person has it, what the customer is told is theirs: nothing is prepared unasked. They ask for a draft.
   if (
     trigger === 'customerMessage' &&
@@ -415,7 +416,7 @@ export async function queueTranslation(
   targetLanguage: string | null = null,
 ): Promise<boolean> {
   const setting = await readSetting(connection, 'agent');
-  if (!setting.values.enabled || setting.values.translate === 'off')
+  if (!agentWorks(setting.values) || setting.values.translate === 'off')
     return false;
   let waiting = connection.query
     .selectFrom('supportAgentRuns')
@@ -1065,7 +1066,7 @@ export async function queueSimilar(
   } = {},
 ): Promise<boolean> {
   const setting = options.read ?? (await readSetting(connection, 'agent'));
-  if (!setting.values.enabled || setting.values.grouping === 'off')
+  if (!agentWorks(setting.values) || setting.values.grouping === 'off')
     return false;
   const waiting = await connection.query
     .selectFrom('supportAgentRuns')
@@ -1104,7 +1105,7 @@ export async function queueGroupBrief(
   personId?: string,
 ): Promise<boolean> {
   const setting = await readSetting(connection, 'agent');
-  if (!setting.values.enabled || setting.values.grouping === 'off')
+  if (!agentWorks(setting.values) || setting.values.grouping === 'off')
     return false;
   const standing = await connection.query
     .selectFrom('supportAgentSuggestions')
@@ -1601,7 +1602,7 @@ export async function queueInsight(
   week: number,
 ): Promise<boolean> {
   const setting = await readSetting(connection, 'agent');
-  if (!setting.values.enabled || setting.values.insights === 'off')
+  if (!agentWorks(setting.values) || setting.values.insights === 'off')
     return false;
   // A run that succeeded but kept no week, as when the tickets it read were removed while it ran (a demo dataset
   // replaced), summed nothing up: it does not hold the next week back. One that failed still does, so a failing

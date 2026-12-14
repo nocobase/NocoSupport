@@ -24,7 +24,7 @@ import {
 import { parseJson, toDate } from '../../support/ticket-rows.js';
 import { answerText } from '../../support/assistant-answer.js';
 import { TICKETS_RESOURCE } from '../../support/resources.js';
-import { readSetting } from '../../support/settings.js';
+import { agentWorks, readSetting } from '../../support/settings.js';
 import {
   requireAction,
   str,
@@ -291,7 +291,7 @@ export function ticketAssistantRoutes(
     }));
     if (!current)
       return {
-        enabled: values.enabled && values.assistant === 'on',
+        enabled: agentWorks(values) && values.assistant === 'on',
         conversationId: null,
         conversations,
         running: false,
@@ -305,7 +305,7 @@ export function ticketAssistantRoutes(
       chat.status(),
     ]);
     return {
-      enabled: values.enabled && values.assistant === 'on',
+      enabled: agentWorks(values) && values.assistant === 'on',
       conversationId: current.id,
       conversations,
       running: status === 'running',
