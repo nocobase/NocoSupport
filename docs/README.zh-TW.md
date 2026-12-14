@@ -39,10 +39,18 @@ https://github.com/user-attachments/assets/1e13d974-b692-43ad-b2bb-2967637c52eb
 
 ### 1. 安裝
 
-**用程式設計 Agent 安裝。** 最簡單的方式。在要放 NocoSupport 的目錄打開 Claude Code、Codex 或 Cursor，告訴它：
+**用程式設計 Agent 安裝。** 最簡單的方式。在要放 NocoSupport 的目錄打開 Claude Code、Codex 或 Cursor，告訴它下面其中一句。
+
+想先試用，帶上範例資料：
 
 ```text
-Install NocoSupport from https://github.com/nocobase/NocoSupport and start it, following its AGENTS.md and README.
+從 https://github.com/nocobase/NocoSupport 安裝 NocoSupport，把預設語言設為繁體中文，帶上範例資料啟動，依照它的 AGENTS.md 和 README 操作。
+```
+
+正式使用，在新資料庫上啟動，不帶任何範例資料：
+
+```text
+從 https://github.com/nocobase/NocoSupport 安裝 NocoSupport，把預設語言設為繁體中文，不帶範例資料啟動，依照它的 AGENTS.md 和 README 操作。
 ```
 
 **手動安裝。** 需要 Node.js 24 或更新版本，以及 pnpm 11（`corepack enable`）。資料預設存在一個 SQLite 檔案裡，也支援 PostgreSQL 和 MySQL。

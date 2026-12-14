@@ -39,10 +39,18 @@ https://github.com/user-attachments/assets/8a005aa9-041b-43a2-a7bf-9aa7088be871
 
 ### 1. インストール
 
-**コーディングエージェントでインストール。** いちばん簡単な方法です。NocoSupport を置くフォルダで Claude Code、Codex または Cursor を開き、次のように伝えます。
+**コーディングエージェントでインストール。** いちばん簡単な方法です。NocoSupport を置くフォルダで Claude Code、Codex または Cursor を開き、次のどちらかを伝えます。
+
+サンプルデータ付きで試すには：
 
 ```text
-Install NocoSupport from https://github.com/nocobase/NocoSupport and start it, following its AGENTS.md and README.
+https://github.com/nocobase/NocoSupport から NocoSupport をインストールし、既定の言語を日本語にして、サンプルデータ付きで起動してください。AGENTS.md と README に従ってください。
+```
+
+本番で使うには、サンプルデータを入れずに新しいデータベースで：
+
+```text
+https://github.com/nocobase/NocoSupport から NocoSupport をインストールし、既定の言語を日本語にして、サンプルデータなしで起動してください。AGENTS.md と README に従ってください。
 ```
 
 **手動でインストール。** Node.js 24 以降と pnpm 11（`corepack enable`）が必要です。データは既定で SQLite ファイルに保存されます。PostgreSQL と MySQL も使えます。

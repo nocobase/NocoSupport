@@ -39,10 +39,18 @@ https://github.com/user-attachments/assets/197b5c5b-7809-4066-afc0-4ac3d91df31f
 
 ### 1. Installieren
 
-**Mit einem Coding-Agenten.** Der einfachste Weg. Öffnen Sie Claude Code, Codex oder Cursor im Ordner, in den NocoSupport soll, und geben Sie ihm dies:
+**Mit einem Coding-Agenten.** Der einfachste Weg. Öffnen Sie Claude Code, Codex oder Cursor im Ordner, in den NocoSupport soll, und geben Sie ihm eine dieser Anweisungen.
+
+Zum Ausprobieren mit den Beispieldaten:
 
 ```text
-Install NocoSupport from https://github.com/nocobase/NocoSupport and start it, following its AGENTS.md and README.
+Installiere NocoSupport von https://github.com/nocobase/NocoSupport, stelle Deutsch als Standardsprache ein und starte es mit den Beispieldaten. Folge dabei seiner AGENTS.md und README.
+```
+
+Für den echten Einsatz, auf einer neuen Datenbank ohne Beispieldaten:
+
+```text
+Installiere NocoSupport von https://github.com/nocobase/NocoSupport, stelle Deutsch als Standardsprache ein und starte es ohne die Beispieldaten. Folge dabei seiner AGENTS.md und README.
 ```
 
 **Von Hand.** Sie brauchen Node.js 24 oder neuer und pnpm 11 (`corepack enable`). Die Daten liegen standardmäßig in einer SQLite-Datei; PostgreSQL und MySQL funktionieren ebenfalls.

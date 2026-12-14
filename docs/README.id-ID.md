@@ -39,10 +39,18 @@ https://github.com/user-attachments/assets/9d9c7596-150f-459d-a459-68386d34f962
 
 ### 1. Instal
 
-**Dengan agen pemrograman.** Cara termudah. Buka Claude Code, Codex, atau Cursor di folder tempat NocoSupport akan diletakkan, lalu berikan ini:
+**Dengan agen pemrograman.** Cara termudah. Buka Claude Code, Codex, atau Cursor di folder tempat NocoSupport akan diletakkan, lalu berikan salah satu perintah ini.
+
+Untuk mencobanya dengan data contoh:
 
 ```text
-Install NocoSupport from https://github.com/nocobase/NocoSupport and start it, following its AGENTS.md and README.
+Instal NocoSupport dari https://github.com/nocobase/NocoSupport, jadikan Bahasa Indonesia sebagai bahasa default, lalu jalankan dengan data contoh, mengikuti AGENTS.md dan README-nya.
+```
+
+Untuk penggunaan sungguhan, pada database baru tanpa data contoh:
+
+```text
+Instal NocoSupport dari https://github.com/nocobase/NocoSupport, jadikan Bahasa Indonesia sebagai bahasa default, lalu jalankan tanpa data contoh, mengikuti AGENTS.md dan README-nya.
 ```
 
 **Secara manual.** Anda memerlukan Node.js 24 atau lebih baru dan pnpm 11 (`corepack enable`). Data disimpan dalam file SQLite secara default; PostgreSQL dan MySQL juga bisa dipakai.
