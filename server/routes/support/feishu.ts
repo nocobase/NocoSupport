@@ -95,6 +95,8 @@ export function feishuRoutes(deps: FeishuRouteDeps): Hono<SupportEnv> {
     authorization,
     requireSettings(FEISHU_SETTINGS, 'read'),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'Read the Feishu connection',
       operationId: 'getSupportFeishu',

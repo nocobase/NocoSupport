@@ -364,7 +364,11 @@ it('sends a test, lists what was sent and sends a failed one again', async () =>
       ),
     ).toBe(true),
   );
-  await user.click(await screen.findByRole('button', { name: 'Send again' }));
+  // In the delivery's row menu, named by its event and time.
+  await user.click(
+    await screen.findByRole('button', { name: /^Actions for New message · / }),
+  );
+  await user.click(await screen.findByRole('menuitem', { name: 'Send again' }));
   await waitFor(() =>
     expect(
       api.mock.calls.some(

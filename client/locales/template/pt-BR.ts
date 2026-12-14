@@ -501,6 +501,8 @@ const system: SystemResource = {
     'Sua senha foi redefinida. Entre com a nova senha.',
   'auth.requestNewResetLink': 'Solicitar um novo link de redefinição',
   formFeedback: {
+    required: 'Preencha este campo.',
+    invalidValue: 'Verifique este valor.',
     field: 'Este valor foi recusado. Verifique-o e tente novamente.',
     invalid: 'Verifique os campos destacados e tente novamente.',
     failed:

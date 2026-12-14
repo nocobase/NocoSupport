@@ -2224,6 +2224,54 @@ it('edits the server a mailbox connects through over its form, without asking to
   ).not.toBeInTheDocument();
   expect(screen.getByLabelText(enUS.mail.displayName)).toHaveValue('Unsaved');
 });
+it('says an emptied server field under it in the interface language, and saves nothing', async () => {
+  const user = userEvent.setup();
+  const saved: unknown[] = [];
+  await renderSupport(<Pages />, {
+    route: '/mailboxes/box-1/edit',
+    grants,
+    api: (call) => {
+      if (call.path === 'supportMailServers') return { data: [server] };
+      if (
+        call.path === 'supportMailServers/server-1' &&
+        call.method === 'PUT'
+      ) {
+        saved.push(call.json);
+        return { data: server };
+      }
+      if (call.path === 'supportMailboxes/accounts')
+        return {
+          data: {
+            accounts: [
+              {
+                id: mailbox.accountId,
+                address: mailbox.address,
+                provider: { type: 'imap-smtp', name: server.key },
+              },
+            ],
+            identities: [],
+            providers: [],
+          },
+        };
+      return answers(call);
+    },
+  });
+  await user.click(
+    await screen.findByRole('button', { name: enUS.mail.editServer }),
+  );
+  const host = await screen.findByLabelText(enUS.mail.imapHost);
+  // No browser check: the form says it, under the field, in the interface's words.
+  expect(host).not.toHaveAttribute('required');
+  expect(host).toHaveAttribute('aria-required', 'true');
+  await user.clear(host);
+  await user.click(screen.getByRole('button', { name: enUS.actions.save }));
+  expect(await screen.findByText(enUS.formFeedback.required)).toBeVisible();
+  expect(host).toHaveAttribute('aria-invalid', 'true');
+  expect(host).toHaveFocus();
+  expect(saved).toEqual([]);
+  await user.type(host, 'imap.example.test');
+  expect(screen.queryByText(enUS.formFeedback.required)).toBeNull();
+});
 it('opens what an automatic line sent on a tap as well as under the pointer', async () => {
   await renderSupport(
     <SentTextHover text='Received #42'>Acknowledgement sent</SentTextHover>,

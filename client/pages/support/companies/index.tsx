@@ -7,7 +7,7 @@ import {
 } from '@tanstack/react-table';
 import {
   Building2Icon,
-  MoreHorizontalIcon,
+  EllipsisVerticalIcon,
   PlusIcon,
   ShieldCheckIcon,
   Trash2Icon,
@@ -291,7 +291,7 @@ export default function CompaniesPage(): ReactElement {
             />
           }
         >
-          <MoreHorizontalIcon />
+          <EllipsisVerticalIcon />
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end' className='w-auto min-w-40'>
           {/* The row itself opens the company: the menu holds Delete alone. */}

@@ -365,6 +365,8 @@ export function evalRunRoutes(
     authorization,
     readAgents,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Agent administration and run records: read in the Agent pages, closed to agent credentials.',
       tags,
       summary: 'List the evaluations by eval set',
       operationId: 'listSupportEvalRuns',
@@ -452,6 +454,8 @@ export function evalRunRoutes(
     authorization,
     readAgents,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Agent administration and run records: read in the Agent pages, closed to agent credentials.',
       tags,
       summary: 'Read an evaluation',
       operationId: 'getSupportEvalRun',
@@ -527,6 +531,8 @@ export function evalRunRoutes(
     authorization,
     readAgents,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Agent administration and run records: read in the Agent pages, closed to agent credentials.',
       tags,
       summary: 'List the eval sets',
       operationId: 'listSupportEvalSets',
@@ -550,6 +556,8 @@ export function evalRunRoutes(
     authorization,
     readAgents,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Agent administration and run records: read in the Agent pages, closed to agent credentials.',
       tags,
       summary: "List an eval set's evaluations",
       operationId: 'listSupportEvalSetRuns',
@@ -601,6 +609,8 @@ export function evalRunRoutes(
     authorization,
     readAgents,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Agent administration and run records: read in the Agent pages, closed to agent credentials.',
       tags,
       summary: 'Read an eval set',
       operationId: 'getSupportEvalSet',
@@ -655,6 +665,8 @@ export function evalRunRoutes(
     authorization,
     readAgents,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Agent administration and run records: read in the Agent pages, closed to agent credentials.',
       tags,
       summary: 'List the evaluations under way',
       operationId: 'listSupportEvalJobs',

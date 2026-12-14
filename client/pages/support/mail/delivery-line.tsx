@@ -219,7 +219,7 @@ export function TicketMailNotice(): ReactElement | null {
         <p className='-mt-2 flex items-start gap-2 rounded-md bg-(--status-warning-background) px-3 py-2 text-sm'>
           <MergeIcon
             aria-hidden='true'
-            className='mt-[0.2em] size-4 shrink-0 text-(--status-warning)'
+            className='mt-0.75 size-4 shrink-0 text-(--status-warning)'
           />
           <span>
             {/* The ticket it went into by number, the number being the way there; an older server says no number. */}

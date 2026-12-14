@@ -1,12 +1,7 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
-import {
-  LayersIcon,
-  MoreHorizontalIcon,
-  PencilIcon,
-  Trash2Icon,
-} from 'lucide-react';
+import { LayersIcon, PencilIcon, Trash2Icon } from 'lucide-react';
 import { type ReactElement, useCallback, useMemo, useState } from 'react';
 import { Link, Outlet, useLocation, useOutletContext } from 'react-router';
 
@@ -14,15 +9,7 @@ import { DataTable } from '#components/data-table';
 import { cn } from 'cn';
 import { QuickCreateService } from '../../company-services/quick-create.js';
 import { DataTableColumnHeader } from '#components/data-table/column-header';
-import { Button } from '#components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '#components/ui/dropdown-menu';
+import { RowActions } from '#components/row-actions';
 import {
   Empty,
   EmptyDescription,
@@ -164,62 +151,47 @@ export default function CompanyServicesTab(): ReactElement {
         cell: ({ row }) => {
           const name = row.original.service?.name ?? '';
           return (
-            <div className='flex justify-end'>
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      variant='ghost'
-                      size='icon-sm'
-                      className='-mr-1.5'
-                      aria-label={t('support.actions.more', { name })}
+            <RowActions
+              label={t('support.actions.more', { name })}
+              actions={[
+                // The edit dialog is this tab's child route: it opens over the tab (I9).
+                canEdit && {
+                  key: 'edit',
+                  label: (
+                    <>
+                      <PencilIcon />
+                      {t('support.actions.edit')}
+                    </>
+                  ),
+                  render: (
+                    <Link
+                      to={{
+                        pathname: `${encodeURIComponent(row.original.id)}/edit`,
+                        search: location.search,
+                      }}
                     />
-                  }
-                >
-                  <MoreHorizontalIcon />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align='end' className='w-auto min-w-40'>
-                  {canEdit ? (
-                    <DropdownMenuGroup>
-                      {/* The edit dialog is this tab's child route: it opens over the tab (I9). */}
-                      <DropdownMenuItem
-                        render={
-                          <Link
-                            to={{
-                              pathname: `${encodeURIComponent(row.original.id)}/edit`,
-                              search: location.search,
-                            }}
-                          />
-                        }
-                      >
-                        <PencilIcon />
-                        {t('support.actions.edit')}
-                      </DropdownMenuItem>
-                    </DropdownMenuGroup>
-                  ) : null}
-                  {canEdit && canDelete ? <DropdownMenuSeparator /> : null}
-                  {canDelete ? (
-                    <DropdownMenuGroup>
-                      <DropdownMenuItem
-                        variant='destructive'
-                        onClick={() =>
-                          setDeletion({
-                            open: true,
-                            target: {
-                              name,
-                              path: `companyServices/${encodeURIComponent(row.original.id)}`,
-                            },
-                          })
-                        }
-                      >
-                        <Trash2Icon />
-                        {t('support.actions.delete')}
-                      </DropdownMenuItem>
-                    </DropdownMenuGroup>
-                  ) : null}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
+                  ),
+                },
+                canDelete && {
+                  key: 'delete',
+                  label: (
+                    <>
+                      <Trash2Icon />
+                      {t('support.actions.delete')}
+                    </>
+                  ),
+                  destructive: true,
+                  onClick: () =>
+                    setDeletion({
+                      open: true,
+                      target: {
+                        name,
+                        path: `companyServices/${encodeURIComponent(row.original.id)}`,
+                      },
+                    }),
+                },
+              ]}
+            />
           );
         },
       });

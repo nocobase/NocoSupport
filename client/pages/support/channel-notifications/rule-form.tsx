@@ -2,9 +2,10 @@ import { useApiClient, useService, useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { connectionFormsToken } from '@nocobase/app-plugin-connections/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { type ReactElement, useEffect, useState } from 'react';
-import { Link, useOutletContext } from 'react-router';
+import { type ReactElement, useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useOutletContext } from 'react-router';
 
+import { FeedbackForm } from '#components/feedback-form';
 import { Button } from '#components/ui/button';
 import {
   Field,
@@ -185,14 +186,12 @@ export function RuleForm({
   rule,
   onReadyChange,
   onSubmittingChange,
-  onDirtyChange,
   onGone,
 }: {
   readonly formId: string;
   readonly rule?: ChannelNotificationRule;
   readonly onReadyChange: (ready: boolean) => void;
   readonly onSubmittingChange: (submitting: boolean) => void;
-  readonly onDirtyChange: (dirty: boolean) => void;
   /** The rule was deleted meanwhile (edit only). */
   readonly onGone?: () => void;
 }): ReactElement {
@@ -200,6 +199,8 @@ export function RuleForm({
   const api = useApiClient();
   const toaster = useToaster();
   const { close } = useRouteOverlay();
+  const navigate = useNavigate();
+  const location = useLocation();
   const { session } = useAuthentication();
   const { reload } = useOutletContext<ChannelNotificationsOutletContext>();
   const outcome = usePendingOutcome<RuleInput>(
@@ -245,14 +246,18 @@ export function RuleForm({
   const ready = request.data !== undefined && connections.length > 0;
   useEffect(() => onReadyChange(ready), [onReadyChange, ready]);
   // Once the rule is saved nothing is left to lose, though the list's reload renders this form again before it closes.
-  const [saved, setSaved] = useState(false);
-  onDirtyChange(
-    (connectionId !== initialConnectionId ||
-      channelId !== initialChannelId ||
-      event !== initialEvent ||
-      (waits && delay !== initialDelay)) &&
-      !saved,
-  );
+  const savedRef = useRef(false);
+  // The rule as it was read, or a new rule's starting choices; the minutes count only for the event that waits.
+  const savedValues = {
+    event: initialEvent,
+    delay: initialEvent === 'ticketUnassigned' ? initialDelay : null,
+    connectionId: initialConnectionId,
+    channelId: initialChannelId,
+  };
+  const values = () =>
+    savedRef.current
+      ? savedValues
+      : { event, delay: waits ? delay : null, connectionId, channelId };
 
   const eventItems = Object.fromEntries(
     CHANNEL_NOTIFICATION_EVENTS.map((one) => [
@@ -345,16 +350,19 @@ export function RuleForm({
           },
         ),
       });
-      setSaved(true);
-      onDirtyChange(false);
+      savedRef.current = true;
       onSubmittingChange(false);
       reload();
-      void close();
+      // Within the save, so leaving does not ask to discard it; not `close()`, which waits while a FeedbackForm's save
+      // runs.
+      await navigate(
+        { pathname: '..', search: location.search },
+        { replace: true },
+      );
     } catch (failure: unknown) {
       const reason = reasonOf(failure);
       if (reason === 'CHANNEL_NOTIFICATION_RULE_NOT_FOUND') {
-        setSaved(true);
-        onDirtyChange(false);
+        savedRef.current = true;
         reload();
         onGone?.();
       } else if (reason === 'CHANNEL_NOTIFICATION_RULE_EXISTS')
@@ -424,12 +432,13 @@ export function RuleForm({
   );
 
   return (
-    <form
+    <FeedbackForm
       id={formId}
       noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        void submit();
+      values={values}
+      savedValues={savedValues}
+      onSubmit={async () => {
+        await submit();
       }}
     >
       <UnknownOutcome
@@ -441,8 +450,7 @@ export function RuleForm({
         }}
         onReleased={(result) => {
           if (result !== 'committed') return;
-          setSaved(true);
-          onDirtyChange(false);
+          savedRef.current = true;
           void close();
         }}
       />
@@ -489,8 +497,6 @@ export function RuleForm({
                 id={`${formId}-delay`}
                 type='number'
                 inputMode='numeric'
-                min={UNASSIGNED_DELAY.min}
-                max={UNASSIGNED_DELAY.max}
                 step={1}
                 value={delay}
                 aria-invalid={errors.delay ? true : undefined}
@@ -639,6 +645,6 @@ export function RuleForm({
           </p>
         ) : null}
       </FieldGroup>
-    </form>
+    </FeedbackForm>
   );
 }

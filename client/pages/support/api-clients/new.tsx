@@ -2,8 +2,9 @@ import { useApiClient } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useRef, useState } from 'react';
-import { useOutletContext } from 'react-router';
+import { useLocation, useNavigate, useOutletContext } from 'react-router';
 
+import { FeedbackForm } from '#components/feedback-form';
 import { RouteDialog } from '#components/route-dialog';
 import { Button } from '#components/ui/button';
 import {
@@ -21,8 +22,6 @@ import { reasonOf, statusOf } from '../errors.js';
 import { companyMark } from '../option-marks.js';
 import { RemotePicker } from '../remote-picker.js';
 import { RequiredMark } from '../required-mark.js';
-import { DiscardDialog } from '../tickets/discard-dialog.js';
-import { useDiscardGuard } from '../tickets/use-discard-guard.js';
 import type { Named } from '../types.js';
 import { UnknownOutcome } from '../unknown-outcome.js';
 import { usePendingOutcome } from '../use-pending-outcome.js';
@@ -39,30 +38,14 @@ interface NewApiClientInput {
 export default function NewApiClientPage(): ReactElement {
   const { t } = useTranslation();
   const [submitting, setSubmitting] = useState(false);
-  const submittingRef = useRef(false);
-  const dirtyRef = useRef(false);
-  const guard = useDiscardGuard(() => !submittingRef.current, dirtyRef);
   return (
+    // Leaving with anything entered asks first, by every way out: the dialog's own question, from the form's values.
     <RouteDialog
       title={t('apiClients.newTitle')}
       className='sm:max-w-md'
-      beforeClose={guard.beforeClose}
       footer={<Footer submitting={submitting} />}
     >
-      <NewApiClientForm
-        onSubmittingChange={(value) => {
-          submittingRef.current = value;
-          setSubmitting(value);
-        }}
-        onDirtyChange={(dirty) => {
-          dirtyRef.current = dirty;
-        }}
-      />
-      <DiscardDialog
-        {...guard.dialog}
-        title={t('supportEdit.discardTitle')}
-        description={t('supportEdit.discardDescription')}
-      />
+      <NewApiClientForm onSubmittingChange={setSubmitting} />
     </RouteDialog>
   );
 }
@@ -92,16 +75,19 @@ function Footer({
   );
 }
 
+/** What a new client starts from: no name, no company. */
+const BLANK = { name: '', companyId: undefined };
+
 function NewApiClientForm({
   onSubmittingChange,
-  onDirtyChange,
 }: {
   readonly onSubmittingChange: (submitting: boolean) => void;
-  readonly onDirtyChange: (dirty: boolean) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
   const { close } = useRouteOverlay();
+  const navigate = useNavigate();
+  const location = useLocation();
   const { session } = useAuthentication();
   const { reload, showSecret } = useOutletContext<ApiClientsOutletContext>();
   const outcome = usePendingOutcome<NewApiClientInput>(
@@ -114,7 +100,8 @@ function NewApiClientForm({
     company?: string;
     root?: string;
   }>({});
-  onDirtyChange(name.trim() !== '' || company !== null);
+  // Created: nothing is unsaved any more, whichever way the dialog then closes.
+  const createdRef = useRef(false);
 
   async function submit(again?: NewApiClientInput): Promise<void> {
     if (!again) {
@@ -143,11 +130,16 @@ function NewApiClientForm({
         }),
       );
       if (!result) return;
-      onDirtyChange(false);
+      createdRef.current = true;
       onSubmittingChange(false);
       reload();
       showSecret(result.data);
-      void close();
+      // Within the save, so leaving does not ask to discard it; not `close()`, which waits while a FeedbackForm's save
+      // runs.
+      await navigate(
+        { pathname: '..', search: location.search },
+        { replace: true },
+      );
     } catch (failure: unknown) {
       if (reasonOf(failure) === 'API_CLIENT_COMPANY_INVALID')
         setErrors({ company: t('apiClients.companyRequired') });
@@ -164,12 +156,18 @@ function NewApiClientForm({
   }
 
   return (
-    <form
+    <FeedbackForm
       id={FORM_ID}
       noValidate
+      values={() =>
+        createdRef.current
+          ? BLANK
+          : { name: name.trim(), companyId: company?.id }
+      }
+      savedValues={BLANK}
       onSubmit={(event) => {
         event.preventDefault();
-        void submit();
+        return submit();
       }}
     >
       <UnknownOutcome
@@ -180,7 +178,9 @@ function NewApiClientForm({
           return 'unclear';
         }}
         onReleased={(result) => {
-          if (result === 'committed') void close();
+          if (result !== 'committed') return;
+          createdRef.current = true;
+          void close();
         }}
       />
       <FieldGroup>
@@ -234,6 +234,6 @@ function NewApiClientForm({
           <FieldError errors={[{ message: errors.root }]} />
         ) : null}
       </FieldGroup>
-    </form>
+    </FeedbackForm>
   );
 }

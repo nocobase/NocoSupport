@@ -60,6 +60,7 @@ export default function HelpCenterPage(): ReactElement {
       {/* Where to start: what the page is for, and the search, at the width of a sentence. */}
       {/* From lg up, the contents beside it and nothing under it, it stands a way down the screen; below lg the contents
           are under it. Once the search is clicked it rises to the top for what it finds. */}
+      {/* ui-component-exception: The search stands a share of the screen's height down (22svh) from lg up; the spacing scale has fixed lengths only, which put it too high on a tall screen and too low on a short one. */}
       <section
         className={cn(
           'flex flex-col items-center gap-4 text-center transition-[padding] duration-300 ease-out motion-reduce:transition-none',

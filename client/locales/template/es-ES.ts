@@ -501,6 +501,8 @@ const system: SystemResource = {
     'Se ha restablecido tu contraseña. Inicia sesión con la nueva contraseña.',
   'auth.requestNewResetLink': 'Solicitar un nuevo enlace de restablecimiento',
   formFeedback: {
+    required: 'Rellena este campo.',
+    invalidValue: 'Revisa este valor.',
     field: 'Este valor no se ha aceptado. Revísalo e inténtalo de nuevo.',
     invalid: 'Revisa los campos marcados e inténtalo de nuevo.',
     failed:

@@ -2,8 +2,8 @@ import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useRef, useState } from 'react';
-import { useOutletContext } from 'react-router';
-import { markFormSaved } from '#components/discard-guard';
+import { useLocation, useNavigate, useOutletContext } from 'react-router';
+import { FeedbackForm } from '#components/feedback-form';
 import { RouteDialog } from '#components/route-dialog';
 import { useRouteOverlay } from '#components/use-route-overlay';
 import { Button } from '#components/ui/button';
@@ -43,6 +43,8 @@ function MergeForm({ onBusy }: { onBusy: (v: boolean) => void }) {
   const api = useApiClient();
   const toaster = useToaster();
   const { close } = useRouteOverlay();
+  const navigate = useNavigate();
+  const location = useLocation();
   const permission = useCan({
     resource: { type: 'settings', id: 'support.mailOperations' },
     action: 'merge',
@@ -72,9 +74,12 @@ function MergeForm({ onBusy }: { onBusy: (v: boolean) => void }) {
         reload();
         toaster.show({ type: 'success', title: t('mail.merged') });
         onBusy(false);
-        // Merged: the dialog closes without asking to discard the choice.
-        markFormSaved(document.forms.namedItem(MERGE_FORM_ID));
-        void close();
+        // Merged: the dialog closes without asking to discard the choice. By navigating: `close()` does nothing while
+        // the form's save runs.
+        await navigate(
+          { pathname: '..', search: location.search },
+          { replace: true },
+        );
       }
     } catch (e) {
       setError(e);
@@ -84,12 +89,13 @@ function MergeForm({ onBusy }: { onBusy: (v: boolean) => void }) {
     }
   }
   return (
-    <form
+    <FeedbackForm
       id={MERGE_FORM_ID}
       className='flex flex-col gap-4'
-      onSubmit={(e) => {
-        e.preventDefault();
-        void submit();
+      values={() => ({ targetId: target?.id ?? null })}
+      savedValues={{ targetId: null }}
+      onSubmit={async () => {
+        await submit();
       }}
     >
       <UnknownOutcome
@@ -147,6 +153,6 @@ function MergeForm({ onBusy }: { onBusy: (v: boolean) => void }) {
           {t('mail.merge')}
         </Button>
       </div>
-    </form>
+    </FeedbackForm>
   );
 }

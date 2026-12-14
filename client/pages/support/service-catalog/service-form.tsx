@@ -333,6 +333,9 @@ export function ServiceForm({
       id={FORM_ID}
       noValidate
       submitting={submitting}
+      // The catalog page asks its own question about these (`useSettingsLeave`); the values say what is unsaved.
+      values={form.getValues}
+      savedValues={serviceDefaults(service)}
       validationErrors={form.formState.errors}
       error={rootError}
       errorContent={rootContent}

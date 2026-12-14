@@ -214,6 +214,8 @@ export function companyRoutes(
     authorization,
     requireAction({ resource: RESOURCE, action: 'view' }, ['companies']),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'List companies',
       operationId: 'listCompanies',
@@ -318,6 +320,8 @@ export function companyRoutes(
     authorization,
     requireAction({ resource: RESOURCE, action: 'view' }, ['companies']),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'Get a company',
       operationId: 'getCompany',
@@ -670,6 +674,8 @@ export function companyRoutes(
       'companies',
     ]),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'List companies to add a contact to',
       operationId: 'listCompanyOptions',

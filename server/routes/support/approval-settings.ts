@@ -90,6 +90,8 @@ export function approvalSettingsRoutes(
       },
     ),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Approval settings: administration only, closed to agent credentials.',
       tags: itemTags,
       summary: 'List approval items',
       operationId: 'listApprovalItems',
@@ -126,6 +128,8 @@ export function approvalSettingsRoutes(
     authorization,
     requireSettings(WORKFLOWS_SETTINGS, 'read'),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Approval settings: administration only, closed to agent credentials.',
       tags: itemTags,
       summary: 'List what an approvers setting can name',
       operationId: 'listApprovalApproverOptions',

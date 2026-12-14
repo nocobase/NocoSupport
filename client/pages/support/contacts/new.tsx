@@ -1,11 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { OwnDiscardQuestion } from '#components/discard-guard';
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useMemo, useRef, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
-import { useLocation, useOutletContext } from 'react-router';
+import { useLocation, useNavigate, useOutletContext } from 'react-router';
 import { RefreshCwIcon } from 'lucide-react';
 import { z } from 'zod';
 
@@ -108,9 +107,6 @@ export default function NewContactPage(): ReactElement {
       beforeClose={() => !submittingRef.current}
       footer={<Footer submitting={submitting} />}
     >
-      {/* It closes after the issued password is acknowledged, after its save: the overlay's discard question would
-          stop that close, so it is left out here, as before the template added it. */}
-      <OwnDiscardQuestion />
       <NewContactForm onSubmittingChange={handleSubmittingChange} />
     </RouteDialog>
   );
@@ -149,7 +145,7 @@ function NewContactForm({
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
-  const { close } = useRouteOverlay();
+  const navigate = useNavigate();
   const { session } = useAuthentication();
   const { reload, fixedCompany } = useOutletContext<ContactsOutletContext>();
   // Opened by More fields on the list's New row: it starts from what was written there.
@@ -227,22 +223,35 @@ function NewContactForm({
     [t],
   );
 
+  // A new contact's blank form, which leaving compares the form with: what came from the New row is unsaved input.
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
+  const [blank] = useState(() => ({
+    name: '',
+    company: (fixedCompany ?? null) as Named | null,
+    phone: '',
+    email: '',
+    jobTitle: '',
+    gender: 'unknown' as (typeof GENDERS)[number],
+    primary: false,
+    owner: fixedCompany ? (fixedCompany.owner ?? null) : null,
+    portalAccess: false,
+    // Generated up front so it can be read or changed before Create.
+    portalPassword: generatePortalPassword(),
+  }));
+  // Once created, what was created: the dialog stays open on the issued password, and closes without asking after it.
+  const [saved, setSaved] = useState(blank);
   const form = useForm({
     shouldFocusError: false,
     resolver: zodResolver(schema),
     defaultValues: {
+      ...blank,
       name: draft?.name ?? '',
       company,
       phone: draft?.phone ?? '',
       email: draft?.email ?? '',
       jobTitle: draft?.jobTitle ?? '',
-      gender: 'unknown' as (typeof GENDERS)[number],
-      primary: false,
       // The company's owner, as the server would choose; another can be picked.
       owner: fixedCompany ? (fixedCompany.owner ?? null) : ownerOf(company),
-      portalAccess: false,
-      // Generated up front so it can be read or changed before Create.
-      portalPassword: generatePortalPassword(),
     },
   });
 
@@ -324,7 +333,8 @@ function NewContactForm({
     }
     const password = created.portal?.initialPassword;
     // The password is shown once, before the dialog closes; Done then finishes as any create does.
-    if (password)
+    if (password) {
+      setSaved(form.getValues());
       setIssued({
         kind: 'created',
         name: created.name,
@@ -332,7 +342,7 @@ function NewContactForm({
         password,
         created,
       });
-    else opened(created);
+    } else opened(created);
   }
 
   function opened(created: {
@@ -346,7 +356,12 @@ function NewContactForm({
     });
     // The list behind, and a company's contact count, change (design I-2).
     reload();
-    void close();
+    // By navigating, as closing does: `close()` does nothing while the form's save runs, which this is part of unless
+    // the issued password was shown first.
+    void navigate(
+      { pathname: '..', search: location.search },
+      { replace: true },
+    );
   }
 
   /** `input` repeats a create whose result is unknown, exactly as it was sent (same operation key). */
@@ -475,6 +490,8 @@ function NewContactForm({
       id={FORM_ID}
       noValidate
       submitting={form.formState.isSubmitting}
+      values={form.getValues}
+      savedValues={saved}
       validationErrors={form.formState.errors}
       error={rootError}
       errorContent={

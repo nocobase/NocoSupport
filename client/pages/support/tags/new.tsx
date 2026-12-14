@@ -3,8 +3,9 @@ import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { CheckIcon } from 'lucide-react';
 import { type ReactElement, useRef, useState } from 'react';
-import { useOutletContext } from 'react-router';
+import { useLocation, useNavigate, useOutletContext } from 'react-router';
 
+import { FeedbackForm } from '#components/feedback-form';
 import { RouteDialog } from '#components/route-dialog';
 import { Button } from '#components/ui/button';
 import {
@@ -26,8 +27,6 @@ import { reasonOf, statusOf, violatedFields } from '../errors.js';
 import { RequiredMark } from '../required-mark.js';
 import { NameInput, NameLabel } from '../name-input.js';
 import { nameLimit, nameWidth, TAG_NAME_MAX } from '../name-width.js';
-import { DiscardDialog } from '../tickets/discard-dialog.js';
-import { useDiscardGuard } from '../tickets/use-discard-guard.js';
 import {
   isPresetTagColor,
   TAG_COLORS,
@@ -57,30 +56,14 @@ interface NewTagInput {
 export default function NewTagPage(): ReactElement {
   const { t } = useTranslation();
   const [submitting, setSubmitting] = useState(false);
-  const submittingRef = useRef(false);
-  const dirtyRef = useRef(false);
-  const guard = useDiscardGuard(() => !submittingRef.current, dirtyRef);
   return (
+    // Leaving with anything entered asks first, by every way out: the dialog's own question, from the form's values.
     <RouteDialog
       title={t('tags.newTitle')}
       className='sm:max-w-md'
-      beforeClose={guard.beforeClose}
       footer={<Footer submitting={submitting} />}
     >
-      <NewTagForm
-        onSubmittingChange={(value) => {
-          submittingRef.current = value;
-          setSubmitting(value);
-        }}
-        onDirtyChange={(dirty) => {
-          dirtyRef.current = dirty;
-        }}
-      />
-      <DiscardDialog
-        {...guard.dialog}
-        title={t('supportEdit.discardTitle')}
-        description={t('supportEdit.discardDescription')}
-      />
+      <NewTagForm onSubmittingChange={setSubmitting} />
     </RouteDialog>
   );
 }
@@ -110,17 +93,20 @@ function Footer({
   );
 }
 
+/** What a new tag starts from. */
+const BLANK = { name: '', color: 'gray', description: '' };
+
 function NewTagForm({
   onSubmittingChange,
-  onDirtyChange,
 }: {
   readonly onSubmittingChange: (submitting: boolean) => void;
-  readonly onDirtyChange: (dirty: boolean) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
   const { close } = useRouteOverlay();
+  const navigate = useNavigate();
+  const location = useLocation();
   const { session } = useAuthentication();
   const { reload, nextSort } = useOutletContext<TagsOutletContext>();
   const outcome = usePendingOutcome<NewTagInput>(
@@ -134,7 +120,8 @@ function NewTagForm({
   const [description, setDescription] = useState('');
   const [errors, setErrors] = useState<{ name?: string; root?: string }>({});
   const nameRef = useRef<HTMLInputElement>(null);
-  onDirtyChange(name.trim() !== '' || description.trim() !== '');
+  // Created: nothing is unsaved any more, whichever way the dialog then closes.
+  const createdRef = useRef(false);
 
   async function submit(again?: NewTagInput): Promise<void> {
     if (!again) {
@@ -172,10 +159,14 @@ function NewTagForm({
         type: 'success',
         title: t('tags.created', { name: result.data.name }),
       });
-      onDirtyChange(false);
+      createdRef.current = true;
       onSubmittingChange(false);
       reload();
-      void close();
+      // The save's own way out: `close()` does nothing while the form's save runs, so the save leaves by navigating.
+      await navigate(
+        { pathname: '..', search: location.search },
+        { replace: true },
+      );
     } catch (failure: unknown) {
       if (reasonOf(failure) === 'TAG_NAME_TAKEN') {
         setErrors({ name: t('tags.form.nameTaken') });
@@ -197,12 +188,18 @@ function NewTagForm({
 
   const customValid = HEX.test(custom.trim());
   return (
-    <form
+    <FeedbackForm
       id={FORM_ID}
       noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        void submit();
+      // What a new tag starts from, so leaving after typing asks first, and after the save's own close it does not.
+      values={() =>
+        createdRef.current
+          ? BLANK
+          : { name: name.trim(), color, description: description.trim() }
+      }
+      savedValues={BLANK}
+      onSubmit={async () => {
+        await submit();
       }}
     >
       <UnknownOutcome
@@ -213,7 +210,9 @@ function NewTagForm({
           return 'unclear';
         }}
         onReleased={(result) => {
-          if (result === 'committed') void close();
+          if (result !== 'committed') return;
+          createdRef.current = true;
+          void close();
         }}
       />
       <FieldGroup>
@@ -254,15 +253,17 @@ function NewTagForm({
             className='flex flex-wrap gap-2'
           >
             {TAG_COLORS.map((option) => (
-              <button
+              <Button
                 key={option}
                 type='button'
+                variant='ghost'
+                size='icon-sm'
                 role='radio'
                 aria-checked={color === option}
                 aria-label={colorLabel(option)}
                 title={colorLabel(option)}
                 className={cn(
-                  'flex size-7 items-center justify-center rounded-md border transition-shadow outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                  'rounded-md border-border transition-shadow',
                   color === option &&
                     'ring-2 ring-primary ring-offset-1 ring-offset-background',
                 )}
@@ -271,11 +272,12 @@ function NewTagForm({
                   setCustom(presetHex(option) ?? '');
                 }}
               >
-                <TagDot color={option} className='size-4 rounded-[3px]' />
-              </button>
+                <TagDot color={option} className='size-4 rounded-xs' />
+              </Button>
             ))}
           </div>
           <div className='flex items-center gap-2'>
+            {/* ui-component-exception: The browser's own colour chooser; no installed primitive picks a colour, and the code beside it is an Input. */}
             <input
               type='color'
               aria-label={t('tags.customColor.picker')}
@@ -331,6 +333,6 @@ function NewTagForm({
           </p>
         ) : null}
       </FieldGroup>
-    </form>
+    </FeedbackForm>
   );
 }

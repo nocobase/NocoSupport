@@ -303,6 +303,8 @@ export function workflowRoutes(
     authorization,
     read,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'List workflow definitions',
       operationId: 'listWorkflows',
@@ -343,6 +345,8 @@ export function workflowRoutes(
     authorization,
     read,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'Get a workflow definition',
       operationId: 'getWorkflow',
@@ -472,6 +476,8 @@ export function workflowRoutes(
     authorization,
     read,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'List a workflow’s executions',
       operationId: 'listWorkflowExecutions',
@@ -558,6 +564,8 @@ export function workflowRoutes(
     authorization,
     read,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'Get a workflow execution',
       operationId: 'getWorkflowExecution',

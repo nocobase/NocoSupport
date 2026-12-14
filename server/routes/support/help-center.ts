@@ -123,6 +123,8 @@ export function helpCenterRoutes(
   routes.get(
     '/publicHelp',
     describeRoute({
+      'x-agent-read-opt-out':
+        'The public help center: for visitors, not agent credentials.',
       tags,
       summary: 'List the help center’s articles',
       operationId: 'listPublicHelpArticles',
@@ -200,6 +202,8 @@ export function helpCenterRoutes(
   routes.get(
     '/publicHelp/:articleId',
     describeRoute({
+      'x-agent-read-opt-out':
+        'The public help center: for visitors, not agent credentials.',
       tags,
       summary: 'Read a help center article',
       operationId: 'getPublicHelpArticle',

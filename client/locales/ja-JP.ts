@@ -3752,8 +3752,6 @@ const jaJP: AppResource = {
         '電話、メール、チャットでの顧客自身の言葉を書き留めてください。',
       ownerMe: '自分',
       created: 'チケット {{number}} を作成しました',
-      discardTitle: 'このチケットを破棄しますか？',
-      discardDescription: '入力した内容は失われます。',
     },
     form: {
       titleRequired: 'タイトルを入力してください',
@@ -4375,8 +4373,6 @@ const jaJP: AppResource = {
       linkedTicket: '関連チケット',
       createFailed:
         'タスクを作成できませんでした。しばらくしてから再試行してください。',
-      discardTitle: 'このタスクを破棄しますか？',
-      discardDescription: '入力した内容は失われます。',
     },
     dueInput: {
       date: '日付',
@@ -4575,10 +4571,6 @@ const jaJP: AppResource = {
       noService:
         '現在チケットを送信できません。サポートを担当しているチームにお問い合わせください。',
       created: 'チケット {{number}} を作成しました',
-      discardTitle: 'このチケットを破棄しますか？',
-      discardDescription: '入力した内容は失われます。',
-      keepEditing: '編集を続ける',
-      discard: '破棄',
     },
     ticket: {
       title: 'チケット',
@@ -4855,9 +4847,6 @@ const jaJP: AppResource = {
       forbidden: 'この承認を変更する権限がありません。',
       ticketDenied: 'このチケットでは承認を作成できません。',
       failed: '保存されませんでした。しばらくしてから再試行してください。',
-      discardTitle: 'この承認を破棄しますか？',
-      discardEditTitle: '「{{number}}」への変更を破棄しますか？',
-      discardDescription: '入力した内容は失われます。',
     },
     error: {
       notFound: 'この承認は存在しないか、削除されています。',

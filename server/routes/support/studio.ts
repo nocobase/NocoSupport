@@ -156,6 +156,8 @@ export function studioRoutes(deps: StudioRouteDeps): Hono<SupportEnv> {
     authorization,
     requireSettings(STUDIO_SETTINGS, 'read'),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'Read the NocoBase Studio connection',
       operationId: 'getSupportStudio',

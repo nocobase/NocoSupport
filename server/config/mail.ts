@@ -13,4 +13,8 @@ export default defineAppConfig({
     oauthReturnUrl: '/settings/support-mailboxes/new',
   },
   env: mailConfig.rules?.env,
+  // The mail servers set up in Support settings are merged into `mail.providers` while the application runs
+  // (`server/providers/support-mail/servers.ts`) and reloaded at once; every other Mail setting still waits for a
+  // restart, as Mail declares no rules of its own.
+  apply: { '*': 'restart', 'providers.**': 'live' },
 });

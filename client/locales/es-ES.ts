@@ -3807,8 +3807,6 @@ const esES: AppResource = {
         'Anota las palabras del cliente tal como las dijo en la llamada, el correo o el chat.',
       ownerMe: 'Yo',
       created: 'Ticket {{number}} creado',
-      discardTitle: '¿Descartar este ticket?',
-      discardDescription: 'Se perderá lo que has introducido.',
     },
     form: {
       titleRequired: 'Introduce un título',
@@ -4432,8 +4430,6 @@ const esES: AppResource = {
         'Su título, descripción y estado vienen de GitHub. El responsable, el vencimiento y los tickets se quedan aquí.',
       linkedTicket: 'Ticket vinculado',
       createFailed: 'No se pudo crear la tarea. Inténtalo más tarde.',
-      discardTitle: '¿Descartar esta tarea?',
-      discardDescription: 'Se perderá lo que has introducido.',
     },
     dueInput: {
       date: 'Fecha',
@@ -4629,10 +4625,6 @@ const esES: AppResource = {
       noService:
         'Ahora no se pueden enviar tickets. Ponte en contacto con el equipo que te da soporte.',
       created: 'Ticket {{number}} creado',
-      discardTitle: '¿Descartar este ticket?',
-      discardDescription: 'Se perderá lo que has escrito.',
-      keepEditing: 'Seguir editando',
-      discard: 'Descartar',
     },
     ticket: {
       title: 'Ticket',
@@ -4921,9 +4913,6 @@ const esES: AppResource = {
       forbidden: 'No puedes cambiar esta aprobación.',
       ticketDenied: 'No puedes crear una aprobación en este ticket.',
       failed: 'No se ha guardado. Inténtalo más tarde.',
-      discardTitle: '¿Descartar esta aprobación?',
-      discardEditTitle: '¿Descartar los cambios en «{{number}}»?',
-      discardDescription: 'Se perderá lo que has escrito.',
     },
     error: {
       notFound: 'Esta aprobación no existe o se ha eliminado.',

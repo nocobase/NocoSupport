@@ -8,7 +8,7 @@ import { markFormSaved } from '#components/discard-guard';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { DataTable } from '#components/data-table';
-import { Badge } from '#components/ui/badge';
+import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import {
   Field,
@@ -475,7 +475,9 @@ function TemplatesSection({
             {t(`whatsapp.templates.obstacles.${row.original.obstacle}`)}
           </span>
         ) : (
-          <Badge variant='outline'>{t('whatsapp.templates.usable')}</Badge>
+          <StatusBadge tone='success'>
+            {t('whatsapp.templates.usable')}
+          </StatusBadge>
         ),
     },
   ];

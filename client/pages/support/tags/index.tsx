@@ -5,7 +5,6 @@ import type { ColumnDef } from '@tanstack/react-table';
 import {
   ArrowDownIcon,
   ArrowUpIcon,
-  MoreHorizontalIcon,
   PlusIcon,
   SearchIcon,
   TagsIcon,
@@ -26,15 +25,8 @@ import { ColumnsCard, DataTable } from '#components/data-table';
 import { DataTableColumnHeader } from '#components/data-table/column-header';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
+import { RowActions } from '#components/row-actions';
 import { Button } from '#components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '#components/ui/dropdown-menu';
 import {
   Empty,
   EmptyContent,
@@ -382,65 +374,52 @@ export default function TagsPage(): ReactElement {
           <span className='sr-only'>{t('support.actions.label')}</span>
         ),
         cell: ({ row }) => (
-          <div className='flex justify-end'>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    variant='ghost'
-                    size='icon-sm'
-                    className='-mr-1.5'
-                    aria-label={t('support.actions.more', {
-                      name: row.original.name,
-                    })}
-                  />
-                }
-              >
-                <MoreHorizontalIcon />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align='end' className='w-auto min-w-40'>
-                {/* The handle's moves for the keyboard, while the list can be reordered. */}
-                {reorderHandle(row.original) ? (
+          <RowActions
+            label={t('support.actions.more', { name: row.original.name })}
+            actions={[
+              // The handle's moves for the keyboard, while the list can be reordered.
+              Boolean(reorderHandle(row.original)) && {
+                key: 'moveUp',
+                label: (
                   <>
-                    <DropdownMenuGroup>
-                      <DropdownMenuItem
-                        disabled={row.index === 0}
-                        onClick={() => moveRef.current(row.original, -1)}
-                      >
-                        <ArrowUpIcon />
-                        {t('tags.reorder.moveUp')}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        disabled={row.index === lastIndex}
-                        onClick={() => moveRef.current(row.original, 1)}
-                      >
-                        <ArrowDownIcon />
-                        {t('tags.reorder.moveDown')}
-                      </DropdownMenuItem>
-                    </DropdownMenuGroup>
-                    <DropdownMenuSeparator />
+                    <ArrowUpIcon />
+                    {t('tags.reorder.moveUp')}
                   </>
-                ) : null}
-                <DropdownMenuGroup>
-                  <DropdownMenuItem
-                    variant='destructive'
-                    onClick={() =>
-                      setDeletion({
-                        open: true,
-                        target: {
-                          name: row.original.name,
-                          path: `tags/${encodeURIComponent(row.original.id)}`,
-                        },
-                      })
-                    }
-                  >
+                ),
+                disabled: row.index === 0,
+                onClick: () => moveRef.current(row.original, -1),
+              },
+              Boolean(reorderHandle(row.original)) && {
+                key: 'moveDown',
+                label: (
+                  <>
+                    <ArrowDownIcon />
+                    {t('tags.reorder.moveDown')}
+                  </>
+                ),
+                disabled: row.index === lastIndex,
+                onClick: () => moveRef.current(row.original, 1),
+              },
+              {
+                key: 'delete',
+                label: (
+                  <>
                     <Trash2Icon />
                     {t('support.actions.delete')}
-                  </DropdownMenuItem>
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
+                  </>
+                ),
+                destructive: true,
+                onClick: () =>
+                  setDeletion({
+                    open: true,
+                    target: {
+                      name: row.original.name,
+                      path: `tags/${encodeURIComponent(row.original.id)}`,
+                    },
+                  }),
+              },
+            ]}
+          />
         ),
       });
     return list;

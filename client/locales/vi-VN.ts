@@ -3747,8 +3747,6 @@ const viVN: AppResource = {
         'Ghi lại nguyên văn lời khách hàng từ cuộc gọi, email hoặc trò chuyện.',
       ownerMe: 'Tôi',
       created: 'Đã tạo ticket {{number}}',
-      discardTitle: 'Bỏ ticket này?',
-      discardDescription: 'Nội dung bạn đã nhập sẽ bị mất.',
     },
     form: {
       titleRequired: 'Nhập tiêu đề',
@@ -4356,8 +4354,6 @@ const viVN: AppResource = {
         'Tiêu đề, mô tả và trạng thái lấy từ GitHub. Người phụ trách, hạn chót và các ticket vẫn ở đây.',
       linkedTicket: 'Ticket liên kết',
       createFailed: 'Không thể tạo công việc. Hãy thử lại sau.',
-      discardTitle: 'Bỏ công việc này?',
-      discardDescription: 'Nội dung bạn đã nhập sẽ bị mất.',
     },
     dueInput: {
       date: 'Ngày',
@@ -4552,10 +4548,6 @@ const viVN: AppResource = {
       noService:
         'Hiện không thể gửi ticket. Vui lòng liên hệ đội ngũ hỗ trợ của bạn.',
       created: 'Đã tạo ticket {{number}}',
-      discardTitle: 'Bỏ ticket này?',
-      discardDescription: 'Nội dung bạn đã nhập sẽ bị mất.',
-      keepEditing: 'Tiếp tục chỉnh sửa',
-      discard: 'Bỏ',
     },
     ticket: {
       title: 'Ticket',
@@ -4836,9 +4828,6 @@ const viVN: AppResource = {
       forbidden: 'Bạn không thể thay đổi phê duyệt này.',
       ticketDenied: 'Bạn không thể tạo phê duyệt trên ticket này.',
       failed: 'Chưa lưu. Hãy thử lại sau.',
-      discardTitle: 'Bỏ phê duyệt này?',
-      discardEditTitle: 'Bỏ các thay đổi của bạn với "{{number}}"?',
-      discardDescription: 'Nội dung bạn đã nhập sẽ bị mất.',
     },
     error: {
       notFound: 'Phê duyệt này không tồn tại hoặc đã bị xóa.',

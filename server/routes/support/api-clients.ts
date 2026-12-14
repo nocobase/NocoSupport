@@ -341,6 +341,8 @@ export function apiClientRoutes(deps: ApiClientRouteDeps): Hono<SupportEnv> {
     authorization,
     requireSettings(API_CLIENTS_SETTINGS, 'read'),
     describeRoute({
+      'x-agent-read-opt-out':
+        'API channel clients and keys: administration only, closed to agent credentials.',
       tags,
       summary: 'List API access',
       operationId: 'listSupportApiClients',
@@ -371,6 +373,8 @@ export function apiClientRoutes(deps: ApiClientRouteDeps): Hono<SupportEnv> {
     authorization,
     requireSettings(API_CLIENTS_SETTINGS, 'update'),
     describeRoute({
+      'x-agent-read-opt-out':
+        'API channel clients and keys: administration only, closed to agent credentials.',
       tags,
       summary: 'List companies to give API access for',
       operationId: 'listSupportApiClientCompanyOptions',
@@ -799,6 +803,8 @@ export function apiClientRoutes(deps: ApiClientRouteDeps): Hono<SupportEnv> {
     authorization,
     requireSettings(API_CLIENTS_SETTINGS, 'read'),
     describeRoute({
+      'x-agent-read-opt-out':
+        'API channel clients and keys: administration only, closed to agent credentials.',
       tags,
       summary: 'List an access’s webhook deliveries',
       operationId: 'listSupportWebhookDeliveries',

@@ -39,6 +39,7 @@ export function InboxHeaderButton(): ReactElement {
       >
         <InboxIcon className='size-4.5' />
         {count > 0 ? (
+          // ui-component-exception: The unread count on the 16px dot at the circle's edge is 10px; text-xs (12px), the smallest step of the font scale, leaves no room around its digits.
           <span
             aria-hidden='true'
             data-slot='inbox-unread'

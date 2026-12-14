@@ -404,6 +404,8 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
       '/supportMailboxes',
       requireSettings(MAILBOX_SETTINGS, 'read'),
       describeRoute({
+        'x-agent-read-opt-out':
+          'Support records are not yet offered to the read-only commands of the built-in Agent.',
         tags,
         summary: 'List support mailboxes',
         operationId: 'listSupportMailboxes',
@@ -433,6 +435,8 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
       '/supportMailboxes/defaults',
       permission(MAILBOX_SETTINGS, 'update'),
       describeRoute({
+        'x-agent-read-opt-out':
+          'Support records are not yet offered to the read-only commands of the built-in Agent.',
         tags,
         summary: 'List mailbox default services and tags',
         operationId: 'getSupportMailboxDefaults',
@@ -477,6 +481,8 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
       '/supportMailboxes/serviceUsers',
       permission(MAILBOX_SETTINGS, 'connect'),
       describeRoute({
+        'x-agent-read-opt-out':
+          'Support records are not yet offered to the read-only commands of the built-in Agent.',
         tags,
         summary: 'List service identities for support mail',
         operationId: 'listSupportMailServiceUsers',
@@ -560,6 +566,8 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
       '/supportMailboxes/accounts',
       permission(MAILBOX_SETTINGS, 'connect'),
       describeRoute({
+        'x-agent-read-opt-out':
+          'Support records are not yet offered to the read-only commands of the built-in Agent.',
         tags,
         summary: 'List accounts of a configured service identity',
         operationId: 'listSupportMailboxAccounts',
@@ -605,6 +613,8 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
       '/supportMailboxes/detect',
       permission(MAILBOX_SETTINGS, 'connect'),
       describeRoute({
+        'x-agent-read-opt-out':
+          'Support records are not yet offered to the read-only commands of the built-in Agent.',
         tags,
         summary: 'Find the mail servers of an email domain',
         operationId: 'detectSupportMailServer',
@@ -938,6 +948,8 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
       '/supportMailboxes/:id/syncRuns',
       requireSettings(MAILBOX_SETTINGS, 'read'),
       describeRoute({
+        'x-agent-read-opt-out':
+          'Support records are not yet offered to the read-only commands of the built-in Agent.',
         tags,
         summary: 'List a support mailbox’s latest synchronization runs',
         operationId: 'listSupportMailboxSyncRuns',
@@ -975,6 +987,8 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
       '/supportMailboxes/:id/submissions',
       requireSettings(MAILBOX_SETTINGS, 'read'),
       describeRoute({
+        'x-agent-read-opt-out':
+          'Support records are not yet offered to the read-only commands of the built-in Agent.',
         tags,
         summary: 'List a support mailbox’s latest sends',
         operationId: 'listSupportMailboxSubmissions',
@@ -1066,6 +1080,8 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
       '/pendingMail',
       permission(PENDING_MAIL_SETTINGS, 'read'),
       describeRoute({
+        'x-agent-read-opt-out':
+          'Support records are not yet offered to the read-only commands of the built-in Agent.',
         tags,
         summary: 'List mail awaiting a decision',
         operationId: 'listPendingSupportMail',
@@ -1264,6 +1280,8 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
       '/pendingMail/mailboxes',
       permission(PENDING_MAIL_SETTINGS, 'read'),
       describeRoute({
+        'x-agent-read-opt-out':
+          'Support records are not yet offered to the read-only commands of the built-in Agent.',
         tags,
         summary: 'List the support mailboxes mail can be filtered by',
         operationId: 'listPendingSupportMailMailboxes',
@@ -1303,6 +1321,8 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
       '/pendingMail/:id',
       permission(PENDING_MAIL_SETTINGS, 'read'),
       describeRoute({
+        'x-agent-read-opt-out':
+          'Support records are not yet offered to the read-only commands of the built-in Agent.',
         tags,
         summary: 'Read one pending mail',
         operationId: 'getPendingSupportMail',
@@ -1542,6 +1562,8 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
       '/pendingMail/:id/body',
       permission(PENDING_MAIL_SETTINGS, 'read'),
       describeRoute({
+        'x-agent-read-opt-out':
+          'Support records are not yet offered to the read-only commands of the built-in Agent.',
         tags,
         summary: 'Read the whole text of one pending mail',
         operationId: 'getPendingSupportMailBody',
@@ -1565,6 +1587,8 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
       '/tickets/:ticketId/mail/bodies/:entryId',
       ticketAccess('view'),
       describeRoute({
+        'x-agent-read-opt-out':
+          'Support records are not yet offered to the read-only commands of the built-in Agent.',
         tags,
         summary: 'Read the whole text of the mail behind one ticket message',
         operationId: 'getTicketMailBody',
@@ -1590,6 +1614,8 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
       '/pendingMail/:id/attachments/:attachmentId',
       permission(PENDING_MAIL_SETTINGS, 'read'),
       describeRoute({
+        'x-agent-read-opt-out':
+          'Support records are not yet offered to the read-only commands of the built-in Agent.',
         tags,
         summary: 'Read one attachment of a pending mail',
         operationId: 'getPendingSupportMailAttachment',
@@ -1905,6 +1931,8 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
       '/tickets/:ticketId/mail',
       ticketAccess('view'),
       describeRoute({
+        'x-agent-read-opt-out':
+          'Support records are not yet offered to the read-only commands of the built-in Agent.',
         tags,
         summary: 'Read ticket mail associations and sending results',
         operationId: 'getTicketMail',

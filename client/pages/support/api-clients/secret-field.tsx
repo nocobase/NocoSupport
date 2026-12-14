@@ -4,6 +4,7 @@ import { CopyIcon, ExternalLinkIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 
 import { Button } from '#components/ui/button';
+import { Input } from '#components/ui/input';
 import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 
 /**
@@ -28,14 +29,14 @@ export function SecretField({
       data-slot='secret-field'
       className='flex min-w-0 items-center gap-1 rounded-md bg-muted/60 py-1 pr-1 pl-2.5 focus-within:ring-2 focus-within:ring-ring/20 dark:bg-input/30'
     >
-      {/* A plain input, not the form's: it has no box of its own, the field's is around it and its actions. On a dark
-          ground the box takes the form controls' own tint, so it reads as one of them. */}
-      <input
+      {/* The input with no box of its own: the field's is around it and its actions. On a dark ground the box takes the
+          form controls' own tint, so it reads as one of them. */}
+      <Input
         readOnly
         value={value}
         aria-label={label}
         title={value}
-        className='h-6 min-w-0 flex-1 truncate bg-transparent font-mono text-xs outline-none'
+        className='h-6 flex-1 truncate rounded-none border-0 bg-transparent p-0 font-mono text-xs focus-visible:ring-0 md:text-xs dark:bg-transparent'
         onFocus={(event) => event.target.select()}
       />
       <Tooltip>

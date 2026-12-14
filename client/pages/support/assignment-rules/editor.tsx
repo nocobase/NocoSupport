@@ -23,6 +23,7 @@ import { useSettingsHomeCrumb } from '../../settings/settings-crumb.js';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
+import { FeedbackForm } from '#components/feedback-form';
 import { RouteChildPage } from '#components/route-child-page';
 import { SessionExpiredAlert } from '#components/session-expired-alert';
 import { Alert, AlertDescription } from '#components/ui/alert';
@@ -474,13 +475,15 @@ function Editor({
   else if (ruleId && !base) content = <FormSkeleton fields={8} />;
   else
     content = (
-      <form
+      // Its own question asks before leaving with changes (`useSettingsLeave`); the values say what those are.
+      <FeedbackForm
         id={FORM_ID}
         noValidate
         className='flex flex-col gap-6'
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit();
+        values={() => draft}
+        savedValues={draftOf(base)}
+        onSubmit={async () => {
+          await submit();
         }}
       >
         <UnknownOutcome
@@ -587,7 +590,7 @@ function Editor({
             </Button>
           </div>
         )}
-      </form>
+      </FeedbackForm>
     );
 
   return (
@@ -649,6 +652,8 @@ function BasicsCard({
             </NameLabel>
             <NameInput
               id={`${FORM_ID}-name`}
+              // Named for the form's feedback, which then puts focus on the first field it finds wrong, this one.
+              data-field-path='name'
               max={RULE_NAME_MAX}
               value={draft.name}
               autoComplete='off'

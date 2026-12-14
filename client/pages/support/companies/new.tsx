@@ -239,25 +239,34 @@ function NewCompanyForm({
   // Opened by More fields on the list's New row: it starts from what was written there.
   const draft = (location.state as { readonly draft?: CompanyDraft } | null)
     ?.draft;
+  // A new company's blank form, which leaving compares the form with: what came from the New row is unsaved input.
+  const blank = {
+    name: '',
+    shortName: '',
+    type: NONE,
+    industry: NONE,
+    employees: NONE,
+    country: NONE,
+    state: NONE,
+    city: '',
+    address: '',
+    website: '',
+    linkedin: '',
+    annualRevenue: '',
+    // An amount starts in the reader's own currency.
+    currency: locale.startsWith('zh') ? 'CNY' : 'USD',
+    description: '',
+    owner: me,
+  };
   const form = useForm({
     shouldFocusError: false,
     resolver: zodResolver(schema),
     defaultValues: {
+      ...blank,
       name: draft?.name ?? '',
       shortName: draft?.shortName ?? '',
       type: draft?.type ?? NONE,
       industry: draft?.industry ?? NONE,
-      employees: NONE,
-      country: NONE,
-      state: NONE,
-      city: '',
-      address: '',
-      website: '',
-      linkedin: '',
-      annualRevenue: '',
-      // An amount starts in the reader's own currency.
-      currency: locale.startsWith('zh') ? 'CNY' : 'USD',
-      description: '',
       owner: draft ? draft.owner : me,
     },
   });
@@ -478,6 +487,8 @@ function NewCompanyForm({
       id={FORM_ID}
       noValidate
       submitting={form.formState.isSubmitting}
+      values={form.getValues}
+      savedValues={blank}
       validationErrors={form.formState.errors}
       error={rootError}
       errorContent={

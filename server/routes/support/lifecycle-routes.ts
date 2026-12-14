@@ -173,6 +173,8 @@ export function recordLifecycleRoutes(
     authorization,
     viewing,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: `Describe the ${lifecycle} lifecycle`,
       operationId: `describe${noun}Lifecycle`,
@@ -194,6 +196,8 @@ export function recordLifecycleRoutes(
     authorization,
     viewing,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: `Get a ${lower}’s lifecycle view`,
       operationId: `get${noun}LifecycleView`,

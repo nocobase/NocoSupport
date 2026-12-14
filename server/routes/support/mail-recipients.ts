@@ -86,6 +86,8 @@ export function mailRecipientRoutes(
     authorization,
     ticketAccess('view'),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: "Read whom a ticket's mail replies go to and are copied to",
       operationId: 'getTicketMailRecipients',

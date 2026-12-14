@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { type ReactElement, useRef, useState } from 'react';
+import { type ReactElement, useState } from 'react';
 import { useParams } from 'react-router';
 
 import { RouteDialog } from '#components/route-dialog';
@@ -8,8 +8,6 @@ import { useListData } from '#hooks/use-list-data';
 
 import { statusOf } from '../errors.js';
 import { LoadError } from '../load-error.js';
-import { DiscardDialog } from '../tickets/discard-dialog.js';
-import { useDiscardGuard } from '../tickets/use-discard-guard.js';
 import { RuleFooter, RuleForm } from './rule-form.js';
 import { RULES_PATH, type ChannelNotificationRule } from './types.js';
 
@@ -29,9 +27,6 @@ export default function EditChannelNotificationPage(): ReactElement {
   const [submitting, setSubmitting] = useState(false);
   const [ready, setReady] = useState(false);
   const [goneOnSave, setGoneOnSave] = useState(false);
-  const submittingRef = useRef(false);
-  const dirtyRef = useRef(false);
-  const guard = useDiscardGuard(() => !submittingRef.current, dirtyRef);
   const rule = request.data?.data;
   const gone = goneOnSave || statusOf(request.error) === 404;
 
@@ -57,25 +52,16 @@ export default function EditChannelNotificationPage(): ReactElement {
         formId={FORM_ID}
         rule={rule}
         onReadyChange={setReady}
-        onSubmittingChange={(value) => {
-          submittingRef.current = value;
-          setSubmitting(value);
-        }}
-        onDirtyChange={(dirty) => {
-          dirtyRef.current = dirty;
-        }}
-        onGone={() => {
-          dirtyRef.current = false;
-          setGoneOnSave(true);
-        }}
+        onSubmittingChange={setSubmitting}
+        onGone={() => setGoneOnSave(true)}
       />
     );
 
   return (
+    // Leaving with a change asks first, by every way out: the dialog's own question, from the form's values.
     <RouteDialog
       title={t('channelNotifications.editTitle')}
       className='sm:max-w-md'
-      beforeClose={guard.beforeClose}
       footer={
         <RuleFooter
           formId={FORM_ID}
@@ -87,11 +73,6 @@ export default function EditChannelNotificationPage(): ReactElement {
       }
     >
       {body}
-      <DiscardDialog
-        {...guard.dialog}
-        title={t('supportEdit.discardTitle')}
-        description={t('supportEdit.discardDescription')}
-      />
     </RouteDialog>
   );
 }

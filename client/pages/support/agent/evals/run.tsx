@@ -1,9 +1,14 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useState } from 'react';
-import { useOutletContext, useSearchParams } from 'react-router';
+import {
+  useLocation,
+  useNavigate,
+  useOutletContext,
+  useSearchParams,
+} from 'react-router';
 
-import { markFormSaved } from '#components/discard-guard';
+import { FeedbackForm } from '#components/feedback-form';
 import { RouteDialog } from '#components/route-dialog';
 import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
@@ -101,7 +106,8 @@ function RunEvalForm({
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
-  const { close } = useRouteOverlay();
+  const navigate = useNavigate();
+  const location = useLocation();
   const { sets, jobs, reloadAll } = useOutletContext<EvalsOutletContext>();
   const services = useListData<{ data: ModelService[] }>(
     'agents/models?kind=chat',
@@ -109,7 +115,8 @@ function RunEvalForm({
   const busy = new Set(jobs.map((job) => job.evalSet));
   // A set's card opens the dialog with that set (`?set=`) already chosen, unless it is under way.
   const [params] = useSearchParams();
-  const [chosen, setChosen] = useState<readonly string[]>(() => {
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
+  const [initialChosen] = useState<readonly string[]>(() => {
     const named = params.get('set');
     return named &&
       !busy.has(named) &&
@@ -117,6 +124,7 @@ function RunEvalForm({
       ? [named]
       : [];
   });
+  const [chosen, setChosen] = useState<readonly string[]>(initialChosen);
   // The model the agent uses, as Agent settings has it, is the one chosen until another is: `undefined` while none
   // has been picked here.
   const setting = useListData<{
@@ -157,14 +165,15 @@ function RunEvalForm({
   // A model the settings name that no enabled service offers now is not chosen for them.
   const model = picked ?? (items[usedValue] ? usedValue : '');
 
-  function check(): void {
+  function check(): Promise<void> | undefined {
     const next = {
       sets: chosen.length ? undefined : t('agentEvals.runDialog.setsRequired'),
       model: model ? undefined : t('agentEvals.runDialog.modelRequired'),
       runs: runsValid ? undefined : t('agentEvals.runDialog.runsInvalid'),
     };
     setErrors(next);
-    if (!next.sets && !next.model && !next.runs && !starting) void start();
+    if (!next.sets && !next.model && !next.runs && !starting) return start();
+    return undefined;
   }
 
   async function start(): Promise<void> {
@@ -187,9 +196,12 @@ function RunEvalForm({
         title: t('agentEvals.runDialog.started'),
       });
       reloadAll();
-      // Started: nothing left unsaved to ask about on the way out.
-      markFormSaved(document.forms.namedItem(FORM_ID));
-      void close();
+      // Within the start, so leaving does not ask to discard what was just started; not `close()`, which waits while a
+      // FeedbackForm's save runs.
+      await navigate(
+        { pathname: '..', search: location.search },
+        { replace: true },
+      );
     } catch (failure: unknown) {
       setErrors({
         root:
@@ -207,12 +219,28 @@ function RunEvalForm({
 
   return (
     <>
-      <form
+      {/* A FeedbackForm, so the dialog knows what is unsaved and that a start is under way: the close after it does not
+          ask to discard, and leaving untouched does not either. The attempts are checked by `check`, not the browser. */}
+      <FeedbackForm
         id={FORM_ID}
         noValidate
+        submitting={starting}
+        // The sets in the page's order, so ticking one off and on again changes nothing.
+        values={() => ({
+          sets: sets
+            .map((set) => set.evalSet)
+            .filter((name) => chosen.includes(name)),
+          model: picked,
+          runs,
+        })}
+        savedValues={{
+          sets: initialChosen,
+          model: undefined,
+          runs: String(DEFAULT_RUNS),
+        }}
         onSubmit={(event) => {
           event.preventDefault();
-          check();
+          return check();
         }}
       >
         <FieldGroup>
@@ -371,8 +399,6 @@ function RunEvalForm({
                 id={`${FORM_ID}-runs`}
                 type='number'
                 inputMode='numeric'
-                min={1}
-                max={10}
                 className='tabular-nums'
                 aria-invalid={errors.runs ? true : undefined}
                 value={runs}
@@ -407,7 +433,7 @@ function RunEvalForm({
             </p>
           ) : null}
         </FieldGroup>
-      </form>
+      </FeedbackForm>
     </>
   );
 }

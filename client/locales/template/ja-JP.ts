@@ -487,6 +487,8 @@ const system: SystemResource = {
     'パスワードがリセットされました。新しいパスワードでログインしてください。',
   'auth.requestNewResetLink': 'リセットリンクを再申請',
   formFeedback: {
+    required: 'この項目を入力してください。',
+    invalidValue: 'この値を確認してください。',
     field:
       'この値は受け付けられませんでした。確認してからもう一度お試しください。',
     invalid: '強調表示された項目を確認してから、もう一度お試しください。',

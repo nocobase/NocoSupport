@@ -15,6 +15,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '#components/ui/collapsible';
+import { Button } from '#components/ui/button';
 
 import { useCopyToast } from './use-assignee-options.js';
 
@@ -209,9 +210,11 @@ function StepList({
                     key={value}
                     className='flex flex-wrap items-center gap-x-2 gap-y-1'
                   >
-                    <button
-                      type='button'
-                      className='inline-flex items-center gap-1.5 rounded-md border bg-background px-2 py-0.5 font-mono text-xs hover:bg-accent'
+                    <Button
+                      variant='outline'
+                      size='xs'
+                      // A chip of the name to copy: as tall as its words, in mono, the same in both themes.
+                      className='h-auto gap-1.5 rounded-md bg-background py-0.5 font-mono font-normal whitespace-normal hover:bg-accent active:not-aria-[haspopup]:translate-y-0 dark:border-border dark:bg-background dark:hover:bg-accent'
                       aria-label={t('setupGuide.copy', { value })}
                       onClick={() =>
                         void copyText(value).then(copied, () => copied(false))
@@ -222,7 +225,7 @@ function StepList({
                         className='size-3 text-muted-foreground'
                         aria-hidden
                       />
-                    </button>
+                    </Button>
                     {note ? (
                       <span className='text-muted-foreground'>{note}</span>
                     ) : null}
@@ -235,9 +238,10 @@ function StepList({
                 <pre className='max-h-60 overflow-auto rounded-md border bg-background p-3 pr-10 font-mono text-xs leading-5'>
                   {step.block.value}
                 </pre>
-                <button
-                  type='button'
-                  className='absolute top-1.5 right-1.5 inline-flex size-7 items-center justify-center rounded-md bg-background text-muted-foreground hover:bg-accent hover:text-foreground'
+                <Button
+                  variant='ghost'
+                  size='icon-sm'
+                  className='absolute top-1.5 right-1.5 rounded-md bg-background text-muted-foreground hover:bg-accent dark:hover:bg-accent'
                   aria-label={t('setupGuide.copy', {
                     value: step.block.label,
                   })}
@@ -247,7 +251,7 @@ function StepList({
                   }}
                 >
                   <CopyIcon className='size-3.5' aria-hidden />
-                </button>
+                </Button>
               </div>
             ) : null}
           </div>

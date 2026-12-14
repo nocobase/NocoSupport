@@ -2,7 +2,13 @@ import { useApiClient } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useRef, useState, type ReactElement } from 'react';
-import { useOutletContext, useParams } from 'react-router';
+import {
+  useLocation,
+  useNavigate,
+  useOutletContext,
+  useParams,
+} from 'react-router';
+import { FeedbackForm } from '#components/feedback-form';
 import { FIELD_GRID } from '#components/form-grid';
 import { RouteDialog } from '#components/route-dialog';
 import { Button } from '#components/ui/button';
@@ -12,12 +18,11 @@ import { useRouteOverlay } from '#components/use-route-overlay';
 import { useListData } from '#hooks/use-list-data';
 import { LoadError } from '../load-error.js';
 import { FormSkeleton } from '../skeletons.js';
-import { DiscardDialog } from '../tickets/discard-dialog.js';
-import { useDiscardGuard } from '../tickets/use-discard-guard.js';
 import { UnknownOutcome } from '../unknown-outcome.js';
 import { usePendingOutcome } from '../use-pending-outcome.js';
 import { ServerFields } from './server-fields.js';
 import { MailFailure, TextField } from './shared.js';
+import { emptyRequired, MissingRequiredContext } from './required-fields.js';
 import type { MailServer, MailServerInput } from './types.js';
 
 const FORM_ID = 'mail-server-form';
@@ -32,13 +37,10 @@ export default function MailServerDialog(): ReactElement {
   const list = useListData<{ data: MailServer[] }>('supportMailServers');
   const row = list.data?.data.find((s) => s.id === serverId);
   const [submitting, setSubmitting] = useState(false);
-  const submittingRef = useRef(false);
-  const dirtyRef = useRef(false);
-  const guard = useDiscardGuard(() => !submittingRef.current, dirtyRef);
   return (
+    // Leaving with changes asks first, by every way out: the dialog's own question, from the form's values.
     <RouteDialog
       title={t('mail.editServer')}
-      beforeClose={guard.beforeClose}
       footer={<Footer submitting={submitting} />}
     >
       {list.error ? (
@@ -48,22 +50,8 @@ export default function MailServerDialog(): ReactElement {
       ) : !row ? (
         <LoadError error={undefined} notFound onRetry={list.reload} />
       ) : (
-        <ServerForm
-          row={row}
-          onSubmittingChange={(value) => {
-            submittingRef.current = value;
-            setSubmitting(value);
-          }}
-          onDirtyChange={(dirty) => {
-            dirtyRef.current = dirty;
-          }}
-        />
+        <ServerForm row={row} onSubmittingChange={setSubmitting} />
       )}
-      <DiscardDialog
-        {...guard.dialog}
-        title={t('supportEdit.discardTitle')}
-        description={t('supportEdit.discardDescription')}
-      />
     </RouteDialog>
   );
 }
@@ -92,15 +80,15 @@ function Footer({ submitting }: { readonly submitting: boolean }) {
 function ServerForm({
   row,
   onSubmittingChange,
-  onDirtyChange,
 }: {
   readonly row: MailServer;
   readonly onSubmittingChange: (submitting: boolean) => void;
-  readonly onDirtyChange: (dirty: boolean) => void;
 }) {
   const { t } = useTranslation();
   const api = useApiClient();
   const { close } = useRouteOverlay();
+  const navigate = useNavigate();
+  const location = useLocation();
   const { session } = useAuthentication();
   const { reload } = useOutletContext<{ reload: () => void }>();
   const outcome = usePendingOutcome<MailServerInput>(
@@ -118,8 +106,11 @@ function ServerForm({
   };
   const [draft, setDraft] = useState<MailServerInput>(initial);
   const [error, setError] = useState<unknown>();
+  // Submitted with a required field empty: each one says so under itself.
+  const [missing, setMissing] = useState(false);
   const locked = outcome.submission.submitting || outcome.unknown;
-  onDirtyChange(JSON.stringify(draft) !== JSON.stringify(initial));
+  // Saved: nothing is unsaved any more, whichever way the dialog then closes.
+  const savedRef = useRef(false);
 
   async function submit(again?: MailServerInput) {
     const json = again ?? draft;
@@ -135,10 +126,14 @@ function ServerForm({
         }),
       );
       if (!result) return;
-      onDirtyChange(false);
+      savedRef.current = true;
       onSubmittingChange(false);
       reload();
-      void close();
+      // The save's own way out: `close()` does nothing while the form's save runs, so the save leaves by navigating.
+      await navigate(
+        { pathname: '..', search: location.search },
+        { replace: true },
+      );
     } catch (failure) {
       setError(failure);
     } finally {
@@ -147,11 +142,19 @@ function ServerForm({
   }
 
   return (
-    <form
+    <FeedbackForm
       id={FORM_ID}
-      onSubmit={(event) => {
-        event.preventDefault();
-        void submit();
+      values={() => (savedRef.current ? initial : draft)}
+      savedValues={initial}
+      onSubmit={async (event) => {
+        const empty = emptyRequired(event.currentTarget);
+        if (empty.length) {
+          // Each says so under itself; the first takes the focus, as the browser's own check did.
+          setMissing(true);
+          empty[0]?.focus();
+          return;
+        }
+        await submit();
       }}
     >
       <MailFailure error={error} />
@@ -163,22 +166,26 @@ function ServerForm({
           return 'unclear';
         }}
         onReleased={(result) => {
-          if (result === 'committed') void close();
+          if (result !== 'committed') return;
+          savedRef.current = true;
+          void close();
         }}
       />
-      <FieldGroup className={FIELD_GRID}>
-        <Field data-wide>
-          <TextField
-            label={t('mail.serverName')}
-            value={draft.name}
-            onChange={(v) => setDraft((old) => ({ ...old, name: v }))}
-            required
-            disabled={locked}
-          />
-          <FieldDescription>{t('mail.serverHint')}</FieldDescription>
-        </Field>
-        <ServerFields value={draft} onChange={setDraft} disabled={locked} />
-      </FieldGroup>
-    </form>
+      <MissingRequiredContext.Provider value={missing}>
+        <FieldGroup className={FIELD_GRID}>
+          <Field data-wide>
+            <TextField
+              label={t('mail.serverName')}
+              value={draft.name}
+              onChange={(v) => setDraft((old) => ({ ...old, name: v }))}
+              required
+              disabled={locked}
+            />
+            <FieldDescription>{t('mail.serverHint')}</FieldDescription>
+          </Field>
+          <ServerFields value={draft} onChange={setDraft} disabled={locked} />
+        </FieldGroup>
+      </MissingRequiredContext.Provider>
+    </FeedbackForm>
   );
 }

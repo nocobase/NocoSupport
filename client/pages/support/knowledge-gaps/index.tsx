@@ -182,7 +182,9 @@ export default function KnowledgeGapsPage(): ReactElement {
         },
     {
       id: 'actions',
-      header: '',
+      header: () => (
+        <span className='sr-only'>{t('support.actions.label')}</span>
+      ),
       meta: { className: 'w-px whitespace-nowrap' },
       // A quiet check at the row's end, named by its tooltip, as the other rows' icons are: a bordered button on
       // every row outweighed the question it answers.
@@ -196,6 +198,7 @@ export default function KnowledgeGapsPage(): ReactElement {
           <Tooltip>
             <TooltipTrigger
               render={
+                // ui-component-exception: The row's only action, a quiet icon by the page's design; RowActions draws an action outside its menu as a text-sized button followed by room for a menu this page never has, which doubles the column.
                 <Button
                   variant='ghost'
                   size='icon-sm'

@@ -1,7 +1,12 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useState } from 'react';
-import { useOutletContext, useParams } from 'react-router';
+import {
+  useLocation,
+  useNavigate,
+  useOutletContext,
+  useParams,
+} from 'react-router';
 
 import { FeedbackForm } from '#components/feedback-form';
 import { RouteDialog } from '#components/route-dialog';
@@ -87,7 +92,8 @@ function BindingForm({
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
-  const { close } = useRouteOverlay();
+  const navigate = useNavigate();
+  const location = useLocation();
   const { reload } = useOutletContext<ImOutletContext>();
   const [company, setCompany] = useState<Named | null>(group.company);
   const [contact, setContact] = useState<Named | null>(group.contact);
@@ -121,8 +127,9 @@ function BindingForm({
       });
       toaster.show({ type: 'success', title: t('imChannel.saved') });
       reload();
-      // Within the save, so leaving does not ask to discard the binding just saved.
-      await close();
+      // Within the save, so leaving does not ask to discard the binding just saved. A navigation, not `close()`: the
+      // overlay ignores `close()` while a FeedbackForm save runs, so Cancel, ×, Esc and the backdrop cannot lose input.
+      await navigate({ pathname: '..', search: location.search });
     } catch (failure: unknown) {
       if (reasonOf(failure) === 'IM_BINDING_INVALID') {
         setErrors(

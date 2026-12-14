@@ -110,6 +110,8 @@ export function slackRoutes(deps: SlackRouteDeps): Hono<SupportEnv> {
     authorization,
     requireSettings(SLACK_SETTINGS, 'read'),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'Read the Slack connection',
       operationId: 'getSupportSlack',

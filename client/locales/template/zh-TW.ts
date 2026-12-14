@@ -464,6 +464,8 @@ const system: SystemResource = {
   'auth.passwordResetSuccess': '密碼已重設，請用新密碼登入。',
   'auth.requestNewResetLink': '重新申請重設連結',
   formFeedback: {
+    required: '請填寫此欄位。',
+    invalidValue: '請檢查此值。',
     field: '此欄位的值未通過驗證，請檢查並修改後重試。',
     invalid: '請檢查標示的欄位後重試。',
     failed: '儲存失敗，已保留您的輸入，請重試。',

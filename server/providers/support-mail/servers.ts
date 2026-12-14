@@ -65,8 +65,12 @@ export class SupportMailServers {
       providers[row.key] = provider;
       this.applied.add(row.key);
     }
-    if (Object.keys(providers).length)
+    if (Object.keys(providers).length) {
       this.config.mergeDefaults({ mail: { providers } });
+      // Since @nocobase/app-server 5.0.0-beta.18, defaults merged after the application started only reach the
+      // configuration it reads (`config.get`) on the next reload, so apply them now when they did not show yet.
+      if (!this.showing(providers)) await this.config.reload();
+    }
     return rows;
   }
 
@@ -100,6 +104,18 @@ export class SupportMailServers {
       })
       .execute();
     return key;
+  }
+
+  /** Whether the configuration Mail reads already has these providers as they were merged. */
+  private showing(providers: Record<string, object>): boolean {
+    const current =
+      this.config.get<{ providers?: Record<string, unknown> }>('mail')
+        ?.providers ?? {};
+    return Object.entries(providers).every(
+      ([key, value]) =>
+        JSON.stringify({ ...(current[key] as object), ...value }) ===
+        JSON.stringify(current[key]),
+    );
   }
 
   /** A provider name for a new server: readable where it shows beside the server's name, and never one in use. */

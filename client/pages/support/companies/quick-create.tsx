@@ -5,6 +5,9 @@ import { Building2Icon } from 'lucide-react';
 import { type KeyboardEvent, type ReactElement, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
+import { InputGroupInput } from '#components/ui/input-group';
+import { cn } from 'cn';
+
 import { reasonOf, statusOf, violatedFields } from '../errors.js';
 import { NameCounter, NameInput } from '../name-input.js';
 import {
@@ -220,7 +223,7 @@ function QuickCreateCompanyForm({
       }
       title={
         <>
-          <input
+          <InputGroupInput
             ref={nameRef}
             autoFocus
             value={name}
@@ -228,7 +231,7 @@ function QuickCreateCompanyForm({
             aria-label={t('companies.fields.name')}
             aria-describedby={`${FORM_ID}-name-count`}
             placeholder={t('companies.quickCreate.placeholder')}
-            className={QUICK_CREATE_TITLE}
+            className={cn(QUICK_CREATE_TITLE, 'h-auto w-auto px-0 py-0')}
             onChange={(event) => setName(event.target.value)}
             onKeyDown={onNameKeyDown}
           />

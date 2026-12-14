@@ -519,9 +519,11 @@ function EvalSet({
             <Tooltip>
               <TooltipTrigger
                 render={
-                  <button
-                    type='button'
+                  <Button
+                    variant='link'
                     className={cn(
+                      // Drawn as the number it is: the Button's box, line and press taken off.
+                      'h-auto rounded-sm border-0 p-0 hover:no-underline active:not-aria-[haspopup]:translate-y-0',
                       // Smaller on a phone, where it shares the row with the skill's name.
                       'text-base leading-none font-semibold tabular-nums sm:text-xl',
                       LATEST_TONES[latest.status],

@@ -444,6 +444,7 @@ export function TicketAssistantPanel({
       </div>
     ) : null;
   const summaryCard = showsSummary ? (
+    // ui-component-exception: The compact summary at the timeline's foot reads at 13px, a step below the messages above it and the size of a PropertyCard's values (client/styles.css); the type scale has 12px and 14px only.
     <section
       aria-label={t('ticketAgent.summary')}
       data-ticket-summary=''
@@ -459,6 +460,7 @@ export function TicketAssistantPanel({
       )}
     >
       <div className='flex min-h-5 flex-wrap items-center justify-between gap-x-2 gap-y-1'>
+        {/* ui-component-exception: 13px, the size client/styles.css gives a PropertyCard's title ([data-slot='property-card']), so the side column's titles are one size; the type scale has 12px and 14px only. */}
         <h2 className='flex items-center gap-1.5 text-[0.8125rem] font-semibold text-muted-foreground'>
           <SparklesIcon className='size-3.5 text-primary' aria-hidden />
           {/* The heading names what the agent wrote, and opens how it wrote it, as an agent's name does on the

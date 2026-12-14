@@ -87,6 +87,8 @@ export function assigneeRoutes(
       [],
     ),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Assignee choices for the ticket pages, not a business read for agents.',
       tags: ['Companies'],
       summary: 'List the people who can own companies, contacts and tickets',
       operationId: 'listSupportAssignees',
@@ -139,6 +141,8 @@ export function assigneeRoutes(
     authorization,
     requireAction([{ resource: 'support.companies', action: 'view' }], []),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Assignee choices for the ticket pages, not a business read for agents.',
       tags: ['Companies'],
       summary: "List a country's provinces or states",
       operationId: 'listSupportSubdivisions',

@@ -1,7 +1,8 @@
 import { PencilIcon } from 'lucide-react';
 import { type ReactElement, type Ref, useRef, useState } from 'react';
 
-import { cn } from 'cn';
+import { Button } from '#components/ui/button';
+import { Textarea } from '#components/ui/textarea';
 
 /**
  * A record's title in its page's heading, edited where it is shown: the pencil after it opens an
@@ -73,7 +74,7 @@ export function InlineTitleText({
     const shown = empty ? requiredMessage : error;
     return (
       // A box that grows with its text, so a long title wraps as the heading does; Enter saves rather than breaks.
-      <textarea
+      <Textarea
         autoFocus
         rows={1}
         value={value}
@@ -82,16 +83,12 @@ export function InlineTitleText({
         aria-invalid={shown ? true : undefined}
         title={shown}
         disabled={saving}
-        // A textarea to the application's one focus rule (`client/styles.css`): a half-strength border and a light
-        // halo, as every other field shows when it has focus.
-        data-slot='textarea'
-        className={cn(
-          // The heading's own size and weight, and margins taking back the border and padding, so the line does not
-          // move when it opens.
-          '-mx-[5px] -my-px block w-full min-w-0 resize-none rounded-md border border-ring/50 bg-transparent px-1 font-[inherit] leading-[inherit] [field-sizing:content] outline-none',
-          shown &&
-            'border-destructive ring-3 ring-destructive/20 dark:border-destructive/50 dark:ring-destructive/40',
-        )}
+        // Under the application's one focus rule (`client/styles.css`): a half-strength border and a light halo, as
+        // every other field shows when it has focus. An invalid title takes the primitive's own red.
+        // The heading's own size, weight and leading, and margins taking back the border and padding, so the line does
+        // not move when it opens. Nothing of the primitive's field look: no minimum height, padding, ground, or dimming
+        // while the title saves.
+        className='-mx-1.25 -my-px block min-h-0 w-full min-w-0 resize-none rounded-md border-ring/50 bg-transparent px-1 py-0 font-[inherit] text-[length:inherit] leading-[inherit] disabled:cursor-default disabled:bg-transparent disabled:opacity-100 md:text-[length:inherit] dark:bg-transparent dark:disabled:bg-transparent'
         onChange={(event) => {
           setValue(event.target.value);
           if (event.target.value.trim()) setEmpty(false);
@@ -142,33 +139,38 @@ export function InlineTitlePencil({
 }): ReactElement {
   if (inline)
     return (
-      <button
+      <Button
         type='button'
+        variant='ghost'
+        size='icon-xs'
         aria-hidden='true'
         tabIndex={-1}
         title={label}
         // Shown with what it stands beside: while the header is pointed at on a wide screen with a mouse, else always.
-        className='inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-opacity hover:bg-muted hover:text-foreground md:pointer-fine:opacity-0 dark:hover:bg-muted/50 md:pointer-fine:[header:hover_&]:opacity-100 [&_svg]:size-3.5'
+        className='rounded-md text-muted-foreground transition-opacity md:pointer-fine:opacity-0 md:pointer-fine:[header:hover_&]:opacity-100'
         onClick={onEdit}
       >
-        <PencilIcon />
-      </button>
+        <PencilIcon className='size-3.5' />
+      </Button>
     );
   return (
     // As tall as the heading's line and centred in it, whatever the heading's size and leading: a fixed offset lines
     // up at one size only. Of no width, the pencil hung after it: hidden until the pointer comes, it must never push
     // itself onto a line of its own under a title that fills its last line, leaving that line looking empty.
     <span className='relative inline-block h-[1lh] w-0 align-top'>
-      <button
+      <Button
         type='button'
+        variant='ghost'
+        size='icon-xs'
         aria-hidden='true'
         tabIndex={-1}
         title={label}
-        className='absolute top-1/2 left-1.5 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground dark:hover:bg-muted/50 [header:hover_&]:opacity-100 [&_svg]:size-3.5'
+        // Centred on the line, and kept there while pressed.
+        className='absolute top-1/2 left-1.5 -translate-y-1/2 rounded-md text-muted-foreground opacity-0 transition-opacity active:not-aria-[haspopup]:-translate-y-1/2 [header:hover_&]:opacity-100'
         onClick={onEdit}
       >
-        <PencilIcon />
-      </button>
+        <PencilIcon className='size-3.5' />
+      </Button>
     </span>
   );
 }

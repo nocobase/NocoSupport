@@ -42,6 +42,7 @@ export function SideCard({
       )}
     >
       <div className='flex min-h-6 flex-wrap items-center justify-between gap-x-2 gap-y-1'>
+        {/* ui-component-exception: 13px, the size client/styles.css gives a PropertyCard's title and values ([data-slot='property-card']), so the side column's titles are one size; the type scale has 12px and 14px only. */}
         <h2
           id={titleId}
           tabIndex={titleId ? -1 : undefined}

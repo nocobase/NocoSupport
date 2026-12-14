@@ -268,6 +268,8 @@ export function agentProcessRoutes(deps: {
     authenticate,
     authorization,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Agent administration and run records: read in the Agent pages, closed to agent credentials.',
       ...description,
       summary: 'Read one ticket agent run and its authorized evidence',
       operationId: 'getTicketAgentRunProcess',
@@ -494,6 +496,8 @@ export function agentProcessRoutes(deps: {
     authenticate,
     authorization,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Agent administration and run records: read in the Agent pages, closed to agent credentials.',
       ...description,
       summary: 'Read one assistant execution or its shared evidence projection',
       operationId: 'getTicketAssistantExecution',

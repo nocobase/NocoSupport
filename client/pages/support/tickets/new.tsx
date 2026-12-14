@@ -65,8 +65,6 @@ import {
 } from '../use-pending-outcome.js';
 import { usePropertyLabels } from '../use-property-labels.js';
 import { PRIORITIES, type Priority } from '../values.js';
-import { DiscardDialog } from './discard-dialog.js';
-import { useDiscardGuard } from './use-discard-guard.js';
 import { SELECT_CONTENT } from './filter-select.js';
 import { useTicketFormat } from './format.js';
 import { useTicketOptions } from './options.js';
@@ -99,30 +97,13 @@ interface NewTicketInput {
 export default function NewTicketPage(): ReactElement {
   const { t } = useTranslation();
   const [submitting, setSubmitting] = useState(false);
-  const submittingRef = useRef(false);
-  const dirtyRef = useRef(false);
-  const guard = useDiscardGuard(() => !submittingRef.current, dirtyRef);
-  const handleSubmittingChange = (value: boolean): void => {
-    submittingRef.current = value;
-    setSubmitting(value);
-  };
   return (
+    // Leaving with anything entered asks first, by every way out: the dialog's own question, from the form's values.
     <RouteDialog
       title={t('tickets.create.title')}
-      beforeClose={guard.beforeClose}
       footer={<Footer submitting={submitting} />}
     >
-      <NewTicketForm
-        onSubmittingChange={handleSubmittingChange}
-        onDirtyChange={(dirty) => {
-          dirtyRef.current = dirty;
-        }}
-      />
-      <DiscardDialog
-        {...guard.dialog}
-        title={t('tickets.create.discardTitle')}
-        description={t('tickets.create.discardDescription')}
-      />
+      <NewTicketForm onSubmittingChange={setSubmitting} />
     </RouteDialog>
   );
 }
@@ -154,10 +135,8 @@ function Footer({
 
 function NewTicketForm({
   onSubmittingChange,
-  onDirtyChange,
 }: {
   readonly onSubmittingChange: (submitting: boolean) => void;
-  readonly onDirtyChange: (dirty: boolean) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -242,10 +221,9 @@ function NewTicketForm({
     [t],
   );
 
-  const form = useForm({
-    shouldFocusError: false,
-    resolver: zodResolver(schema),
-    defaultValues: {
+  // What a new ticket starts from, and so what leaving loses nothing of.
+  const blank = useMemo(
+    () => ({
       company: fixedCompany ?? null,
       contact: fixedContact ?? null,
       title: '',
@@ -254,7 +232,13 @@ function NewTicketForm({
       tagIds: [] as string[],
       // Everyone starts as the owner of what they enter (design §3.3).
       owner: me,
-    },
+    }),
+    [fixedCompany, fixedContact, me],
+  );
+  const form = useForm({
+    shouldFocusError: false,
+    resolver: zodResolver(schema),
+    defaultValues: blank,
   });
   // Opened by its URL, the dialog can mount before the session has answered: the owner becomes "me" once it has,
   // unless someone already picked one.
@@ -263,17 +247,18 @@ function NewTicketForm({
       form.setValue('owner', me);
   }, [me, form]);
   const company = useWatch({ control: form.control, name: 'company' });
-  const watched = useWatch({
-    control: form.control,
-    name: ['title', 'description', 'contact'],
-  });
-  onDirtyChange(
-    watched[0].trim() !== '' ||
-      watched[1].trim() !== '' ||
-      (!fixedContact && watched[2] !== null) ||
-      (!fixedCompany && company !== null) ||
-      pending.items.length > 0,
-  );
+  const saved = useMemo(() => ({ ...blank, files: false }), [blank]);
+  // What leaving would lose, the files included; once the ticket is created, nothing (it opens in place of this dialog).
+  const currentValues = () => {
+    if (createdRef.current) return saved;
+    const { title, description, ...rest } = form.getValues();
+    return {
+      ...rest,
+      title: title.trim(),
+      description: description.trim(),
+      files: pending.items.length > 0,
+    };
+  };
 
   const validatedSubmit = form.handleSubmit(async (values) => {
     // The files the text holds: one taken out of it does not go with the ticket.
@@ -355,7 +340,6 @@ function NewTicketForm({
   }): void {
     createdRef.current = true;
     onSubmittingChange(false);
-    onDirtyChange(false);
     toaster.show({
       type: 'success',
       title: t('tickets.create.created', {
@@ -451,6 +435,8 @@ function NewTicketForm({
     <FeedbackForm
       id={FORM_ID}
       noValidate
+      values={currentValues}
+      savedValues={saved}
       submitting={form.formState.isSubmitting}
       validationErrors={form.formState.errors}
       error={rootError}

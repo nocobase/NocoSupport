@@ -7,6 +7,8 @@ import { useLocation, useNavigate } from 'react-router';
 import { z } from 'zod';
 
 import { Input } from '#components/ui/input';
+import { InputGroupInput } from '#components/ui/input-group';
+import { cn } from 'cn';
 
 import { reasonOf, statusOf, violatedFields } from '../errors.js';
 import { NameCounter } from '../name-input.js';
@@ -268,7 +270,7 @@ function QuickCreateContactForm({
       }
       title={
         <>
-          <input
+          <InputGroupInput
             ref={nameRef}
             autoFocus
             value={name}
@@ -276,7 +278,7 @@ function QuickCreateContactForm({
             aria-label={t('contacts.fields.name')}
             aria-describedby={`${FORM_ID}-name-count`}
             placeholder={t('contacts.quickCreate.placeholder')}
-            className={QUICK_CREATE_TITLE}
+            className={cn(QUICK_CREATE_TITLE, 'h-auto w-auto px-0 py-0')}
             onChange={(event) => setName(event.target.value)}
             onKeyDown={onNameKeyDown}
           />

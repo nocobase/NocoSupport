@@ -1,7 +1,9 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, type ReactNode, useState } from 'react';
 
-import { markFormSaved } from '#components/discard-guard';
+import { useLocation, useNavigate } from 'react-router';
+
+import { FeedbackForm } from '#components/feedback-form';
 import { RouteDialog } from '#components/route-dialog';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
@@ -148,7 +150,8 @@ function LinkForm({
   readonly onSubmittingChange: (submitting: boolean) => void;
   readonly onGone: (message: string) => void;
 }): ReactElement {
-  const { close } = useRouteOverlay();
+  const navigate = useNavigate();
+  const location = useLocation();
   const [picked, setPicked] = useState<Named | null>(null);
   const [many, setMany] = useState<readonly CodedOption[]>([]);
   const [error, setError] = useState<string>();
@@ -174,9 +177,12 @@ function LinkForm({
       onSubmittingChange(false);
     }
     if (outcome.kind === 'linked') {
-      // Linked: the dialog closes without asking to discard the choice.
-      markFormSaved(document.forms.namedItem(FORM_ID));
-      await close();
+      // Linked: the dialog closes without asking to discard the choice. By navigating, as closing does: `close()` does
+      // nothing while the form's save runs.
+      await navigate(
+        { pathname: '..', search: location.search },
+        { replace: true },
+      );
       outcome.after?.();
     } else if (outcome.kind === 'gone') onGone(outcome.message);
     else if (outcome.kind === 'pickedGone') {
@@ -190,12 +196,16 @@ function LinkForm({
   }
 
   return (
-    <form
+    <FeedbackForm
       id={FORM_ID}
       noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        void submit();
+      values={() => ({
+        picked: picked?.id ?? null,
+        many: many.map((option) => option.id),
+      })}
+      savedValues={{ picked: null, many: [] }}
+      onSubmit={async () => {
+        await submit();
       }}
     >
       <FieldGroup>
@@ -245,6 +255,6 @@ function LinkForm({
           {error ? <FieldError>{error}</FieldError> : null}
         </Field>
       </FieldGroup>
-    </form>
+    </FeedbackForm>
   );
 }

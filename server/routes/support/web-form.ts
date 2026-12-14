@@ -298,6 +298,8 @@ export const supportWebFormRoutes: AppApiRouteContribution<Application> =
     routes.get(
       '/publicForm',
       describeRoute({
+        'x-agent-read-opt-out':
+          'The public web form: for visitors and its administrators, not agent credentials.',
         tags,
         summary: 'Say whether the web form is open',
         operationId: 'getPublicForm',
@@ -425,6 +427,8 @@ export const supportWebFormRoutes: AppApiRouteContribution<Application> =
       '/supportWebForm/mailboxes',
       requireSettings(WEB_FORM_SETTINGS, 'read'),
       describeRoute({
+        'x-agent-read-opt-out':
+          'The public web form: for visitors and its administrators, not agent credentials.',
         tags,
         summary: 'List the mailboxes the form can answer from',
         operationId: 'listSupportWebFormMailboxes',
@@ -464,6 +468,8 @@ export const supportWebFormRoutes: AppApiRouteContribution<Application> =
       '/formRequests',
       permission('read'),
       describeRoute({
+        'x-agent-read-opt-out':
+          'The public web form: for visitors and its administrators, not agent credentials.',
         tags,
         summary: 'List what the web form brought in',
         operationId: 'listSupportFormRequests',
@@ -527,6 +533,8 @@ export const supportWebFormRoutes: AppApiRouteContribution<Application> =
       '/formRequests/channel',
       permission('read'),
       describeRoute({
+        'x-agent-read-opt-out':
+          'The public web form: for visitors and its administrators, not agent credentials.',
         tags,
         summary: 'Say whether the web form is open',
         operationId: 'readSupportFormRequestsChannel',
@@ -546,6 +554,8 @@ export const supportWebFormRoutes: AppApiRouteContribution<Application> =
       '/formRequests/:id',
       permission('read'),
       describeRoute({
+        'x-agent-read-opt-out':
+          'The public web form: for visitors and its administrators, not agent credentials.',
         tags,
         summary: 'Read one request from the web form',
         operationId: 'getSupportFormRequest',

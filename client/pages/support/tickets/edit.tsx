@@ -1,8 +1,9 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useEffect, useRef, useState } from 'react';
-import { useOutletContext } from 'react-router';
+import { useLocation, useNavigate, useOutletContext } from 'react-router';
 
+import { FeedbackForm } from '#components/feedback-form';
 import { RouteDialog } from '#components/route-dialog';
 import { Alert, AlertAction, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
@@ -23,8 +24,6 @@ import { changedRecord, statusOf, violatedFields } from '../errors.js';
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
 import { FormSkeleton } from '../skeletons.js';
-import { DiscardDialog } from './discard-dialog.js';
-import { useDiscardGuard } from './use-discard-guard.js';
 import { useTicketFormat } from './format.js';
 import type { TicketDetail, TicketPageOutletContext } from './types.js';
 
@@ -38,40 +37,21 @@ export default function EditTicketPage(): ReactElement {
   const { t } = useTranslation();
   const context = useOutletContext<TicketPageOutletContext>();
   const [submitting, setSubmitting] = useState(false);
-  const submittingRef = useRef(false);
-  const dirtyRef = useRef(false);
-  const savedRef = useRef(false);
-  const guard = useDiscardGuard(() => !submittingRef.current, dirtyRef);
   const [state, setState] = useState<'loading' | 'ready' | 'gone' | 'failed'>(
     'loading',
   );
   return (
+    // Leaving with changes asks first, by every way out: the dialog's own question, from the form's values.
     <RouteDialog
       title={t('tickets.edit.title')}
       className='sm:max-w-md'
-      beforeClose={guard.beforeClose}
       footer={<Footer state={state} submitting={submitting} />}
     >
       <EditForm
         ticketId={context.ticket.id}
         context={context}
         onState={setState}
-        onSubmittingChange={(value) => {
-          submittingRef.current = value;
-          setSubmitting(value);
-        }}
-        onDirtyChange={(dirty) => {
-          dirtyRef.current = dirty && !savedRef.current;
-        }}
-        onDone={() => {
-          savedRef.current = true;
-          dirtyRef.current = false;
-        }}
-      />
-      <DiscardDialog
-        {...guard.dialog}
-        title={t('supportEdit.discardTitle')}
-        description={t('supportEdit.discardDescription')}
+        onSubmittingChange={setSubmitting}
       />
     </RouteDialog>
   );
@@ -124,22 +104,25 @@ function EditForm({
   context,
   onState,
   onSubmittingChange,
-  onDirtyChange,
-  onDone,
 }: {
   readonly ticketId: string;
   readonly context: TicketPageOutletContext;
   readonly onState: (state: 'loading' | 'ready' | 'gone' | 'failed') => void;
   readonly onSubmittingChange: (submitting: boolean) => void;
-  readonly onDirtyChange: (dirty: boolean) => void;
-  /** Saved: nothing is unsaved any more, even while the dialog re-renders on its way out. */
-  readonly onDone: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
   const format = useTicketFormat();
-  const { close } = useRouteOverlay();
+  const navigate = useNavigate();
+  const location = useLocation();
+  // Back to the ticket once saved. Not the dialog's `close()`, which waits while the form's save runs: this is
+  // that save's own way out, so the dialog does not ask about the input it just saved.
+  const leave = () =>
+    navigate(
+      { pathname: '..', search: location.search, hash: '' },
+      { relative: 'route', replace: true },
+    );
   const request = useListData<{ data: TicketDetail }>(
     `tickets/${encodeURIComponent(ticketId)}`,
   );
@@ -190,10 +173,8 @@ function EditForm({
             : 'loading',
     );
   }, [notFound, request.error, base, onState]);
-  onDirtyChange(
-    base !== undefined &&
-      (title !== base.title || description !== (base.description ?? '')),
-  );
+  // Saved: nothing is unsaved any more, even while the dialog re-renders on its way out.
+  const savedRef = useRef(false);
 
   const titleError = (value: string): string | undefined =>
     !value.trim()
@@ -227,8 +208,8 @@ function EditForm({
     if (description !== (base.description ?? ''))
       json.description = description.trim() ? description : null;
     if (Object.keys(json).length === 1) {
-      onDone();
-      void close();
+      savedRef.current = true;
+      void leave();
       return;
     }
     onSubmittingChange(true);
@@ -244,8 +225,8 @@ function EditForm({
         title: t('tickets.edit.saved', { number: format.number(data.number) }),
       });
       onSubmittingChange(false);
-      onDone();
-      await close();
+      savedRef.current = true;
+      await leave();
       context.focusTitle();
     } catch (error: unknown) {
       const latest = changedRecord<TicketDetail>(error);
@@ -283,13 +264,16 @@ function EditForm({
       />
     );
   if (!base) return <FormSkeleton fields={2} />;
+  const saved = { title: base.title, description: base.description ?? '' };
   return (
-    <form
+    <FeedbackForm
       id={FORM_ID}
       noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        void submit();
+      // Compared with the ticket as it was read, or as "Load latest" replaced it; once saved, nothing is unsaved.
+      values={() => (savedRef.current ? saved : { title, description })}
+      savedValues={saved}
+      onSubmit={async () => {
+        await submit();
       }}
     >
       <FieldGroup>
@@ -372,6 +356,6 @@ function EditForm({
           </Field>
         )}
       </FieldGroup>
-    </form>
+    </FeedbackForm>
   );
 }

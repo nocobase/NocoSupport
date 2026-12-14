@@ -989,7 +989,7 @@ function TicketPageContent({
                 />
                 <span
                   className={cn(
-                    '-ml-[5px] inline-flex -translate-y-[0.05em] items-center gap-1 align-middle font-normal',
+                    '-ml-1.25 inline-flex -translate-y-[0.05em] items-center gap-1 align-middle font-normal',
                     'md:pointer-fine:hidden md:pointer-fine:[header:hover_&]:inline-flex md:pointer-fine:focus-within:inline-flex',
                     'md:pointer-fine:has-[[data-popup-open]]:inline-flex',
                   )}

@@ -487,7 +487,7 @@ function PortalTicketContent({
                   {ticket.mergedInto ? (
                     <MergeIcon
                       aria-hidden='true'
-                      className='mt-[0.2em] size-4 shrink-0 text-(--status-warning)'
+                      className='mt-0.5 size-4 shrink-0 text-(--status-warning)'
                     />
                   ) : null}
                   {ticket.mergedInto ? (

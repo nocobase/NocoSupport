@@ -3772,8 +3772,6 @@ const idID: AppResource = {
         'Tuliskan kata-kata pelanggan sendiri dari telepon, email, atau obrolan.',
       ownerMe: 'Saya',
       created: 'Tiket {{number}} dibuat',
-      discardTitle: 'Buang tiket ini?',
-      discardDescription: 'Yang Anda masukkan akan hilang.',
     },
     form: {
       titleRequired: 'Masukkan judul',
@@ -4394,8 +4392,6 @@ const idID: AppResource = {
         'Judul, deskripsi, dan statusnya berasal dari GitHub. Penanggung jawab, tenggat, dan tiket tetap di sini.',
       linkedTicket: 'Tiket tertaut',
       createFailed: 'Tugas tidak dapat dibuat. Coba lagi nanti.',
-      discardTitle: 'Buang tugas ini?',
-      discardDescription: 'Yang Anda masukkan akan hilang.',
     },
     dueInput: {
       date: 'Tanggal',
@@ -4591,10 +4587,6 @@ const idID: AppResource = {
       noService:
         'Tiket tidak dapat dikirim saat ini. Silakan hubungi tim yang mendukung Anda.',
       created: 'Tiket {{number}} dibuat',
-      discardTitle: 'Buang tiket ini?',
-      discardDescription: 'Yang Anda masukkan akan hilang.',
-      keepEditing: 'Lanjutkan mengedit',
-      discard: 'Buang',
     },
     ticket: {
       title: 'Tiket',
@@ -4878,9 +4870,6 @@ const idID: AppResource = {
       forbidden: 'Anda tidak dapat mengubah persetujuan ini.',
       ticketDenied: 'Anda tidak dapat membuat persetujuan pada tiket ini.',
       failed: 'Tidak tersimpan. Coba lagi nanti.',
-      discardTitle: 'Buang persetujuan ini?',
-      discardEditTitle: 'Buang perubahan Anda pada "{{number}}"?',
-      discardDescription: 'Yang Anda masukkan akan hilang.',
     },
     error: {
       notFound: 'Persetujuan ini tidak ada atau sudah dihapus.',

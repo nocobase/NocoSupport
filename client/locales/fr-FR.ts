@@ -3836,8 +3836,6 @@ const frFR: AppResource = {
         'Notez les mots du client tels qu’il les a dits par téléphone, e-mail ou discussion.',
       ownerMe: 'Moi',
       created: 'Ticket {{number}} créé',
-      discardTitle: 'Abandonner ce ticket ?',
-      discardDescription: 'Ce que vous avez saisi sera perdu.',
     },
     form: {
       titleRequired: 'Saisissez un titre',
@@ -4466,8 +4464,6 @@ const frFR: AppResource = {
         'Son titre, sa description et son statut viennent de GitHub. Le responsable, l’échéance et les tickets restent ici.',
       linkedTicket: 'Ticket lié',
       createFailed: 'La tâche n’a pas pu être créée. Réessayez plus tard.',
-      discardTitle: 'Abandonner cette tâche ?',
-      discardDescription: 'Ce que vous avez saisi sera perdu.',
     },
     dueInput: {
       date: 'Date',
@@ -4664,10 +4660,6 @@ const frFR: AppResource = {
       noService:
         'Impossible de soumettre des tickets pour le moment. Veuillez contacter l’équipe qui assure votre support.',
       created: 'Ticket {{number}} créé',
-      discardTitle: 'Abandonner ce ticket ?',
-      discardDescription: 'Ce que vous avez saisi sera perdu.',
-      keepEditing: 'Continuer la saisie',
-      discard: 'Abandonner',
     },
     ticket: {
       title: 'Ticket',
@@ -4959,9 +4951,6 @@ const frFR: AppResource = {
       forbidden: 'Vous ne pouvez pas modifier cette approbation.',
       ticketDenied: 'Vous ne pouvez pas créer d’approbation sur ce ticket.',
       failed: 'Non enregistré. Réessayez plus tard.',
-      discardTitle: 'Abandonner cette approbation ?',
-      discardEditTitle: 'Abandonner vos modifications de « {{number}} » ?',
-      discardDescription: 'Ce que vous avez saisi sera perdu.',
     },
     error: {
       notFound: 'Cette approbation n’existe pas ou a été supprimée.',

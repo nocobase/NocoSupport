@@ -292,7 +292,7 @@ function RequestForm({
             <label htmlFor='request-website'>
               {t('supportRequest.honeypot')}
             </label>
-            <input
+            <Input
               id='request-website'
               name='website'
               tabIndex={-1}

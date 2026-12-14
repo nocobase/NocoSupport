@@ -288,6 +288,8 @@ export function contactRoutes(
       'companies',
     ]),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'List contacts',
       operationId: 'listContacts',
@@ -390,6 +392,8 @@ export function contactRoutes(
       'companies',
     ]),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'Get a contact',
       operationId: 'getContact',
@@ -463,6 +467,8 @@ export function contactRoutes(
       'companies',
     ]),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'List who in a group channel could be this contact',
       operationId: 'listContactChannelCandidates',

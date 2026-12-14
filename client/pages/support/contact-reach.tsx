@@ -3,6 +3,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { CheckIcon, CopyIcon, MailIcon, PhoneIcon } from 'lucide-react';
 import { type ReactElement, useEffect, useState } from 'react';
 
+import { Button } from '#components/ui/button';
 import { cn } from 'cn';
 
 import { useCopyToast } from './use-assignee-options.js';
@@ -38,8 +39,9 @@ export function ContactReach({
         field: t(`contacts.fields.${kind}`),
       });
   return (
-    <button
+    <Button
       type='button'
+      variant='link'
       aria-label={`${label} ${value}`}
       title={label}
       onClick={() =>
@@ -49,7 +51,8 @@ export function ContactReach({
         })
       }
       className={cn(
-        'group/reach inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-sm text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        // Button's text-sm unless the caller sizes it; the value and its marks carry their own colours below.
+        'group/reach h-auto max-w-full min-w-0 shrink justify-start gap-1.5 rounded-sm border-0 p-0 text-left font-normal hover:no-underline',
         className,
       )}
     >
@@ -73,6 +76,6 @@ export function ContactReach({
           !copied && 'invisible',
         )}
       />
-    </button>
+    </Button>
   );
 }

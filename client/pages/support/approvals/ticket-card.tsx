@@ -2,7 +2,7 @@ import { copyText, useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
-import { CopyIcon, MoreHorizontalIcon, PlusIcon } from 'lucide-react';
+import { CopyIcon, EllipsisVerticalIcon, PlusIcon } from 'lucide-react';
 import { type ReactElement, useCallback, useEffect } from 'react';
 import { Link, useHref, useLocation, useResolvedPath } from 'react-router';
 
@@ -410,7 +410,7 @@ export function TicketApprovalsCard({
                           />
                         }
                       >
-                        <MoreHorizontalIcon />
+                        <EllipsisVerticalIcon />
                       </DropdownMenuTrigger>
                       <DropdownMenuContent
                         align='end'

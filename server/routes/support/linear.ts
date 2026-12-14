@@ -103,6 +103,8 @@ export function linearRoutes(deps: LinearRouteDeps): Hono<SupportEnv> {
     authorization,
     requireSettings(LINEAR_SETTINGS, 'read'),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'Read the Linear connection',
       operationId: 'getSupportLinear',
@@ -119,6 +121,8 @@ export function linearRoutes(deps: LinearRouteDeps): Hono<SupportEnv> {
     authorization,
     requireSettings(LINEAR_SETTINGS, 'update'),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'Read where Linear’s webhook goes',
       operationId: 'getSupportLinearWebhookSetup',

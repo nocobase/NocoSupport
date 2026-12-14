@@ -133,7 +133,7 @@ export function TaskExternalCard({
         >
           <CircleAlertIcon
             aria-hidden='true'
-            className='mt-[3px] size-3.5 shrink-0'
+            className='mt-0.75 size-3.5 shrink-0'
           />
           {copy.failed}
         </p>

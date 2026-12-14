@@ -387,6 +387,8 @@ export const fileGuardRoutes: AppRouteContribution<Application> =
         path,
         authenticate,
         describeRoute({
+          'x-agent-read-opt-out':
+            'File downloads and upload limits for signed-in people, closed to agent credentials.',
           tags,
           summary: 'The upload policy',
           operationId:
@@ -443,6 +445,8 @@ export const fileGuardRoutes: AppRouteContribution<Application> =
       ]),
       companyIn('view'),
       describeRoute({
+        'x-agent-read-opt-out':
+          'File downloads and upload limits for signed-in people, closed to agent credentials.',
         tags: companyTags,
         summary: 'List a company’s files',
         operationId: 'listCompanyFiles',

@@ -1,5 +1,5 @@
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
-import { MoreHorizontalIcon, Trash2Icon } from 'lucide-react';
+import { EllipsisVerticalIcon, Trash2Icon } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { Link, useLocation } from 'react-router';
 
@@ -129,7 +129,7 @@ export function ContactListRow({
               // As large as the contact's avatar, for the two lines beside it.
               className={cn(
                 // On a phone the size of the phone's and the email's icons on the lines under it.
-                'size-3.5 rounded-[3px] [&_svg]:size-2.5 @[48rem]:size-8 @[48rem]:rounded-md @[48rem]:[&_svg]:size-4',
+                'size-3.5 rounded-xs [&_svg]:size-2.5 @[48rem]:size-8 @[48rem]:rounded-md @[48rem]:[&_svg]:size-4',
                 left && 'opacity-60',
               )}
             />
@@ -215,7 +215,7 @@ export function ContactListRow({
                 />
               }
             >
-              <MoreHorizontalIcon />
+              <EllipsisVerticalIcon />
             </DropdownMenuTrigger>
             <DropdownMenuContent align='end' className='w-auto min-w-40'>
               {/* The row itself opens the contact: the menu holds Delete alone. */}

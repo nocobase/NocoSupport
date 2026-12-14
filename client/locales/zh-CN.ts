@@ -3574,8 +3574,6 @@ const zhCN: AppResource = {
         '填写客户的原话，例如电话、邮件或聊天里说的内容。',
       ownerMe: '我',
       created: '已新建工单 {{number}}',
-      discardTitle: '放弃这张工单？',
-      discardDescription: '你填写的内容将会丢失。',
     },
     form: {
       titleRequired: '请输入标题',
@@ -4154,8 +4152,6 @@ const zhCN: AppResource = {
         '标题、描述和状态以 GitHub 为准；负责人、截止时间和关联工单留在本系统。',
       linkedTicket: '关联工单',
       createFailed: '创建失败，请稍后重试。',
-      discardTitle: '放弃新建这个任务？',
-      discardDescription: '已填写的内容会丢失。',
     },
     dueInput: {
       date: '日期',
@@ -4328,10 +4324,6 @@ const zhCN: AppResource = {
       failed: '创建失败，请稍后重试。',
       noService: '暂时无法提交工单，请联系为你提供服务的团队。',
       created: '已新建工单 {{number}}',
-      discardTitle: '放弃这张工单？',
-      discardDescription: '已填写的内容会丢失。',
-      keepEditing: '继续编辑',
-      discard: '放弃',
     },
     ticket: {
       title: '工单',
@@ -4601,9 +4593,6 @@ const zhCN: AppResource = {
       forbidden: '你没有修改这个审批的权限。',
       ticketDenied: '你不能在这张工单上新建审批。',
       failed: '没有保存，请稍后重试。',
-      discardTitle: '放弃这个审批？',
-      discardEditTitle: '放弃对“{{number}}”的修改？',
-      discardDescription: '已填写的内容会丢失。',
     },
     error: {
       notFound: '这个审批不存在或已被删除。',

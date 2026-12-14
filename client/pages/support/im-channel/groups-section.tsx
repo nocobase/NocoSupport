@@ -1,12 +1,12 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ColumnDef, flexRender } from '@tanstack/react-table';
-import { MoreHorizontalIcon } from 'lucide-react';
 import { type ReactElement, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 
 import { DataTable } from '#components/data-table';
 import { RecordLink } from '#components/record-link';
+import { RowActions } from '#components/row-actions';
 import { cn } from 'cn';
 import { StatusBadge } from '#components/status-badge';
 import {
@@ -19,14 +19,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '#components/ui/alert-dialog';
-import { Button } from '#components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '#components/ui/dropdown-menu';
 import { useListData } from '#hooks/use-list-data';
 
 import { CompanyLogo } from '../companies/company-logo.js';
@@ -266,70 +258,39 @@ export function ImGroupsSection({
               <span className='sr-only'>{t('imChannel.fields.actions')}</span>
             ),
             cell: ({ row }) => (
-              // The menu's own clicks, its items rendered elsewhere included, are not the row's.
-              <div
-                className='flex justify-end'
-                onClick={(event) => event.stopPropagation()}
-              >
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    render={
-                      <Button
-                        variant='ghost'
-                        size='icon'
-                        className='-mr-2'
-                        aria-label={nameOf(row.original)}
-                      />
-                    }
-                  >
-                    <MoreHorizontalIcon />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align='end'>
-                    <DropdownMenuGroup>
-                      <DropdownMenuItem
-                        onClick={() => openBinding(row.original)}
-                      >
-                        {t(
-                          row.original.company
-                            ? 'imChannel.rebind'
-                            : 'imChannel.bind',
-                        )}
-                      </DropdownMenuItem>
-                      {row.original.failed ? (
-                        <DropdownMenuItem
-                          onClick={() => void retry(row.original)}
-                        >
-                          {t('imChannel.retry')}
-                        </DropdownMenuItem>
-                      ) : null}
-                      {row.original.company ? (
-                        <DropdownMenuItem
-                          variant='destructive'
-                          onClick={() =>
-                            setConfirming({
-                              group: row.original,
-                              action: 'unbind',
-                            })
-                          }
-                        >
-                          {t('imChannel.unbind')}
-                        </DropdownMenuItem>
-                      ) : null}
-                      <DropdownMenuItem
-                        variant='destructive'
-                        onClick={() =>
-                          setConfirming({
-                            group: row.original,
-                            action: 'remove',
-                          })
-                        }
-                      >
-                        {t('imChannel.remove')}
-                      </DropdownMenuItem>
-                    </DropdownMenuGroup>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
+              <RowActions
+                label={nameOf(row.original)}
+                actions={[
+                  {
+                    key: 'bind',
+                    label: t(
+                      row.original.company
+                        ? 'imChannel.rebind'
+                        : 'imChannel.bind',
+                    ),
+                    onClick: () => openBinding(row.original),
+                  },
+                  Boolean(row.original.failed) && {
+                    key: 'retry',
+                    label: t('imChannel.retry'),
+                    onClick: () => void retry(row.original),
+                  },
+                  Boolean(row.original.company) && {
+                    key: 'unbind',
+                    label: t('imChannel.unbind'),
+                    destructive: true,
+                    onClick: () =>
+                      setConfirming({ group: row.original, action: 'unbind' }),
+                  },
+                  {
+                    key: 'remove',
+                    label: t('imChannel.remove'),
+                    destructive: true,
+                    onClick: () =>
+                      setConfirming({ group: row.original, action: 'remove' }),
+                  },
+                ]}
+              />
             ),
           } satisfies ColumnDef<ImGroup>,
         ]
@@ -372,6 +333,7 @@ export function ImGroupsSection({
             const group = row.original;
             const waits = Boolean(group.waiting || group.failed);
             return (
+              // ui-component-exception: A tap anywhere on the card opens its binding, as a click on the table's row does (DataTable's onRowClick, ColumnsCard's onOpen); keyboard and assistive technology open it from the card's menu, whose first item is Bind or Rebind.
               <div
                 className={cn(
                   'flex flex-col gap-1.5 py-3 text-sm',

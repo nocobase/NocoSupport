@@ -759,7 +759,7 @@ function TaskPageContent({
                 {/* Grey, as the platform says when it is done: what that means, under the pointer, as on the lists. */}
                 <Tooltip>
                   <TooltipTrigger
-                    render={<span className='mt-[0.2em] flex shrink-0' />}
+                    render={<span className='mt-1 flex shrink-0' />}
                   >
                     <TaskMark
                       done={task.status === 'done'}

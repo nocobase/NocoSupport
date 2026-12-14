@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { StatusBadge } from '#components/status-badge';
+import { Button } from '#components/ui/button';
 import {
   Table,
   TableBody,
@@ -169,9 +170,10 @@ function HeadHint({
     <Tooltip>
       <TooltipTrigger
         render={
-          <button
-            type='button'
-            className='cursor-help'
+          // Drawn as the column's name it is: the Button's box, colour, line and press taken off.
+          <Button
+            variant='link'
+            className='h-auto cursor-help rounded-sm border-0 p-0 text-inherit hover:no-underline active:not-aria-[haspopup]:translate-y-0'
             aria-description={hint}
           />
         }

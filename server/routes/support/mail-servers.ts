@@ -75,6 +75,8 @@ export const supportMailServerRoutes: AppApiRouteContribution<Application> =
     routes.get(
       '/supportMailServers',
       describeRoute({
+        'x-agent-read-opt-out':
+          'Channel and integration settings: administration only, closed to agent credentials.',
         tags,
         summary: 'List the mail servers set up in the settings',
         operationId: 'listSupportMailServers',

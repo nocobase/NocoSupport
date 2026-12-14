@@ -530,6 +530,8 @@ const system: SystemResource = {
   'auth.passwordResetSuccess': 'Ваш пароль сброшен. Войдите с новым паролем.',
   'auth.requestNewResetLink': 'Запросить новую ссылку для сброса',
   formFeedback: {
+    required: 'Заполните это поле.',
+    invalidValue: 'Проверьте это значение.',
     field: 'Это значение не принято. Проверьте его и повторите попытку.',
     invalid: 'Проверьте отмеченные поля и повторите попытку.',
     failed:

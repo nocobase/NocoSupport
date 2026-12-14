@@ -498,6 +498,8 @@ const system: SystemResource = {
     'Ihr Passwort wurde zurückgesetzt. Melden Sie sich mit Ihrem neuen Passwort an.',
   'auth.requestNewResetLink': 'Neuen Link zum Zurücksetzen anfordern',
   formFeedback: {
+    required: 'Füllen Sie dieses Feld aus.',
+    invalidValue: 'Prüfen Sie diesen Wert.',
     field:
       'Dieser Wert wurde abgelehnt. Prüfen Sie ihn und versuchen Sie es erneut.',
     invalid: 'Prüfen Sie die markierten Felder und versuchen Sie es erneut.',

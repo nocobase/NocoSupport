@@ -24,19 +24,10 @@ import {
   useParams,
 } from 'react-router';
 
+import { FeedbackForm } from '#components/feedback-form';
 import { RouteDialog } from '#components/route-dialog';
 import { SessionExpiredAlert } from '#components/session-expired-alert';
 import { Alert, AlertDescription } from '#components/ui/alert';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '#components/ui/alert-dialog';
 import { Button } from '#components/ui/button';
 import {
   Field,
@@ -71,8 +62,6 @@ import {
 import { RequiredMark } from '../../support/required-mark.js';
 import { TICKET_IMPACTS } from '../../support/values.js';
 import { useTicketFormat } from '../../support/tickets/format.js';
-import { OwnDiscardQuestion } from '#components/discard-guard';
-import { useDiscardGuard } from '../../support/tickets/use-discard-guard.js';
 import { UnknownOutcome } from '../../support/unknown-outcome.js';
 import {
   type OriginalAttempt,
@@ -106,56 +95,14 @@ interface NewTicketInput {
 export default function PortalNewTicketPage(): ReactElement {
   const { t } = useTranslation();
   const [submitting, setSubmitting] = useState(false);
-  const submittingRef = useRef(false);
-  const dirtyRef = useRef(false);
-  const savedRef = useRef(false);
-  const guard = useDiscardGuard(() => !submittingRef.current, dirtyRef);
   return (
     // The default width: the form now holds a list of files (I1; attachments design §3.4). Full width on a phone.
+    // Leaving with anything entered asks first, by every way out: the dialog's own question, from the form's values.
     <RouteDialog
       title={t('portal.new.title')}
-      beforeClose={guard.beforeClose}
       footer={<Footer submitting={submitting} />}
     >
-      <NewTicketForm
-        onSubmittingChange={(value) => {
-          submittingRef.current = value;
-          setSubmitting(value);
-        }}
-        onDirtyChange={(dirty) => {
-          dirtyRef.current = dirty && !savedRef.current;
-        }}
-        onDone={() => {
-          savedRef.current = true;
-          dirtyRef.current = false;
-        }}
-      />
-      {/* This form asks its own question and navigates once saved: the overlay leaves the question to it. */}
-      <OwnDiscardQuestion />
-      <AlertDialog
-        open={guard.dialog.open}
-        onOpenChange={(next) => {
-          if (!next) guard.dialog.onAnswer(false);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('portal.new.discardTitle')}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('portal.new.discardDescription')}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('portal.new.keepEditing')}</AlertDialogCancel>
-            <AlertDialogAction
-              variant='destructive'
-              onClick={() => guard.dialog.onAnswer(true)}
-            >
-              {t('portal.new.discard')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <NewTicketForm onSubmittingChange={setSubmitting} />
     </RouteDialog>
   );
 }
@@ -195,14 +142,18 @@ interface Errors {
   readonly description?: string;
 }
 
+/** What a new ticket starts from: nothing entered, no reach chosen, no files. */
+const BLANK = {
+  title: '',
+  description: '',
+  impact: IMPACT_NONE,
+  files: false,
+} as const;
+
 function NewTicketForm({
   onSubmittingChange,
-  onDirtyChange,
-  onDone,
 }: {
   readonly onSubmittingChange: (submitting: boolean) => void;
-  readonly onDirtyChange: (dirty: boolean) => void;
-  readonly onDone: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -251,12 +202,16 @@ function NewTicketForm({
   );
   const [filesError, setFilesError] = useState<string>();
 
-  onDirtyChange(
-    title.trim() !== '' ||
-      description.trim() !== '' ||
-      impact !== IMPACT_NONE ||
-      pending.items.length > 0,
-  );
+  // What leaving would lose; once the ticket is created, nothing (its page opens in place of this dialog).
+  const values = () =>
+    createdRef.current
+      ? BLANK
+      : {
+          title: title.trim(),
+          description: description.trim(),
+          impact,
+          files: pending.items.length > 0,
+        };
 
   const impactItems = [
     { value: IMPACT_NONE, label: t('portal.new.impactNone') },
@@ -371,7 +326,6 @@ function NewTicketForm({
     readonly number: number;
   }): void {
     createdRef.current = true;
-    onDone();
     toaster.show({
       type: 'success',
       title: t('portal.new.created', { number: format.number(created.number) }),
@@ -408,12 +362,13 @@ function NewTicketForm({
   }
 
   return (
-    <form
+    <FeedbackForm
       id={FORM_ID}
       noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        void submit();
+      values={values}
+      savedValues={BLANK}
+      onSubmit={async () => {
+        await submit();
       }}
     >
       <FieldGroup>
@@ -524,7 +479,7 @@ function NewTicketForm({
           <FieldDescription>{t('portal.new.impactHint')}</FieldDescription>
         </Field>
       </FieldGroup>
-    </form>
+    </FeedbackForm>
   );
 }
 

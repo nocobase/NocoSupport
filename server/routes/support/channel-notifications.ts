@@ -413,6 +413,8 @@ export function channelNotificationRoutes({
     authorization,
     read,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'List the channel notification rules',
       operationId: 'listChannelNotificationRules',
@@ -441,6 +443,8 @@ export function channelNotificationRoutes({
     authorization,
     read,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'List the connections a channel notification can post through',
       operationId: 'listChannelNotificationConnections',
@@ -464,6 +468,8 @@ export function channelNotificationRoutes({
     authorization,
     read,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'List the channels a bot connection can post in',
       operationId: 'listChannelNotificationChannels',
@@ -607,6 +613,8 @@ export function channelNotificationRoutes({
     authorization,
     read,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'Read a channel notification rule',
       operationId: 'getChannelNotificationRule',

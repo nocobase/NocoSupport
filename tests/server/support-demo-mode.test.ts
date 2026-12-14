@@ -127,7 +127,8 @@ test('Demo Mode imports, refuses writes and clears the support dataset', async (
   expect(edit.status).toBe(400);
   expect(JSON.stringify(edit.body)).toContain('DEMO_READ_ONLY');
 
-  // The Knowledge page's index status is a read, though the knowledge plugin takes its indexing lock with a write.
+  // The Knowledge page's index status is a read and stays open in Demo Mode (the knowledge plugin reads it without its
+  // indexing lock since 0.1.0-beta.29; earlier, the lock's write was refused and the page showed its refresh error).
   for (const scope of ['help', 'internal']) {
     const index = await send(
       admin,

@@ -10,6 +10,7 @@ import {
 import { type ReactElement, useState } from 'react';
 import { Link } from 'react-router';
 
+import { Button } from '#components/ui/button';
 import { useListData } from '#hooks/use-list-data';
 import { cn } from 'cn';
 
@@ -143,11 +144,12 @@ function NavFolder({
   const Icon = open ? FolderOpenIcon : FolderIcon;
   return (
     <li className='mt-2 flex flex-col gap-0.5'>
-      <button
+      <Button
         type='button'
+        variant='link'
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className='flex items-center gap-2 rounded-md px-2 py-1 text-left font-medium hover:text-primary'
+        className='flex h-auto items-center justify-start gap-2 rounded-md border-0 px-2 py-1 text-left font-medium whitespace-normal text-foreground hover:text-primary hover:no-underline'
       >
         <Icon aria-hidden className='size-4 shrink-0 text-muted-foreground' />
         <span className='min-w-0 flex-1'>{node.name}</span>
@@ -158,7 +160,7 @@ function NavFolder({
             open && 'rotate-90',
           )}
         />
-      </button>
+      </Button>
       {open ? (
         <NavLevel
           nodes={node.children}

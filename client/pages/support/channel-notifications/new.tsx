@@ -1,10 +1,8 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { type ReactElement, useRef, useState } from 'react';
+import { type ReactElement, useState } from 'react';
 
 import { RouteDialog } from '#components/route-dialog';
 
-import { DiscardDialog } from '../tickets/discard-dialog.js';
-import { useDiscardGuard } from '../tickets/use-discard-guard.js';
 import { RuleFooter, RuleForm } from './rule-form.js';
 
 const FORM_ID = 'channel-notification-new-form';
@@ -18,14 +16,11 @@ export default function NewChannelNotificationPage(): ReactElement {
   const { t } = useTranslation();
   const [submitting, setSubmitting] = useState(false);
   const [ready, setReady] = useState(false);
-  const submittingRef = useRef(false);
-  const dirtyRef = useRef(false);
-  const guard = useDiscardGuard(() => !submittingRef.current, dirtyRef);
   return (
+    // Leaving with a choice changed asks first, by every way out: the dialog's own question, from the form's values.
     <RouteDialog
       title={t('channelNotifications.newTitle')}
       className='sm:max-w-md'
-      beforeClose={guard.beforeClose}
       footer={
         <RuleFooter
           formId={FORM_ID}
@@ -38,18 +33,7 @@ export default function NewChannelNotificationPage(): ReactElement {
       <RuleForm
         formId={FORM_ID}
         onReadyChange={setReady}
-        onSubmittingChange={(value) => {
-          submittingRef.current = value;
-          setSubmitting(value);
-        }}
-        onDirtyChange={(dirty) => {
-          dirtyRef.current = dirty;
-        }}
-      />
-      <DiscardDialog
-        {...guard.dialog}
-        title={t('supportEdit.discardTitle')}
-        description={t('supportEdit.discardDescription')}
+        onSubmittingChange={setSubmitting}
       />
     </RouteDialog>
   );

@@ -5,7 +5,7 @@ import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import {
   CalendarClockIcon,
   CopyIcon,
-  MoreHorizontalIcon,
+  EllipsisVerticalIcon,
   PencilIcon,
   UnlinkIcon,
 } from 'lucide-react';
@@ -527,7 +527,7 @@ export function TicketTasksCard({
                       {unlinking === task.id ? (
                         <Spinner />
                       ) : (
-                        <MoreHorizontalIcon />
+                        <EllipsisVerticalIcon />
                       )}
                     </DropdownMenuTrigger>
                     <DropdownMenuContent

@@ -1,7 +1,9 @@
 import { createUuid, useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { type ReactElement, useEffect, useRef, useState } from 'react';
+import { type ReactElement, useRef, useState } from 'react';
 
+import { DiscardScope } from '#components/discard-guard';
+import { FeedbackForm } from '#components/feedback-form';
 import { SessionExpiredAlert } from '#components/session-expired-alert';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
@@ -31,8 +33,6 @@ import { Switch } from '#components/ui/switch';
 
 import { reasonOf, statusOf, violatedFields } from '../errors.js';
 import { type ApproverChoice, ApproversField } from './approvers-field.js';
-import { DiscardDialog } from '../tickets/discard-dialog.js';
-import { useDiscardGuard } from '../tickets/use-discard-guard.js';
 import { wholeNumber } from './numbers.js';
 import {
   GROUP_SPECS,
@@ -160,13 +160,11 @@ export function ParameterGroupDialog({
   const requestRef = useRef<{ input: string; id: string } | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const dirty = spec ? !sameDraft(draft, draftOf(base, spec), spec) : false;
-  const dirtyRef = useRef(dirty);
-  const savingRef = useRef(saving);
-  useEffect(() => {
-    dirtyRef.current = dirty;
-    savingRef.current = saving;
-  }, [dirty, saving]);
-  const guard = useDiscardGuard(() => !savingRef.current, dirtyRef);
+  // The dialog's own discard scope: opened by the address's hash rather than as a route overlay, so no overlay asks
+  // for it. Closing it is navigation (the hash cleared), as is browser back, so the scope's guard covers every way out.
+  const scopeRef = useRef<HTMLDivElement>(null);
+  // Saved: nothing is unsaved any more, also when Save again closes it outside the form's own submit.
+  const savedRef = useRef(false);
   if (!spec) return null;
   const groupSpec = spec;
 
@@ -253,6 +251,7 @@ export function ParameterGroupDialog({
         type: 'success',
         title: t('workflows.params.savedGroup', { group: title }),
       });
+      savedRef.current = true;
       onSaved();
       onClose();
     } catch (failure: unknown) {
@@ -306,10 +305,8 @@ export function ParameterGroupDialog({
     <Dialog
       open
       onOpenChange={(next) => {
-        if (next) return;
-        void Promise.resolve(guard.beforeClose()).then((close) => {
-          if (close) onClose();
-        });
+        // Not while a save runs, so a failed save still finds its input.
+        if (!next && !saving) onClose();
       }}
     >
       <DialogContent className='sm:max-w-md'>
@@ -330,178 +327,194 @@ export function ParameterGroupDialog({
             {readOnly ? ` ${t('workflows.params.readOnlyHint')}` : null}
           </DialogDescription>
         </DialogHeader>
-        <form
-          noValidate
-          className='flex flex-col gap-6'
-          onSubmit={(event) => {
-            event.preventDefault();
-            void save();
-          }}
-        >
-          <FieldGroup>
-            {problem === 'session' ? <SessionExpiredAlert /> : null}
-            {problem === 'forbidden' ? (
-              <Alert variant='destructive'>
-                <AlertDescription>
-                  {t('workflows.params.forbidden')}
-                </AlertDescription>
-              </Alert>
-            ) : null}
-            {problem === 'changed' ? (
-              <Alert variant='destructive'>
-                {/* The column is narrow: the button goes under the sentence. */}
-                <AlertDescription className='flex flex-col items-start gap-2'>
-                  <span>{t('workflows.params.conflict')}</span>
+        <div ref={scopeRef} className='contents'>
+          <DiscardScope containerRef={scopeRef}>
+            <FeedbackForm
+              noValidate
+              className='flex flex-col gap-6'
+              // Compared as they would be saved, so "07" and "7" days are the same value.
+              values={() =>
+                savedRef.current
+                  ? valuesOf(draftOf(base, groupSpec), groupSpec, {})
+                  : valuesOf(draft, groupSpec, {})
+              }
+              savedValues={valuesOf(draftOf(base, groupSpec), groupSpec, {})}
+              onSubmit={async () => {
+                await save();
+              }}
+            >
+              <FieldGroup>
+                {problem === 'session' ? <SessionExpiredAlert /> : null}
+                {problem === 'forbidden' ? (
+                  <Alert variant='destructive'>
+                    <AlertDescription>
+                      {t('workflows.params.forbidden')}
+                    </AlertDescription>
+                  </Alert>
+                ) : null}
+                {problem === 'changed' ? (
+                  <Alert variant='destructive'>
+                    {/* The column is narrow: the button goes under the sentence. */}
+                    <AlertDescription className='flex flex-col items-start gap-2'>
+                      <span>{t('workflows.params.conflict')}</span>
+                      <Button
+                        type='button'
+                        variant='outline'
+                        size='sm'
+                        onClick={() => {
+                          const current = latest ?? base;
+                          setBase(current);
+                          setDraft(draftOf(current, groupSpec));
+                          setProblem(undefined);
+                          requestRef.current = null;
+                          const first = groupSpec.fields[0];
+                          if (first) focusField(first.key);
+                        }}
+                      >
+                        {t('workflows.params.loadLatest')}
+                      </Button>
+                    </AlertDescription>
+                  </Alert>
+                ) : null}
+                {problem === 'savedAfterAll' ? (
+                  <Alert>
+                    <AlertDescription>
+                      {t('workflows.params.sameAsSaved')}
+                    </AlertDescription>
+                  </Alert>
+                ) : null}
+                {problem === 'unknown' || problem === 'notSaved' ? (
+                  <Alert variant='destructive'>
+                    <AlertDescription className='flex flex-col items-start gap-2'>
+                      <span>
+                        {problem === 'unknown'
+                          ? t('workflows.params.unknown')
+                          : t('workflows.params.notSavedYet')}
+                      </span>
+                      {problem === 'unknown' ? (
+                        <span className='flex flex-wrap gap-2'>
+                          <Button
+                            type='button'
+                            variant='outline'
+                            size='sm'
+                            onClick={() => void save()}
+                          >
+                            {t('workflows.params.resave')}
+                          </Button>
+                          <Button
+                            type='button'
+                            variant='outline'
+                            size='sm'
+                            onClick={() => void checkCurrent()}
+                          >
+                            {t('workflows.params.checkCurrent')}
+                          </Button>
+                        </span>
+                      ) : null}
+                    </AlertDescription>
+                  </Alert>
+                ) : null}
+                {errors._ ? (
+                  <p role='alert' className='text-sm text-destructive'>
+                    {errors._}
+                  </p>
+                ) : null}
+                {spec.fields.map((field) =>
+                  field.kind === 'reviewers' ? (
+                    <Field key={field.key}>
+                      <FieldLabel
+                        htmlFor={parameterFieldId(group.key, field.key)}
+                      >
+                        {t(`approvals.items.${field.key}`)}
+                      </FieldLabel>
+                      <ApproversField
+                        id={parameterFieldId(group.key, field.key)}
+                        value={choiceList(draft[field.key])}
+                        readOnly={readOnly}
+                        onChange={(next) => change(field.key, next)}
+                      />
+                    </Field>
+                  ) : field.kind === 'switch' ? (
+                    <Field key={field.key} orientation='horizontal'>
+                      <Switch
+                        id={parameterFieldId(group.key, field.key)}
+                        checked={draft[field.key] === true}
+                        disabled={readOnly}
+                        onCheckedChange={(next: boolean) =>
+                          change(field.key, next)
+                        }
+                      />
+                      <FieldLabel
+                        htmlFor={parameterFieldId(group.key, field.key)}
+                      >
+                        {t('workflows.params.enabled')}
+                      </FieldLabel>
+                    </Field>
+                  ) : (
+                    <Field
+                      key={field.key}
+                      data-invalid={errors[field.key] ? true : undefined}
+                    >
+                      <FieldLabel
+                        htmlFor={parameterFieldId(group.key, field.key)}
+                      >
+                        {t(`workflows.params.${field.key}`)}
+                      </FieldLabel>
+                      <InputGroup className='sm:w-40'>
+                        <InputGroupInput
+                          id={parameterFieldId(group.key, field.key)}
+                          inputMode='numeric'
+                          value={textOf(draft[field.key])}
+                          disabled={readOnly}
+                          aria-invalid={errors[field.key] ? true : undefined}
+                          onChange={(event) =>
+                            change(field.key, event.target.value)
+                          }
+                          onBlur={(event) => {
+                            const number = wholeNumber(event.target.value);
+                            if (number !== null)
+                              change(field.key, String(number));
+                          }}
+                        />
+                        <InputGroupAddon align='inline-end'>
+                          <InputGroupText>
+                            {t('workflows.params.unit')}
+                          </InputGroupText>
+                        </InputGroupAddon>
+                      </InputGroup>
+                      {/* The dialog's description says what the group does; only what it leaves out goes here. */}
+                      {field.key === 'reopenWithinDays' ? (
+                        <FieldDescription>
+                          {t('workflows.params.effective')}
+                        </FieldDescription>
+                      ) : null}
+                      {errors[field.key] ? (
+                        <FieldError>{errors[field.key]}</FieldError>
+                      ) : null}
+                    </Field>
+                  ),
+                )}
+                {spec.note ? (
+                  <p className='text-sm text-muted-foreground'>
+                    {t(spec.note)}
+                  </p>
+                ) : null}
+              </FieldGroup>
+              {readOnly ? null : (
+                <DialogFooter>
                   <Button
-                    type='button'
-                    variant='outline'
-                    size='sm'
-                    onClick={() => {
-                      const current = latest ?? base;
-                      setBase(current);
-                      setDraft(draftOf(current, groupSpec));
-                      setProblem(undefined);
-                      requestRef.current = null;
-                      const first = groupSpec.fields[0];
-                      if (first) focusField(first.key);
-                    }}
+                    type='submit'
+                    disabled={saving || !dirty || problem === 'changed'}
+                    focusableWhenDisabled
                   >
-                    {t('workflows.params.loadLatest')}
+                    {saving ? <Spinner data-icon='inline-start' /> : null}
+                    {saving ? t('actions.saving') : t('actions.save')}
                   </Button>
-                </AlertDescription>
-              </Alert>
-            ) : null}
-            {problem === 'savedAfterAll' ? (
-              <Alert>
-                <AlertDescription>
-                  {t('workflows.params.sameAsSaved')}
-                </AlertDescription>
-              </Alert>
-            ) : null}
-            {problem === 'unknown' || problem === 'notSaved' ? (
-              <Alert variant='destructive'>
-                <AlertDescription className='flex flex-col items-start gap-2'>
-                  <span>
-                    {problem === 'unknown'
-                      ? t('workflows.params.unknown')
-                      : t('workflows.params.notSavedYet')}
-                  </span>
-                  {problem === 'unknown' ? (
-                    <span className='flex flex-wrap gap-2'>
-                      <Button
-                        type='button'
-                        variant='outline'
-                        size='sm'
-                        onClick={() => void save()}
-                      >
-                        {t('workflows.params.resave')}
-                      </Button>
-                      <Button
-                        type='button'
-                        variant='outline'
-                        size='sm'
-                        onClick={() => void checkCurrent()}
-                      >
-                        {t('workflows.params.checkCurrent')}
-                      </Button>
-                    </span>
-                  ) : null}
-                </AlertDescription>
-              </Alert>
-            ) : null}
-            {errors._ ? (
-              <p role='alert' className='text-sm text-destructive'>
-                {errors._}
-              </p>
-            ) : null}
-            {spec.fields.map((field) =>
-              field.kind === 'reviewers' ? (
-                <Field key={field.key}>
-                  <FieldLabel htmlFor={parameterFieldId(group.key, field.key)}>
-                    {t(`approvals.items.${field.key}`)}
-                  </FieldLabel>
-                  <ApproversField
-                    id={parameterFieldId(group.key, field.key)}
-                    value={choiceList(draft[field.key])}
-                    readOnly={readOnly}
-                    onChange={(next) => change(field.key, next)}
-                  />
-                </Field>
-              ) : field.kind === 'switch' ? (
-                <Field key={field.key} orientation='horizontal'>
-                  <Switch
-                    id={parameterFieldId(group.key, field.key)}
-                    checked={draft[field.key] === true}
-                    disabled={readOnly}
-                    onCheckedChange={(next: boolean) => change(field.key, next)}
-                  />
-                  <FieldLabel htmlFor={parameterFieldId(group.key, field.key)}>
-                    {t('workflows.params.enabled')}
-                  </FieldLabel>
-                </Field>
-              ) : (
-                <Field
-                  key={field.key}
-                  data-invalid={errors[field.key] ? true : undefined}
-                >
-                  <FieldLabel htmlFor={parameterFieldId(group.key, field.key)}>
-                    {t(`workflows.params.${field.key}`)}
-                  </FieldLabel>
-                  <InputGroup className='sm:w-40'>
-                    <InputGroupInput
-                      id={parameterFieldId(group.key, field.key)}
-                      inputMode='numeric'
-                      value={textOf(draft[field.key])}
-                      disabled={readOnly}
-                      aria-invalid={errors[field.key] ? true : undefined}
-                      onChange={(event) =>
-                        change(field.key, event.target.value)
-                      }
-                      onBlur={(event) => {
-                        const number = wholeNumber(event.target.value);
-                        if (number !== null) change(field.key, String(number));
-                      }}
-                    />
-                    <InputGroupAddon align='inline-end'>
-                      <InputGroupText>
-                        {t('workflows.params.unit')}
-                      </InputGroupText>
-                    </InputGroupAddon>
-                  </InputGroup>
-                  {/* The dialog's description says what the group does; only what it leaves out goes here. */}
-                  {field.key === 'reopenWithinDays' ? (
-                    <FieldDescription>
-                      {t('workflows.params.effective')}
-                    </FieldDescription>
-                  ) : null}
-                  {errors[field.key] ? (
-                    <FieldError>{errors[field.key]}</FieldError>
-                  ) : null}
-                </Field>
-              ),
-            )}
-            {spec.note ? (
-              <p className='text-sm text-muted-foreground'>{t(spec.note)}</p>
-            ) : null}
-          </FieldGroup>
-          {readOnly ? null : (
-            <DialogFooter>
-              <Button
-                type='submit'
-                disabled={saving || !dirty || problem === 'changed'}
-                focusableWhenDisabled
-              >
-                {saving ? <Spinner data-icon='inline-start' /> : null}
-                {saving ? t('actions.saving') : t('actions.save')}
-              </Button>
-            </DialogFooter>
-          )}
-        </form>
-        <DiscardDialog
-          {...guard.dialog}
-          title={t('supportEdit.discardTitle')}
-          description={t('supportEdit.discardDescription')}
-        />
+                </DialogFooter>
+              )}
+            </FeedbackForm>
+          </DiscardScope>
+        </div>
       </DialogContent>
     </Dialog>
   );

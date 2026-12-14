@@ -3561,8 +3561,6 @@ const zhTW: AppResource = {
         '填寫客戶的原話，例如電話、郵件或聊天裡說的內容。',
       ownerMe: '我',
       created: '已新增工單 {{number}}',
-      discardTitle: '捨棄這張工單？',
-      discardDescription: '你填寫的內容將會遺失。',
     },
     form: {
       titleRequired: '請輸入標題',
@@ -4138,8 +4136,6 @@ const zhTW: AppResource = {
         '標題、描述和狀態以 GitHub 為準；負責人、截止時間和關聯工單留在本系統。',
       linkedTicket: '關聯工單',
       createFailed: '建立失敗，請稍後重試。',
-      discardTitle: '捨棄新增這個任務？',
-      discardDescription: '已填寫的內容會遺失。',
     },
     dueInput: {
       date: '日期',
@@ -4310,10 +4306,6 @@ const zhTW: AppResource = {
       failed: '建立失敗，請稍後重試。',
       noService: '暫時無法提交工單，請聯絡為你提供服務的團隊。',
       created: '已新增工單 {{number}}',
-      discardTitle: '捨棄這張工單？',
-      discardDescription: '已填寫的內容會遺失。',
-      keepEditing: '繼續編輯',
-      discard: '捨棄',
     },
     ticket: {
       title: '工單',
@@ -4580,9 +4572,6 @@ const zhTW: AppResource = {
       forbidden: '你沒有修改這個審批的權限。',
       ticketDenied: '你不能在這張工單上新增審批。',
       failed: '沒有儲存，請稍後重試。',
-      discardTitle: '捨棄這個審批？',
-      discardEditTitle: '捨棄對「{{number}}」的修改？',
-      discardDescription: '已填寫的內容會遺失。',
     },
     error: {
       notFound: '這個審批不存在或已被刪除。',

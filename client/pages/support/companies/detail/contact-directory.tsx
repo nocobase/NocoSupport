@@ -1,5 +1,9 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { ChevronRightIcon, MoreHorizontalIcon, Trash2Icon } from 'lucide-react';
+import {
+  ChevronRightIcon,
+  EllipsisVerticalIcon,
+  Trash2Icon,
+} from 'lucide-react';
 import { type ReactElement, type ReactNode, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 
@@ -361,7 +365,7 @@ export function ContactRow({
               />
             }
           >
-            <MoreHorizontalIcon />
+            <EllipsisVerticalIcon />
           </DropdownMenuTrigger>
           <DropdownMenuContent align='end' className='w-auto min-w-40'>
             <DropdownMenuGroup>

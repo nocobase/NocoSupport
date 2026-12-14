@@ -14,7 +14,7 @@ import {
   useSearchParams,
 } from 'react-router';
 import { PencilIcon } from 'lucide-react';
-import { markFormSaved } from '#components/discard-guard';
+import { FeedbackForm } from '#components/feedback-form';
 import { RouteDrawer } from '#components/route-drawer';
 import { Button } from '#components/ui/button';
 import {
@@ -49,6 +49,7 @@ import { PRIORITIES } from '../values.js';
 import { usePendingOutcome } from '../use-pending-outcome.js';
 import { UnknownOutcome } from '../unknown-outcome.js';
 import { Choice, MailFailure, TextField } from './shared.js';
+import { emptyRequired, MissingRequiredContext } from './required-fields.js';
 import {
   forgetAuthorizing,
   readAuthorizing,
@@ -157,6 +158,8 @@ function MailboxForm({
   >(null);
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false);
+  // Submitted with a required field empty: each one says so under itself.
+  const [missing, setMissing] = useState(false);
   const connect = useCan({
     resource: { type: 'settings', id: 'support.mailboxes' },
     action: 'connect',
@@ -292,8 +295,6 @@ function MailboxForm({
       toaster.show({ type: 'success', title: t('mail.saved') });
       parent.reload();
       leave.allow();
-      // Saved: the drawer closes without asking to discard it.
-      markFormSaved(document.forms.namedItem('mailbox-form'));
       void navigate('..');
     } catch (e) {
       setError(e);
@@ -448,214 +449,229 @@ function MailboxForm({
           </div>
         </Section>
       ) : null}
-      <form
+      {/* Its own question asks before leaving with changes (`useSettingsLeave`); the values say what those are. */}
+      <FeedbackForm
         hidden={connecting}
         id='mailbox-form'
-        onSubmit={(e) => {
-          e.preventDefault();
-          void save();
+        values={() => draft}
+        savedValues={initial}
+        onSubmit={async (e) => {
+          const empty = emptyRequired(e.currentTarget);
+          if (empty.length) {
+            // Each says so under itself; the first takes the focus, as the browser's own check did.
+            setMissing(true);
+            empty[0]?.focus();
+            return;
+          }
+          await save();
         }}
         className='flex flex-col gap-6'
       >
-        <UnknownOutcome
-          outcome={outcome}
-          onResend={(input) => void save(input)}
-          check={async () => {
-            parent.reload();
-            return 'unclear';
-          }}
-          onReleased={() => undefined}
-        />
-        {initial.demo ? (
-          <p className='rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground'>
-            {t('mail.demoHint')}
-          </p>
-        ) : null}
-        <Section>
-          <SectionHeader>
-            <SectionTitle>{t('mail.sender')}</SectionTitle>
-            <SectionDescription>{t('mail.senderHint')}</SectionDescription>
-          </SectionHeader>
-          <div>
-            <FieldGroup className={FIELD_GRID}>
-              <TextField
-                label={t('mail.displayName')}
-                value={draft.displayName}
-                onChange={(v) => update('displayName', v)}
-                required
-                disabled={locked}
-              />
-              <Field>
-                <FieldLabel>{t('mail.address')}</FieldLabel>
-                {/* An input's height, so the address reads on the line of the display name beside it. */}
-                <div className='flex min-h-8 items-center gap-3'>
-                  <p className='min-w-0 break-all'>
-                    {initial.address || connectedAddress}
-                  </p>
-                  {initial.id ? null : (
-                    <Button
-                      type='button'
-                      variant='link'
-                      className='h-auto p-0'
+        <MissingRequiredContext.Provider value={missing}>
+          <UnknownOutcome
+            outcome={outcome}
+            onResend={(input) => void save(input)}
+            check={async () => {
+              parent.reload();
+              return 'unclear';
+            }}
+            onReleased={() => undefined}
+          />
+          {initial.demo ? (
+            <p className='rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground'>
+              {t('mail.demoHint')}
+            </p>
+          ) : null}
+          <Section>
+            <SectionHeader>
+              <SectionTitle>{t('mail.sender')}</SectionTitle>
+              <SectionDescription>{t('mail.senderHint')}</SectionDescription>
+            </SectionHeader>
+            <div>
+              <FieldGroup className={FIELD_GRID}>
+                <TextField
+                  label={t('mail.displayName')}
+                  value={draft.displayName}
+                  onChange={(v) => update('displayName', v)}
+                  required
+                  disabled={locked}
+                />
+                <Field>
+                  <FieldLabel>{t('mail.address')}</FieldLabel>
+                  {/* An input's height, so the address reads on the line of the display name beside it. */}
+                  <div className='flex min-h-8 items-center gap-3'>
+                    <p className='min-w-0 break-all'>
+                      {initial.address || connectedAddress}
+                    </p>
+                    {initial.id ? null : (
+                      <Button
+                        type='button'
+                        variant='link'
+                        className='h-auto p-0'
+                        disabled={locked}
+                        onClick={() =>
+                          setDraft((old) => ({
+                            ...old,
+                            accountId: '',
+                            identityId: '',
+                          }))
+                        }
+                      >
+                        {t('mail.changeMailbox')}
+                      </Button>
+                    )}
+                  </div>
+                </Field>
+                <Field data-wide>
+                  <div className='flex items-center gap-2'>
+                    <Switch
+                      id='mail-enabled'
+                      checked={draft.enabled}
                       disabled={locked}
-                      onClick={() =>
-                        setDraft((old) => ({
-                          ...old,
-                          accountId: '',
-                          identityId: '',
-                        }))
-                      }
-                    >
-                      {t('mail.changeMailbox')}
-                    </Button>
-                  )}
-                </div>
-              </Field>
-              <Field data-wide>
-                <div className='flex items-center gap-2'>
-                  <Switch
-                    id='mail-enabled'
-                    checked={draft.enabled}
-                    disabled={locked}
-                    onCheckedChange={(v) => update('enabled', v)}
-                  />
-                  <FieldLabel htmlFor='mail-enabled'>
-                    {t('mail.enabled')}
-                  </FieldLabel>
-                </div>
-                {/* Under the switch, from its edge: what enabling does. */}
-                <FieldDescription>{t('mail.activationHint')}</FieldDescription>
-              </Field>
-            </FieldGroup>
-          </div>
-        </Section>
-        <Section>
-          <SectionHeader>
-            <SectionTitle>{t('mail.defaults')}</SectionTitle>
-            <SectionDescription>{t('mail.defaultsHint')}</SectionDescription>
-          </SectionHeader>
-          <div>
-            <FieldGroup className={FIELD_GRID}>
-              {defaults.error ? (
-                <LoadError error={defaults.error} onRetry={defaults.reload} />
-              ) : null}
-              <Choice
-                label={t('mail.service')}
-                value={draft.serviceId || '__none__'}
-                options={[
-                  { value: '__none__', label: t('mail.companyService') },
-                  ...(defaults.data?.data.services ?? []).map((s) => ({
-                    value: s.id,
-                    label: s.name,
-                  })),
-                ]}
-                onChange={(v) =>
-                  update('serviceId', v === '__none__' ? null : v)
-                }
-                disabled={locked}
-              />
-              <Choice
-                label={t('mail.priority')}
-                value={draft.priority}
-                options={PRIORITIES.map((p) => ({
-                  value: p,
-                  label: t(`services.priority.${p}`),
-                  icon: <PriorityMark priority={p} />,
-                }))}
-                onChange={(v) => update('priority', v as Mailbox['priority'])}
-                disabled={locked}
-              />
-              {/* The tags as the ticket page picks them, a dropdown of the tags in their colours. */}
-              <Field data-wide>
-                <FieldLabel htmlFor='mail-default-tags'>
-                  {t('mail.tags')}
-                </FieldLabel>
-                <PropertyMultiSelect
-                  id='mail-default-tags'
-                  aria-label={t('mail.tags')}
-                  labels={labels}
-                  options={tagOptions}
-                  plain={false}
-                  placeholder={t('mail.noTags')}
-                  value={draft.tagIds}
-                  disabled={locked || !defaults.data}
-                  onChange={(value) => update('tagIds', value)}
-                />
-              </Field>
-            </FieldGroup>
-          </div>
-        </Section>
-        <Section>
-          <SectionHeader>
-            <SectionTitle>{t('mail.ignoredSenders')}</SectionTitle>
-            <SectionDescription>
-              {t('mail.ignoredSendersHint')}
-            </SectionDescription>
-          </SectionHeader>
-          <div>
-            <FieldGroup>
-              <Field data-invalid={ignoredInvalid.length > 0 || undefined}>
-                <FieldLabel htmlFor='mail-ignored-senders'>
-                  {t('mail.ignoredSendersField')}
-                </FieldLabel>
-                <Textarea
-                  id='mail-ignored-senders'
-                  rows={4}
-                  placeholder={'alerts@vendor.com\n@newsletter.example'}
-                  value={ignoredText}
-                  disabled={locked}
-                  aria-invalid={ignoredInvalid.length > 0 || undefined}
-                  onChange={(e) => {
-                    setIgnoredText(e.target.value);
-                    update(
-                      'ignoredSenders',
-                      parseIgnoredSenders(e.target.value).rules,
-                    );
-                  }}
-                />
-                {ignoredInvalid.length ? (
-                  <FieldError>
-                    {t('mail.ignoredSendersInvalid', {
-                      lines: ignoredInvalid.join(', '),
-                    })}
-                  </FieldError>
-                ) : (
+                      onCheckedChange={(v) => update('enabled', v)}
+                    />
+                    <FieldLabel htmlFor='mail-enabled'>
+                      {t('mail.enabled')}
+                    </FieldLabel>
+                  </div>
+                  {/* Under the switch, from its edge: what enabling does. */}
                   <FieldDescription>
-                    {t('mail.ignoredSendersFormat')}
+                    {t('mail.activationHint')}
                   </FieldDescription>
-                )}
-              </Field>
-            </FieldGroup>
-          </div>
-        </Section>
-        <Section>
-          <SectionHeader>
-            <SectionTitle>{t('mail.acknowledge')}</SectionTitle>
-            <SectionDescription>{t('mail.ackHint')}</SectionDescription>
-          </SectionHeader>
-          <div>
-            <FieldGroup>
-              <Field orientation='horizontal'>
-                <Switch
-                  id='mail-ack'
-                  checked={draft.acknowledge}
+                </Field>
+              </FieldGroup>
+            </div>
+          </Section>
+          <Section>
+            <SectionHeader>
+              <SectionTitle>{t('mail.defaults')}</SectionTitle>
+              <SectionDescription>{t('mail.defaultsHint')}</SectionDescription>
+            </SectionHeader>
+            <div>
+              <FieldGroup className={FIELD_GRID}>
+                {defaults.error ? (
+                  <LoadError error={defaults.error} onRetry={defaults.reload} />
+                ) : null}
+                <Choice
+                  label={t('mail.service')}
+                  value={draft.serviceId || '__none__'}
+                  options={[
+                    { value: '__none__', label: t('mail.companyService') },
+                    ...(defaults.data?.data.services ?? []).map((s) => ({
+                      value: s.id,
+                      label: s.name,
+                    })),
+                  ]}
+                  onChange={(v) =>
+                    update('serviceId', v === '__none__' ? null : v)
+                  }
                   disabled={locked}
-                  onCheckedChange={(v) => update('acknowledge', v)}
                 />
-                <FieldLabel htmlFor='mail-ack'>{t('mail.sendAck')}</FieldLabel>
-              </Field>
-              {/* The shipped texts under what this mailbox changed, so a new one starts from them. */}
-              <AckEditor
-                kind='mail'
-                label={t('mail.ackContent')}
-                texts={{ ...defaults.data?.data.acks, ...draft.acks }}
-                disabled={locked}
-                onChange={(acks) => update('acks', acks)}
-              />
-            </FieldGroup>
-          </div>
-        </Section>
-      </form>
+                <Choice
+                  label={t('mail.priority')}
+                  value={draft.priority}
+                  options={PRIORITIES.map((p) => ({
+                    value: p,
+                    label: t(`services.priority.${p}`),
+                    icon: <PriorityMark priority={p} />,
+                  }))}
+                  onChange={(v) => update('priority', v as Mailbox['priority'])}
+                  disabled={locked}
+                />
+                {/* The tags as the ticket page picks them, a dropdown of the tags in their colours. */}
+                <Field data-wide>
+                  <FieldLabel htmlFor='mail-default-tags'>
+                    {t('mail.tags')}
+                  </FieldLabel>
+                  <PropertyMultiSelect
+                    id='mail-default-tags'
+                    aria-label={t('mail.tags')}
+                    labels={labels}
+                    options={tagOptions}
+                    plain={false}
+                    placeholder={t('mail.noTags')}
+                    value={draft.tagIds}
+                    disabled={locked || !defaults.data}
+                    onChange={(value) => update('tagIds', value)}
+                  />
+                </Field>
+              </FieldGroup>
+            </div>
+          </Section>
+          <Section>
+            <SectionHeader>
+              <SectionTitle>{t('mail.ignoredSenders')}</SectionTitle>
+              <SectionDescription>
+                {t('mail.ignoredSendersHint')}
+              </SectionDescription>
+            </SectionHeader>
+            <div>
+              <FieldGroup>
+                <Field data-invalid={ignoredInvalid.length > 0 || undefined}>
+                  <FieldLabel htmlFor='mail-ignored-senders'>
+                    {t('mail.ignoredSendersField')}
+                  </FieldLabel>
+                  <Textarea
+                    id='mail-ignored-senders'
+                    rows={4}
+                    placeholder={'alerts@vendor.com\n@newsletter.example'}
+                    value={ignoredText}
+                    disabled={locked}
+                    aria-invalid={ignoredInvalid.length > 0 || undefined}
+                    onChange={(e) => {
+                      setIgnoredText(e.target.value);
+                      update(
+                        'ignoredSenders',
+                        parseIgnoredSenders(e.target.value).rules,
+                      );
+                    }}
+                  />
+                  {ignoredInvalid.length ? (
+                    <FieldError>
+                      {t('mail.ignoredSendersInvalid', {
+                        lines: ignoredInvalid.join(', '),
+                      })}
+                    </FieldError>
+                  ) : (
+                    <FieldDescription>
+                      {t('mail.ignoredSendersFormat')}
+                    </FieldDescription>
+                  )}
+                </Field>
+              </FieldGroup>
+            </div>
+          </Section>
+          <Section>
+            <SectionHeader>
+              <SectionTitle>{t('mail.acknowledge')}</SectionTitle>
+              <SectionDescription>{t('mail.ackHint')}</SectionDescription>
+            </SectionHeader>
+            <div>
+              <FieldGroup>
+                <Field orientation='horizontal'>
+                  <Switch
+                    id='mail-ack'
+                    checked={draft.acknowledge}
+                    disabled={locked}
+                    onCheckedChange={(v) => update('acknowledge', v)}
+                  />
+                  <FieldLabel htmlFor='mail-ack'>
+                    {t('mail.sendAck')}
+                  </FieldLabel>
+                </Field>
+                {/* The shipped texts under what this mailbox changed, so a new one starts from them. */}
+                <AckEditor
+                  kind='mail'
+                  label={t('mail.ackContent')}
+                  texts={{ ...defaults.data?.data.acks, ...draft.acks }}
+                  disabled={locked}
+                  onChange={(acks) => update('acks', acks)}
+                />
+              </FieldGroup>
+            </div>
+          </Section>
+        </MissingRequiredContext.Provider>
+      </FeedbackForm>
       {connect.can && initial.id && accountServer ? (
         <Section ruled>
           <SectionHeader>

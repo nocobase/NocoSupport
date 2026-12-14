@@ -736,6 +736,8 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
     '/portal/session',
     authenticate,
     describeRoute({
+      'x-agent-read-opt-out':
+        'The customer portal: for signed-in customers, not agent credentials.',
       tags,
       summary: 'Tell a customer from a colleague',
       operationId: 'getPortalSession',
@@ -760,6 +762,8 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
     authenticate,
     customersOnly,
     describeRoute({
+      'x-agent-read-opt-out':
+        'The customer portal: for signed-in customers, not agent credentials.',
       tags,
       summary: 'Get the signed-in customer',
       operationId: 'getPortalMe',
@@ -791,6 +795,8 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
     authenticate,
     customersOnly,
     describeRoute({
+      'x-agent-read-opt-out':
+        'The customer portal: for signed-in customers, not agent credentials.',
       tags,
       summary: 'Get the customer’s overview',
       operationId: 'getPortalOverview',
@@ -906,6 +912,8 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
     authenticate,
     customersOnly,
     describeRoute({
+      'x-agent-read-opt-out':
+        'The customer portal: for signed-in customers, not agent credentials.',
       tags,
       summary: 'List the customer’s tickets',
       operationId: 'listPortalTickets',
@@ -1154,6 +1162,8 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
     customersOnly,
     visibleTicket,
     describeRoute({
+      'x-agent-read-opt-out':
+        'The customer portal: for signed-in customers, not agent credentials.',
       tags,
       summary: 'Get a ticket',
       operationId: 'getPortalTicket',
@@ -1184,6 +1194,8 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
     customersOnly,
     visibleTicket,
     describeRoute({
+      'x-agent-read-opt-out':
+        'The customer portal: for signed-in customers, not agent credentials.',
       tags,
       summary: 'List a ticket’s conversation',
       operationId: 'listPortalTicketMessages',

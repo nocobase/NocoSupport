@@ -182,6 +182,8 @@ export function githubRoutes(deps: GithubRouteDeps): Hono<SupportEnv> {
     authorization,
     requireSettings(GITHUB_SETTINGS, 'read'),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'Read the GitHub connection',
       operationId: 'getSupportGithub',
@@ -198,6 +200,8 @@ export function githubRoutes(deps: GithubRouteDeps): Hono<SupportEnv> {
     authorization,
     requireSettings(GITHUB_SETTINGS, 'update'),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'Read what GitHub’s webhook needs',
       operationId: 'getSupportGithubWebhookSetup',

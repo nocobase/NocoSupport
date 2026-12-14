@@ -1,6 +1,7 @@
 import { ArrowDownIcon, ArrowUpIcon, ChevronsUpDownIcon } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 
+import { Button } from '#components/ui/button';
 import { useStuck } from '#hooks/use-stuck';
 import { cn } from 'cn';
 
@@ -60,11 +61,14 @@ export function SortTitle({
   readonly onClick: () => void;
 }): ReactElement {
   return (
-    <button
+    // At the titles' own size and weight (`xs`, medium), drawn into the padding so its words line up with the column.
+    <Button
       type='button'
+      variant='ghost'
+      size='xs'
       onClick={onClick}
       aria-pressed={active}
-      className='-ml-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 whitespace-nowrap transition-colors outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50'
+      className='-ml-1.5 h-auto gap-1 rounded-md border-0 px-1.5 py-0.5 transition-colors hover:bg-transparent hover:text-primary dark:hover:bg-transparent'
     >
       {label}
       {active ? (
@@ -76,6 +80,6 @@ export function SortTitle({
       ) : (
         <ChevronsUpDownIcon aria-hidden className='size-3.5' />
       )}
-    </button>
+    </Button>
   );
 }

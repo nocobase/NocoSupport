@@ -295,6 +295,8 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
     authorization,
     viewing,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'List tickets',
       operationId: 'listTickets',
@@ -801,6 +803,8 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
     authorization,
     viewing,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'Get a ticket',
       operationId: 'getTicket',
@@ -1271,6 +1275,8 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
     authorization,
     viewing,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'List the services a ticket may use',
       operationId: 'listTicketServiceOptions',
@@ -1301,6 +1307,8 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
     authorization,
     viewing,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'List a ticket’s timeline',
       operationId: 'listTicketEntries',

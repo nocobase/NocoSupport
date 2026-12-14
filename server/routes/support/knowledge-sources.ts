@@ -205,6 +205,8 @@ export function knowledgeSourceRoutes(options: {
     authorization,
     read,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'List the external document sources',
       operationId: 'listKnowledgeSources',
@@ -387,6 +389,8 @@ export function knowledgeSourceRoutes(options: {
     authorization,
     read,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'List the pages of an external document source',
       operationId: 'listKnowledgeSourcePages',
@@ -455,6 +459,8 @@ export function knowledgeSourceRoutes(options: {
     authorization,
     read,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'Read what was kept of one page of an external document source',
       operationId: 'getKnowledgeSourcePage',

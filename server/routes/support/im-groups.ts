@@ -325,6 +325,8 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
     authorization,
     requireGroups('read'),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'List the groups the bot was mentioned in',
       operationId: `list${operation}Groups`,
@@ -357,6 +359,8 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
     authorization,
     requireGroups('update'),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'List companies to bind a group to',
       operationId: `list${operation}CompanyOptions`,
@@ -400,6 +404,8 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
     authorization,
     requireGroups('update'),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'List a company’s contacts',
       operationId: `list${operation}ContactOptions`,
@@ -498,6 +504,8 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
     authorization,
     requireSettings(settings, 'read'),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'Read what the bot says by itself',
       operationId: `get${operation}AutoReplies`,
@@ -698,6 +706,8 @@ export function imTicketRoutes(deps: ImTicketRouteDeps): Hono<SupportEnv> {
     authorization,
     ticketAccess('view'),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'Read a ticket’s group and what was sent to it',
       operationId: 'getTicketImThread',
@@ -848,6 +858,8 @@ export function imTicketRoutes(deps: ImTicketRouteDeps): Hono<SupportEnv> {
     authorization,
     ticketAccess('handle'),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'List the templates a reply may use',
       operationId: 'listTicketImTemplates',

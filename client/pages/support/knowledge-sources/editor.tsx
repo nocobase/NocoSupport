@@ -10,7 +10,7 @@ import {
 import { createPortal } from 'react-dom';
 import { useNavigate, useOutletContext, useParams } from 'react-router';
 
-import { markFormSaved } from '#components/discard-guard';
+import { FeedbackForm } from '#components/feedback-form';
 import { RouteDrawer } from '#components/route-drawer';
 import { Button } from '#components/ui/button';
 import {
@@ -187,9 +187,8 @@ function SourceForm({
         ),
       });
       parent.reload();
-      leave.allow();
       // Saved: the drawer closes without asking to discard it.
-      markFormSaved(document.forms.namedItem('knowledge-source-form'));
+      leave.allow();
       void navigate(existing ? '../..' : '..', { relative: 'path' });
     } catch (failure: unknown) {
       const code = statusOf(failure);
@@ -208,7 +207,14 @@ function SourceForm({
   }
 
   return (
-    <form id='knowledge-source-form' onSubmit={(event) => void submit(event)}>
+    // Its own question asks before leaving with changes (`useSettingsLeave`); the values say what those are.
+    <FeedbackForm
+      id='knowledge-source-form'
+      submitting={pending}
+      values={() => draft}
+      savedValues={initial}
+      onSubmit={(event) => submit(event)}
+    >
       {footer
         ? createPortal(
             <>
@@ -381,6 +387,6 @@ function SourceForm({
         </FieldGroup>
       </fieldset>
       {leave.dialog}
-    </form>
+    </FeedbackForm>
   );
 }

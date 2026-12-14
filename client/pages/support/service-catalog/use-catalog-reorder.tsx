@@ -177,6 +177,7 @@ export function useCatalogReorder({
       wrapper,
       reorder: {
         handle: (
+          // ui-component-exception: A drag grip, not a control: pressing it arms the card's native drag, and the card's Move up and Move down (`up`, `down`) move it for touch, keyboard and assistive technology.
           <span
             role='img'
             aria-label={t('services.reorder.handle', { name: service.name })}

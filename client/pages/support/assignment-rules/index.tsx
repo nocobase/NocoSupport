@@ -7,7 +7,6 @@ import {
   ArrowDownIcon,
   ArrowUpIcon,
   ArrowUpToLineIcon,
-  MoreHorizontalIcon,
   PencilIcon,
   PlusIcon,
   ShuffleIcon,
@@ -29,6 +28,7 @@ import { DataTable } from '#components/data-table';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RecordLink } from '#components/record-link';
+import { RowActions } from '#components/row-actions';
 import { Button } from '#components/ui/button';
 import {
   Card,
@@ -38,14 +38,6 @@ import {
   CardHeader,
   CardTitle,
 } from '#components/ui/card';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '#components/ui/dropdown-menu';
 import {
   Empty,
   EmptyContent,
@@ -134,7 +126,7 @@ export default function AssignmentRulesPage(): ReactElement {
     const id = focusRuleRef.current;
     if (!id || loading) return;
     const button = document.querySelector<HTMLElement>(
-      `[data-rule-menu="${CSS.escape(id)}"]`,
+      `[data-rule-menu="${CSS.escape(id)}"] button`,
     );
     if (!button) return;
     focusRuleRef.current = null;
@@ -180,7 +172,7 @@ export default function AssignmentRulesPage(): ReactElement {
         return (
           (id
             ? document.querySelector<HTMLElement>(
-                `[data-rule-menu="${CSS.escape(id)}"]`,
+                `[data-rule-menu="${CSS.escape(id)}"] button`,
               )
             : null) ?? headingRef.current
         );
@@ -441,87 +433,89 @@ export default function AssignmentRulesPage(): ReactElement {
           const index = row.index;
           const last = table.getCoreRowModel().rows.length - 1;
           return (
-            <div className='flex justify-end'>
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      variant='ghost'
-                      size='icon-sm'
-                      className='-mr-1.5'
-                      data-rule-menu={rule.id}
-                      aria-label={t('assignmentRules.rowActions', {
-                        name: rule.name,
-                      })}
-                    />
-                  }
-                >
-                  <MoreHorizontalIcon />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align='end' className='w-auto min-w-40'>
-                  <DropdownMenuGroup>
-                    <DropdownMenuItem
-                      render={
-                        <Link
-                          to={{
-                            pathname: `${encodeURIComponent(rule.id)}/edit`,
-                            search: location.search,
-                          }}
-                        />
-                      }
-                    >
-                      <PencilIcon />
-                      {t('support.actions.edit')}
-                    </DropdownMenuItem>
-                    {/* At the ends the position is the reason (I7): disabled, no tooltip. */}
-                    <DropdownMenuItem
-                      disabled={index === 0}
-                      onClick={() => void move(rule, index - 1)}
-                    >
-                      <ArrowUpIcon />
-                      {t('assignmentRules.moveUp')}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      disabled={index === last}
-                      onClick={() => void move(rule, index + 1)}
-                    >
-                      <ArrowDownIcon />
-                      {t('assignmentRules.moveDown')}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      disabled={index === 0}
-                      onClick={() => void move(rule, 0)}
-                    >
-                      <ArrowUpToLineIcon />
-                      {t('assignmentRules.moveFirst')}
-                    </DropdownMenuItem>
-                  </DropdownMenuGroup>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuGroup>
-                    <DropdownMenuItem
-                      variant='destructive'
-                      onClick={() => {
-                        const all = table.getCoreRowModel().rows;
-                        const next =
-                          all[index + 1]?.original.id ??
-                          all[index - 1]?.original.id ??
-                          null;
-                        setDeletion({
-                          open: true,
-                          next,
-                          target: {
-                            name: rule.name,
-                            path: `assignmentRules/${encodeURIComponent(rule.id)}`,
-                          },
-                        });
-                      }}
-                    >
-                      <Trash2Icon />
-                      {t('support.actions.delete')}
-                    </DropdownMenuItem>
-                  </DropdownMenuGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
+            // `data-rule-menu` finds the row's menu button to put focus back on after a move, a save or a delete.
+            <div className='flex justify-end' data-rule-menu={rule.id}>
+              <RowActions
+                label={t('assignmentRules.rowActions', { name: rule.name })}
+                actions={[
+                  {
+                    key: 'edit',
+                    label: (
+                      <>
+                        <PencilIcon />
+                        {t('support.actions.edit')}
+                      </>
+                    ),
+                    render: (
+                      <Link
+                        to={{
+                          pathname: `${encodeURIComponent(rule.id)}/edit`,
+                          search: location.search,
+                        }}
+                      />
+                    ),
+                  },
+                  // At the ends the position is the reason (I7): disabled, no tooltip.
+                  {
+                    key: 'moveUp',
+                    label: (
+                      <>
+                        <ArrowUpIcon />
+                        {t('assignmentRules.moveUp')}
+                      </>
+                    ),
+                    disabled: index === 0,
+                    onClick: () => void move(rule, index - 1),
+                  },
+                  {
+                    key: 'moveDown',
+                    label: (
+                      <>
+                        <ArrowDownIcon />
+                        {t('assignmentRules.moveDown')}
+                      </>
+                    ),
+                    disabled: index === last,
+                    onClick: () => void move(rule, index + 1),
+                  },
+                  {
+                    key: 'moveFirst',
+                    label: (
+                      <>
+                        <ArrowUpToLineIcon />
+                        {t('assignmentRules.moveFirst')}
+                      </>
+                    ),
+                    disabled: index === 0,
+                    onClick: () => void move(rule, 0),
+                  },
+                  {
+                    key: 'delete',
+                    label: (
+                      <>
+                        <Trash2Icon />
+                        {t('support.actions.delete')}
+                      </>
+                    ),
+                    destructive: true,
+                    onClick: () => {
+                      const all = table.getCoreRowModel().rows;
+                      const next =
+                        all[index + 1]?.original.id ??
+                        all[index - 1]?.original.id ??
+                        null;
+                      setDeletion({
+                        open: true,
+                        next,
+                        target: {
+                          name: rule.name,
+                          path: `assignmentRules/${encodeURIComponent(rule.id)}`,
+                        },
+                      });
+                    },
+                  },
+                ]}
+              />
             </div>
           );
         },

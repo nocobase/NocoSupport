@@ -298,6 +298,8 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
     authorization,
     participating,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Approvals are read by their approvers in the application, closed to agent credentials.',
       tags,
       summary: 'List approvals',
       operationId: 'listApprovals',
@@ -384,6 +386,8 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
     authorization,
     creating,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Approvals are read by their approvers in the application, closed to agent credentials.',
       tags,
       summary: "Preview whom an item's approvers setting offers",
       operationId: 'previewApprover',
@@ -415,6 +419,8 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
       action: 'read',
     }),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Approvals are read by their approvers in the application, closed to agent credentials.',
       tags,
       summary: 'List the people who can be approvers',
       operationId: 'listApprovalApprovers',
@@ -490,6 +496,8 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
     authorization,
     creating,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Approvals are read by their approvers in the application, closed to agent credentials.',
       tags,
       summary: 'List the tickets an approval can be started on',
       operationId: 'listApprovalTicketOptions',
@@ -661,6 +669,8 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
     authorization,
     participating,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Approvals are read by their approvers in the application, closed to agent credentials.',
       tags,
       summary: 'Get an approval',
       operationId: 'getApproval',
@@ -1001,6 +1011,8 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
     authorization,
     requireAction({ resource: TICKETS_RESOURCE, action: 'view' }, ['tickets']),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Approvals are read by their approvers in the application, closed to agent credentials.',
       tags,
       summary: 'List a ticket’s approvals',
       operationId: 'listTicketApprovals',

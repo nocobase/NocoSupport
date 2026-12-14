@@ -11,7 +11,6 @@ import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
 import {
   MegaphoneIcon,
-  MoreHorizontalIcon,
   PencilIcon,
   PlusIcon,
   SendIcon,
@@ -30,16 +29,9 @@ import { Link, Outlet, useLocation } from 'react-router';
 import { DataTable } from '#components/data-table';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
+import { RowActions } from '#components/row-actions';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '#components/ui/dropdown-menu';
 import {
   Empty,
   EmptyContent,
@@ -423,66 +415,57 @@ export default function ChannelNotificationsPage(): ReactElement {
           const rule = row.original;
           const name = ruleName(rule);
           return (
-            <div className='flex justify-end'>
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      variant='ghost'
-                      size='icon-sm'
-                      className='-mr-1.5'
-                      aria-label={t('channelNotifications.rowActions', {
-                        name,
-                      })}
-                    />
-                  }
-                >
-                  <MoreHorizontalIcon />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align='end' className='w-auto min-w-40'>
-                  <DropdownMenuGroup>
-                    <DropdownMenuItem
-                      render={
-                        <Link
-                          to={{
-                            pathname: `${encodeURIComponent(rule.id)}/edit`,
-                            search: location.search,
-                          }}
-                        />
-                      }
-                    >
+            <RowActions
+              label={t('channelNotifications.rowActions', { name })}
+              actions={[
+                {
+                  key: 'edit',
+                  label: (
+                    <>
                       <PencilIcon />
                       {t('support.actions.edit')}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      disabled={testing !== null || !rule.connection}
-                      onClick={() => void sendTest(rule)}
-                    >
+                    </>
+                  ),
+                  render: (
+                    <Link
+                      to={{
+                        pathname: `${encodeURIComponent(rule.id)}/edit`,
+                        search: location.search,
+                      }}
+                    />
+                  ),
+                },
+                {
+                  key: 'test',
+                  label: (
+                    <>
                       <SendIcon />
                       {t('channelNotifications.test.action')}
-                    </DropdownMenuItem>
-                  </DropdownMenuGroup>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuGroup>
-                    <DropdownMenuItem
-                      variant='destructive'
-                      onClick={() =>
-                        setDeletion({
-                          open: true,
-                          target: {
-                            name,
-                            path: `${RULES_PATH}/${encodeURIComponent(rule.id)}`,
-                          },
-                        })
-                      }
-                    >
+                    </>
+                  ),
+                  disabled: testing !== null || !rule.connection,
+                  onClick: () => void sendTest(rule),
+                },
+                {
+                  key: 'delete',
+                  label: (
+                    <>
                       <Trash2Icon />
                       {t('support.actions.delete')}
-                    </DropdownMenuItem>
-                  </DropdownMenuGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
+                    </>
+                  ),
+                  destructive: true,
+                  onClick: () =>
+                    setDeletion({
+                      open: true,
+                      target: {
+                        name,
+                        path: `${RULES_PATH}/${encodeURIComponent(rule.id)}`,
+                      },
+                    }),
+                },
+              ]}
+            />
           );
         },
       });

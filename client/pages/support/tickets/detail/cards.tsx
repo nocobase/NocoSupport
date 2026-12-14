@@ -13,7 +13,7 @@ import {
   PropertyRow,
   PropertySelect,
 } from '#components/property-fields';
-import { Badge } from '#components/ui/badge';
+import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 
 import { CompanyLogo } from '../../companies/company-logo.js';
@@ -575,9 +575,7 @@ export function CustomerCard({
             <EmptyValue />
           )}
           {ticket.contact && !ticket.contact.employed ? (
-            <Badge variant='secondary' data-size='sm'>
-              {t('tickets.customer.left')}
-            </Badge>
+            <StatusBadge>{t('tickets.customer.left')}</StatusBadge>
           ) : null}
         </span>
       </PropertyRow>

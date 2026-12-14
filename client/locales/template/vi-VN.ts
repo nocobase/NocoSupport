@@ -488,6 +488,8 @@ const system: SystemResource = {
     'Mật khẩu của bạn đã được đặt lại. Hãy đăng nhập bằng mật khẩu mới.',
   'auth.requestNewResetLink': 'Yêu cầu liên kết đặt lại mới',
   formFeedback: {
+    required: 'Hãy điền trường này.',
+    invalidValue: 'Hãy kiểm tra giá trị này.',
     field: 'Giá trị này đã bị từ chối. Hãy kiểm tra và thử lại.',
     invalid: 'Hãy kiểm tra các trường được đánh dấu rồi thử lại.',
     failed: 'Không thể lưu. Nội dung bạn nhập vẫn được giữ lại. Hãy thử lại.',

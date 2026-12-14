@@ -146,6 +146,8 @@ export function jiraRoutes(deps: JiraRouteDeps): Hono<SupportEnv> {
     authorization,
     requireSettings(JIRA_SETTINGS, 'read'),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'Read the Jira connection',
       operationId: 'getSupportJira',
@@ -162,6 +164,8 @@ export function jiraRoutes(deps: JiraRouteDeps): Hono<SupportEnv> {
     authorization,
     requireSettings(JIRA_SETTINGS, 'update'),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'Read what Jira’s webhook needs',
       operationId: 'getSupportJiraWebhookSetup',

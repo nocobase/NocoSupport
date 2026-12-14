@@ -533,6 +533,8 @@ export function presetRoutes(
     authorization,
     rulesRead,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Agent administration and run records: read in the Agent pages, closed to agent credentials.',
       tags: ruleTags,
       summary: 'List the auto-assignment rules',
       operationId: 'listAssignmentRules',
@@ -760,6 +762,8 @@ export function presetRoutes(
     authorization,
     rulesRead,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Agent administration and run records: read in the Agent pages, closed to agent credentials.',
       tags: ruleTags,
       summary: 'List the people a rule may name',
       operationId: 'listAssignmentCandidates',
@@ -864,6 +868,8 @@ export function presetRoutes(
     authorization,
     settingGuard('read'),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Agent administration and run records: read in the Agent pages, closed to agent credentials.',
       tags: settingsTags,
       summary: 'Get a support settings record',
       operationId: 'getSupportSetting',
@@ -1012,6 +1018,8 @@ export function presetRoutes(
     authorization,
     settingGuard('read'),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Agent administration and run records: read in the Agent pages, closed to agent credentials.',
       tags: settingsTags,
       summary: 'The saved versions of a support settings record',
       operationId: 'listSupportSettingHistory',
@@ -1046,6 +1054,8 @@ export function presetRoutes(
     authorization,
     workflowsRead,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Agent administration and run records: read in the Agent pages, closed to agent credentials.',
       tags: ['Workflow management'],
       summary: 'The preset workflows',
       operationId: 'listWorkflowPresets',
@@ -1164,6 +1174,8 @@ export function presetRoutes(
     authorization,
     workflowsRead,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Agent administration and run records: read in the Agent pages, closed to agent credentials.',
       tags: ['Workflow management'],
       summary: 'The saved versions of a workflow parameter group',
       operationId: 'listWorkflowParameterHistory',

@@ -3,6 +3,7 @@ import { Settings2Icon } from 'lucide-react';
 import { useId, useMemo, type ReactElement, type ReactNode } from 'react';
 
 import { StatusBadge } from '#components/status-badge';
+import { Button } from '#components/ui/button';
 
 import { useTicketFormat } from '../tickets/format.js';
 import { SubstatusIcon } from '../tickets/substatus-icon.js';
@@ -355,10 +356,11 @@ function FlowChip({
       </span>
     );
   return (
-    <button
-      type='button'
-      // Brightness rather than opacity: the line runs behind the chip and must not show through.
-      className={`${className} cursor-pointer outline-none hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ring dark:hover:brightness-125`}
+    <Button
+      variant='ghost'
+      // Brightness rather than opacity: the line runs behind the chip and must not show through. The Button's box,
+      // ground, weight and press are taken off, so the chip is all there is to it.
+      className={`${className} h-auto cursor-pointer border-0 p-0 font-normal hover:bg-card hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ring active:not-aria-[haspopup]:translate-y-0 dark:hover:bg-card dark:hover:brightness-125`}
       style={style}
       aria-label={t('workflows.params.configureLabel', { label })}
       title={t('workflows.params.configureLabel', { label })}
@@ -368,6 +370,6 @@ function FlowChip({
         <Settings2Icon aria-hidden='true' />
         {label}
       </StatusBadge>
-    </button>
+    </Button>
   );
 }

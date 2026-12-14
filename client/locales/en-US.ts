@@ -3798,8 +3798,6 @@ const enUS = {
         "Write down the customer's own words from the call, email or chat.",
       ownerMe: 'Me',
       created: 'Created ticket {{number}}',
-      discardTitle: 'Discard this ticket?',
-      discardDescription: 'What you entered will be lost.',
     },
     form: {
       titleRequired: 'Enter a title',
@@ -4404,8 +4402,6 @@ const enUS = {
         'Its title, description and status come from GitHub. The owner, due time and tickets stay here.',
       linkedTicket: 'Linked ticket',
       createFailed: 'The task could not be created. Try again later.',
-      discardTitle: 'Discard this task?',
-      discardDescription: 'What you entered will be lost.',
     },
     dueInput: {
       date: 'Date',
@@ -4595,10 +4591,6 @@ const enUS = {
       noService:
         "Tickets can't be submitted right now. Please contact the team that supports you.",
       created: 'Created ticket {{number}}',
-      discardTitle: 'Discard this ticket?',
-      discardDescription: 'What you entered will be lost.',
-      keepEditing: 'Keep editing',
-      discard: 'Discard',
     },
     ticket: {
       title: 'Ticket',
@@ -4876,9 +4868,6 @@ const enUS = {
       forbidden: 'You cannot change this approval.',
       ticketDenied: 'You cannot create an approval on this ticket.',
       failed: 'Not saved. Try again later.',
-      discardTitle: 'Discard this approval?',
-      discardEditTitle: 'Discard your changes to "{{number}}"?',
-      discardDescription: 'What you entered will be lost.',
     },
     error: {
       notFound: 'This approval does not exist or was deleted.',

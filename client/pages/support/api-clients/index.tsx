@@ -2,13 +2,14 @@ import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
-import { MoreHorizontalIcon, PlusIcon } from 'lucide-react';
+import { PlusIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 
 import { DataTable } from '#components/data-table';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
+import { RowActions } from '#components/row-actions';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,13 +32,6 @@ import {
 } from '#components/ui/dialog';
 import { ChannelTile } from '../channels/channel-tile.js';
 import { ImpactPriorityCard } from '../channels/impact-priority.js';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '#components/ui/dropdown-menu';
 import { useListData } from '#hooks/use-list-data';
 
 import { CompanyLogo } from '../companies/company-logo.js';
@@ -237,100 +231,48 @@ export default function ApiClientsPage(): ReactElement {
       header: () => (
         <span className='sr-only'>{t('apiClients.fields.actions')}</span>
       ),
-      cell: ({ row }) =>
-        row.original.revokedAt ? (
-          // Revoked, there is nothing left to do with it but delete its record.
-          can.can ? (
-            <div className='flex justify-end'>
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      variant='ghost'
-                      size='icon'
-                      className='-mr-2'
-                      aria-label={t('apiClients.actionsMenu', {
-                        name: row.original.name,
-                      })}
-                    />
-                  }
-                >
-                  <MoreHorizontalIcon />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align='end'>
-                  <DropdownMenuGroup>
-                    <DropdownMenuItem
-                      variant='destructive'
-                      onClick={() =>
-                        setConfirming({ kind: 'remove', client: row.original })
-                      }
-                    >
-                      {t('apiClients.remove')}
-                    </DropdownMenuItem>
-                  </DropdownMenuGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          ) : null
-        ) : (
-          <div className='flex justify-end'>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    variant='ghost'
-                    size='icon'
-                    className='-mr-2'
-                    aria-label={t('apiClients.actionsMenu', {
-                      name: row.original.name,
-                    })}
-                  />
-                }
-              >
-                <MoreHorizontalIcon />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align='end'>
-                <DropdownMenuGroup>
-                  <DropdownMenuItem
-                    onClick={() =>
+      cell: ({ row }) => (
+        <RowActions
+          label={t('apiClients.actionsMenu', { name: row.original.name })}
+          actions={
+            row.original.revokedAt
+              ? // Revoked, there is nothing left to do with it but delete its record.
+                [
+                  can.can && {
+                    key: 'remove',
+                    label: t('apiClients.remove'),
+                    destructive: true,
+                    onClick: () =>
+                      setConfirming({ kind: 'remove', client: row.original }),
+                  },
+                ]
+              : [
+                  {
+                    key: 'webhook',
+                    label: t('apiClients.webhook.menu'),
+                    onClick: () =>
                       void navigate({
                         pathname: `${row.original.id}/webhook`,
                         search: location.search,
-                      })
-                    }
-                  >
-                    {t('apiClients.webhook.menu')}
-                  </DropdownMenuItem>
-                  {can.can ? (
-                    <>
-                      <DropdownMenuItem
-                        onClick={() =>
-                          setConfirming({
-                            kind: 'rotate',
-                            client: row.original,
-                          })
-                        }
-                      >
-                        {t('apiClients.rotate')}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        variant='destructive'
-                        onClick={() =>
-                          setConfirming({
-                            kind: 'revoke',
-                            client: row.original,
-                          })
-                        }
-                      >
-                        {t('apiClients.revoke')}
-                      </DropdownMenuItem>
-                    </>
-                  ) : null}
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        ),
+                      }),
+                  },
+                  can.can && {
+                    key: 'rotate',
+                    label: t('apiClients.rotate'),
+                    onClick: () =>
+                      setConfirming({ kind: 'rotate', client: row.original }),
+                  },
+                  can.can && {
+                    key: 'revoke',
+                    label: t('apiClients.revoke'),
+                    destructive: true,
+                    onClick: () =>
+                      setConfirming({ kind: 'revoke', client: row.original }),
+                  },
+                ]
+          }
+        />
+      ),
     },
   ];
 

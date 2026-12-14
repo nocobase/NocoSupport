@@ -170,6 +170,8 @@ export function companyServiceRoutes(
       'services',
     ]),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: "List a company's services",
       operationId: 'listCompanyServices',
@@ -310,6 +312,8 @@ export function companyServiceRoutes(
       'services',
     ]),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: "Get one of a company's services",
       operationId: 'getCompanyService',
@@ -472,6 +476,8 @@ export function companyServiceRoutes(
       ['services'],
     ),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'List the services a company can be given',
       operationId: 'listServiceOptions',

@@ -189,6 +189,8 @@ export function wechatRoutes(deps: WechatRouteDeps): Hono<SupportEnv> {
     authorization,
     requireSettings(WECHAT_SETTINGS, 'read'),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'Read the WeChat connection',
       operationId: 'getSupportWechat',
@@ -205,6 +207,8 @@ export function wechatRoutes(deps: WechatRouteDeps): Hono<SupportEnv> {
     authorization,
     requireSettings(WECHAT_SETTINGS, 'update'),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'Read what to paste into WeCom’s console',
       operationId: 'getSupportWechatCallbackSetup',
@@ -334,6 +338,8 @@ export function wechatRoutes(deps: WechatRouteDeps): Hono<SupportEnv> {
     authorization,
     requireSettings(WECHAT_SETTINGS, 'read'),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'List the customer service accounts the app manages',
       operationId: 'listSupportWechatAccounts',

@@ -65,10 +65,12 @@ export default function HelpArticlePage(): ReactElement {
             {/* A plain-text file's text as it was written, its lines kept; Markdown would run them together. */}
             {article.kind === 'file' &&
             /\.txt$/i.test(article.filename ?? '') ? (
+              // ui-component-exception: The article's reading size, 15px, between text-sm and text-base; the font scale has no step there.
               <p className='text-[15px] leading-7 whitespace-pre-wrap'>
                 {article.content}
               </p>
             ) : (
+              // ui-component-exception: The article's reading size, 15px, between text-sm and text-base; the font scale has no step there.
               <Markdown className='gap-3 text-[15px] leading-7 [overflow-wrap:normal] [&_h2]:mt-4 [&_h3]:mt-2 [&_td:first-child]:whitespace-nowrap [&_th]:whitespace-nowrap'>
                 {article.content}
               </Markdown>

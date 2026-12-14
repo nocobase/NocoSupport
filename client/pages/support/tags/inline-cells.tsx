@@ -77,11 +77,14 @@ export function InlineTextCell({
   if (!editable) return <span className={cn('block', width)}>{show}</span>;
   if (!editing)
     return (
-      <button
+      <Button
         type='button'
+        variant='ghost'
         aria-label={label}
         className={cn(
-          'group/cell -mx-2 flex min-w-0 cursor-text items-center gap-1 rounded-md px-2 py-1 text-left transition-colors hover:bg-hover focus-visible:bg-hover',
+          // The cell's text as it reads, not a button's: its size, weight and wrapping, the row's hover, and no border,
+          // whose transparent pixel would make every row taller.
+          'group/cell -mx-2 flex h-auto min-w-0 cursor-text justify-start gap-1 rounded-md border-0 px-2 py-1 text-left font-normal whitespace-normal transition-colors hover:bg-hover focus-visible:bg-hover active:not-aria-[haspopup]:translate-y-0 dark:hover:bg-hover',
           width,
         )}
         onClick={() => {
@@ -95,7 +98,7 @@ export function InlineTextCell({
           aria-hidden='true'
           className='size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/cell:opacity-100 group-focus-visible/cell:opacity-100'
         />
-      </button>
+      </Button>
     );
 
   async function commit(): Promise<void> {
@@ -282,6 +285,7 @@ export function TagColorPicker({
             if (valid) pick(custom.trim().toLowerCase() as TagColor);
           }}
         >
+          {/* ui-component-exception: The browser's own colour chooser; no installed primitive picks a colour, and the code beside it is an Input. */}
           <input
             type='color'
             aria-label={t('tags.customColor.picker')}

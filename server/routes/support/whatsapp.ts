@@ -225,6 +225,8 @@ export function whatsappRoutes(deps: WhatsappRouteDeps): Hono<SupportEnv> {
     authorization,
     requireSettings(WHATSAPP_SETTINGS, 'read'),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'Read the WhatsApp connection',
       operationId: 'getSupportWhatsapp',
@@ -241,6 +243,8 @@ export function whatsappRoutes(deps: WhatsappRouteDeps): Hono<SupportEnv> {
     authorization,
     requireSettings(WHATSAPP_SETTINGS, 'update'),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'Read what to paste into Meta’s dashboard',
       operationId: 'getSupportWhatsappWebhookSetup',
@@ -377,6 +381,8 @@ export function whatsappRoutes(deps: WhatsappRouteDeps): Hono<SupportEnv> {
     authorization,
     requireSettings(WHATSAPP_SETTINGS, 'read'),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'List the message templates',
       operationId: 'listSupportWhatsappTemplates',

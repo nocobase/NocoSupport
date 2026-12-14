@@ -282,9 +282,10 @@ function Fact({
             <TooltipTrigger
               delay={0}
               render={
-                <button
-                  type='button'
-                  className='inline-flex cursor-help items-center gap-1 hover:text-foreground'
+                // Drawn as the name it is: the Button's box, colour, line, weight and press taken off.
+                <Button
+                  variant='link'
+                  className='h-auto cursor-help gap-1 rounded-sm border-0 p-0 font-normal whitespace-normal text-inherit hover:text-foreground hover:no-underline active:not-aria-[haspopup]:translate-y-0 sm:text-xs'
                   aria-description={hint}
                 />
               }

@@ -3866,8 +3866,6 @@ const deDE: AppResource = {
         'Notieren Sie die eigenen Worte des Kunden aus dem Anruf, der E-Mail oder dem Chat.',
       ownerMe: 'Ich',
       created: 'Ticket {{number}} erstellt',
-      discardTitle: 'Dieses Ticket verwerfen?',
-      discardDescription: 'Ihre Eingaben gehen verloren.',
     },
     form: {
       titleRequired: 'Geben Sie einen Titel ein',
@@ -4508,8 +4506,6 @@ const deDE: AppResource = {
       linkedTicket: 'Verknüpftes Ticket',
       createFailed:
         'Die Aufgabe konnte nicht erstellt werden. Versuchen Sie es später erneut.',
-      discardTitle: 'Diese Aufgabe verwerfen?',
-      discardDescription: 'Ihre Eingaben gehen verloren.',
     },
     dueInput: {
       date: 'Datum',
@@ -4714,10 +4710,6 @@ const deDE: AppResource = {
       noService:
         'Tickets können gerade nicht eingereicht werden. Bitte wenden Sie sich an das Team, das Sie betreut.',
       created: 'Ticket {{number}} erstellt',
-      discardTitle: 'Dieses Ticket verwerfen?',
-      discardDescription: 'Ihre Eingaben gehen verloren.',
-      keepEditing: 'Weiter bearbeiten',
-      discard: 'Verwerfen',
     },
     ticket: {
       title: 'Ticket',
@@ -5015,9 +5007,6 @@ const deDE: AppResource = {
       forbidden: 'Sie können diese Genehmigung nicht ändern.',
       ticketDenied: 'Sie können für dieses Ticket keine Genehmigung erstellen.',
       failed: 'Nicht gespeichert. Versuchen Sie es später erneut.',
-      discardTitle: 'Diese Genehmigung verwerfen?',
-      discardEditTitle: 'Ihre Änderungen an „{{number}}“ verwerfen?',
-      discardDescription: 'Ihre Eingaben gehen verloren.',
     },
     error: {
       notFound: 'Diese Genehmigung existiert nicht oder wurde gelöscht.',

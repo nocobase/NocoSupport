@@ -3,7 +3,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import {
   CopyIcon,
   ExternalLinkIcon,
-  MoreHorizontalIcon,
+  EllipsisVerticalIcon,
   PencilIcon,
   TicketIcon,
   Trash2Icon,
@@ -332,7 +332,7 @@ function TaskRowMenu({
           />
         }
       >
-        <MoreHorizontalIcon />
+        <EllipsisVerticalIcon />
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end' className='w-auto min-w-40'>
         <DropdownMenuGroup>

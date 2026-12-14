@@ -147,7 +147,6 @@ function DurationInputs({
               {...field}
               type='number'
               inputMode='numeric'
-              min={1}
               step={1}
               disabled={disabled}
               aria-label={valueLabel}

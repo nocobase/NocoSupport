@@ -3691,8 +3691,6 @@ const koKR: AppResource = {
         '전화, 이메일, 채팅에서 고객이 한 말을 그대로 적으세요.',
       ownerMe: '나',
       created: '티켓 {{number}}을(를) 만들었습니다',
-      discardTitle: '이 티켓을 버릴까요?',
-      discardDescription: '입력한 내용이 사라집니다.',
     },
     form: {
       titleRequired: '제목을 입력하세요',
@@ -4305,8 +4303,6 @@ const koKR: AppResource = {
         '제목, 설명, 상태는 GitHub에서 가져옵니다. 담당자, 기한, 티켓은 여기에 남습니다.',
       linkedTicket: '연결된 티켓',
       createFailed: '작업을 만들지 못했습니다. 나중에 다시 시도하세요.',
-      discardTitle: '이 작업을 버릴까요?',
-      discardDescription: '입력한 내용이 사라집니다.',
     },
     dueInput: {
       date: '날짜',
@@ -4498,10 +4494,6 @@ const koKR: AppResource = {
       failed: '티켓을 만들지 못했습니다. 나중에 다시 시도하세요.',
       noService: '지금은 티켓을 제출할 수 없습니다. 지원 담당 팀에 문의하세요.',
       created: '티켓 {{number}}을(를) 만들었습니다',
-      discardTitle: '이 티켓을 버릴까요?',
-      discardDescription: '입력한 내용이 사라집니다.',
-      keepEditing: '계속 편집',
-      discard: '버리기',
     },
     ticket: {
       title: '티켓',
@@ -4776,9 +4768,6 @@ const koKR: AppResource = {
       forbidden: '이 승인을 변경할 수 없습니다.',
       ticketDenied: '이 티켓에서 승인을 만들 수 없습니다.',
       failed: '저장하지 못했습니다. 나중에 다시 시도하세요.',
-      discardTitle: '이 승인을 버릴까요?',
-      discardEditTitle: '"{{number}}"의 변경 사항을 버릴까요?',
-      discardDescription: '입력한 내용이 사라집니다.',
     },
     error: {
       notFound: '이 승인이 없거나 삭제되었습니다.',

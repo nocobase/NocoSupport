@@ -15,7 +15,12 @@ import {
   TicketPlusIcon,
 } from 'lucide-react';
 import { Fragment, useRef, useState } from 'react';
-import { useOutletContext, useParams } from 'react-router';
+import {
+  useLocation,
+  useNavigate,
+  useOutletContext,
+  useParams,
+} from 'react-router';
 import { cn } from 'cn';
 import { FeedbackForm } from '#components/feedback-form';
 import { RecordLink } from '#components/record-link';
@@ -187,6 +192,8 @@ function PendingBody({
   const api = useApiClient();
   const toaster = useToaster();
   const { close } = useRouteOverlay();
+  const navigate = useNavigate();
+  const location = useLocation();
   const parent = useOutletContext<{ reload(): void }>();
   const canClaim = useCan({
     resource: { type: 'settings', id: 'support.pendingMail' },
@@ -272,6 +279,20 @@ function PendingBody({
   );
   const joinable = joinables.find((ticket) => ticket.id === choice) ?? null;
   const joining = Boolean(joinable);
+  // The claim form's values, and what it started from, so leaving the drawer after changing it asks first.
+  const claimValues = () => ({
+    choice,
+    title,
+    ownerId: owner?.id ?? null,
+    companyId: company?.id ?? null,
+    contactId: contact?.id ?? null,
+    create,
+    name,
+    phone,
+    jobTitle,
+  });
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
+  const [unclaimed] = useState(claimValues);
   async function claim(again?: ClaimInput, join = false) {
     setBusy(true);
     onBusy(true);
@@ -322,8 +343,12 @@ function PendingBody({
               : t('mail.claimed'),
         });
         onBusy(false);
-        // Within the save, so leaving does not ask to discard what was just made into a ticket.
-        await close();
+        // Within the save, so leaving does not ask to discard what was just made into a ticket. By navigating: `close()`
+        // does nothing while the form's save runs.
+        await navigate(
+          { pathname: '..', search: location.search },
+          { replace: true },
+        );
       }
     } catch (e) {
       setError(e);
@@ -651,13 +676,15 @@ function PendingBody({
           <p className='text-xs text-muted-foreground'>
             {t(quoteShown ? 'mail.quoteShown' : 'mail.quoteHidden')}
             <SentenceGap />
-            <button
+            <Button
               type='button'
-              className='text-primary hover:text-primary/80'
+              variant='link'
+              // Words in the sentence: its size and height, no button frame or underline.
+              className='h-auto rounded-sm border-0 p-0 text-xs font-normal text-primary hover:text-primary/80 hover:no-underline'
               onClick={() => setQuoteShown((shown) => !shown)}
             >
               {t(quoteShown ? 'mail.hideQuote' : 'mail.showQuote')}
-            </button>
+            </Button>
           </p>
         ) : null}
         {item.fullBody && (!item.replyText || quoteShown) ? (
@@ -707,6 +734,8 @@ function PendingBody({
         <FeedbackForm
           className='mt-3 flex flex-col gap-3 border-t pt-6'
           submitting={busy}
+          values={claimValues}
+          savedValues={unclaimed}
           onSubmit={async (e) => {
             e.preventDefault();
             await claim(undefined, joining);
@@ -896,7 +925,6 @@ function PendingBody({
                   id='mail-contact-name'
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  required
                   aria-required='true'
                   disabled={busy || outcome.unknown}
                 />

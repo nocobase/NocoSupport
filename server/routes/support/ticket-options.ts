@@ -70,6 +70,8 @@ export function ticketOptionRoutes(
     authorization,
     allowedForRules,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'List the tags and sub-statuses tickets can use',
       operationId: 'getTicketOptions',
@@ -131,6 +133,8 @@ export function ticketOptionRoutes(
     authorization,
     allowed,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'List the support mailboxes, for filters',
       operationId: 'listTicketMailboxOptions',
@@ -163,6 +167,8 @@ export function ticketOptionRoutes(
     authorization,
     allowed,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'List the chat groups tickets came from, for filters',
       operationId: 'listTicketImGroupOptions',
@@ -209,6 +215,8 @@ export function ticketOptionRoutes(
     authorization,
     allowed,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'List companies for ticket forms and filters',
       operationId: 'listTicketCompanyOptions',
@@ -257,6 +265,8 @@ export function ticketOptionRoutes(
     authorization,
     allowed,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'List a company’s contacts for ticket forms',
       operationId: 'listTicketContactOptions',
@@ -297,6 +307,8 @@ export function ticketOptionRoutes(
     authorization,
     allowedForRules,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'List the services, for the ticket filter',
       operationId: 'listTicketServiceFilterOptions',

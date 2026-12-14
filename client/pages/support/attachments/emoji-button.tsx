@@ -122,16 +122,17 @@ function EmojiGrid({
   return (
     <div className='grid grid-cols-8'>
       {emoji.map((item) => (
-        <button
+        <Button
           key={item}
           type='button'
+          variant='ghost'
           title={labels.get(item)}
           aria-label={labels.get(item) ?? item}
-          className='flex aspect-square items-center justify-center rounded-md text-lg transition-colors outline-none hover:bg-hover focus-visible:bg-hover'
+          className='aspect-square h-auto rounded-md border-0 p-0 text-lg font-normal transition-colors hover:bg-hover focus-visible:bg-hover dark:hover:bg-hover'
           onClick={() => onPick(item)}
         >
           {item}
-        </button>
+        </Button>
       ))}
     </div>
   );

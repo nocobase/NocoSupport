@@ -505,6 +505,8 @@ const system: SystemResource = {
     'Votre mot de passe a été réinitialisé. Connectez-vous avec votre nouveau mot de passe.',
   'auth.requestNewResetLink': 'Demander un nouveau lien de réinitialisation',
   formFeedback: {
+    required: 'Remplissez ce champ.',
+    invalidValue: 'Vérifiez cette valeur.',
     field: 'Cette valeur a été refusée. Vérifiez-la et réessayez.',
     invalid: 'Vérifiez les champs signalés et réessayez.',
     failed:

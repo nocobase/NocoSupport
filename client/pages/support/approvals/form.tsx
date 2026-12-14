@@ -4,12 +4,15 @@ import { useTranslation } from '@nocobase/i18n/client';
 import {
   type FormEvent,
   type ReactElement,
+  useCallback,
   useEffect,
   useRef,
   useState,
   type ReactNode,
 } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 
+import { FeedbackForm } from '#components/feedback-form';
 import { RouteDialog } from '#components/route-dialog';
 import { SessionExpiredAlert } from '#components/session-expired-alert';
 import { Alert, AlertAction, AlertDescription } from '#components/ui/alert';
@@ -51,10 +54,8 @@ import { personMark } from '../option-marks.js';
 import { RemotePicker } from '../remote-picker.js';
 import { RequiredMark } from '../required-mark.js';
 import { FormSkeleton } from '../skeletons.js';
-import { DiscardDialog } from '../tickets/discard-dialog.js';
 import { SELECT_CONTENT } from '../tickets/filter-select.js';
 import { ticketOption } from '../tasks/ticket-option.js';
-import { useDiscardGuard } from '../tickets/use-discard-guard.js';
 import type { Named } from '../types.js';
 import { UnknownOutcome } from '../unknown-outcome.js';
 import {
@@ -173,18 +174,14 @@ export function ApprovalFormDialog({
     mode.kind === 'edit' ? 'loading' : 'ready',
   );
   const [blocked, setBlocked] = useState(false);
-  const submittingRef = useRef(false);
-  const dirtyRef = useRef(false);
-  const savedRef = useRef(false);
-  const guard = useDiscardGuard(() => !submittingRef.current, dirtyRef);
   const title =
     mode.kind === 'edit'
       ? t('approvals.form.editTitle', { number: format.number(mode.number) })
       : t('approvals.form.newTitle');
   return (
+    // Leaving with changes asks first, by every way out: the dialog's own question, from the form's values.
     <RouteDialog
       title={title}
-      beforeClose={guard.beforeClose}
       footer={
         <Footer state={state} submitting={submitting} blocked={blocked} />
       }
@@ -193,39 +190,32 @@ export function ApprovalFormDialog({
         mode={mode}
         onState={setState}
         onBlocked={setBlocked}
-        onSubmittingChange={(value) => {
-          submittingRef.current = value !== null;
-          setSubmitting(value);
-        }}
-        onDirtyChange={(dirty) => {
-          dirtyRef.current = dirty && !savedRef.current;
-        }}
-        onDone={() => {
-          savedRef.current = true;
-          dirtyRef.current = false;
-        }}
-      />
-      <DiscardDialog
-        {...guard.dialog}
-        title={
-          mode.kind === 'edit'
-            ? t('approvals.form.discardEditTitle', {
-                number: format.number(mode.number),
-              })
-            : t('approvals.form.discardTitle')
-        }
-        description={t('approvals.form.discardDescription')}
+        onSubmittingChange={setSubmitting}
       />
     </RouteDialog>
   );
 }
 
-/** The form inside its dialog, which it leaves by closing the dialog. */
+/**
+ * The form inside its dialog, which it leaves by going back to the dialog's parent, as closing it does: a save leaves
+ * from within the form's submission, while `close()` does nothing.
+ */
 function DialogApprovalForm(
   props: Omit<Parameters<typeof ApprovalForm>[0], 'formId' | 'close'>,
 ): ReactElement {
-  const { close } = useRouteOverlay();
-  return <ApprovalForm {...props} formId={FORM_ID} close={close} />;
+  const navigate = useNavigate();
+  const location = useLocation();
+  const leave = useCallback(
+    () =>
+      Promise.resolve(
+        navigate(
+          { pathname: '..', search: location.search },
+          { replace: true },
+        ),
+      ),
+    [navigate, location.search],
+  );
+  return <ApprovalForm {...props} formId={FORM_ID} close={leave} />;
 }
 
 /**
@@ -265,8 +255,6 @@ export function ApprovalInlineForm({
         onState={() => undefined}
         onBlocked={setBlocked}
         onSubmittingChange={setSubmitting}
-        onDirtyChange={() => undefined}
-        onDone={() => undefined}
         actions={
           <>
             <Button
@@ -378,8 +366,6 @@ function ApprovalForm({
   onState,
   onBlocked,
   onSubmittingChange,
-  onDirtyChange,
-  onDone,
 }: {
   readonly mode: ApprovalFormMode;
   /** The form's id, which its buttons and fields are named by. */
@@ -393,8 +379,6 @@ function ApprovalForm({
   readonly onState: (state: State) => void;
   readonly onBlocked: (blocked: boolean) => void;
   readonly onSubmittingChange: (value: 'draft' | 'submit' | null) => void;
-  readonly onDirtyChange: (dirty: boolean) => void;
-  readonly onDone: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -441,15 +425,15 @@ function ApprovalForm({
   useEffect(() => {
     setLocked(outcome.unknown);
   }, [outcome.unknown, setLocked]);
-  // Closed without saving: new uploads go (best effort); saved files are kept.
-  const savedFilesRef = useRef(false);
+  // Saved: its files are kept and nothing is unsaved. Closed without saving: new uploads go (best effort).
+  const savedRef = useRef(false);
   const discardRef = useRef(pending.discard);
   useEffect(() => {
     discardRef.current = pending.discard;
   });
   useEffect(
     () => () => {
-      if (!savedFilesRef.current) discardRef.current();
+      if (!savedRef.current) discardRef.current();
     },
     [],
   );
@@ -503,13 +487,24 @@ function ApprovalForm({
     pending.items.some(
       (item) => !item.record || !startFiles.includes(item.record.id),
     );
-  onDirtyChange(
-    values.itemId !== start.itemId ||
-      values.description !== start.description ||
-      values.ticket?.id !== start.ticket?.id ||
-      values.approver.person?.id !== start.approver.person?.id ||
-      filesChanged,
-  );
+  // For the dialog's own question: the values and what they started from; once saved, nothing is unsaved.
+  const formValues = () =>
+    savedRef.current
+      ? startValues
+      : {
+          itemId: values.itemId,
+          description: values.description,
+          ticketId: values.ticket?.id,
+          approverId: values.approver.person?.id,
+          filesChanged,
+        };
+  const startValues = {
+    itemId: start.itemId,
+    description: start.description,
+    ticketId: start.ticket?.id,
+    approverId: start.approver.person?.id,
+    filesChanged: false,
+  };
 
   // Whom the item's approvers setting offers, 300 ms after the item settles (design §3.5).
   const previewQuery = values.itemId
@@ -705,8 +700,7 @@ function ApprovalForm({
   }
 
   function done(saved: ApprovalDetail, submitted: boolean): void {
-    savedFilesRef.current = true;
-    onDone();
+    savedRef.current = true;
     const number = format.number(saved.number);
     toaster.show({
       type: 'success',
@@ -837,7 +831,13 @@ function ApprovalForm({
   else hint = null;
 
   return (
-    <form id={formId} noValidate onSubmit={(event) => void submit(event)}>
+    <FeedbackForm
+      id={formId}
+      noValidate
+      values={formValues}
+      savedValues={startValues}
+      onSubmit={(event) => submit(event)}
+    >
       <FieldGroup
         className={
           compact
@@ -1146,7 +1146,7 @@ function ApprovalForm({
           </div>
         ) : null}
       </FieldGroup>
-    </form>
+    </FeedbackForm>
   );
 }
 

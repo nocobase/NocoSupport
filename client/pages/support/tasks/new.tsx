@@ -6,6 +6,7 @@ import { SparklesIcon } from 'lucide-react';
 import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useOutletContext } from 'react-router';
 
+import { FeedbackForm } from '#components/feedback-form';
 import { RouteDialog } from '#components/route-dialog';
 import { SessionExpiredAlert } from '#components/session-expired-alert';
 import { Alert, AlertDescription } from '#components/ui/alert';
@@ -51,9 +52,7 @@ import {
 } from '../remote-picker.js';
 import { RequiredMark } from '../required-mark.js';
 import { useNow } from '../tickets/columns.js';
-import { DiscardDialog } from '../tickets/discard-dialog.js';
 import { useTicketFormat } from '../tickets/format.js';
-import { useDiscardGuard } from '../tickets/use-discard-guard.js';
 import type { Named } from '../types.js';
 import { UnknownOutcome } from '../unknown-outcome.js';
 import {
@@ -130,12 +129,8 @@ export default function NewTaskPage(): ReactElement {
   const { mode, platform } = useExternal();
   const copy = usePlatformCopy(platform);
   const [submitting, setSubmitting] = useState(false);
-  const submittingRef = useRef(false);
-  const dirtyRef = useRef(false);
-  // Created: nothing is unsaved any more, even while the form re-renders on its way out.
-  const savedRef = useRef(false);
-  const guard = useDiscardGuard(() => !submittingRef.current, dirtyRef);
   return (
+    // Leaving with anything entered asks first, by every way out: the dialog's own question, from the form's values.
     <RouteDialog
       title={
         mode === 'follow'
@@ -144,27 +139,9 @@ export default function NewTaskPage(): ReactElement {
             ? copy.openTitle
             : t('tasks.form.newTitle')
       }
-      beforeClose={guard.beforeClose}
       footer={<Footer submitting={submitting} />}
     >
-      <NewTaskForm
-        onSubmittingChange={(value) => {
-          submittingRef.current = value;
-          setSubmitting(value);
-        }}
-        onDirtyChange={(dirty) => {
-          dirtyRef.current = dirty && !savedRef.current;
-        }}
-        onDone={() => {
-          savedRef.current = true;
-          dirtyRef.current = false;
-        }}
-      />
-      <DiscardDialog
-        {...guard.dialog}
-        title={t('tasks.form.discardTitle')}
-        description={t('tasks.form.discardDescription')}
-      />
+      <NewTaskForm onSubmittingChange={setSubmitting} />
     </RouteDialog>
   );
 }
@@ -206,12 +183,8 @@ interface Errors {
 
 function NewTaskForm({
   onSubmittingChange,
-  onDirtyChange,
-  onDone,
 }: {
   readonly onSubmittingChange: (submitting: boolean) => void;
-  readonly onDirtyChange: (dirty: boolean) => void;
-  readonly onDone: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -302,18 +275,30 @@ function NewTaskForm({
     [],
   );
 
-  onDirtyChange(
-    issueUrl.trim() !== '' ||
-      repo !== '' ||
-      assignee !== null ||
-      title.trim() !== '' ||
-      description.trim() !== '' ||
-      due.date !== undefined ||
-      due.time !== '' ||
-      pending.items.length > 0 ||
-      tickets.some((ticket) => ticket.id !== fromTicket?.id) ||
-      (fromTicket !== undefined && tickets.length === 0),
-  );
+  // For the dialog's own question: the values and what a new task starts from; once created or
+  // linked, nothing is unsaved.
+  const formValues = () => ({
+    issueUrl: issueUrl.trim(),
+    repo,
+    assignee,
+    title: title.trim(),
+    description: description.trim(),
+    dueDate: due.date,
+    dueTime: due.time,
+    files: pending.items.length,
+    tickets: tickets.map((ticket) => ticket.id),
+  });
+  const startValues = {
+    issueUrl: '',
+    repo: '',
+    assignee: null,
+    title: '',
+    description: '',
+    dueDate: undefined,
+    dueTime: '',
+    files: 0,
+    tickets: fromTicket ? [fromTicket.id] : [],
+  };
 
   // Held as a ticket's subject and description are, by width (`name-width.ts`).
   const titleError = (value: string): string | undefined =>
@@ -569,7 +554,6 @@ function NewTaskForm({
         method: 'PUT',
       });
       createdRef.current = true;
-      onDone();
       toaster.show({
         type: 'success',
         title: t('tickets.tasks.linked', {
@@ -599,7 +583,6 @@ function NewTaskForm({
     readonly title: string;
   }): Promise<void> {
     createdRef.current = true;
-    onDone();
     toaster.show({
       type: 'success',
       title: t('tasks.created', {
@@ -609,8 +592,12 @@ function NewTaskForm({
     });
     context.reload();
     if (fromTicket) {
-      // Back to the ticket: its Tasks card shows the task and takes the focus (design §3.3).
-      await close();
+      // Back to the ticket: its Tasks card shows the task and takes the focus (design §3.3). By navigating, as closing
+      // does: `close()` does nothing while the form's save runs.
+      await navigate(
+        { pathname: '..', search: location.search },
+        { replace: true },
+      );
       context.focusTask?.(created.id);
       return;
     }
@@ -654,12 +641,13 @@ function NewTaskForm({
   }
 
   return (
-    <form
+    <FeedbackForm
       id={FORM_ID}
       noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        void submit();
+      values={() => (createdRef.current ? startValues : formValues())}
+      savedValues={startValues}
+      onSubmit={async () => {
+        await submit();
       }}
     >
       <FieldGroup className={FIELD_GRID}>
@@ -901,6 +889,6 @@ function NewTaskForm({
           />
         </Field>
       </FieldGroup>
-    </form>
+    </FeedbackForm>
   );
 }

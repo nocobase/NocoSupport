@@ -417,6 +417,7 @@ function TicketList({
           {(rows ?? []).map((row) => {
             return (
               <li key={row.id}>
+                {/* ui-component-exception: An unread ticket is marked by a 3px bar of the primary colour inside its left edge, drawn as an inset shadow so the row's padding and rounded corners stay; the shadow scale has no inset bar. */}
                 <Link
                   to={{
                     pathname: encodeURIComponent(row.id),

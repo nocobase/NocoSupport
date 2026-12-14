@@ -120,6 +120,8 @@ export function discordRoutes(deps: DiscordRouteDeps): Hono<SupportEnv> {
     authorization,
     requireSettings(DISCORD_SETTINGS, 'read'),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'Read the Discord connection',
       operationId: 'getSupportDiscord',

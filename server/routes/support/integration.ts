@@ -735,6 +735,8 @@ export function integrationRoutes(
     authenticate,
     clientsOnly,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'List the company’s API tickets',
       operationId: 'listApiTickets',
@@ -887,6 +889,8 @@ export function integrationRoutes(
     authenticate,
     clientsOnly,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'Get a ticket',
       operationId: 'getApiTicket',
@@ -909,6 +913,8 @@ export function integrationRoutes(
     authenticate,
     clientsOnly,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'List a ticket’s conversation',
       operationId: 'listApiTicketMessages',
@@ -1172,6 +1178,8 @@ export function integrationRoutes(
     authenticate,
     clientsOnly,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'Download a file',
       operationId: 'downloadApiFile',

@@ -64,8 +64,9 @@ export function CompanyLogo({
       aria-hidden
       data-slot='company-logo'
       className={cn(
-        // No ring: the tinted square or the image marks it.
-        'rounded-md after:hidden',
+        // No ring: the tinted square or the image marks it. The image and the icon's square are clipped to the logo's
+        // corner, whatever size or corner a caller gives it.
+        'overflow-hidden rounded-md after:hidden',
         SIZES[size],
         size === 'sm' && 'rounded-sm',
         className,
@@ -75,10 +76,10 @@ export function CompanyLogo({
         <AvatarImage
           src={company.logo.contentUrl}
           alt=''
-          className='rounded-[inherit] bg-background object-contain'
+          className='rounded-none bg-background object-contain'
         />
       ) : null}
-      <AvatarFallback className='rounded-[inherit]'>
+      <AvatarFallback className='rounded-none'>
         <Building2Icon aria-hidden data-slot='company-logo-placeholder' />
       </AvatarFallback>
     </Avatar>
@@ -232,7 +233,7 @@ export function CompanyLogoControl({
         ref={inputRef}
         type='file'
         accept={LOGO_ACCEPT}
-        className='hidden'
+        hidden
         tabIndex={-1}
         aria-hidden
         data-testid='company-logo-input'

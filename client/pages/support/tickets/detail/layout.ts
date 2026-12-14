@@ -48,6 +48,7 @@ export const COMPOSER_FOOT_PINNED = cn(
   // `mt-auto`: under a short history the foot stands at the bottom of the screen, not right after the last entry
   // (`PINNED_PAGE`); `-mb` takes back the page's padding under it, so it reaches the bottom there too.
   'max-lg:-mb-4 max-lg:mt-auto sm:max-lg:-mb-6 md:max-lg:-mb-8',
+  // ui-component-exception: The foot keeps clear of a phone's home indicator, max(0.75rem, env(safe-area-inset-bottom)); the spacing scale cannot read the safe area.
   'max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:-mx-4 max-lg:px-4 max-lg:pt-3 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:max-lg:-mx-6 sm:max-lg:px-6',
   'max-lg:before:pointer-events-none max-lg:before:absolute max-lg:before:inset-x-0 max-lg:before:-top-8 max-lg:before:bottom-0 max-lg:before:-z-10',
   'max-lg:before:bg-linear-to-t max-lg:before:from-background/90 max-lg:before:via-background/70 max-lg:before:to-transparent max-lg:before:backdrop-blur-sm',

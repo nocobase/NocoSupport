@@ -3798,8 +3798,6 @@ const ptBR: AppResource = {
         'Escreva as palavras do próprio cliente na ligação, no e-mail ou no chat.',
       ownerMe: 'Eu',
       created: 'Ticket {{number}} criado',
-      discardTitle: 'Descartar este ticket?',
-      discardDescription: 'O que você digitou será perdido.',
     },
     form: {
       titleRequired: 'Informe um título',
@@ -4420,8 +4418,6 @@ const ptBR: AppResource = {
       linkedTicket: 'Ticket vinculado',
       createFailed:
         'Não foi possível criar a tarefa. Tente novamente mais tarde.',
-      discardTitle: 'Descartar esta tarefa?',
-      discardDescription: 'O que você digitou será perdido.',
     },
     dueInput: {
       date: 'Data',
@@ -4619,10 +4615,6 @@ const ptBR: AppResource = {
       noService:
         'Não é possível enviar tickets agora. Entre em contato com a equipe que presta suporte a você.',
       created: 'Ticket {{number}} criado',
-      discardTitle: 'Descartar este ticket?',
-      discardDescription: 'O que você digitou será perdido.',
-      keepEditing: 'Continuar editando',
-      discard: 'Descartar',
     },
     ticket: {
       title: 'Ticket',
@@ -4905,9 +4897,6 @@ const ptBR: AppResource = {
       forbidden: 'Você não pode alterar esta aprovação.',
       ticketDenied: 'Você não pode criar uma aprovação neste ticket.',
       failed: 'Não foi salvo. Tente novamente mais tarde.',
-      discardTitle: 'Descartar esta aprovação?',
-      discardEditTitle: 'Descartar suas alterações em "{{number}}"?',
-      discardDescription: 'O que você digitou será perdido.',
     },
     error: {
       notFound: 'Esta aprovação não existe ou foi excluída.',

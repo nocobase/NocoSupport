@@ -16,7 +16,7 @@ import { useLocation, useNavigate } from 'react-router';
 
 import { markFormSaved } from '#components/discard-guard';
 import { Markdown } from '#components/markdown';
-import { Badge } from '#components/ui/badge';
+import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { Spinner } from '#components/ui/spinner';
 import { Textarea } from '#components/ui/textarea';
@@ -97,6 +97,9 @@ export interface FollowUpTarget {
 }
 
 const POLL_MS = 1500;
+// The × that takes a chip off the question: the size of its mark, in the chip's own colour until pointed at.
+const CHIP_CLEAR =
+  'size-auto rounded-sm border-0 hover:bg-transparent hover:text-primary dark:hover:bg-transparent';
 /**
  * Ways to begin, offered before anything is asked; each is asked as it reads. Only what nothing else on the page does:
  * where the ticket stands is the panel's summary, and the knowledge base is searched by every draft and investigation.
@@ -370,9 +373,10 @@ export function AssistantConversation({
           >
             {conversations.map((item) => (
               <li key={item.id}>
-                <button
+                <Button
                   type='button'
-                  className='flex w-full items-center gap-2 rounded-md px-2 py-2 text-left hover:bg-accent focus-visible:bg-accent focus-visible:outline-none'
+                  variant='ghost'
+                  className='flex h-auto w-full justify-start gap-2 rounded-md border-0 p-2 text-left font-normal hover:bg-accent focus-visible:bg-accent dark:hover:bg-accent'
                   onClick={() => open(item.id)}
                 >
                   <MessageSquareIcon
@@ -391,7 +395,7 @@ export function AssistantConversation({
                   >
                     {relativeTime(item.lastUsedAt, locale)}
                   </time>
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
@@ -525,33 +529,37 @@ export function AssistantConversation({
             {followUp || skill ? (
               <div className='flex flex-wrap items-center gap-1.5'>
                 {followUp ? (
-                  <Badge variant='secondary' className='gap-1'>
+                  <StatusBadge className='gap-1'>
                     <CornerDownRightIcon aria-hidden />
                     {t('ticketAgent.followingUp', { name: followUp.label })}
-                    <button
+                    <Button
                       type='button'
-                      className='rounded-sm hover:text-primary'
+                      variant='ghost'
+                      size='icon-xs'
+                      className={CHIP_CLEAR}
                       aria-label={t('ticketAgent.followUpClear')}
                       title={t('ticketAgent.followUpClear')}
                       onClick={() => onFollowUpDone?.()}
                     >
                       <XIcon className='size-3' />
-                    </button>
-                  </Badge>
+                    </Button>
+                  </StatusBadge>
                 ) : null}
                 {skill ? (
-                  <Badge variant='secondary' className='gap-1'>
+                  <StatusBadge className='gap-1'>
                     /{skill}
-                    <button
+                    <Button
                       type='button'
-                      className='rounded-sm hover:text-primary'
+                      variant='ghost'
+                      size='icon-xs'
+                      className={CHIP_CLEAR}
                       aria-label={t('ticketAgent.skillClear')}
                       title={t('ticketAgent.skillClear')}
                       onClick={() => setSkill(null)}
                     >
                       <XIcon className='size-3' />
-                    </button>
-                  </Badge>
+                    </Button>
+                  </StatusBadge>
                 ) : null}
               </div>
             ) : null}
@@ -588,9 +596,10 @@ export function AssistantConversation({
               >
                 {offered.map((name) => (
                   <li key={name}>
-                    <button
+                    <Button
                       type='button'
-                      className='flex w-full flex-col items-start rounded-sm px-2 py-1 text-left hover:bg-accent focus-visible:bg-accent focus-visible:outline-none'
+                      variant='ghost'
+                      className='flex h-auto w-full flex-col items-start justify-start gap-0 rounded-sm border-0 px-2 py-1 text-left font-normal whitespace-normal hover:bg-accent focus-visible:bg-accent dark:hover:bg-accent'
                       onClick={() => {
                         setSkill(name);
                         setText('');
@@ -601,7 +610,7 @@ export function AssistantConversation({
                       <span className='text-xs text-muted-foreground'>
                         {t(`ticketAgent.skills.${name}.description`)}
                       </span>
-                    </button>
+                    </Button>
                   </li>
                 ))}
               </ul>

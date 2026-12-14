@@ -12,6 +12,7 @@ import {
 } from 'react';
 
 import { Button } from '#components/ui/button';
+import { InputGroupInput } from '#components/ui/input-group';
 import { Spinner } from '#components/ui/spinner';
 
 import { NameCounter } from '../name-input.js';
@@ -384,7 +385,7 @@ function QuickCreateForm({
         )}
         {/* Bare: the group is its frame, and the global focus ring of a field would draw a box inside it. 16px below md:
             a phone's browser zooms the page into a smaller field as it takes focus. */}
-        <input
+        <InputGroupInput
           ref={titleRef}
           autoFocus
           value={title}
@@ -397,7 +398,7 @@ function QuickCreateForm({
                 ? copy.openPlaceholder
                 : t('tasks.quickCreate.placeholder')
           }
-          className='min-w-0 flex-1 bg-transparent text-base font-medium md:text-sm outline-none placeholder:font-normal placeholder:text-muted-foreground'
+          className='h-auto w-auto px-0 py-0 min-w-0 flex-1 bg-transparent text-base font-medium md:text-sm outline-none placeholder:font-normal placeholder:text-muted-foreground'
           onChange={(event) => setTitle(event.target.value)}
           onKeyDown={onTitleKeyDown}
         />

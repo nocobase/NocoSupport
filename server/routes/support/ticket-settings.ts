@@ -146,6 +146,8 @@ export function ticketSettingsRoutes(
     authorization,
     tagsRead,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags: tagTags,
       summary: 'List ticket tags',
       operationId: 'listTags',

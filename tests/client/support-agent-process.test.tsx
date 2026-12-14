@@ -195,10 +195,12 @@ it('opens how an output came about from its source, in one click, with every ste
   // What was read with words of its own opens to them; a ticket named by its title alone has nothing to open, so it
   // is a plain line and not a disclosure that opens nothing.
   expect(
-    within(drawer).getByText('Upload limits').closest('details'),
+    within(drawer)
+      .getByText('Upload limits')
+      .closest('[data-slot=collapsible]'),
   ).toBeTruthy();
   expect(
-    within(drawer).getByText('Upload fails').closest('details'),
+    within(drawer).getByText('Upload fails').closest('[data-slot=collapsible]'),
   ).toBeNull();
   expect(within(drawer).getByText('2 more items you cannot see')).toBeTruthy();
   // What was deleted since is said as that, apart from what the viewer may not see.
@@ -217,7 +219,9 @@ it('opens how an output came about from its source, in one click, with every ste
       .getAllByRole('link', { name: 'Upload size guide' })
       .some((link) => link.getAttribute('href')?.includes('/help/doc-1')),
   ).toBe(true);
-  const details = within(drawer).getByText(copy.details).closest('details')!;
+  const details = within(drawer)
+    .getByText(copy.details)
+    .closest('[data-slot=collapsible]')!;
   expect(details.textContent).toContain('Needs the server logs.');
   expect(details.textContent).not.toMatch(/answerable|"mode"|citations/u);
   expect(

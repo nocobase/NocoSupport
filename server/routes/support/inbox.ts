@@ -105,6 +105,8 @@ export function inboxRoutes(
     authenticate,
     staffOnly,
     describeRoute({
+      'x-agent-read-opt-out':
+        'The own support inbox of the signed-in person, closed to agent credentials.',
       tags,
       summary: 'What the support feature knows about my in-app items',
       operationId: 'listInboxNotices',

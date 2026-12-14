@@ -1,8 +1,13 @@
 import { MAIL_REASONS, useMailReason } from './use-mail-reason.js';
 import { SessionExpiredAlert } from '#components/session-expired-alert';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useId, type ReactNode } from 'react';
-import { Field, FieldDescription, FieldLabel } from '#components/ui/field';
+import { useContext, useId, type ReactNode } from 'react';
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from '#components/ui/field';
 import { Input } from '#components/ui/input';
 import {
   Select,
@@ -13,6 +18,7 @@ import {
   SelectValue,
 } from '#components/ui/select';
 import { reasonOf, statusOf } from '../errors.js';
+import { MissingRequiredContext } from './required-fields.js';
 
 export function TextField({
   label,
@@ -32,20 +38,28 @@ export function TextField({
   /** Below the input, inside the field, so it takes the field's spacing. */
   description?: ReactNode;
 }) {
+  const { t } = useTranslation();
   const id = useId();
+  const missing =
+    useContext(MissingRequiredContext) && required && !disabled && value === '';
   return (
-    <Field>
+    <Field data-invalid={missing || undefined}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <Input
         id={id}
         type={type}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        required={required}
+        aria-required={required || undefined}
+        aria-invalid={missing || undefined}
+        aria-describedby={missing ? `${id}-error` : undefined}
         disabled={disabled}
       />
       {description ? (
         <FieldDescription aria-live='polite'>{description}</FieldDescription>
+      ) : null}
+      {missing ? (
+        <FieldError id={`${id}-error`}>{t('formFeedback.required')}</FieldError>
       ) : null}
     </Field>
   );

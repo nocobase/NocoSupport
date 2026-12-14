@@ -128,6 +128,7 @@ export function TicketQueue({
           const current = ticket.id === currentId;
           return (
             <li key={ticket.id} className='group/row relative'>
+              {/* ui-component-exception: The open ticket is marked by a 3px bar of the primary colour inside its left edge, drawn as an inset shadow so the row's padding and bottom rule stay; the shadow scale has no inset bar. */}
               <Link
                 // A sibling of this ticket's route, under the list it came from, with its filters.
                 to={{

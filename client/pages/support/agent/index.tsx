@@ -8,7 +8,7 @@ import { cn } from 'cn';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { Badge } from '#components/ui/badge';
+import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import {
   Field,
@@ -681,12 +681,9 @@ function Form({
                   </FieldLabel>
                   {/* The one mark of its kind on the page, in the tint its icon has: an outline alone read as a
                       button. */}
-                  <Badge
-                    variant='outline'
-                    className='border-transparent bg-primary/8 text-primary'
-                  >
+                  <StatusBadge tone='info'>
                     {t('agentSettings.customerFacing')}
-                  </Badge>
+                  </StatusBadge>
                 </div>
                 <Select
                   value={customerAgent}
@@ -797,8 +794,6 @@ function Form({
                             id='agent-trust-sample'
                             type='number'
                             inputMode='numeric'
-                            min={SAMPLE.min}
-                            max={SAMPLE.max}
                             disabled={!editable}
                             value={sample}
                             onChange={(event) => setSample(event.target.value)}
@@ -812,8 +807,6 @@ function Form({
                             id='agent-trust-percent'
                             type='number'
                             inputMode='numeric'
-                            min={PERCENT.min}
-                            max={PERCENT.max}
                             disabled={!editable}
                             value={percent}
                             onChange={(event) => setPercent(event.target.value)}
@@ -1022,19 +1015,19 @@ function TrustFigures({
       <div className='flex items-center justify-between gap-3'>
         <span className='font-medium'>{t('agentSettings.trust.title')}</span>
         {/* Its standing in the tint it means: met in the primary one, fallen back in the destructive one. */}
-        <Badge
-          variant='outline'
-          className={cn(
-            'border-transparent',
+        <StatusBadge
+          tone={
             status === 'met'
-              ? 'bg-primary/8 text-primary'
+              ? 'info'
               : status === 'fellBack'
-                ? 'bg-destructive/10 text-destructive'
-                : 'bg-background text-muted-foreground',
-          )}
+                ? 'danger'
+                : 'neutral'
+          }
+          // Not yet: on the page's ground, as the panel under it is muted already.
+          className={status === 'notYet' ? 'bg-background' : undefined}
         >
           {t(`agentSettings.trust.${status}`)}
-        </Badge>
+        </StatusBadge>
       </div>
       <div className='grid grid-cols-2 gap-4'>
         <TrustMeter

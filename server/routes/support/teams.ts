@@ -182,6 +182,8 @@ export function teamsRoutes(deps: TeamsRouteDeps): Hono<SupportEnv> {
     authorization,
     requireSettings(TEAMS_SETTINGS, 'read'),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'Read the Teams connection',
       operationId: 'getSupportTeams',
@@ -300,6 +302,8 @@ export function teamsRoutes(deps: TeamsRouteDeps): Hono<SupportEnv> {
     authorization,
     requireSettings(TEAMS_SETTINGS, 'read'),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags,
       summary: 'Download the Teams app package',
       operationId: 'getSupportTeamsAppPackage',

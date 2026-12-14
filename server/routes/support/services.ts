@@ -276,6 +276,8 @@ export function serviceRoutes(
     authorization,
     read,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'List the service catalog',
       operationId: 'listServices',
@@ -325,6 +327,8 @@ export function serviceRoutes(
     authorization,
     read,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'Get a service',
       operationId: 'getService',

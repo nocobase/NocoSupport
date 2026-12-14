@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { CircleMinusIcon, RefreshCwIcon } from 'lucide-react';
+import { ChevronRightIcon, CircleMinusIcon, RefreshCwIcon } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 
@@ -7,8 +7,14 @@ import { Markdown } from '#components/markdown';
 import { RouteDrawer } from '#components/route-drawer';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '#components/ui/collapsible';
 import { Skeleton } from '#components/ui/skeleton';
 import { useListData } from '#hooks/use-list-data';
+import { cn } from 'cn';
 
 import { LoadError } from '../../load-error.js';
 import type { Named } from '../../types.js';
@@ -417,6 +423,11 @@ function InstructionView({
 
 /** The most references a step shows before the earlier ones are folded away. */
 const MOST_REFS_SHOWN = 3;
+// A disclosure in the steps: its words after a mark that turns down while it is open, as a native disclosure's does.
+const DISCLOSURE_TRIGGER =
+  'flex w-full cursor-pointer items-start gap-1 text-left select-none hover:text-primary [&[data-panel-open]>svg]:rotate-90';
+const DISCLOSURE_MARK =
+  'mt-0.5 size-3 shrink-0 transition-transform motion-reduce:transition-none';
 
 function StepView({ step }: { readonly step: ProcessStep }): ReactElement {
   const { t } = useTranslation();
@@ -577,26 +588,30 @@ function RefView({
   // under it, and an arrow that opens nothing reads as something broken.
   if (!body) return <p className='text-xs break-words'>{name}</p>;
   return (
-    <details className='group text-xs'>
-      <summary className='cursor-pointer break-words select-none hover:text-primary'>
-        {name}
-      </summary>
-      <div className='mt-1 flex flex-col gap-1 rounded-md bg-muted p-2'>
-        <p className='break-words whitespace-pre-wrap'>{body}</p>
-        {reference.excerptTruncated ? (
-          <p className='text-muted-foreground'>
-            {t('agentProcess.excerptTruncated')}
-          </p>
-        ) : null}
-        {reference.contentTruncated ? (
-          <p className='text-muted-foreground'>
-            {t('agentProcess.contentTruncated', {
-              count: reference.readCharacters ?? body.length,
-            })}
-          </p>
-        ) : null}
-      </div>
-    </details>
+    <Collapsible className='text-xs'>
+      <CollapsibleTrigger className={DISCLOSURE_TRIGGER}>
+        <ChevronRightIcon aria-hidden className={DISCLOSURE_MARK} />
+        <span className='min-w-0 break-words'>{name}</span>
+      </CollapsibleTrigger>
+      {/* Found by the browser's search while closed, as a native disclosure's words are. */}
+      <CollapsibleContent hiddenUntilFound>
+        <div className='mt-1 flex flex-col gap-1 rounded-md bg-muted p-2'>
+          <p className='break-words whitespace-pre-wrap'>{body}</p>
+          {reference.excerptTruncated ? (
+            <p className='text-muted-foreground'>
+              {t('agentProcess.excerptTruncated')}
+            </p>
+          ) : null}
+          {reference.contentTruncated ? (
+            <p className='text-muted-foreground'>
+              {t('agentProcess.contentTruncated', {
+                count: reference.readCharacters ?? body.length,
+              })}
+            </p>
+          ) : null}
+        </div>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
@@ -854,14 +869,17 @@ function ResultView({
         </ul>
       ) : null}
       {Object.keys(rest).length ? (
-        <details className='text-xs'>
-          <summary className='w-fit cursor-pointer select-none hover:text-primary'>
+        <Collapsible className='text-xs'>
+          <CollapsibleTrigger className={cn(DISCLOSURE_TRIGGER, 'w-fit')}>
+            <ChevronRightIcon aria-hidden className={DISCLOSURE_MARK} />
             {t('agentProcess.details')}
-          </summary>
-          <pre className='mt-1 overflow-x-auto rounded-md bg-muted p-2 whitespace-pre-wrap'>
-            {JSON.stringify(rest, null, 2)}
-          </pre>
-        </details>
+          </CollapsibleTrigger>
+          <CollapsibleContent hiddenUntilFound>
+            <pre className='mt-1 overflow-x-auto rounded-md bg-muted p-2 whitespace-pre-wrap'>
+              {JSON.stringify(rest, null, 2)}
+            </pre>
+          </CollapsibleContent>
+        </Collapsible>
       ) : null}
     </div>
   );

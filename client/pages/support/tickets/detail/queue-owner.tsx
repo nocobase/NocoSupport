@@ -3,6 +3,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { CheckIcon } from 'lucide-react';
 import { type ReactElement, type ReactNode, useState } from 'react';
 
+import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import {
   Popover,
@@ -58,16 +59,17 @@ function OwnerOption({
 }): ReactElement {
   return (
     <li>
-      <button
+      <Button
         type='button'
+        variant='ghost'
         aria-pressed={chosen}
-        className='flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground'
+        className='flex h-auto w-full justify-start gap-2 rounded-md border-0 px-2 py-1.5 text-left font-normal hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground dark:hover:bg-accent'
         onClick={onChoose}
       >
         {mark}
         <span className='min-w-0 flex-1 truncate'>{label}</span>
         {chosen ? <CheckIcon className='size-4 shrink-0' /> : null}
-      </button>
+      </Button>
     </li>
   );
 }

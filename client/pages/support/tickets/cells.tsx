@@ -2,7 +2,6 @@ import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 
 import { StatusBadge } from '#components/status-badge';
-import { Badge } from '#components/ui/badge';
 import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 
 import { TagBadge } from '../badges.js';
@@ -60,8 +59,7 @@ export function TagsCell({
         <Tooltip>
           <TooltipTrigger
             render={
-              <Badge
-                variant='secondary'
+              <StatusBadge
                 tabIndex={0}
                 aria-label={t('tickets.moreTags', {
                   count: rest.length,

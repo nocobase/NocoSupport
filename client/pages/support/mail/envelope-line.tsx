@@ -1,6 +1,8 @@
 import { useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { Button } from '#components/ui/button';
+
 import type { MailAddress, MailEnvelope } from './types.js';
 
 /** The Cc addresses shown before the rest fold behind a button. */
@@ -75,13 +77,15 @@ export function MailEnvelopeLine({
               </span>
             ))}
             {folded ? (
-              <button
+              <Button
                 type='button'
-                className='rounded-sm font-medium text-foreground/80 outline-none focus-visible:ring-2 focus-visible:ring-ring hover:text-primary'
+                variant='link'
+                // Words in the line, as the names before it: their size and height, no button frame or underline.
+                className='h-auto rounded-sm border-0 p-0 text-xs leading-5 font-medium text-foreground/80 hover:text-primary hover:no-underline'
                 onClick={() => setAllCc(true)}
               >
                 {t('mail.envelope.ccMore', { count: folded })}
-              </button>
+              </Button>
             ) : null}
           </dd>
         </>

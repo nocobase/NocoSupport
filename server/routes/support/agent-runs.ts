@@ -1043,6 +1043,8 @@ export function agentRunRoutes(
     authorization,
     readAgents,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Agent administration and run records: read in the Agent pages, closed to agent credentials.',
       tags,
       summary: 'List what the agents did',
       operationId: 'listSupportAgentRuns',
@@ -1585,6 +1587,8 @@ export function agentRunRoutes(
     authorization,
     readAgents,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Agent administration and run records: read in the Agent pages, closed to agent credentials.',
       tags,
       summary: 'How people have answered what the agents proposed',
       operationId: 'listSupportAgentStats',
@@ -1780,6 +1784,8 @@ export function agentRunRoutes(
     authorization,
     readAgents,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Agent administration and run records: read in the Agent pages, closed to agent credentials.',
       tags,
       summary: 'List the groups of tickets found to report one problem',
       operationId: 'listSupportAgentGroups',
@@ -2037,6 +2043,8 @@ export function agentRunRoutes(
     authorization,
     readAgents,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Agent administration and run records: read in the Agent pages, closed to agent credentials.',
       tags,
       summary: 'List what the agents set or found, with how people answered',
       operationId: 'listSupportAgentAnswers',
@@ -2218,6 +2226,8 @@ export function agentRunRoutes(
     authorization,
     readAgents,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Agent administration and run records: read in the Agent pages, closed to agent credentials.',
       tags,
       summary: 'List the weekly summaries of tickets',
       operationId: 'listSupportInsights',
@@ -2322,6 +2332,8 @@ export function agentRunRoutes(
     authorization,
     viewTickets,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Agent administration and run records: read in the Agent pages, closed to agent credentials.',
       tags,
       summary: 'What the agents say about a ticket',
       operationId: 'getTicketAgentInsights',
@@ -2535,6 +2547,8 @@ export function agentRunRoutes(
     authorization,
     viewTickets,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Agent administration and run records: read in the Agent pages, closed to agent credentials.',
       tags,
       summary: 'What the customer wrote on a ticket, translated',
       operationId: 'listTicketTranslations',
@@ -2739,6 +2753,8 @@ export function agentRunRoutes(
     authorization,
     viewTickets,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Agent administration and run records: read in the Agent pages, closed to agent credentials.',
       tags,
       summary: 'What triage proposed on a ticket',
       operationId: 'listTicketAgentTriages',
@@ -3361,6 +3377,8 @@ export function agentRunRoutes(
     authorization,
     viewTickets,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Agent administration and run records: read in the Agent pages, closed to agent credentials.',
       tags,
       summary: 'Which of what the agents wrote is kept translated',
       operationId: 'listTicketTextTranslations',
@@ -3722,6 +3740,8 @@ export function agentRunRoutes(
     authorization,
     viewTickets,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Agent administration and run records: read in the Agent pages, closed to agent credentials.',
       tags,
       summary: 'Read a drafted reply',
       operationId: 'getTicketAgentDraft',
@@ -3863,6 +3883,8 @@ export function agentRunRoutes(
     authorization,
     readAgents,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Agent administration and run records: read in the Agent pages, closed to agent credentials.',
       tags,
       summary: 'Whether the customer agent may send',
       operationId: 'getSupportAgentTrust',
@@ -3896,6 +3918,8 @@ export function agentRunRoutes(
     authorization,
     readAgents,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Agent administration and run records: read in the Agent pages, closed to agent credentials.',
       tags,
       summary: 'Where the agents’ skills are in the skill library',
       operationId: 'listSupportAgentSkills',
@@ -4358,6 +4382,8 @@ export function agentRunRoutes(
     authorization,
     knowledgeCan('read'),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Agent administration and run records: read in the Agent pages, closed to agent credentials.',
       tags,
       summary: 'List what the knowledge base could not answer',
       operationId: 'listSupportKnowledgeGaps',
@@ -4452,6 +4478,8 @@ export function agentRunRoutes(
     authorization,
     knowledgeCan('read'),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Agent administration and run records: read in the Agent pages, closed to agent credentials.',
       tags,
       summary: 'Read a knowledge gap',
       operationId: 'getSupportKnowledgeGap',

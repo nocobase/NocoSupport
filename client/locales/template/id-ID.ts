@@ -488,6 +488,8 @@ const system: SystemResource = {
     'Kata sandi Anda telah diatur ulang. Masuk dengan kata sandi baru Anda.',
   'auth.requestNewResetLink': 'Minta tautan atur ulang baru',
   formFeedback: {
+    required: 'Isi kolom ini.',
+    invalidValue: 'Periksa nilai ini.',
     field: 'Nilai ini ditolak. Periksa lalu coba lagi.',
     invalid: 'Periksa kolom yang ditandai lalu coba lagi.',
     failed: 'Tidak dapat menyimpan. Masukan Anda tetap tersimpan. Coba lagi.',

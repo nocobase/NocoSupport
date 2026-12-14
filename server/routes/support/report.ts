@@ -161,6 +161,8 @@ export function reportRoutes(
     authorization,
     readReport,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'Read the support report',
       operationId: 'readSupportReport',
@@ -317,6 +319,8 @@ export function reportRoutes(
     authorization,
     readReport,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'List the problems most tickets report',
       operationId: 'listSupportTopIssues',

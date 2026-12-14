@@ -322,6 +322,8 @@ export function ticketAssistantRoutes(
     authorization,
     viewTickets,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Agent administration and run records: read in the Agent pages, closed to agent credentials.',
       tags,
       summary: 'Read your conversations with the assistant on a ticket',
       operationId: 'getTicketAssistant',

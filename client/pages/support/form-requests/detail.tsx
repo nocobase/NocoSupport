@@ -3,9 +3,15 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { EyeOffIcon, TicketPlusIcon, Undo2Icon } from 'lucide-react';
 import { type ReactElement, useRef, useState } from 'react';
-import { Link, useOutletContext, useParams } from 'react-router';
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useOutletContext,
+  useParams,
+} from 'react-router';
 
-import { markFormSaved } from '#components/discard-guard';
+import { FeedbackForm } from '#components/feedback-form';
 import { RouteDrawer } from '#components/route-drawer';
 import {
   AlertDialog,
@@ -22,7 +28,6 @@ import { FieldError, FieldLabel } from '#components/ui/field';
 import { Input } from '#components/ui/input';
 import { Spinner } from '#components/ui/spinner';
 import { ToggleGroup, ToggleGroupItem } from '#components/ui/toggle-group';
-import { useRouteOverlay } from '#components/use-route-overlay';
 import { useListData } from '#hooks/use-list-data';
 import { cn } from 'cn';
 
@@ -96,7 +101,8 @@ function Body({
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
-  const { close } = useRouteOverlay();
+  const navigate = useNavigate();
+  const location = useLocation();
   const parent = useOutletContext<{ reload(): void }>();
   const canConvert = useCan({
     resource: { type: 'settings', id: 'support.formRequests' },
@@ -131,6 +137,19 @@ function Body({
   const [error, setError] = useState<string>();
   const [ignoring, setIgnoring] = useState(false);
   const [busy, setBusy] = useState(false);
+  // The ticket form's values and what it started from, so leaving the drawer after changing them asks first; once the
+  // request is decided, what was filled in is no longer unsaved.
+  const convertValues = () => ({
+    company: company?.id ?? null,
+    contact: contact?.id ?? null,
+    create,
+    name,
+    phone,
+    jobTitle,
+  });
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
+  const [convertStart] = useState(convertValues);
+  const decidedRef = useRef(false);
 
   const failed = (failure: unknown): string => {
     const reason = reasonOf(failure);
@@ -186,9 +205,13 @@ function Body({
           return;
         }
         onBusy(false);
-        // Done: the drawer closes without asking to discard what was filled in.
-        markFormSaved(document.forms.namedItem(CONVERT_FORM_ID));
-        void close();
+        // Done: the drawer closes without asking to discard what was filled in. By navigating, as closing does:
+        // `close()` does nothing while the form's save runs.
+        decidedRef.current = true;
+        void navigate(
+          { pathname: '..', search: location.search },
+          { replace: true },
+        );
       }
     } catch (failure: unknown) {
       setError(failed(failure));
@@ -300,12 +323,13 @@ function Body({
         </p>
       ) : null}
       {open && canConvert.can ? (
-        <form
+        <FeedbackForm
           id={CONVERT_FORM_ID}
           className='mt-3 flex flex-col gap-3 border-t pt-6'
-          onSubmit={(event) => {
-            event.preventDefault();
-            void act('convert', {
+          values={() => (decidedRef.current ? convertStart : convertValues())}
+          savedValues={convertStart}
+          onSubmit={async () => {
+            await act('convert', {
               ...(create
                 ? { companyId: company?.id, name: name.trim() }
                 : { contactId: contact?.id }),
@@ -462,7 +486,7 @@ function Body({
               </Button>
             </div>
           </div>
-        </form>
+        </FeedbackForm>
       ) : item.state === 'ignored' && canIgnore.can ? (
         // Taken back, as ignored mail is: handled again as if it had just come in.
         <div className='mt-3 flex flex-col gap-3 border-t pt-6'>

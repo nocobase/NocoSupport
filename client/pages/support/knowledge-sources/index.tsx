@@ -5,7 +5,6 @@ import type { ColumnDef } from '@tanstack/react-table';
 import {
   CircleStopIcon,
   FileTextIcon,
-  MoreHorizontalIcon,
   PlusIcon,
   RefreshCwIcon,
   SearchIcon,
@@ -19,11 +18,13 @@ import {
   useState,
 } from 'react';
 import { Outlet, useNavigate } from 'react-router';
+import { cn } from 'cn';
 
 import { DataTable } from '#components/data-table';
 import { Highlighted } from '#components/highlighted';
 import { Markdown } from '#components/markdown';
 import { PageContainer } from '#components/page-container';
+import { RowActions } from '#components/row-actions';
 import { StatusBadge } from '#components/status-badge';
 import {
   AlertDialog,
@@ -53,13 +54,6 @@ import {
   DialogTitle,
 } from '#components/ui/dialog';
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '#components/ui/dropdown-menu';
-import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
@@ -84,9 +78,17 @@ interface SourcePage {
   readonly error: string | null;
 }
 
-// A row's actions: on hover only their colour changes, with no background, as the header's Add source.
-const QUIET_ACTION =
-  'hover:bg-transparent hover:text-primary dark:hover:bg-transparent';
+/**
+ * A row's buttons outside its menu: on hover only their colour changes, with no background, as the header's Add source
+ * (at the user's request). `RowActions` takes no class for them, so they are reached from here; the menu's own trigger,
+ * the one with a popup, is left as it is everywhere.
+ */
+const QUIET_ROW_ACTIONS =
+  '[&_[data-slot=button]:not([aria-haspopup])]:hover:bg-transparent [&_[data-slot=button]:not([aria-haspopup])]:hover:text-primary dark:[&_[data-slot=button]:not([aria-haspopup])]:hover:bg-transparent';
+
+/** A number or a few words a click away, drawn as the text it is: the Button's box, line and press taken off. */
+const INLINE_TEXT_BUTTON =
+  'h-auto rounded-sm border-0 p-0 font-normal hover:text-primary/80 hover:no-underline active:not-aria-[haspopup]:translate-y-0';
 
 /** Synced reads as done, some pages missing as a warning, nothing read as wrong; a running sync is `info`. */
 const OUTCOME_TONE = {
@@ -299,9 +301,9 @@ export default function KnowledgeSourcesPage(): ReactElement {
       header: t('knowledgeSources.fields.pages'),
       cell: ({ row }) => (
         <span className='flex items-center gap-2'>
-          <button
-            type='button'
-            className='text-primary hover:text-primary/80'
+          <Button
+            variant='link'
+            className={INLINE_TEXT_BUTTON}
             aria-label={t('knowledgeSources.viewPages', {
               title: row.original.title,
             })}
@@ -311,11 +313,14 @@ export default function KnowledgeSourcesPage(): ReactElement {
             }}
           >
             {row.original.pageCount}
-          </button>
+          </Button>
           {row.original.failedCount ? (
-            <button
-              type='button'
-              className='text-destructive text-xs hover:text-destructive/80'
+            <Button
+              variant='link'
+              className={cn(
+                INLINE_TEXT_BUTTON,
+                'text-destructive text-xs hover:text-destructive/80',
+              )}
               onClick={(event) => {
                 event.stopPropagation();
                 setFailures(row.original);
@@ -324,7 +329,7 @@ export default function KnowledgeSourcesPage(): ReactElement {
               {t('knowledgeSources.failedPages', {
                 count: row.original.failedCount,
               })}
-            </button>
+            </Button>
           ) : null}
         </span>
       ),
@@ -339,78 +344,69 @@ export default function KnowledgeSourcesPage(): ReactElement {
       header: () => (
         <span className='sr-only'>{t('knowledgeSources.fields.actions')}</span>
       ),
-      cell: ({ row }) => (
-        <div {...own} className='flex justify-end gap-1'>
-          {/* What was read, for anyone who sees the list. */}
-          <Button
-            variant='ghost'
-            size='sm'
-            className={QUIET_ACTION}
-            onClick={() => setFailures(row.original)}
-          >
-            <FileTextIcon data-icon='inline-start' />
-            {t('knowledgeSources.readPages')}
-          </Button>
-          {can.can ? (
-            row.original.status === 'syncing' ? (
-              <Button
-                variant='ghost'
-                size='sm'
-                className={QUIET_ACTION}
-                onClick={() => void stop(row.original)}
-              >
-                <CircleStopIcon data-icon='inline-start' />
-                {t('knowledgeSources.stop')}
-              </Button>
-            ) : (
-              <Button
-                variant='ghost'
-                size='sm'
-                className={QUIET_ACTION}
-                onClick={() => void syncNow(row.original)}
-              >
-                <RefreshCwIcon data-icon='inline-start' />
-                {t('knowledgeSources.syncNow')}
-              </Button>
-            )
-          ) : null}
-          {can.can ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    variant='ghost'
-                    size='icon'
-                    className='-mr-2'
-                    aria-label={t('knowledgeSources.actionsMenu', {
-                      title: row.original.title,
-                    })}
-                  />
-                }
-              >
-                <MoreHorizontalIcon />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align='end'>
-                <DropdownMenuGroup>
-                  <DropdownMenuItem
-                    disabled={row.original.status === 'syncing'}
-                    onClick={() => void navigate(editPath(row.original))}
-                  >
-                    {t('actions.edit')}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    variant='destructive'
-                    disabled={row.original.status === 'syncing'}
-                    onClick={() => setRemoving(row.original)}
-                  >
-                    {t('knowledgeSources.remove')}
-                  </DropdownMenuItem>
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : null}
-        </div>
-      ),
+      cell: ({ row }) => {
+        const syncing = row.original.status === 'syncing';
+        return (
+          // View pages, Sync now and Stop stay on the row, as the page's design has them (quiet: only their colour
+          // changes under the pointer); Edit and Remove are in the menu.
+          <div {...own} className={QUIET_ROW_ACTIONS}>
+            <RowActions
+              label={t('knowledgeSources.actionsMenu', {
+                title: row.original.title,
+              })}
+              exposed={['readPages', 'stop', 'syncNow']}
+              actions={[
+                // What was read, for anyone who sees the list.
+                {
+                  key: 'readPages',
+                  label: (
+                    <>
+                      <FileTextIcon data-icon='inline-start' />
+                      {t('knowledgeSources.readPages')}
+                    </>
+                  ),
+                  onClick: () => setFailures(row.original),
+                },
+                can.can &&
+                  syncing && {
+                    key: 'stop',
+                    label: (
+                      <>
+                        <CircleStopIcon data-icon='inline-start' />
+                        {t('knowledgeSources.stop')}
+                      </>
+                    ),
+                    onClick: () => void stop(row.original),
+                  },
+                can.can &&
+                  !syncing && {
+                    key: 'syncNow',
+                    label: (
+                      <>
+                        <RefreshCwIcon data-icon='inline-start' />
+                        {t('knowledgeSources.syncNow')}
+                      </>
+                    ),
+                    onClick: () => void syncNow(row.original),
+                  },
+                can.can && {
+                  key: 'edit',
+                  label: t('actions.edit'),
+                  disabled: syncing,
+                  onClick: () => void navigate(editPath(row.original)),
+                },
+                can.can && {
+                  key: 'remove',
+                  label: t('knowledgeSources.remove'),
+                  destructive: true,
+                  disabled: syncing,
+                  onClick: () => setRemoving(row.original),
+                },
+              ]}
+            />
+          </div>
+        );
+      },
     },
   ];
 
@@ -689,10 +685,11 @@ function PagesDialog({
               >
                 {list.map((page) => (
                   <li key={page.id}>
-                    <button
-                      type='button'
+                    <Button
+                      variant='ghost'
                       aria-current={page.id === chosen?.id ? 'true' : undefined}
-                      className='hover:bg-muted aria-[current]:bg-muted flex w-full min-w-0 flex-col gap-0.5 rounded-md px-2 py-1.5 text-left'
+                      // A row of the list, not a box: its words left and wrapping, at their own weight, no press.
+                      className='aria-[current]:bg-muted flex h-auto w-full min-w-0 flex-col items-stretch justify-start gap-0.5 rounded-md border-0 px-2 py-1.5 text-left font-normal whitespace-normal active:not-aria-[haspopup]:translate-y-0 dark:hover:bg-muted'
                       onClick={() => setChosenId(page.id)}
                     >
                       <span className='flex min-w-0 items-center gap-2'>
@@ -716,7 +713,7 @@ function PagesDialog({
                           />
                         </span>
                       ) : null}
-                    </button>
+                    </Button>
                   </li>
                 ))}
               </ul>

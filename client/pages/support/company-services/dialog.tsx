@@ -12,7 +12,12 @@ import {
   useState,
 } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { useOutletContext, useParams } from 'react-router';
+import {
+  useLocation,
+  useNavigate,
+  useOutletContext,
+  useParams,
+} from 'react-router';
 import { z } from 'zod';
 
 import { DatePicker } from '#components/date-picker';
@@ -351,6 +356,8 @@ function CompanyServiceForm({
   const api = useApiClient();
   const toaster = useToaster();
   const { close } = useRouteOverlay();
+  const navigate = useNavigate();
+  const location = useLocation();
   const { session } = useAuthentication();
   const { company, reloadServices, reloadCompany } =
     useOutletContext<CompanyServicesOutletContext>();
@@ -392,14 +399,16 @@ function CompanyServiceForm({
   // A new term starts today by default (design I-3), read once when the form opens.
   // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [today] = useState(() => new Date());
+  // The term as stored, or a new one's blank values: what leaving compares the form with.
+  const saved = {
+    serviceId: record?.serviceId ?? '',
+    startDate: record ? fromDateOnly(record.startDate) : today,
+    endDate: fromDateOnly(record?.endDate),
+  };
   const form = useForm({
     shouldFocusError: false,
     resolver: zodResolver(schema),
-    defaultValues: {
-      serviceId: record?.serviceId ?? '',
-      startDate: record ? fromDateOnly(record.startDate) : today,
-      endDate: fromDateOnly(record?.endDate),
-    },
+    defaultValues: saved,
   });
 
   const validatedSubmit = form.handleSubmit(async (values) => {
@@ -495,7 +504,11 @@ function CompanyServiceForm({
     // The tab and, for a new one, the company's service count change (design I-3).
     reloadServices();
     reloadCompany();
-    void close();
+    // The save's own way out: `close()` does nothing while the form's save runs, so the save leaves by navigating.
+    await navigate(
+      { pathname: '..', search: location.search },
+      { replace: true },
+    );
   }
 
   /** `input` repeats a save whose result is unknown, exactly as it was sent (same operation key). */
@@ -546,6 +559,8 @@ function CompanyServiceForm({
         id={FORM_ID}
         noValidate
         submitting={form.formState.isSubmitting}
+        values={form.getValues}
+        savedValues={saved}
         validationErrors={form.formState.errors}
         error={rootError}
         errorContent={

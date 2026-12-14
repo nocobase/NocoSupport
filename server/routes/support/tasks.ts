@@ -314,6 +314,8 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
     authorization,
     viewingOrHandling,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'List tasks',
       operationId: 'listTasks',
@@ -646,6 +648,8 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
     authorization,
     requireAction({ resource: TASKS_RESOURCE, action: 'create' }, ['tasks']),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'Where a new task can follow an issue',
       operationId: 'listTaskExternalPlatforms',
@@ -668,6 +672,8 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
     authorization,
     requireAction({ resource: TASKS_RESOURCE, action: 'create' }, ['tasks']),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'The GitHub repositories a new issue can go to',
       operationId: 'listTaskGithubRepositories',
@@ -695,6 +701,8 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
     authorization,
     requireAction({ resource: TASKS_RESOURCE, action: 'create' }, ['tasks']),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'Where a new issue can go on a platform',
       operationId: 'listTaskExternalContainers',
@@ -725,6 +733,8 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
     authorization,
     requireAction({ resource: TASKS_RESOURCE, action: 'create' }, ['tasks']),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'Who a new issue can be given to on a platform',
       operationId: 'listTaskExternalAssignees',
@@ -754,6 +764,8 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
     authorization,
     viewingOrHandling,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'Get a task',
       operationId: 'getTask',
@@ -784,6 +796,8 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
     authorization,
     viewingOrHandling,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'List the comments on the issue a task follows',
       operationId: 'listTaskExternalComments',
@@ -1029,6 +1043,8 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
     authorization,
     viewingOrHandling,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'List a task’s timeline',
       operationId: 'listTaskEntries',
@@ -1167,6 +1183,8 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
     authorization,
     handling,
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'List tasks to link to a ticket',
       operationId: 'listTaskOptions',
@@ -1216,6 +1234,8 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
     authorization,
     requireAction({ resource: TICKETS_RESOURCE, action: 'view' }, ['tickets']),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'List a ticket’s tasks',
       operationId: 'listTicketTasks',
@@ -1297,6 +1317,8 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
       'tickets',
     ]),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Support records are not yet offered to the read-only commands of the built-in Agent.',
       tags,
       summary: 'List tickets to link a task to',
       operationId: 'listTaskTicketOptions',

@@ -6,9 +6,10 @@ import { RefreshCwIcon } from 'lucide-react';
 import { type ReactElement, useEffect, useState } from 'react';
 import { useOutletContext, useParams } from 'react-router';
 
-import { markFormSaved } from '#components/discard-guard';
 import { DataTable } from '#components/data-table';
+import { FeedbackForm } from '#components/feedback-form';
 import { RouteDialog } from '#components/route-dialog';
+import { RowActions } from '#components/row-actions';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -132,6 +133,15 @@ function WebhookPanel({
     client.webhook?.events ?? WEBHOOK_EVENTS,
   );
   const [enabled, setEnabled] = useState(client.webhook?.enabled ?? true);
+  // What is saved, as the form compares it with its fields: the events in their list's order, so ticking one off and
+  // on again changes nothing.
+  const ordered = (chosen: readonly WebhookEvent[]): WebhookEvent[] =>
+    WEBHOOK_EVENTS.filter((event) => chosen.includes(event));
+  const [saved, setSaved] = useState(() => ({
+    url: client.webhook?.url ?? '',
+    events: ordered(client.webhook?.events ?? WEBHOOK_EVENTS),
+    enabled: client.webhook?.enabled ?? true,
+  }));
   const [errors, setErrors] = useState<{
     url?: string;
     events?: string;
@@ -165,8 +175,8 @@ function WebhookPanel({
       });
       if (result.data.secret) setSecret(result.data.secret);
       toaster.show({ type: 'success', title: t('apiClients.webhook.saved') });
-      // Saved: closing the drawer it may be in does not ask to discard it.
-      markFormSaved(document.forms.namedItem(FORM_ID));
+      // Saved: closing the dialog does not ask to discard it.
+      setSaved({ url: url.trim(), events: ordered(events), enabled });
       reload();
     } catch (failure: unknown) {
       const reason = reasonOf(failure);
@@ -237,6 +247,7 @@ function WebhookPanel({
         setUrl('');
         setEvents(WEBHOOK_EVENTS);
         setEnabled(true);
+        setSaved({ url: '', events: ordered(WEBHOOK_EVENTS), enabled: true });
         toaster.show({
           type: 'success',
           title: t('apiClients.webhook.removed'),
@@ -254,12 +265,14 @@ function WebhookPanel({
 
   return (
     <div className='flex flex-col gap-6'>
-      <form
+      <FeedbackForm
         id={FORM_ID}
         noValidate
+        values={() => ({ url: url.trim(), events: ordered(events), enabled })}
+        savedValues={saved}
         onSubmit={(event) => {
           event.preventDefault();
-          void save();
+          return save();
         }}
       >
         <FieldGroup>
@@ -386,7 +399,7 @@ function WebhookPanel({
             </div>
           ) : null}
         </FieldGroup>
-      </form>
+      </FeedbackForm>
       <DeliveryLog path={path} editable={editable} revision={logRevision} />
       <AlertDialog
         open={confirming !== null}
@@ -535,18 +548,25 @@ function DeliveryLog({
           {t('apiClients.webhook.fields.actions')}
         </span>
       ),
-      cell: ({ row }) =>
-        editable &&
-        row.original.state === 'failed' &&
-        row.original.event !== 'ping' ? (
-          <Button
-            variant='outline'
-            size='sm'
-            onClick={() => void retry(row.original.id)}
-          >
-            {t('apiClients.webhook.retry')}
-          </Button>
-        ) : null,
+      cell: ({ row }) => {
+        const key = EVENT_NAMES[row.original.event];
+        return (
+          <RowActions
+            label={t('apiClients.actionsMenu', {
+              name: `${key ? t(key) : row.original.event} · ${format.dateTime(row.original.createdAt)}`,
+            })}
+            actions={[
+              editable &&
+                row.original.state === 'failed' &&
+                row.original.event !== 'ping' && {
+                  key: 'retry',
+                  label: t('apiClients.webhook.retry'),
+                  onClick: () => void retry(row.original.id),
+                },
+            ]}
+          />
+        );
+      },
     },
   ];
 

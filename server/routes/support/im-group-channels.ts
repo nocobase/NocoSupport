@@ -48,6 +48,8 @@ export function imGroupChannelRoutes(deps: {
     deps.authorization,
     requireSettings(IM_GROUPS_SETTINGS, 'read'),
     describeRoute({
+      'x-agent-read-opt-out':
+        'Channel and integration settings: administration only, closed to agent credentials.',
       tags: ['Group chats'],
       summary:
         'List the group channels, whether each has groups to manage, and what waits',

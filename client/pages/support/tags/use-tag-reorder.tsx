@@ -131,9 +131,13 @@ export function useTagReorder({
         dragging === tag.id && 'opacity-50',
         // Where the dragged row lands: a line along this row's top or bottom edge.
         isOver &&
-          (over.after
-            ? 'shadow-[inset_0_-2px_0_var(--primary)]'
-            : 'shadow-[inset_0_2px_0_var(--primary)]'),
+          over.after &&
+          // ui-component-exception: The drop line along the row's bottom edge: an inset shadow draws it inside the table row without moving the table, which no shadow of the scale does.
+          'shadow-[inset_0_-2px_0_var(--primary)]',
+        isOver &&
+          !over.after &&
+          // ui-component-exception: The drop line along the row's top edge: an inset shadow draws it inside the table row without moving the table, which no shadow of the scale does.
+          'shadow-[inset_0_2px_0_var(--primary)]',
       ),
       onDragStart: (event: DragEvent<HTMLTableRowElement>) => {
         event.dataTransfer.effectAllowed = 'move';
@@ -171,6 +175,7 @@ export function useTagReorder({
   const handle = useCallback(
     (tag: Tag): ReactNode =>
       enabled ? (
+        // ui-component-exception: A drag grip, not a control: pressing it arms the row's native drag, and the row's menu and the keyboard move the tag (Move up, Move down) for touch and assistive technology.
         <span
           role='img'
           aria-label={t('tags.reorder.handle', { name: tag.name })}
