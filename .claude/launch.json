@@ -4,9 +4,7 @@
     {
       "name": "nocosupport-dev",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": [
-        "dev"
-      ],
+      "runtimeArgs": ["dev"],
       "port": 13003
     },
     {
