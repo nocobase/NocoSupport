@@ -89,7 +89,7 @@ APP_SAMPLE_DATA=true pnpm dev
 
 在**系统设置 → AI → 模型**里添加模型服务及其密钥，例如 DeepSeek、OpenAI、Claude、Gemini 或通义千问。Agent 需要它，其他功能不需要。
 
-配置、部署和开发，见 [Developing NocoSupport](development.md)（英文）。
+[NocoSupport 文档](https://docs.nocobase.com/zh-CN/apps/support/)介绍工单、客户及其服务、渠道、知识库、Agent 和设置。正式部署见[用 Docker 部署](https://docs.nocobase.com/zh-CN/apps/support/docker)（安装选项、让其他电脑访问、升级和卸载）或[从源码部署](https://docs.nocobase.com/zh-CN/apps/support/deploy-from-source)；修改代码见 [Developing NocoSupport](development.md)（英文）。
 
 ## 许可证
 

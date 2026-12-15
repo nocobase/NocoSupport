@@ -89,7 +89,7 @@ Docker로 설치했다면 설치 프로그램이 마지막에 출력하는 주�
 
 **시스템 설정 → AI → 모델**에서 DeepSeek, OpenAI, Claude, Gemini, Qwen 같은 모델 서비스를 키와 함께 추가하세요. 에이전트에 필요하며, 나머지 기능은 없어도 동작합니다.
 
-구성, 배포, 개발은 [Developing NocoSupport](development.md)(영어)를 참고하세요.
+[NocoSupport 문서](https://docs.nocobase.com/apps/support/)(영어)에서 티켓, 고객과 서비스, 채널, 지식 베이스, 에이전트, 설정을 설명합니다. 실제로 운영하려면 [Deploy with Docker](https://docs.nocobase.com/apps/support/docker)(설치 옵션, 다른 컴퓨터에서 접속, 업그레이드와 제거) 또는 [Deploy from the source code](https://docs.nocobase.com/apps/support/deploy-from-source)를, 코드를 바꾸려면 [Developing NocoSupport](development.md)(영어)를 참고하세요.
 
 ## 라이선스
 

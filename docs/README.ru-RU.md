@@ -89,7 +89,7 @@ APP_SAMPLE_DATA=true pnpm dev
 
 Добавьте сервис моделей с его ключом в **Системные настройки → AI → Модели**, например DeepSeek, OpenAI, Claude, Gemini или Qwen. Он нужен агентам; всё остальное работает и без него.
 
-О конфигурации, развёртывании и разработке см. [Developing NocoSupport](development.md) (на английском).
+[Документация NocoSupport](https://docs.nocobase.com/apps/support/) (на английском) описывает тикеты, клиентов и их услуги, каналы, базу знаний, агентов и настройки. Для рабочей установки см. [Deploy with Docker](https://docs.nocobase.com/apps/support/docker) (параметры установщика, доступ с других компьютеров, обновление и удаление) или [Deploy from the source code](https://docs.nocobase.com/apps/support/deploy-from-source); чтобы изменить код, см. [Developing NocoSupport](development.md) (на английском).
 
 ## Лицензия
 

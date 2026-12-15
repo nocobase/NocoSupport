@@ -89,7 +89,7 @@ Docker でインストールした場合は、インストーラーが最後に�
 
 **システム設定 → AI → モデル** で、DeepSeek、OpenAI、Claude、Gemini、Qwen などのモデルサービスをキーとともに追加します。エージェントに必要です。それ以外の機能はなくても動きます。
 
-設定、デプロイ、開発については [Developing NocoSupport](development.md)（英語）を参照してください。
+[NocoSupport のドキュメント](https://docs.nocobase.com/ja-JP/apps/support/)では、チケット、顧客とそのサービス、チャネル、ナレッジベース、Agent、設定を説明しています。本番で動かすには [Docker でデプロイする](https://docs.nocobase.com/ja-JP/apps/support/docker)（インストーラーのオプション、ほかのコンピューターからのアクセス、アップグレードと削除）または [ソースコードからデプロイする](https://docs.nocobase.com/ja-JP/apps/support/deploy-from-source) を、コードを変更するには [Developing NocoSupport](development.md)（英語）を参照してください。
 
 ## ライセンス
 

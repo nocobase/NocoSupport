@@ -89,7 +89,7 @@ Mit Docker öffnen Sie die Adresse, die das Installationsprogramm am Ende ausgib
 
 Fügen Sie unter **Systemeinstellungen → AI → Modelle** einen Modelldienst mit seinem Schlüssel hinzu, etwa DeepSeek, OpenAI, Claude, Gemini oder Qwen. Die Agenten brauchen ihn; alles andere funktioniert ohne.
 
-Zu Konfiguration, Deployment und Entwicklung siehe [Developing NocoSupport](development.md) (Englisch).
+Die [NocoSupport-Dokumentation](https://docs.nocobase.com/apps/support/) (Englisch) beschreibt Tickets, Kunden und ihre Leistungen, die Kanäle, die Wissensdatenbank, die Agenten und die Einstellungen. Für den echten Betrieb siehe [Deploy with Docker](https://docs.nocobase.com/apps/support/docker) (Optionen des Installationsprogramms, Zugriff von anderen Computern, Aktualisieren und Entfernen) oder [Deploy from the source code](https://docs.nocobase.com/apps/support/deploy-from-source); um den Code zu ändern, siehe [Developing NocoSupport](development.md) (Englisch).
 
 ## Lizenz
 

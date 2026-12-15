@@ -89,7 +89,7 @@ Nếu cài bằng Docker, mở địa chỉ trình cài đặt in ra khi kết t
 
 Thêm một dịch vụ mô hình cùng khóa của nó trong **Cài đặt hệ thống → AI → Mô hình**, chẳng hạn DeepSeek, OpenAI, Claude, Gemini hoặc Qwen. Agent cần nó; mọi thứ khác vẫn chạy mà không cần.
 
-Về cấu hình, triển khai và phát triển, xem [Developing NocoSupport](development.md) (tiếng Anh).
+[Tài liệu NocoSupport](https://docs.nocobase.com/apps/support/) (tiếng Anh) giới thiệu ticket, khách hàng và dịch vụ của họ, các kênh, cơ sở tri thức, Agent và phần cài đặt. Để dùng thật, xem [Deploy with Docker](https://docs.nocobase.com/apps/support/docker) (các tùy chọn của trình cài đặt, truy cập từ máy khác, nâng cấp và gỡ bỏ) hoặc [Deploy from the source code](https://docs.nocobase.com/apps/support/deploy-from-source); để sửa mã nguồn, xem [Developing NocoSupport](development.md) (tiếng Anh).
 
 ## Giấy phép
 

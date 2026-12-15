@@ -89,7 +89,7 @@ Dengan Docker, buka alamat yang ditampilkan penginstal di akhir, lalu masuk deng
 
 Tambahkan layanan model beserta kuncinya di **Pengaturan sistem → AI → Model**, seperti DeepSeek, OpenAI, Claude, Gemini, atau Qwen. Agen memerlukannya; semua fitur lain berjalan tanpanya.
 
-Untuk konfigurasi, deployment, dan pengembangan, lihat [Developing NocoSupport](development.md) (bahasa Inggris).
+[Dokumentasi NocoSupport](https://docs.nocobase.com/apps/support/) (bahasa Inggris) menjelaskan tiket, pelanggan dan layanannya, kanal, basis pengetahuan, agen, dan pengaturan. Untuk penggunaan nyata, lihat [Deploy with Docker](https://docs.nocobase.com/apps/support/docker) (opsi penginstal, akses dari komputer lain, pembaruan, dan penghapusan) atau [Deploy from the source code](https://docs.nocobase.com/apps/support/deploy-from-source); untuk mengubah kode, lihat [Developing NocoSupport](development.md) (bahasa Inggris).
 
 ## Lisensi
 
