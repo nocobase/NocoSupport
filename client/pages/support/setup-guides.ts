@@ -279,4 +279,3 @@ export function wechatSteps(t: Translate): SetupStep[] {
     'link',
   ]);
 }
-

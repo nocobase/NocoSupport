@@ -33,12 +33,10 @@ export function ticketLifecycleRoutes(
       // A ticket merged into another keeps the status the merge closed it with.
       refuseFire: async (id) =>
         (
-          await database
-            .repository('tickets')
-            .findOne({
-              filter: { id },
-              select: (s) => s.fields('mergedIntoId'),
-            })
+          await database.repository('tickets').findOne({
+            filter: { id },
+            select: (s) => s.fields('mergedIntoId'),
+          })
         )?.mergedIntoId
           ? ticketMerged()
           : null,

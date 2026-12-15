@@ -60,7 +60,9 @@ export interface GithubCheck {
   readonly count?: number;
 }
 
-const queryRules = (language?: string): string => `A colleague will pick up a new ticket. Decide what to look up first: in the knowledge base, and, when the ticket reports a bug, on GitHub.
+const queryRules = (
+  language?: string,
+): string => `A colleague will pick up a new ticket. Decide what to look up first: in the knowledge base, and, when the ticket reports a bug, on GitHub.
 
 Rules that always hold:
 - Give up to ${MOST_QUERIES} short search terms for the knowledge base, of one to four words, the words an article would use, ${termLanguage(language)}. The search matches words as written, and an article may name the same thing with another verb ("runs twice", "triggers twice", "duplicate"): make one term only the one or two words that name the feature or the thing that fails, with no verb, so an article is found whatever it calls what went wrong. The search splits a term into words at spaces and finds text holding every word, anywhere: in a language written without spaces, such as Chinese or Japanese, put a space between the words of a term ("达梦 数据库", not "达梦数据库"), or it is found only where it is written exactly so.

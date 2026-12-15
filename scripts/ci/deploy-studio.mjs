@@ -7,7 +7,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 // Deploys a release of NocoSupport to one NocoBase Studio, from
 // .github/workflows/deploy-studio.yml (taken from NocoCRM's): run when a
-// release tag (v<version>, on the commit that sets that version) reaches
+// release tag (v<version>, pushed with the "Release <version>" commit) reaches
 // GitHub, after the workflow has checked and built the archive
 // `pnpm build --tar` writes, once for each Studio the release goes to (the
 // workflow's environments studio-internal, studio-cn and studio-global,

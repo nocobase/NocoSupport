@@ -1,11 +1,13 @@
 name: Deploy to Studio
 
-# A release deploys itself, as NocoCRM's does: the commit that sets
-# package.json's version is tagged v<version> and the tag pushed. Running this
-# by hand with a tag deploys that release again. The release is checked and
-# built once on GitHub, then deployed to each Studio in parallel, each in its
-# own GitHub environment holding that Studio's settings
-# (scripts/ci/deploy-studio.mjs checks them):
+# A release deploys itself: release.yml, run by hand on main, commits
+# "Release <version>", tags it v<version>, pushes both and calls this with
+# the tag (a tag pushed with the workflow's own token starts no workflow, so
+# it is called rather than started by the tag). A tag pushed by hand still
+# starts this, and running it by hand on a release tag deploys that release
+# again. The release is checked and built once, then deployed to each Studio
+# in parallel, each in its own GitHub environment holding that Studio's
+# settings (scripts/ci/deploy-studio.mjs checks them):
 #   studio-internal  studio.nocobase.ai
 #   studio-cn        solutions-cn.nocobase.com
 #   studio-global    solutions.nocobase.com
@@ -14,24 +16,28 @@ name: Deploy to Studio
 # address there, e.g. https://studio.nocobase.ai/support/), and the secret
 # NB_STUDIO_API_KEY, which that Studio writes with
 # `nb-studio build ci setup nocobase/NocoSupport --reveal`. A Studio failing
-# does not stop the others. Its Docker image is published by V3 Solution
-# Image in nocobase/nocobase, run by hand once the tag is pushed; the build
-# job's summary prints the command (see .agents/rules/build-and-deploy.md).
+# does not stop the others.
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
+  workflow_call:
     inputs:
       tag:
         description: The release tag to deploy, v<version>
         type: string
         required: true
+      skip-checks:
+        description: The caller has already run the checks on this commit
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   build:
+    if: inputs.tag != '' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     outputs:
@@ -53,7 +59,16 @@ jobs:
           node-version: '24'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
+      # The checks a release starts with (.agents/rules/build-and-deploy.md),
+      # unless release.yml has just run them on this very commit.
+      - if: ${{ !inputs.skip-checks }}
+        run: pnpm lint
+      - if: ${{ !inputs.skip-checks }}
+        run: pnpm format:check
+      - if: ${{ !inputs.skip-checks }}
+        run: pnpm typecheck
+      - if: ${{ !inputs.skip-checks }}
+        run: pnpm test --maxWorkers=2 --passWithNoTests=false
       - run: pnpm build --target linux-x64 --node-version 24 --tar
         env:
           # The client build outgrows Node's default heap on the runner.
@@ -64,15 +79,6 @@ jobs:
           path: storage/exports/dist.tar.gz
           retention-days: 7
           if-no-files-found: error
-      - name: Print the image publish command
-        env:
-          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
-        run: |
-          {
-            echo 'Publish its Docker image from nocobase/nocobase:'
-            echo
-            echo "    gh workflow run v3-solution-image.yml -R nocobase/nocobase -f solution=NocoSupport -f tag=$RELEASE_TAG"
-          } >> "$GITHUB_STEP_SUMMARY"
 
   deploy:
     needs: build
@@ -113,8 +119,9 @@ jobs:
         with:
           name: release-archive
           path: storage/exports
-      # 1.0.0-beta.58 is the last npm release that holds the CLI (NocoCRM
-      # deploys with it too).
+      # 1.0.0-beta.58 is the last npm release that holds the CLI: from
+      # 1.0.0-beta.59 the package is intentionally empty (Studio is developed
+      # privately). Install it from a Studio server once CI can.
       - name: Install nb-studio
         run: npm install --prefix "$RUNNER_TEMP/studio-cli" --ignore-scripts --no-audit --no-fund @nocobase/studio-cli@1.0.0-beta.58
       - name: Deploy or request Studio approval
