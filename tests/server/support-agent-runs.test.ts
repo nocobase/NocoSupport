@@ -2680,7 +2680,37 @@ test("the customer agent reads what the customer and the team wrote to each othe
   const ticketId = await newTicket();
   // The customer writes before anyone has taken the ticket up, so the reply is the customer agent's; a colleague
   // answers and notes something while it is on its way. (A message after that would have a draft prepared instead.)
-  await customerWrites(app, ticketId, '现在有进展吗？');
+  // The reply it queues is held back from the background schedule, which drains every ten seconds, until the drain
+  // below, in the transaction that queues it. Taken up while the colleague is still writing, it would miss their
+  // entries, take answers before or from this test's script, and could still be running when the drain below passes
+  // it by: on a slow runner that left it running, or queued again after an invalid answer.
+  const database = app.container.resolve(databaseManagerToken);
+  const held = await database.transaction(async (tx) => {
+    await appendEntry(tx, {
+      ticketId,
+      at: new Date(),
+      type: 'customerMessage',
+      actorType: 'customer',
+      actorId: null,
+      content: '现在有进展吗？',
+      customerVisible: true,
+    });
+    await tx.query
+      .updateTable('supportAgentRuns')
+      .set({ nextAttemptAt: new Date(Date.now() + 50_000) })
+      .where('ticketId', '=', ticketId)
+      .where('capability', '=', 'reply')
+      .where('status', '=', 'queued')
+      .execute();
+    return tx.query
+      .selectFrom('supportAgentRuns')
+      .select('nextAttemptAt')
+      .where('ticketId', '=', ticketId)
+      .where('capability', '=', 'reply')
+      .execute();
+  });
+  expect(held).toHaveLength(1);
+  expect(new Date(held[0].nextAttemptAt).getTime()).toBeGreaterThan(Date.now());
   const written = (type: string, content: string) =>
     send(agent, 'POST', `/tickets/${ticketId}/entries`, { type, content });
   expect(
