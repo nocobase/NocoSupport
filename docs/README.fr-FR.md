@@ -39,7 +39,21 @@ https://github.com/user-attachments/assets/f51985af-6222-426f-8ad6-2926b6d5c5cb
 
 ### 1. Installer
 
-**Avec un agent de programmation.** Le plus simple. Ouvrez Claude Code, Codex ou Cursor dans le dossier où doit aller NocoSupport, et donnez-lui l’une de ces consignes.
+**Avec Docker.** Une seule commande, sous Linux, macOS ou Windows (dans WSL) avec Docker installé. Elle lance NocoSupport avec PostgreSQL et range tout dans `~/.nocosupport` :
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nocobase/NocoSupport/main/scripts/get-nocosupport/install.sh | sh
+```
+
+Pour l’essayer avec les données d’exemple :
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nocobase/NocoSupport/main/scripts/get-nocosupport/install.sh | sh -s -- --sample-data
+```
+
+Les autres options se placent aussi après `sh -s --`. Relancer la commande passe à la dernière version, après une sauvegarde des données ; `--help` liste les autres options. L’installateur parle anglais (ou chinois simplifié avec `--lang zh-CN`) et NocoSupport démarre dans cette langue ; chacun peut passer au français dans le menu de son compte.
+
+**Avec un agent de programmation.** Le plus simple pour obtenir le code source. Ouvrez Claude Code, Codex ou Cursor dans le dossier où doit aller NocoSupport, et donnez-lui l’une de ces consignes.
 
 Pour l’essayer avec les données d’exemple :
 
@@ -69,7 +83,7 @@ La langue par défaut est l’anglais. Pour passer en français, exécutez `pnpm
 
 ### 2. Se connecter
 
-Ouvrez l’adresse `Local:` qu’affiche `pnpm dev`, normalement `http://127.0.0.1:13000/main/`, et connectez-vous en tant que `nocobase` avec le mot de passe `admin123`. Changez le mot de passe avant que quiconque d’autre puisse accéder à l’application.
+Avec Docker, ouvrez l’adresse qu’affiche l’installateur à la fin et connectez-vous avec le compte et le mot de passe indiqués. Sinon, ouvrez l’adresse `Local:` qu’affiche `pnpm dev`, normalement `http://127.0.0.1:13000/main/`, et connectez-vous en tant que `nocobase` avec le mot de passe `admin123`. Changez le mot de passe avant que quiconque d’autre puisse accéder à l’application.
 
 ### 3. Configurer un modèle d’IA
 

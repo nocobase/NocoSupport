@@ -39,7 +39,21 @@ https://github.com/user-attachments/assets/1e13d974-b692-43ad-b2bb-2967637c52eb
 
 ### 1. 安裝
 
-**用程式設計 Agent 安裝。** 最簡單的方式。在要放 NocoSupport 的目錄打開 Claude Code、Codex 或 Cursor，告訴它下面其中一句。
+**用 Docker 安裝。** 在裝好 Docker 的 Linux、macOS 或 Windows（WSL 中）上，一條指令就能連同 PostgreSQL 一起執行 NocoSupport，所有檔案都放在 `~/.nocosupport`：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nocobase/NocoSupport/main/scripts/get-nocosupport/install.sh | sh
+```
+
+想先試用，帶上示範資料：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nocobase/NocoSupport/main/scripts/get-nocosupport/install.sh | sh -s -- --sample-data
+```
+
+其他選項也寫在 `sh -s --` 後面。再執行一次同一條指令就會升級到最新版本，升級前會先備份資料；其他選項見 `--help`。安裝程式使用英文（加上 `--lang zh-CN` 則為簡體中文），NocoSupport 也以該語言啟動；每個人都可以在帳號選單中切換為繁體中文。
+
+**用程式設計 Agent 安裝。** 取得原始碼最簡單的方式。在要放 NocoSupport 的目錄打開 Claude Code、Codex 或 Cursor，告訴它下面其中一句。
 
 想先試用，帶上範例資料：
 
@@ -69,7 +83,7 @@ APP_SAMPLE_DATA=true pnpm dev
 
 ### 2. 登入
 
-打開 `pnpm dev` 輸出的 `Local:` 位址，通常是 `http://127.0.0.1:13000/main/`，使用者名稱 `nocobase`，密碼 `admin123`。在其他人能存取應用程式之前，請先變更密碼。
+用 Docker 安裝的，打開安裝結束時顯示的位址，用它顯示的帳號和密碼登入。其他方式安裝的，打開 `pnpm dev` 輸出的 `Local:` 位址，通常是 `http://127.0.0.1:13000/main/`，使用者名稱 `nocobase`，密碼 `admin123`。在其他人能存取應用程式之前，請先變更密碼。
 
 ### 3. 設定 AI 模型
 

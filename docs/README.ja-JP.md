@@ -39,7 +39,21 @@ https://github.com/user-attachments/assets/8a005aa9-041b-43a2-a7bf-9aa7088be871
 
 ### 1. インストール
 
-**コーディングエージェントでインストール。** いちばん簡単な方法です。NocoSupport を置くフォルダで Claude Code、Codex または Cursor を開き、次のどちらかを伝えます。
+**Docker でインストール。** Docker が入った Linux、macOS、Windows（WSL 内）なら、コマンド 1 つで NocoSupport を PostgreSQL と一緒に起動できます。ファイルはすべて `~/.nocosupport` に置かれます。
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nocobase/NocoSupport/main/scripts/get-nocosupport/install.sh | sh
+```
+
+サンプルデータ付きで試すには：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nocobase/NocoSupport/main/scripts/get-nocosupport/install.sh | sh -s -- --sample-data
+```
+
+ほかのオプションも `sh -s --` の後ろに付けます。同じコマンドをもう一度実行すると、データをバックアップしてから最新リリースに更新します。その他のオプションは `--help` で確認できます。インストーラーは英語（`--lang zh-CN` なら簡体字中国語）で表示され、NocoSupport もその言語で起動します。各ユーザーはアカウントメニューで日本語に切り替えられます。
+
+**コーディングエージェントでインストール。** ソースコードを入手するいちばん簡単な方法です。NocoSupport を置くフォルダで Claude Code、Codex または Cursor を開き、次のどちらかを伝えます。
 
 サンプルデータ付きで試すには：
 
@@ -69,7 +83,7 @@ APP_SAMPLE_DATA=true pnpm dev
 
 ### 2. サインイン
 
-`pnpm dev` が表示する `Local:` のアドレス（通常は `http://127.0.0.1:13000/main/`）を開き、ユーザー名 `nocobase`、パスワード `admin123` でサインインします。ほかの人がアプリケーションにアクセスできるようになる前に、パスワードを変更してください。
+Docker でインストールした場合は、インストーラーが最後に表示するアドレスを開き、表示されたアカウントとパスワードでサインインします。それ以外の場合は、`pnpm dev` が表示する `Local:` のアドレス（通常は `http://127.0.0.1:13000/main/`）を開き、ユーザー名 `nocobase`、パスワード `admin123` でサインインします。ほかの人がアプリケーションにアクセスできるようになる前に、パスワードを変更してください。
 
 ### 3. AI モデルを設定
 

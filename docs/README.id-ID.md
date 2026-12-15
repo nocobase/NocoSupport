@@ -39,7 +39,21 @@ https://github.com/user-attachments/assets/9d9c7596-150f-459d-a459-68386d34f962
 
 ### 1. Instal
 
-**Dengan agen pemrograman.** Cara termudah. Buka Claude Code, Codex, atau Cursor di folder tempat NocoSupport akan diletakkan, lalu berikan salah satu perintah ini.
+**Dengan Docker.** Satu perintah, di Linux, macOS, atau Windows (di WSL) yang sudah terpasang Docker. Perintah ini menjalankan NocoSupport bersama PostgreSQL dan menyimpan semuanya di `~/.nocosupport`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nocobase/NocoSupport/main/scripts/get-nocosupport/install.sh | sh
+```
+
+Untuk mencobanya dengan data contoh:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nocobase/NocoSupport/main/scripts/get-nocosupport/install.sh | sh -s -- --sample-data
+```
+
+Opsi lain juga ditulis setelah `sh -s --`. Menjalankan perintah yang sama lagi akan memperbarui ke rilis terbaru, setelah mencadangkan data; `--help` menampilkan opsi lainnya. Penginstal berbahasa Inggris (atau Tionghoa Sederhana dengan `--lang zh-CN`) dan NocoSupport dimulai dalam bahasa itu; setiap orang bisa beralih ke bahasa Indonesia di menu akun.
+
+**Dengan agen pemrograman.** Cara termudah untuk mendapatkan kode sumbernya. Buka Claude Code, Codex, atau Cursor di folder tempat NocoSupport akan diletakkan, lalu berikan salah satu perintah ini.
 
 Untuk mencobanya dengan data contoh:
 
@@ -69,7 +83,7 @@ Bahasa default adalah bahasa Inggris. Untuk menggantinya ke bahasa Indonesia, ja
 
 ### 2. Masuk
 
-Buka alamat `Local:` yang dicetak `pnpm dev`, biasanya `http://127.0.0.1:13000/main/`, lalu masuk sebagai `nocobase` dengan kata sandi `admin123`. Ganti kata sandi sebelum orang lain bisa mengakses aplikasi.
+Dengan Docker, buka alamat yang ditampilkan penginstal di akhir, lalu masuk dengan akun dan kata sandi yang ditunjukkannya. Jika tidak, buka alamat `Local:` yang dicetak `pnpm dev`, biasanya `http://127.0.0.1:13000/main/`, lalu masuk sebagai `nocobase` dengan kata sandi `admin123`. Ganti kata sandi sebelum orang lain bisa mengakses aplikasi.
 
 ### 3. Siapkan model AI
 

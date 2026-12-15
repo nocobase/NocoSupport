@@ -39,7 +39,21 @@ https://github.com/user-attachments/assets/197b5c5b-7809-4066-afc0-4ac3d91df31f
 
 ### 1. Installieren
 
-**Mit einem Coding-Agenten.** Der einfachste Weg. Öffnen Sie Claude Code, Codex oder Cursor im Ordner, in den NocoSupport soll, und geben Sie ihm eine dieser Anweisungen.
+**Mit Docker.** Ein Befehl, unter Linux, macOS oder Windows (in WSL) mit installiertem Docker. Er startet NocoSupport mit PostgreSQL und legt alles in `~/.nocosupport` ab:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nocobase/NocoSupport/main/scripts/get-nocosupport/install.sh | sh
+```
+
+Zum Ausprobieren mit den Beispieldaten:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nocobase/NocoSupport/main/scripts/get-nocosupport/install.sh | sh -s -- --sample-data
+```
+
+Weitere Optionen kommen ebenfalls hinter `sh -s --`. Den Befehl erneut auszuführen aktualisiert auf die neueste Version und sichert vorher die Daten; `--help` zeigt die übrigen Optionen. Das Installationsprogramm spricht Englisch (oder mit `--lang zh-CN` vereinfachtes Chinesisch), und NocoSupport startet in dieser Sprache; jede Person kann im Kontomenü auf Deutsch umstellen.
+
+**Mit einem Coding-Agenten.** Der einfachste Weg zum Quellcode. Öffnen Sie Claude Code, Codex oder Cursor im Ordner, in den NocoSupport soll, und geben Sie ihm eine dieser Anweisungen.
 
 Zum Ausprobieren mit den Beispieldaten:
 
@@ -69,7 +83,7 @@ Die Standardsprache ist Englisch. Um Deutsch einzustellen, führen Sie vor dem e
 
 ### 2. Anmelden
 
-Öffnen Sie die `Local:`-Adresse, die `pnpm dev` ausgibt, normalerweise `http://127.0.0.1:13000/main/`, und melden Sie sich als `nocobase` mit dem Passwort `admin123` an. Ändern Sie das Passwort, bevor andere die Anwendung erreichen können.
+Mit Docker öffnen Sie die Adresse, die das Installationsprogramm am Ende ausgibt, und melden sich mit dem angezeigten Konto und Passwort an. Sonst öffnen Sie die `Local:`-Adresse, die `pnpm dev` ausgibt, normalerweise `http://127.0.0.1:13000/main/`, und melden Sie sich als `nocobase` mit dem Passwort `admin123` an. Ändern Sie das Passwort, bevor andere die Anwendung erreichen können.
 
 ### 3. Ein KI-Modell einrichten
 

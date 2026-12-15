@@ -39,7 +39,21 @@ https://github.com/user-attachments/assets/cd4bab34-f39b-4d00-85de-5d72132408ea
 
 ### 1. 安装
 
-**用编程 Agent 安装。** 最省事的方式。在要放 NocoSupport 的目录打开 Claude Code、Codex 或 Cursor，告诉它下面其中一句。
+**用 Docker 安装。** 在装好 Docker 的 Linux、macOS 或 Windows（WSL 中）上，一条命令就能连同 PostgreSQL 一起运行 NocoSupport，所有文件都放在 `~/.nocosupport`：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nocobase/NocoSupport/main/scripts/get-nocosupport/install.sh | sh -s -- --lang zh-CN
+```
+
+想先试用，带上示例数据：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nocobase/NocoSupport/main/scripts/get-nocosupport/install.sh | sh -s -- --lang zh-CN --sample-data
+```
+
+`--lang zh-CN` 让安装提示和默认语言都用简体中文。其他选项也写在 `sh -s --` 后面：在中国大陆，加上 `--mirror registry.cn-shanghai.aliyuncs.com`，从国内的镜像仓库拉取镜像。再运行一次同一条命令就会升级到最新版本，升级前会先备份数据；全部选项见 `--help`。
+
+**用编程 Agent 安装。** 获取源代码最省事的方式。在要放 NocoSupport 的目录打开 Claude Code、Codex 或 Cursor，告诉它下面其中一句。
 
 想先试用，带上示例数据：
 
@@ -69,7 +83,7 @@ APP_SAMPLE_DATA=true pnpm dev
 
 ### 2. 登录
 
-打开 `pnpm dev` 输出的 `Local:` 地址，通常是 `http://127.0.0.1:13000/main/`，用户名 `nocobase`，密码 `admin123`。在其他人能访问之前，请先修改密码。
+用 Docker 安装的，打开安装结束时显示的地址，用它显示的账号和密码登录。其他方式安装的，打开 `pnpm dev` 输出的 `Local:` 地址，通常是 `http://127.0.0.1:13000/main/`，用户名 `nocobase`，密码 `admin123`。在其他人能访问之前，请先修改密码。
 
 ### 3. 配置 AI 模型
 

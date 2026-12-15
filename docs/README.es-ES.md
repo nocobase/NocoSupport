@@ -39,7 +39,21 @@ https://github.com/user-attachments/assets/c5e7e31d-e349-40a1-9893-208dee7a2ec1
 
 ### 1. Instalar
 
-**Con un agente de programación.** La forma más sencilla. Abre Claude Code, Codex o Cursor en la carpeta donde irá NocoSupport y dale una de estas instrucciones.
+**Con Docker.** Un solo comando, en Linux, macOS o Windows (en WSL) con Docker instalado. Ejecuta NocoSupport con PostgreSQL y lo guarda todo en `~/.nocosupport`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nocobase/NocoSupport/main/scripts/get-nocosupport/install.sh | sh
+```
+
+Para probarlo con los datos de ejemplo:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nocobase/NocoSupport/main/scripts/get-nocosupport/install.sh | sh -s -- --sample-data
+```
+
+Las demás opciones también van después de `sh -s --`. Al volver a ejecutar el comando se pasa a la última versión, con una copia de seguridad previa de los datos; `--help` muestra las demás opciones. El instalador está en inglés (o en chino simplificado con `--lang zh-CN`) y NocoSupport empieza en ese idioma; cada persona puede cambiar al español en el menú de su cuenta.
+
+**Con un agente de programación.** La forma más sencilla de obtener el código fuente. Abre Claude Code, Codex o Cursor en la carpeta donde irá NocoSupport y dale una de estas instrucciones.
 
 Para probarlo con los datos de ejemplo:
 
@@ -69,7 +83,7 @@ El idioma predeterminado es el inglés. Para usar español, ejecuta `pnpm nocoba
 
 ### 2. Iniciar sesión
 
-Abre la dirección `Local:` que muestra `pnpm dev`, normalmente `http://127.0.0.1:13000/main/`, e inicia sesión como `nocobase` con la contraseña `admin123`. Cambia la contraseña antes de que nadie más pueda acceder a la aplicación.
+Con Docker, abre la dirección que muestra el instalador al terminar e inicia sesión con la cuenta y la contraseña que indica. Si no, abre la dirección `Local:` que muestra `pnpm dev`, normalmente `http://127.0.0.1:13000/main/`, e inicia sesión como `nocobase` con la contraseña `admin123`. Cambia la contraseña antes de que nadie más pueda acceder a la aplicación.
 
 ### 3. Configurar un modelo de IA
 

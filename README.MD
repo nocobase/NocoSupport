@@ -39,7 +39,21 @@ https://github.com/user-attachments/assets/840576f7-e83d-453d-807b-329eb7bcabb4
 
 ### 1. Install
 
-**With a coding agent.** The easiest way. Open Claude Code, Codex or Cursor where NocoSupport should go, and give it one of these.
+**With Docker.** One command, on Linux, macOS or Windows (in WSL) with Docker installed. It runs NocoSupport with PostgreSQL and keeps everything in `~/.nocosupport`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nocobase/NocoSupport/main/scripts/get-nocosupport/install.sh | sh
+```
+
+To try it out with the sample data:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nocobase/NocoSupport/main/scripts/get-nocosupport/install.sh | sh -s -- --sample-data
+```
+
+Other options also go after `sh -s --`, such as `--lang zh-CN`, which makes Simplified Chinese the default language. Running the command again moves to the latest release, backing up the data first; `--help` lists the other options.
+
+**With a coding agent.** The easiest way to get the source code. Open Claude Code, Codex or Cursor where NocoSupport should go, and give it one of these.
 
 To try it out with the sample data:
 
@@ -71,7 +85,7 @@ The default language is English. To make it Simplified Chinese, run `pnpm nocoba
 
 ### 2. Sign in
 
-Open the `Local:` address `pnpm dev` prints, normally `http://127.0.0.1:13000/main/`, and sign in as `nocobase` with the password `admin123`. Change the password before anyone else can reach the application.
+With Docker, open the address the installer prints when it finishes and sign in with the account and password it shows. Otherwise, open the `Local:` address `pnpm dev` prints, normally `http://127.0.0.1:13000/main/`, and sign in as `nocobase` with the password `admin123`. Change the password before anyone else can reach the application.
 
 ### 3. Set up an AI model
 

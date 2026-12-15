@@ -39,7 +39,21 @@ https://github.com/user-attachments/assets/0259a249-f541-4176-b7c9-35c248e5cd11
 
 ### 1. Cài đặt
 
-**Bằng agent lập trình.** Cách dễ nhất. Mở Claude Code, Codex hoặc Cursor trong thư mục sẽ chứa NocoSupport và đưa cho nó một trong các yêu cầu này.
+**Bằng Docker.** Một lệnh duy nhất, trên Linux, macOS hoặc Windows (trong WSL) đã cài Docker. Lệnh này chạy NocoSupport cùng PostgreSQL và lưu mọi thứ trong `~/.nocosupport`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nocobase/NocoSupport/main/scripts/get-nocosupport/install.sh | sh
+```
+
+Để dùng thử với dữ liệu mẫu:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nocobase/NocoSupport/main/scripts/get-nocosupport/install.sh | sh -s -- --sample-data
+```
+
+Các tùy chọn khác cũng đặt sau `sh -s --`. Chạy lại lệnh sẽ nâng lên bản phát hành mới nhất, sau khi sao lưu dữ liệu; `--help` liệt kê các tùy chọn khác. Trình cài đặt dùng tiếng Anh (hoặc tiếng Trung giản thể với `--lang zh-CN`) và NocoSupport khởi động bằng ngôn ngữ đó; mỗi người có thể chuyển sang tiếng Việt trong menu tài khoản.
+
+**Bằng agent lập trình.** Cách dễ nhất để lấy mã nguồn. Mở Claude Code, Codex hoặc Cursor trong thư mục sẽ chứa NocoSupport và đưa cho nó một trong các yêu cầu này.
 
 Để dùng thử với dữ liệu mẫu:
 
@@ -69,7 +83,7 @@ Ngôn ngữ mặc định là tiếng Anh. Để chuyển sang tiếng Việt, c
 
 ### 2. Đăng nhập
 
-Mở địa chỉ `Local:` mà `pnpm dev` in ra, thường là `http://127.0.0.1:13000/main/`, và đăng nhập bằng `nocobase` với mật khẩu `admin123`. Hãy đổi mật khẩu trước khi người khác có thể truy cập ứng dụng.
+Nếu cài bằng Docker, mở địa chỉ trình cài đặt in ra khi kết thúc và đăng nhập bằng tài khoản và mật khẩu nó hiển thị. Nếu không, mở địa chỉ `Local:` mà `pnpm dev` in ra, thường là `http://127.0.0.1:13000/main/`, và đăng nhập bằng `nocobase` với mật khẩu `admin123`. Hãy đổi mật khẩu trước khi người khác có thể truy cập ứng dụng.
 
 ### 3. Thiết lập mô hình AI
 

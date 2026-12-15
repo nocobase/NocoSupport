@@ -7,7 +7,7 @@ NOCOBASE_TEST_DB_DIALECT=postgres POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=5432 POS
 NOCOBASE_TEST_DB_DIALECT=mysql MYSQL_HOST=127.0.0.1 MYSQL_PORT=3306 MYSQL_ADMIN_USER=root MYSQL_ADMIN_PASSWORD=<password> pnpm exec vitest run --project node <files>
 ```
 
-`@nocobase/app-testing` creates and drops an isolated database for each application a test starts. The drivers are development dependencies; a deployment on a server promotes its driver to `dependencies` (see `docs/development.md`, Review your configuration).
+`@nocobase/app-testing` creates and drops an isolated database for each application a test starts. `@nocobase/db-sqlite` and `@nocobase/db-postgres` are `dependencies` (PostgreSQL since 2026-12-15, for the Docker image, whose installer runs PostgreSQL: see [build-and-deploy.md](build-and-deploy.md)) and the other drivers development dependencies, so a build carries SQLite and PostgreSQL. With two drivers in `dependencies`, `pnpm nocobase config init` refuses without `--dialect` when there is no terminal, so everything that runs it unattended names the dialect (the READMEs use `--dialect sqlite`, the installer `--dialect postgres`). A deployment on MySQL promotes its driver to `dependencies` (see `docs/development.md`, Review your configuration).
 
 What the first run on both found (2026-12-10), and what to keep doing:
 

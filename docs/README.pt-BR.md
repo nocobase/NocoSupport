@@ -39,7 +39,21 @@ https://github.com/user-attachments/assets/81524fe5-c5ae-480c-ace7-43072c6dbcab
 
 ### 1. Instalar
 
-**Com um agente de programação.** O jeito mais fácil. Abra o Claude Code, o Codex ou o Cursor na pasta onde o NocoSupport deve ficar e passe a ele uma destas instruções.
+**Com Docker.** Um só comando, no Linux, macOS ou Windows (no WSL) com o Docker instalado. Ele roda o NocoSupport com PostgreSQL e guarda tudo em `~/.nocosupport`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nocobase/NocoSupport/main/scripts/get-nocosupport/install.sh | sh
+```
+
+Para experimentar com os dados de exemplo:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nocobase/NocoSupport/main/scripts/get-nocosupport/install.sh | sh -s -- --sample-data
+```
+
+As outras opções também vão depois de `sh -s --`. Rodar o comando de novo atualiza para a versão mais recente, fazendo antes um backup dos dados; `--help` lista as outras opções. O instalador fala inglês (ou chinês simplificado com `--lang zh-CN`) e o NocoSupport começa nesse idioma; cada pessoa pode mudar para o português no menu da conta.
+
+**Com um agente de programação.** O jeito mais fácil de obter o código-fonte. Abra o Claude Code, o Codex ou o Cursor na pasta onde o NocoSupport deve ficar e passe a ele uma destas instruções.
 
 Para experimentar com os dados de exemplo:
 
@@ -69,7 +83,7 @@ O idioma padrão é o inglês. Para usar português, execute `pnpm nocobase conf
 
 ### 2. Entrar
 
-Abra o endereço `Local:` que o `pnpm dev` exibe, normalmente `http://127.0.0.1:13000/main/`, e entre como `nocobase` com a senha `admin123`. Troque a senha antes que qualquer outra pessoa possa acessar a aplicação.
+Com Docker, abra o endereço que o instalador exibe ao terminar e entre com a conta e a senha que ele mostra. Caso contrário, abra o endereço `Local:` que o `pnpm dev` exibe, normalmente `http://127.0.0.1:13000/main/`, e entre como `nocobase` com a senha `admin123`. Troque a senha antes que qualquer outra pessoa possa acessar a aplicação.
 
 ### 3. Configurar um modelo de IA
 

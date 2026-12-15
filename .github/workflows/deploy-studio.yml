@@ -14,7 +14,9 @@ name: Deploy to Studio
 # address there, e.g. https://studio.nocobase.ai/support/), and the secret
 # NB_STUDIO_API_KEY, which that Studio writes with
 # `nb-studio build ci setup nocobase/NocoSupport --reveal`. A Studio failing
-# does not stop the others.
+# does not stop the others. Its Docker image is published by V3 Solution
+# Image in nocobase/nocobase, run by hand once the tag is pushed; the build
+# job's summary prints the command (see .agents/rules/build-and-deploy.md).
 on:
   push:
     tags: ['v*']
@@ -62,6 +64,15 @@ jobs:
           path: storage/exports/dist.tar.gz
           retention-days: 7
           if-no-files-found: error
+      - name: Print the image publish command
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          {
+            echo 'Publish its Docker image from nocobase/nocobase:'
+            echo
+            echo "    gh workflow run v3-solution-image.yml -R nocobase/nocobase -f solution=NocoSupport -f tag=$RELEASE_TAG"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   deploy:
     needs: build
