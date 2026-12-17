@@ -98,7 +98,8 @@ function NewApiClientForm({
   const [errors, setErrors] = useState<{
     name?: string;
     company?: string;
-    root?: string;
+    // An object, so each failure is a new value the form reports above its fields, even with the same words.
+    root?: { readonly message: string };
   }>({});
   // Created: nothing is unsaved any more, whichever way the dialog then closes.
   const createdRef = useRef(false);
@@ -145,10 +146,12 @@ function NewApiClientForm({
         setErrors({ company: t('apiClients.companyRequired') });
       else
         setErrors({
-          root:
-            statusOf(failure) === 403
-              ? t('support.saveError.forbidden')
-              : t('supportEdit.saveFailed'),
+          root: {
+            message:
+              statusOf(failure) === 403
+                ? t('support.saveError.forbidden')
+                : t('supportEdit.saveFailed'),
+          },
         });
     } finally {
       onSubmittingChange(false);
@@ -165,6 +168,9 @@ function NewApiClientForm({
           : { name: name.trim(), companyId: company?.id }
       }
       savedValues={BLANK}
+      // A failure that belongs to no field shows above the fields, where the form starts.
+      error={errors.root}
+      errorContent={errors.root?.message}
       onSubmit={(event) => {
         event.preventDefault();
         return submit();
@@ -230,9 +236,6 @@ function NewApiClientForm({
             errors={[errors.company ? { message: errors.company } : undefined]}
           />
         </Field>
-        {errors.root ? (
-          <FieldError errors={[{ message: errors.root }]} />
-        ) : null}
       </FieldGroup>
     </FeedbackForm>
   );

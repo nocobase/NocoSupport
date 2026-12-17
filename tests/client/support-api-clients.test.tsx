@@ -262,6 +262,47 @@ it('refuses a new access without a name and a company', async () => {
   expect(api.mock.calls.some(([call]) => call.method === 'POST')).toBe(false);
 });
 
+it('says a failed save above the fields, keeps the input and saves on retry', async () => {
+  const user = userEvent.setup();
+  let attempts = 0;
+  await setup(
+    manager,
+    [],
+    (call) => {
+      if (call.method !== 'POST' || call.path !== 'supportApiClients')
+        return undefined;
+      attempts += 1;
+      return attempts === 1
+        ? apiError(400, 'BAD_REQUEST')
+        : { data: { client, secret: 'the-secret' } };
+    },
+    '/settings/api-access/new',
+  );
+  const dialog = await screen.findByRole('dialog', { name: 'Add API access' });
+  const name = within(dialog).getByLabelText(/^System name/u);
+  await user.type(name, 'Acme ERP');
+  await user.click(within(dialog).getByLabelText(/^Company/u));
+  await user.click(await screen.findByRole('option', { name: 'Acme' }));
+  await user.click(within(dialog).getByRole('button', { name: 'Create' }));
+  const alert = await within(dialog).findByRole('alert');
+  expect(alert.textContent).toBe(enUS.supportEdit.saveFailed);
+  // Once, at the top of the form: before the first field, not after the last one.
+  expect(within(dialog).getAllByText(enUS.supportEdit.saveFailed)).toHaveLength(
+    1,
+  );
+  expect(
+    alert.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(name).toHaveProperty('value', 'Acme ERP');
+  expect(within(dialog).getByLabelText(/^Company/u)).toHaveProperty(
+    'value',
+    'Acme',
+  );
+  await user.click(within(dialog).getByRole('button', { name: 'Create' }));
+  expect(await screen.findByDisplayValue('the-secret')).toBeTruthy();
+  expect(attempts).toBe(2);
+});
+
 const HOOK_ROUTE = '/settings/api-access/client-1/webhook';
 const deliveries = (
   call: ApiCall,
