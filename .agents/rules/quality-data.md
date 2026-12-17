@@ -33,6 +33,15 @@ grant, so root's list names every registered composite and catalog action it is 
 other identities hold, since the server has no list of the client's pages, and every action the API document names
 (`x-cli.action`) that it holds, the ones only the agents plugin's caller gate answers included (`agents.*`, `user/read`).
 
+Besides the people and their records, the seed makes one record for each page that opens a record by id (PM-2995), so
+the interface test needs nothing made by hand: a company's service term, an assignment rule (off, so it assigns no
+ticket another test creates), a customer's API access with its service account and key, a help center article, an
+external document source (off, so it never fetches its address), a system key without permissions and a personal key
+of the administrator that may view one low-risk thing. The manifest lists them under `entities` (`companyServices`,
+`assignmentRules`, `supportApiClients`, `knowledgeDocs`, `knowledgeSources`, `systemApiKeys` keyed by the service
+account the page opens, `apiKeys`) with the ids their routes need. They are settings records: a settings permission
+reaches them, not a reader list, so they have no protected entry.
+
 Every record has a marker ending in `.`, so no marker is part of another one, and the scan's search for markers in
 responses finds only the record it means.
 
@@ -41,6 +50,8 @@ responses finds only the record it means.
 - Changing a permission set's seed, a record scope or what a route checks changes who may do what. Update the lists
   in `identities.ts` and run the test, which fails on any disagreement with the API.
 - A new business table the generator writes goes into `BUSINESS_TABLES` in `seed.ts`, so the isolation check covers it.
+- A new page that opens a record by id needs that record in `pageRecords` and in `entities`; the test reads each one
+  back through the route its page reads.
 - A route the API document gives no business action for needs an entry in `DECLARATIONS`, and a route that needs an
   external platform the isolated instance lacks needs one in `CONDITIONS`.
 - Every protected record has one base entry without `on`: who reads it anywhere (customers through the portal, a

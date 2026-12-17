@@ -10,6 +10,11 @@
  * manifest: only ids, relationships, synthetic markers and permission lists.
  */
 import { createHash, randomUUID } from 'node:crypto';
+import {
+  scopedApiKeysToken,
+  systemApiKeysToken,
+} from '@nocobase/app-plugin-api-keys/server';
+import { knowledgeToken } from '@nocobase/app-plugin-knowledge/server/tokens';
 import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import type { ResourceRef } from '@nocobase/authorization';
@@ -27,6 +32,8 @@ import {
 import { readerAuthorization } from '../../support/reader-authorization.js';
 import { createTask } from '../../support/tasks.js';
 import { createTicket } from '../../support/tickets.js';
+import { HELP_SPACE } from '../../support/knowledge-spaces.js';
+import { addDays, localDate } from '../../support/values.js';
 import {
   APPLICANT,
   APPROVER,
@@ -58,6 +65,10 @@ const BUSINESS_TABLES = [
   'tickets',
   'tasks',
   'approvals',
+  'companyServices',
+  'assignmentRules',
+  'supportApiClients',
+  'supportKnowledgeSources',
 ] as const;
 type BusinessTable = (typeof BUSINESS_TABLES)[number];
 
@@ -68,7 +79,7 @@ const SPARE_TASK_OWNER: StaffKey = 'agent';
 const APPROVAL_ITEM = 'approval-item-other';
 
 /** The marker row's shape; a database an earlier generator seeded is refused, not upgraded. */
-const STATE_VERSION = 2;
+const STATE_VERSION = 3;
 
 /** What the marker row keeps: the ids the generator created. */
 interface QualityState {
@@ -95,6 +106,19 @@ interface QualityState {
   tasks: Partial<Record<StaffKey, string>>;
   approvals: { draft: string; pending: string };
   disposable: { operation: string; id: string; targetId?: string }[];
+  /** One record for each settings and help page that opens a record by its id. */
+  pages: QualityPageRecords;
+}
+
+/** The records the pages that open one by id need: an id each, and what the route also names. */
+interface QualityPageRecords {
+  companyService: string;
+  assignmentRule: string;
+  apiClient: { id: string; serviceUserId: string };
+  helpArticle: string;
+  knowledgeSource: string;
+  systemKey: { identityId: string; keyId: string };
+  personalKey: { userId: string; keyId: string };
 }
 
 type Boundary = 'container' | 'personal' | 'record-action';
@@ -231,6 +255,10 @@ function ownIds(state: QualityState): Record<BusinessTable, string[]> {
       state.approvals.pending,
       state.spareDraft,
     ],
+    companyServices: [state.pages.companyService],
+    assignmentRules: [state.pages.assignmentRule],
+    supportApiClients: [state.pages.apiClient.id],
+    supportKnowledgeSources: [state.pages.knowledgeSource],
   };
 }
 
@@ -563,6 +591,14 @@ async function generate(
   };
   const spareDraft = await approval('spareDraft', false);
 
+  const pages = await pageRecords(app, {
+    administrator: staff.administrator,
+    agent: staff.agent,
+    serviceId,
+    companyId: companies.privateCompany,
+    now,
+  });
+
   const state: QualityState = {
     version: STATE_VERSION,
     staff,
@@ -581,6 +617,7 @@ async function generate(
     tasks,
     approvals,
     disposable,
+    pages,
   };
   await database
     .connection()
@@ -594,6 +631,186 @@ async function generate(
     })
     .execute();
   return state;
+}
+
+/**
+ * A record for each page that opens one by its id, made as its settings page makes it, so no page needs data made by
+ * hand first: a company's service term, an assignment rule (off, so it assigns no ticket another test creates), a
+ * customer's API access with its key, a help center article, an external document source (off, so it never fetches its
+ * address), a system key without permissions and a personal key of the administrator.
+ */
+async function pageRecords(
+  app: Application,
+  input: {
+    administrator: string;
+    agent: string;
+    serviceId: string;
+    companyId: string;
+    now: Date;
+  },
+): Promise<QualityPageRecords> {
+  const { container } = app;
+  const database = container.resolve(databaseManagerToken);
+  const { administrator, now } = input;
+  const today = localDate(now);
+  const companyService = randomUUID();
+  const assignmentRule = randomUUID();
+  const knowledgeSource = randomUUID();
+  await database.transaction(async (connection) => {
+    await connection.repository('companyServices').createOne({
+      values: {
+        id: companyService,
+        companyId: input.companyId,
+        serviceId: input.serviceId,
+        startDate: addDays(today, -30),
+        endDate: addDays(today, 335),
+        createdById: administrator,
+        createdAt: now,
+        updatedAt: now,
+      },
+    });
+    await connection.query
+      .insertInto('assignmentRules')
+      .values({
+        id: assignmentRule,
+        sort: 10,
+        name: marker('assignmentRule', 'default'),
+        strategy: 'fixed',
+        enabled: false,
+        serviceIds: '[]',
+        tagIds: '[]',
+        sources: '[]',
+        priorities: '[]',
+        assigneeIds: JSON.stringify([input.agent]),
+        weekdays: null,
+        timeFrom: null,
+        timeTo: null,
+        timezone: null,
+        createdAt: now,
+        updatedAt: now,
+        version: 1,
+      })
+      .execute();
+    await connection.query
+      .insertInto('supportKnowledgeSources')
+      .values({
+        id: knowledgeSource,
+        title: marker('knowledgeSource', 'default'),
+        url: 'https://docs.example.test/quality',
+        kind: 'page',
+        pathPrefix: null,
+        excludePaths: null,
+        frequency: 'weekly',
+        enabled: false,
+        folderId: null,
+        authorId: administrator,
+        status: 'idle',
+        syncStartedAt: null,
+        lastSyncAt: null,
+        lastOutcome: null,
+        lastError: null,
+        pageCount: 0,
+        failedCount: 0,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .execute();
+  });
+
+  const keys = container.resolve(scopedApiKeysToken);
+  const identity = await keys.identityOf(administrator);
+  // A customer's API access acts as a service account of its own, as Settings › API access makes one.
+  const account = await container
+    .resolve(userAdministrationServiceToken)
+    .createServiceAccount({ name: marker('apiClient', 'default') });
+  const apiClient = { id: randomUUID(), serviceUserId: account.id };
+  await database
+    .connection()
+    .query.insertInto('supportApiClients')
+    .values({
+      id: apiClient.id,
+      name: marker('apiClient', 'default'),
+      companyId: input.companyId,
+      serviceUserId: account.id,
+      keyId: null,
+      revokedAt: null,
+      createdById: administrator,
+      createdAt: now,
+      updatedAt: now,
+      webhookUrl: null,
+      webhookSecret: null,
+      webhookEvents: null,
+      webhookEnabled: false,
+    })
+    .execute();
+  const { key: clientKey } = await keys.create(
+    account.id,
+    { name: marker('apiClient', 'default'), expiresInDays: null, scope: null },
+    identity,
+  );
+  await database
+    .connection()
+    .query.updateTable('supportApiClients')
+    .set({ keyId: clientKey.id })
+    .where('id', '=', apiClient.id)
+    .execute();
+
+  const help = await container.resolve(knowledgeToken).docs.create(
+    { userId: administrator },
+    {
+      ...HELP_SPACE,
+      title: marker('helpArticle', 'default'),
+      content: `${marker('helpArticle', 'default')} How to reach support.`,
+    },
+  );
+
+  const system = await container
+    .resolve(systemApiKeysToken)
+    .create(administrator, {
+      name: marker('systemKey', 'default'),
+      expiresInDays: null,
+      permissions: { grants: [] },
+    });
+  // A personal key holds at least one permission, and one that is its owner in full is refused unless the rules allow
+  // it: this one may view one thing the administrator can, an action of no risk outside the record businesses.
+  const grantable = await keys.grantable(administrator, identity);
+  const viewable = grantable.grants
+    .filter((grant) => grant.resource.type !== 'composite')
+    .flatMap((grant) =>
+      grant.actions
+        .filter((action) => !action.humanOnly && !action.risk)
+        .map((action) => ({ resource: grant.resource, action: action.action })),
+    );
+  const pick =
+    viewable.find((grant) => /^(view|read)$/u.test(grant.action)) ??
+    viewable[0];
+  if (!pick)
+    throw new Error(
+      'Quality test data found no permission for a personal key.',
+    );
+  const { key: personal } = await keys.create(
+    administrator,
+    {
+      name: marker('personalKey', 'default'),
+      expiresInDays: null,
+      permissions: {
+        grants: [
+          { resource: pick.resource, actions: [{ action: pick.action }] },
+        ],
+      },
+    },
+    identity,
+  );
+
+  return {
+    companyService,
+    assignmentRule,
+    apiClient,
+    helpArticle: help.id,
+    knowledgeSource,
+    systemKey: { identityId: system.key.identityId, keyId: system.key.id },
+    personalKey: { userId: administrator, keyId: personal.id },
+  };
 }
 
 /**
@@ -1156,6 +1373,54 @@ async function manifestOf(
       ticketId: state.staffTicket,
     })),
     users: [{ id: state.spareStaff, key: 'spareStaff' }],
+    // What the pages that open a record by id need (`/companies/:companyId/services/:companyServiceId/edit`,
+    // `/settings/assignment-rules/:ruleId/edit`, `/settings/api-access/:clientId/webhook`, `/help/:articleId`,
+    // `/knowledge-sources/:sourceId/edit`, `/settings/api-keys/:identityId`, `/me/api-keys/:keyId`).
+    companyServices: [
+      {
+        id: state.pages.companyService,
+        key: 'default',
+        companyId: state.companies.privateCompany,
+        serviceId: state.serviceId,
+      },
+    ],
+    assignmentRules: [
+      {
+        id: state.pages.assignmentRule,
+        key: 'default',
+        enabled: 'false',
+        assigneeId: state.staff.agent,
+      },
+    ],
+    supportApiClients: [
+      {
+        id: state.pages.apiClient.id,
+        key: 'default',
+        companyId: state.companies.privateCompany,
+        serviceUserId: state.pages.apiClient.serviceUserId,
+      },
+    ],
+    knowledgeDocs: [
+      { id: state.pages.helpArticle, key: 'default', scope: HELP_SPACE.scope },
+    ],
+    knowledgeSources: [
+      { id: state.pages.knowledgeSource, key: 'default', enabled: 'false' },
+    ],
+    systemApiKeys: [
+      {
+        id: state.pages.systemKey.identityId,
+        key: 'default',
+        keyId: state.pages.systemKey.keyId,
+      },
+    ],
+    apiKeys: [
+      {
+        id: state.pages.personalKey.keyId,
+        key: 'default',
+        userId: state.pages.personalKey.userId,
+        ownerKey: 'administrator',
+      },
+    ],
   };
 
   return {

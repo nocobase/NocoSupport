@@ -145,12 +145,35 @@ test('builds the quality dataset at startup, matching what the API enforces', as
   expect(manifest.entities.tickets).toHaveLength(6);
   expect(manifest.entities.tasks).toHaveLength(4);
   expect(manifest.entities.approvals).toHaveLength(3);
+  for (const table of [
+    'companyServices',
+    'assignmentRules',
+    'supportApiClients',
+    'knowledgeDocs',
+    'knowledgeSources',
+    'systemApiKeys',
+    'apiKeys',
+  ])
+    expect(manifest.entities[table]).toHaveLength(1);
   expect(manifest.disposableIdentities).toHaveLength(8);
   expect(JSON.stringify(manifest)).not.toContain(password);
   // What a scan needs to start: every protected record has one base entry, every condition names its errors.
   const bases = manifest.protected.filter((entry) => !entry.on);
+  // Records a settings permission reaches, not a reader list: the service, the spare account and what the pages that
+  // open a record by id need.
+  const settingsRecords = [
+    'services',
+    'users',
+    'companyServices',
+    'assignmentRules',
+    'supportApiClients',
+    'knowledgeDocs',
+    'knowledgeSources',
+    'systemApiKeys',
+    'apiKeys',
+  ];
   const recordIds = Object.entries(manifest.entities)
-    .filter(([table]) => !['services', 'users'].includes(table))
+    .filter(([table]) => !settingsRecords.includes(table))
     .flatMap(([, rows]) => rows.map((row) => row.id));
   expect(bases.map((entry) => entry.id).sort()).toEqual(recordIds.sort());
   for (const condition of manifest.conditions)
@@ -202,6 +225,40 @@ test('builds the quality dataset at startup, matching what the API enforces', as
     manifest.protected.filter(predicate);
   const versionOf = async (path: string) =>
     Number((await send(admin, 'GET', path)).body.data?.version);
+
+  // Each page that opens a record by id finds the one the dataset made, through the route that page reads.
+  const one = (table: string) => manifest.entities[table][0];
+  const listed = async (path: string, id: string | null) => {
+    const { status, body } = await send(admin, 'GET', path);
+    expect([path, status]).toEqual([path, 200]);
+    return (body.data as unknown as { id: string }[]).some(
+      (row) => row.id === id,
+    );
+  };
+  const service = one('companyServices');
+  expect(
+    await listed(`/companies/${service.companyId}/services`, service.id),
+  ).toBe(true);
+  expect(await listed('/assignmentRules', one('assignmentRules').id)).toBe(
+    true,
+  );
+  expect(await listed('/supportApiClients', one('supportApiClients').id)).toBe(
+    true,
+  );
+  expect(await listed('/knowledgeSources', one('knowledgeSources').id)).toBe(
+    true,
+  );
+  for (const path of [
+    `/companyServices/${service.id}`,
+    `/knowledge/docs/${one('knowledgeDocs').id}`,
+    `/systemApiKeys/${one('systemApiKeys').id}`,
+    // Named in full: `send` takes a leading `/api` off the path.
+    `/api/apiKeys/${one('apiKeys').id}`,
+  ])
+    expect([path, (await send(admin, 'GET', path)).status]).toEqual([
+      path,
+      200,
+    ]);
 
   const paths = manifest.bindings.paths;
   const pendingId =
