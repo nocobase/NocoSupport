@@ -435,6 +435,68 @@ test('only the subscribed events are written, and a change of status the custome
   expect(statusRows).toEqual([]);
 });
 
+test('narrowing a webhook drops queued notices and retries and rechecks claimed notices before sending', async ({
+  app,
+  testApp,
+  request,
+  connection,
+}) => {
+  const w = await world(testApp, request);
+  await w.hook();
+  answer = 503;
+  await w.newTicket();
+  await drain(app);
+  expect(w.arrived()).toHaveLength(1);
+  answer = 200;
+
+  const ticket = await w.newTicket();
+  const reply = await send(
+    w.lead,
+    'POST',
+    `/tickets/${ticket.id as string}/entries`,
+    {
+      type: 'reply',
+      content: 'Checking',
+      then: { transition: 'pause' },
+    },
+  );
+  expect(reply.status).toBe(201);
+  // A worker already claimed the status change, so the configuration save cannot cancel it.
+  await connection.query
+    .updateTable('supportWebhookDeliveries')
+    .set({ state: 'delivering', claimedUntil: new Date(Date.now() - 1000) })
+    .where('clientId', '=', w.client.id as string)
+    .where('event', '=', 'ticket.statusChanged')
+    .execute();
+
+  expect((await w.hook(['message.created'])).status).toBe(200);
+  const creations = await connection.query
+    .selectFrom('supportWebhookDeliveries')
+    .select(['state', 'attempts', 'nextAttemptAt'])
+    .where('clientId', '=', w.client.id as string)
+    .where('event', '=', 'ticket.created')
+    .orderBy('attempts', 'asc')
+    .execute();
+  expect(creations).toEqual([
+    { state: 'cancelled', attempts: 0, nextAttemptAt: null },
+    { state: 'cancelled', attempts: 1, nextAttemptAt: null },
+  ]);
+  await drain(app);
+  expect(
+    w
+      .arrived()
+      .slice(1)
+      .map(({ body }) => body.type),
+  ).toEqual(['message.created']);
+  const status = await connection.query
+    .selectFrom('supportWebhookDeliveries')
+    .select(['state', 'attempts'])
+    .where('clientId', '=', w.client.id as string)
+    .where('event', '=', 'ticket.statusChanged')
+    .executeTakeFirstOrThrow();
+  expect(status).toEqual({ state: 'cancelled', attempts: 0 });
+});
+
 test('a failure is retried with a growing wait, gives up after eight tries, and can be sent again', async ({
   app,
   testApp,
@@ -539,16 +601,32 @@ test('two runs send a notice once, and a claim its process lost is picked up', a
   expect(w.arrived()).toHaveLength(1);
 
   await w.newTicket();
-  await connection.query
-    .updateTable('supportWebhookDeliveries')
-    .set({
-      state: 'delivering',
-      claimedUntil: new Date(Date.now() - 1000),
-    })
+  const expire = () =>
+    connection.query
+      .updateTable('supportWebhookDeliveries')
+      .set({
+        state: 'delivering',
+        claimedUntil: new Date(Date.now() - 1000),
+      })
+      .where('clientId', '=', w.client.id as string)
+      .where('state', 'in', ['pending', 'delivering'])
+      .execute();
+  await expire();
+  // Both workers have read the same expired lease before either writes a new one.
+  const expired = await connection.query
+    .selectFrom('supportWebhookDeliveries')
+    .selectAll()
     .where('clientId', '=', w.client.id as string)
-    .where('state', '=', 'pending')
-    .execute();
-  await drain(app);
+    .where('state', '=', 'delivering')
+    .executeTakeFirstOrThrow();
+  const now = new Date();
+  const claims = await Promise.all([
+    service['claim'](expired, now),
+    other['claim'](expired, new Date(now.getTime() + 1000)),
+  ]);
+  expect(claims.filter(Boolean)).toHaveLength(1);
+  await expire();
+  await Promise.all([service.drain(), other.drain()]);
   expect(w.arrived()).toHaveLength(2);
 });
 

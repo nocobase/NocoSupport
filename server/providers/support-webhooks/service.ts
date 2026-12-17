@@ -6,6 +6,10 @@ import type { SecretsService } from '@nocobase/app-server/secrets';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 
 import { parseJson, toDate } from '../../support/ticket-rows.js';
+import {
+  subscribesTo,
+  type WebhookEvent,
+} from '../../support/webhook-events.js';
 import { guardedLookup, TARGET_BLOCKED, targetProblem } from './target.js';
 
 // Sends what `emitTicketWebhooks` wrote. A delivery is claimed by a conditional update, so several processes can drain
@@ -143,7 +147,7 @@ export class SupportWebhookService {
   }
 
   private async claim(row: Row, now: Date): Promise<boolean> {
-    const result = await this.root()
+    let claim = this.root()
       .query.updateTable('supportWebhookDeliveries')
       .set({
         state: 'delivering',
@@ -151,8 +155,11 @@ export class SupportWebhookService {
       })
       .where('id', '=', str(row.id))
       .where('state', '=', str(row.state))
-      .where('attempts', '=', Number(row.attempts))
-      .execute();
+      .where('attempts', '=', Number(row.attempts));
+    // Reclaiming an expired lease changes neither state nor attempts.
+    if (row.state === 'delivering')
+      claim = claim.where('claimedUntil', '<=', now);
+    const result = await claim.execute();
     return result.updatedCount === 1;
   }
 
@@ -190,11 +197,14 @@ export class SupportWebhookService {
       client.webhookUrl &&
       client.webhookSecret &&
       company?.status === 'active' &&
-      (ping || client.webhookEnabled);
+      (ping ||
+        (client.webhookEnabled &&
+          subscribesTo(client.webhookEvents, str(row.event))));
     if (!stands) {
-      // Nobody is owed this any more: access revoked, webhook off or removed, or the company no longer active.
+      // The access, company or subscription may have changed since this notice was queued.
       await this.finish(id, {
         state: 'cancelled',
+        nextAttemptAt: null,
         lastError: 'NOT_CONFIGURED',
         lastStatusCode: null,
       });
@@ -374,14 +384,20 @@ export class SupportWebhookService {
     return result.updatedCount === 1;
   }
 
-  /** What was still owed to an access is no longer owed. */
-  async cancelPending(clientId: string): Promise<void> {
-    await this.root()
-      .query.updateTable('supportWebhookDeliveries')
+  /** Cancel pending deliveries for the specified events, or all when the webhook is off. */
+  async cancelPending(
+    clientId: string,
+    connection = this.root(),
+    events?: readonly WebhookEvent[],
+  ): Promise<void> {
+    if (events?.length === 0) return;
+    let pending = connection.query
+      .updateTable('supportWebhookDeliveries')
       .set({ state: 'cancelled', claimedUntil: null, nextAttemptAt: null })
       .where('clientId', '=', clientId)
-      .where('state', '=', 'pending')
-      .execute();
+      .where('state', '=', 'pending');
+    if (events) pending = pending.where('event', 'in', events);
+    await pending.execute();
   }
 
   /** Finished deliveries are kept for a month. */
