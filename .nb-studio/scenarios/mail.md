@@ -33,18 +33,14 @@ function: Support mailboxes
     "title": "Connect a support mailbox with mail server credentials",
     "expected": "The selected mailbox can synchronize mail for support.",
     "permission": true,
-    "requires": [
-      "mail"
-    ]
+    "requires": ["mail"]
   },
   {
     "key": "mail.authorize",
     "title": "Authorize a support mailbox through its provider",
     "expected": "The provider returns the user to setup with the selected account authorized.",
     "permission": true,
-    "requires": [
-      "mail"
-    ]
+    "requires": ["mail"]
   },
   {
     "key": "mail.pause",
@@ -97,18 +93,14 @@ function: Support mailboxes
     "key": "mail.deliver",
     "title": "Answer by email with attachments",
     "expected": "The sender receives the public reply with the attached files in the email thread.",
-    "requires": [
-      "mail"
-    ]
+    "requires": ["mail"]
   },
   {
     "key": "mail.resend",
     "title": "Retry a failed send from the mailbox log",
     "expected": "The log shows a new send result for the selected message.",
     "permission": true,
-    "requires": [
-      "mail"
-    ]
+    "requires": ["mail"]
   }
 ]
 ```

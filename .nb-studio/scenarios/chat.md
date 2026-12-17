@@ -81,17 +81,13 @@ function: Chat intake
     "title": "Refresh WhatsApp message templates",
     "expected": "The template picker reflects the current approved templates from Meta.",
     "permission": true,
-    "requires": [
-      "device"
-    ]
+    "requires": ["device"]
   },
   {
     "key": "chat.real",
     "title": "Deliver a chat response to a customer",
     "expected": "The customer sees the reply in the originating chat.",
-    "requires": [
-      "device"
-    ]
+    "requires": ["device"]
   },
   {
     "key": "chat.filter",

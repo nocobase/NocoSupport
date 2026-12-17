@@ -33,9 +33,7 @@ function: System settings
     "title": "Turn pending mail into a ticket",
     "expected": "The claimed message leaves the pending queue and its contents appear on a ticket. Only mailbox managers can change the mailbox settings.",
     "permission": true,
-    "requires": [
-      "mail"
-    ]
+    "requires": ["mail"]
   },
   {
     "key": "settings.users",

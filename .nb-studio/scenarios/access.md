@@ -31,9 +31,7 @@ function: Sign-in and access
     "key": "access.reset",
     "title": "Recover a forgotten password with a reset link",
     "expected": "The recipient can sign in using the replacement password and the old password no longer works.",
-    "requires": [
-      "mail"
-    ]
+    "requires": ["mail"]
   },
   {
     "key": "access.password",
@@ -44,9 +42,7 @@ function: Sign-in and access
     "key": "access.device",
     "title": "Authorize a device sign-in",
     "expected": "Only the device with the approved code receives access.",
-    "requires": [
-      "device"
-    ]
+    "requires": ["device"]
   },
   {
     "key": "access.sign-out",

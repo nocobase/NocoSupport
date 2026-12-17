@@ -9,27 +9,21 @@ function: External tasks
     "title": "Follow an existing GitHub issue or pull request",
     "expected": "The task displays the remote title, status and link.",
     "permission": true,
-    "requires": [
-      "gitHost"
-    ]
+    "requires": ["gitHost"]
   },
   {
     "key": "tracking.open",
     "title": "Create a GitHub issue from support work",
     "expected": "The new issue appears in the selected repository and the task follows it.",
     "permission": true,
-    "requires": [
-      "gitHost"
-    ]
+    "requires": ["gitHost"]
   },
   {
     "key": "tracking.refresh",
     "title": "Refresh a linked issue",
     "expected": "The task reflects the latest state of its issue.",
     "permission": true,
-    "requires": [
-      "gitHost"
-    ]
+    "requires": ["gitHost"]
   },
   {
     "key": "tracking.detach",
