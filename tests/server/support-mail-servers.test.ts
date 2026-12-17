@@ -402,7 +402,7 @@ test('checks both effective endpoints again before either handshake and preserve
     name: 'Target check',
   });
   const created = await send(admin, 'POST', '/supportMailServers', input);
-  const { id, key } = created.body.data;
+  const { key } = created.body.data;
   const connect = () =>
     send(admin, 'POST', '/supportMailboxes/connect', {
       serviceUserId: user.body.data.id,
@@ -469,6 +469,12 @@ test('checks both effective endpoints again before either handshake and preserve
       /169\.254|ConnectionRefused|TlsFailed/,
     );
   }
+  lookup.mockRejectedValue(
+    Object.assign(new Error('Unknown host'), { code: 'ENOTFOUND' }),
+  );
+  const unknown = await connect();
+  expect(unknown.status).toBe(503);
+  expect(JSON.stringify(unknown.body)).toContain('imapHostNotFound');
   expect(imap).not.toHaveBeenCalled();
   expect(smtp).not.toHaveBeenCalled();
 
@@ -491,5 +497,20 @@ test('checks both effective endpoints again before either handshake and preserve
   expect(verify).toHaveBeenCalledOnce();
   expect(socket).not.toHaveBeenCalled();
   expect(JSON.stringify(result.body)).toContain('smtpTlsFailed');
-  await remove(admin, id);
+
+  // Let verification succeed, then deny any new sockets opened by the initial background sync.
+  verify.mockImplementationOnce(async () => {
+    lookup.mockResolvedValue([{ address: '127.0.0.1', family: 4 }]);
+    return true;
+  });
+  const connected = await connect();
+  expect(connected.status).toBe(200);
+  expect(connected.body.data.provider).toMatchObject({
+    type: 'imap-smtp',
+    name: key,
+  });
+  expect(socket).not.toHaveBeenCalled();
+  await testApp.application.container
+    .resolve(mailServiceToken)
+    .removeAccount({ actorId: user.body.data.id }, connected.body.data.id);
 });
