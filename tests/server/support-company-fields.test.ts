@@ -97,18 +97,10 @@ test("a company's LinkedIn page and annual revenue", async ({ testApp }) => {
     expect((await patch({ linkedin: typed })).status).toBe(200);
     expect(company.linkedin).toBe(kept);
   }
-  // A person's profile, another site, another scheme than http(s), or a user name before the host is not a
-  // company's LinkedIn.
+  // A person's profile, or another site, is not a company's LinkedIn.
   for (const linkedin of [
     'https://www.linkedin.com/in/jane-doe',
     'https://acme.test/company/acme',
-    'ms-word:ofe|u|https://acme.test/x@linkedin.com/company/acme',
-    'vscode:payload@linkedin.com/company/acme',
-    'file://linkedin.com/company/acme',
-    'data:text/html,x@linkedin.com/company/acme',
-    'javascript:alert(1)//linkedin.com/company/acme',
-    'https://user:secret@www.linkedin.com/company/acme',
-    'ssh://www.linkedin.com/company/acme',
   ]) {
     const refused = await patch({ linkedin });
     expect(refused.status).toBe(400);
@@ -144,6 +136,48 @@ test("a company's LinkedIn page and annual revenue", async ({ testApp }) => {
   // Clearing the amount clears its currency.
   expect((await patch({ annualRevenue: null })).status).toBe(200);
   expect(company).toMatchObject({ annualRevenue: null, currency: null });
+});
+
+test('a LinkedIn address with another scheme or a user name before its host is refused', async ({
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const company = (
+    await send(admin, 'POST', '/companies', {
+      name: 'Acme Robotics',
+      linkedin: 'https://www.linkedin.com/company/acme-robotics',
+      ownerId: admin.user.id,
+    })
+  ).body!.data;
+  for (const linkedin of [
+    'ms-word:ofe|u|https://acme.test/x@linkedin.com/company/acme',
+    'vscode:payload@linkedin.com/company/acme',
+    'smb:share@linkedin.com/company/acme',
+    'file://linkedin.com/company/acme',
+    'data:text/html,x@linkedin.com/company/acme',
+    'javascript:alert(1)//linkedin.com/company/acme',
+    'https://user:secret@www.linkedin.com/company/acme',
+    'ssh://www.linkedin.com/company/acme',
+  ]) {
+    for (const refused of [
+      await send(admin, 'POST', '/companies', {
+        name: 'Refused',
+        ownerId: admin.user.id,
+        linkedin,
+      }),
+      await send(admin, 'PATCH', `/companies/${company.id}`, {
+        version: company.version,
+        linkedin,
+      }),
+    ]) {
+      expect(refused.status).toBe(400);
+      expect(refused.body!.error.reason).toBe('LINKEDIN_INVALID');
+    }
+  }
+  // Nothing refused was kept.
+  expect(
+    (await send(admin, 'GET', `/companies/${company.id}`)).body!.data.linkedin,
+  ).toBe('https://www.linkedin.com/company/acme-robotics');
 });
 
 test('a company created with all its particulars', async ({ testApp }) => {
@@ -185,7 +219,6 @@ test('a company created with all its particulars', async ({ testApp }) => {
   // The same checks as a change: a person's profile, an amount without its currency, an unknown country.
   for (const [values, reason] of [
     [{ linkedin: 'https://www.linkedin.com/in/jane-doe' }, 'LINKEDIN_INVALID'],
-    [{ linkedin: 'smb:share@linkedin.com/company/acme' }, 'LINKEDIN_INVALID'],
     [{ annualRevenue: '1000' }, 'CURRENCY_REQUIRED'],
     [{ country: 'XX' }, 'COUNTRY_INVALID'],
     // A province is one of its country's, by code, and comes with the country.
