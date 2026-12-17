@@ -1,0 +1,144 @@
+---
+function: Ticket assistance
+---
+
+```json
+[
+  {
+    "key": "agents.triage",
+    "title": "Triage a new ticket",
+    "expected": "The timeline identifies the tags and priority applied by the agent."
+  },
+  {
+    "key": "agents.protect",
+    "title": "Keep a priority chosen by a colleague",
+    "expected": "Automatic triage leaves a manually raised priority intact."
+  },
+  {
+    "key": "agents.investigate",
+    "title": "Investigate a customer issue",
+    "expected": "The ticket receives a single internal investigation note with known sources.",
+    "permission": true
+  },
+  {
+    "key": "agents.again",
+    "title": "Request a fresh investigation",
+    "expected": "A new investigation run appears for the selected ticket.",
+    "permission": true
+  },
+  {
+    "key": "agents.summary",
+    "title": "Find the next step on an open ticket",
+    "expected": "A single summary tells the team where the issue stands and what to do next."
+  },
+  {
+    "key": "agents.ask",
+    "title": "Ask the assistant about a ticket",
+    "expected": "The answer appears in the requester’s conversation on that ticket.",
+    "permission": true
+  },
+  {
+    "key": "agents.stop",
+    "title": "Interrupt an assistant answer",
+    "expected": "The user can stop the active answer without submitting a second question."
+  },
+  {
+    "key": "agents.draft-task",
+    "title": "Ask for a task draft",
+    "expected": "The suggested task appears for review without creating a task.",
+    "permission": true
+  },
+  {
+    "key": "agents.evidence",
+    "title": "Review how an assistant answered",
+    "expected": "The requester sees the exchange while colleagues see only the shared steps and effects.",
+    "permission": true
+  },
+  {
+    "key": "agents.draft",
+    "title": "Prepare a cited reply",
+    "expected": "The unsent draft cites material available to its author.",
+    "permission": true
+  },
+  {
+    "key": "agents.dismiss",
+    "title": "Discard a suggested reply",
+    "expected": "The draft is set aside without sending a message."
+  },
+  {
+    "key": "agents.send",
+    "title": "Send a reviewed draft",
+    "expected": "The sent draft leaves the suggestion area."
+  },
+  {
+    "key": "agents.automatic",
+    "title": "Send an automatic answer when eligible",
+    "expected": "Direct replies are sent only when the configured quality threshold is met."
+  },
+  {
+    "key": "agents.flag",
+    "title": "Flag a wrong automatic reply",
+    "expected": "The reply is marked as wrong for review."
+  },
+  {
+    "key": "agents.undo",
+    "title": "Undo a mistaken flag",
+    "expected": "The reply is no longer marked wrong."
+  },
+  {
+    "key": "agents.group",
+    "title": "Look for related customer issues",
+    "expected": "Only one search for the same problem is queued at a time."
+  },
+  {
+    "key": "agents.exclude",
+    "title": "Remove an unrelated ticket from a group",
+    "expected": "Automatic regrouping respects the manual exclusion."
+  },
+  {
+    "key": "agents.include",
+    "title": "Confirm that a ticket belongs to a group",
+    "expected": "The ticket rejoins the group on a colleague’s confirmation."
+  },
+  {
+    "key": "agents.different",
+    "title": "Decline a suggested match",
+    "expected": "The candidate is dismissed without joining the group."
+  },
+  {
+    "key": "agents.language",
+    "title": "Choose a customer’s reply language",
+    "expected": "The manually selected language is used for the response."
+  },
+  {
+    "key": "agents.translate",
+    "title": "Translate a customer message",
+    "expected": "The team sees the translation alongside the original words."
+  },
+  {
+    "key": "agents.reply",
+    "title": "Translate a response before sending",
+    "expected": "The writer receives a translated draft to review before sending."
+  },
+  {
+    "key": "agents.explain",
+    "title": "Read an agent’s output in another language",
+    "expected": "The translated text is available again without replacing the original."
+  },
+  {
+    "key": "agents.ack",
+    "title": "Translate a customized acknowledgment",
+    "expected": "The translated versions are available for review before saving."
+  },
+  {
+    "key": "agents.handover",
+    "title": "Escalate a request for a person",
+    "expected": "The customer’s request is handed over without sending an automatic answer."
+  },
+  {
+    "key": "agents.review-draft",
+    "title": "Use a draft in the reply editor",
+    "expected": "The suggested text is handed to the editor for review without being sent."
+  }
+]
+```

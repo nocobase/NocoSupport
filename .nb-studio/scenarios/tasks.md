@@ -1,0 +1,69 @@
+---
+function: Tasks
+---
+
+```json
+[
+  {
+    "key": "tasks.create",
+    "title": "Create a task from a ticket",
+    "expected": "The assigned task refers back to the originating ticket.",
+    "permission": true
+  },
+  {
+    "key": "tasks.standalone",
+    "title": "Add an independent task to the work queue",
+    "expected": "The new task appears in the list, ready for follow-up."
+  },
+  {
+    "key": "tasks.find",
+    "title": "Find overdue work",
+    "expected": "The overdue filter excludes tasks with future deadlines or no due date."
+  },
+  {
+    "key": "tasks.edit",
+    "title": "Rename a task",
+    "expected": "The saved title replaces the previous title in the task view.",
+    "permission": true
+  },
+  {
+    "key": "tasks.handle-own",
+    "title": "Complete an assigned task",
+    "expected": "The owner can mark the task done. An unrelated agent cannot change its status.",
+    "permission": true
+  },
+  {
+    "key": "tasks.reopen",
+    "title": "Reopen a completed task",
+    "expected": "Each linked ticket records that work has reopened."
+  },
+  {
+    "key": "tasks.link",
+    "title": "Associate an existing task with a ticket",
+    "expected": "The task and ticket refer to one another.",
+    "permission": true
+  },
+  {
+    "key": "tasks.unlink",
+    "title": "Detach a task from a ticket",
+    "expected": "The task no longer lists the ticket as linked.",
+    "permission": true
+  },
+  {
+    "key": "tasks.note",
+    "title": "Mention a colleague in a task note",
+    "expected": "Each mentioned colleague receives one inbox item about the comment."
+  },
+  {
+    "key": "tasks.delete",
+    "title": "Remove a task that is no longer needed",
+    "expected": "A supervisor can delete the task while the ticket retains its title in history. Agents have no delete action.",
+    "permission": true
+  },
+  {
+    "key": "tasks.multi",
+    "title": "Attach existing tasks to a ticket",
+    "expected": "The selection retains rejected tasks with an explanation while accepted tasks are linked."
+  }
+]
+```

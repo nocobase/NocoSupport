@@ -1,0 +1,74 @@
+---
+function: Approvals
+---
+
+```json
+[
+  {
+    "key": "approvals.draft",
+    "title": "Save an approval for later",
+    "expected": "The request appears as a draft without a pending decision.",
+    "permission": true
+  },
+  {
+    "key": "approvals.edit",
+    "title": "Revise a draft request",
+    "expected": "The draft shows the revised description.",
+    "permission": true
+  },
+  {
+    "key": "approvals.move",
+    "title": "Move a draft to another ticket",
+    "expected": "The draft references the new ticket and its history records the move.",
+    "permission": true
+  },
+  {
+    "key": "approvals.submit",
+    "title": "Submit a request to the designated approver",
+    "expected": "The submitted request is pending with the approver allowed by the original workflow settings.",
+    "permission": true
+  },
+  {
+    "key": "approvals.queue",
+    "title": "Find requests awaiting a decision",
+    "expected": "The approval list reflects the chosen status and item.",
+    "permission": true
+  },
+  {
+    "key": "approvals.decide-assigned",
+    "title": "Approve a submitted request",
+    "expected": "Only the assigned approver can make the decision and the request shows Approved.",
+    "permission": true
+  },
+  {
+    "key": "approvals.reject",
+    "title": "Decline a request with a reason",
+    "expected": "The request is rejected with the reason and cannot be rejected without one.",
+    "permission": true
+  },
+  {
+    "key": "approvals.withdraw",
+    "title": "Withdraw a pending request",
+    "expected": "Only the applicant can return the request to Withdrawn.",
+    "permission": true
+  },
+  {
+    "key": "approvals.resubmit",
+    "title": "Resubmit a withdrawn request",
+    "expected": "The corrected request returns to Pending under its existing number.",
+    "permission": true
+  },
+  {
+    "key": "approvals.comment",
+    "title": "Discuss an approval",
+    "expected": "The comment stays in the approval history and the other party receives a notification.",
+    "permission": true
+  },
+  {
+    "key": "approvals.delete-draft",
+    "title": "Discard an approval draft",
+    "expected": "The applicant can delete a draft, another agent cannot, and submitted requests stay on record.",
+    "permission": true
+  }
+]
+```

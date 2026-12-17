@@ -1,0 +1,42 @@
+---
+function: Web requests
+---
+
+```json
+[
+  {
+    "key": "form.enable",
+    "title": "Open the public request form",
+    "expected": "A manager can enable the form only with a mailbox configured.",
+    "permission": true
+  },
+  {
+    "key": "form.submit",
+    "title": "Request support with an unrecognized email address",
+    "expected": "The submission waits in the request queue for identification."
+  },
+  {
+    "key": "form.known",
+    "title": "Request support as an existing contact",
+    "expected": "The request becomes a ticket for the matched contact."
+  },
+  {
+    "key": "form.accept",
+    "title": "Create a ticket for a new sender",
+    "expected": "The ticket is associated with the newly created contact.",
+    "permission": true
+  },
+  {
+    "key": "form.ignore",
+    "title": "Set a request aside",
+    "expected": "The request is set aside only after confirmation.",
+    "permission": true
+  },
+  {
+    "key": "form.restore",
+    "title": "Reconsider a discarded request",
+    "expected": "The request returns to the handling view.",
+    "permission": true
+  }
+]
+```
