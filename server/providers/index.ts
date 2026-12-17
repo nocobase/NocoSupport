@@ -1,4 +1,5 @@
 import CliActionGateProvider from './cli-action-gate.js';
+import TestDataProvider from '../test-data/provider.js';
 import ConversationSharingProvider from './conversation-sharing.js';
 import DemoProvider from './demo.js';
 import SupportDemoModeProvider from './support-demo-mode.js';
@@ -59,6 +60,9 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   SupportSampleDataProvider,
   ConversationSharingProvider,
   CliActionGateProvider,
+  // Application change: the quality test dataset (server/test-data/), last so every service it creates records
+  // through is ready; it does nothing unless APP_TEST_DATA is set.
+  TestDataProvider,
 ];
 
 export default serviceProviders;

@@ -165,6 +165,7 @@ Standard Repository writes require an operation key through the registered submi
 | [.agents/rules/channel-notifications.md](.agents/rules/channel-notifications.md) | Changing what the support business posts to team chat channels, or adding an event or a platform to it       |
 | [.agents/rules/languages.md](.agents/rules/languages.md)                         | Adding or changing user-facing words: every key goes into all twelve languages                               |
 | [.agents/rules/databases.md](.agents/rules/databases.md)                         | Changing a migration, a query or a search: what PostgreSQL and MySQL refuse that SQLite forgives             |
+| [.agents/rules/quality-data.md](.agents/rules/quality-data.md)                   | Changing permissions, a business table or a route the quality test dataset (`APP_TEST_DATA`) covers          |
 
 ## Visible and manageable role assignments
 
