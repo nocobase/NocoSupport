@@ -752,7 +752,14 @@ function checkCompanyFields(input: {
       "Not one of the country's subdivisions.",
     );
   // A company's LinkedIn is its company (or school, or showcase) page, not a person's profile.
-  if (input.linkedin && !linkedinPath(input.linkedin).startsWith('company/'))
+  // Checked as it is kept: the page's own address, which must fit its column once encoded.
+  if (
+    input.linkedin &&
+    !(
+      linkedinPath(input.linkedin).startsWith('company/') &&
+      linkedinUrl(input.linkedin)
+    )
+  )
     throw fieldError(
       'linkedin',
       'LINKEDIN_INVALID',

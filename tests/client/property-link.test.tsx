@@ -10,11 +10,18 @@ import { linkHref } from '../../client/lib/link-href.js';
 test('only an http(s) address opens as a link', () => {
   expect(linkHref('acme.test')).toBe('https://acme.test');
   expect(linkHref('acme.test:8080/x')).toBe('https://acme.test:8080/x');
+  expect(linkHref('acme.test:8080')).toBe('https://acme.test:8080');
+  expect(linkHref('www.linkedin.com:443/company/acme?x=1')).toBe(
+    'https://www.linkedin.com:443/company/acme?x=1',
+  );
   expect(linkHref('http://acme.test')).toBe('http://acme.test');
   expect(linkHref('HTTPS://acme.test')).toBe('HTTPS://acme.test');
   for (const address of [
     'ms-word:ofe|u|https://acme.test/x@linkedin.com/company/acme',
     'vscode:payload@linkedin.com/company/acme',
+    // Digits after a scheme are not a port.
+    'vscode:123@linkedin.com/company/acme',
+    'localhost:3000',
     'ssh://linkedin.com/company/acme',
     'smb://linkedin.com/company/acme',
     'file:///etc/passwd',
@@ -53,6 +60,28 @@ test('an address with another scheme shows as plain text, as written', () => {
     'data-copy',
     value,
   );
+});
+
+test('a scheme followed by digits shows as plain text, as written', () => {
+  const value = 'vscode:123@linkedin.com/company/acme';
+  const { container } = inline(value);
+  expect(container.querySelector('a[href]')).toBeNull();
+  expect(screen.getByText(value)).toBeInTheDocument();
+});
+
+test('the form variant offers no open button for a scheme followed by digits', () => {
+  const { container } = render(
+    <PropertyLink
+      id='site'
+      label='LinkedIn'
+      value='vscode:123@linkedin.com/company/acme'
+      onChange={() => true}
+    />,
+  );
+  expect(screen.getByRole('textbox', { name: 'LinkedIn' })).toHaveValue(
+    'vscode:123@linkedin.com/company/acme',
+  );
+  expect(container.querySelector('a[href]')).toBeNull();
 });
 
 test('the form variant offers no open button for another scheme', () => {

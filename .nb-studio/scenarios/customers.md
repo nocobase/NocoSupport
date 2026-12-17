@@ -17,7 +17,12 @@ function: Companies and contacts
   {
     "key": "customers.linkedin",
     "title": "Set a company’s LinkedIn page",
-    "expected": "The page is saved as https://www.linkedin.com/company/<name> and opens from the card; an address with another scheme or a user name before the host is refused with an invalid LinkedIn message."
+    "expected": "The page is saved as https://www.linkedin.com/company/<name> and opens from the card; an address with another scheme, a user name before the host, or one too long once saved is refused with an invalid LinkedIn message."
+  },
+  {
+    "key": "customers.linkedin-legacy",
+    "title": "View a company whose LinkedIn was saved with another scheme",
+    "expected": "The card shows the saved address as plain text, exactly as written, with nothing to click in the card or while editing it."
   },
   {
     "key": "customers.logo",

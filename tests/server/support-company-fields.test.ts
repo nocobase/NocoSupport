@@ -152,6 +152,8 @@ test('a LinkedIn address with another scheme or a user name before its host is r
   for (const linkedin of [
     'ms-word:ofe|u|https://acme.test/x@linkedin.com/company/acme',
     'vscode:payload@linkedin.com/company/acme',
+    // Digits after the scheme are not a port: the scheme is still there.
+    'vscode:123@linkedin.com/company/acme',
     'smb:share@linkedin.com/company/acme',
     'file://linkedin.com/company/acme',
     'data:text/html,x@linkedin.com/company/acme',
@@ -178,6 +180,63 @@ test('a LinkedIn address with another scheme or a user name before its host is r
   expect(
     (await send(admin, 'GET', `/companies/${company.id}`)).body!.data.linkedin,
   ).toBe('https://www.linkedin.com/company/acme-robotics');
+  // A host's port is not a scheme.
+  const ported = await send(admin, 'PATCH', `/companies/${company.id}`, {
+    version: company.version,
+    linkedin: 'www.linkedin.com:443/company/acme-robotics',
+  });
+  expect(ported.status).toBe(200);
+  expect(ported.body!.data.linkedin).toBe(
+    'https://www.linkedin.com/company/acme-robotics',
+  );
+});
+
+test('a LinkedIn address is kept only when its page address fits', async ({
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const prefix = 'https://www.linkedin.com/company/';
+  // Up to 2048 characters once kept: a name of plain letters stays as long as it is typed.
+  const longest = `linkedin.com/company/${'a'.repeat(2048 - prefix.length)}`;
+  const tooLong = `linkedin.com/company/${'a'.repeat(2049 - prefix.length)}`;
+  // Typed within the limit, but each "企" is nine characters once encoded: 224 of them come to 2049.
+  const encodedTooLong = `linkedin.com/company/${'企'.repeat(224)}`;
+  const encodedFits = `linkedin.com/company/${'企'.repeat(223)}`;
+  expect(encodedTooLong.length).toBeLessThanOrEqual(2048);
+
+  const created = await send(admin, 'POST', '/companies', {
+    name: 'Longest',
+    ownerId: admin.user.id,
+    linkedin: longest,
+  });
+  expect(created.status).toBe(201);
+  expect(created.body!.data.linkedin).toHaveLength(2048);
+  let company = created.body!.data;
+  for (const linkedin of [tooLong, encodedTooLong]) {
+    const refusedCreate = await send(admin, 'POST', '/companies', {
+      name: 'Refused',
+      ownerId: admin.user.id,
+      linkedin,
+    });
+    expect(refusedCreate.status).toBe(400);
+    expect(refusedCreate.body!.error.reason).toBe('LINKEDIN_INVALID');
+    const refusedEdit = await send(admin, 'PATCH', `/companies/${company.id}`, {
+      version: company.version,
+      linkedin,
+    });
+    expect(refusedEdit.status).toBe(400);
+    expect(refusedEdit.body!.error.reason).toBe('LINKEDIN_INVALID');
+  }
+  const edited = await send(admin, 'PATCH', `/companies/${company.id}`, {
+    version: company.version,
+    linkedin: encodedFits,
+  });
+  expect(edited.status).toBe(200);
+  company = edited.body!.data;
+  expect(company.linkedin).toBe(
+    `${prefix}${encodeURIComponent('企'.repeat(223))}`,
+  );
+  expect(company.linkedin).toHaveLength(2040);
 });
 
 test('a company created with all its particulars', async ({ testApp }) => {

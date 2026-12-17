@@ -303,23 +303,42 @@ describe('company page', () => {
     );
   });
 
-  it('shows a LinkedIn value saved with another scheme as plain text, as written', async () => {
+  it.each([
     // Saved before addresses were checked: its scheme is not a web one and its host hides behind a user name.
-    const saved = 'ms-word:ofe|u|https://acme.test/x@linkedin.com/company/acme';
-    shownCompany = { ...company, linkedin: saved };
-    await render('/companies/c-1/contacts');
+    'ms-word:ofe|u|https://acme.test/x@linkedin.com/company/acme',
+    // Digits after the scheme look like a port, but the scheme is still there.
+    'vscode:123@linkedin.com/company/acme',
+  ])(
+    'shows the LinkedIn value %s, saved before addresses were checked, as plain text in the card and its editor',
+    async (saved) => {
+      shownCompany = { ...company, linkedin: saved };
+      await render('/companies/c-1/contacts');
 
-    const card = await screen.findByRole('region', {
-      name: enUS.companies.detail.card,
-    });
-    await within(card).findByText(saved);
-    expect(
-      within(card).queryByRole('link', {
-        name: new RegExp(`^${enUS.companies.fields.linkedin}`, 'u'),
-      }),
-    ).toBeNull();
-    expect(card.querySelector(`a[href^="ms-word:"]`)).toBeNull();
-  });
+      const card = await screen.findByRole('region', {
+        name: enUS.companies.detail.card,
+      });
+      await within(card).findByText(saved);
+      expect(
+        within(card).queryByRole('link', {
+          name: new RegExp(`^${enUS.companies.fields.linkedin}`, 'u'),
+        }),
+      ).toBeNull();
+      expect(card.querySelector('a[href*="linkedin"]')).toBeNull();
+
+      // Edited in place, it reads as written, with nothing that opens it.
+      await userEvent.click(
+        within(card).getByRole('button', {
+          name: `Edit ${enUS.companies.fields.linkedin}`,
+        }),
+      );
+      expect(
+        await within(card).findByRole('textbox', {
+          name: enUS.companies.fields.linkedin,
+        }),
+      ).toHaveValue(saved);
+      expect(card.querySelector('a[href*="linkedin"]')).toBeNull();
+    },
+  );
 
   it('shows the whole address of a LinkedIn value on another site', async () => {
     const saved = 'https://acme.test/company/acme';
