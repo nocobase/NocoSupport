@@ -82,7 +82,7 @@ export async function take(
   }
 }
 
-/** Count the same uploads the service account could still attach. */
+/** Count the same uploads the uploader could still attach. */
 export async function pendingUploads(
   connection: DatabaseConnection,
   uploaderId: string,

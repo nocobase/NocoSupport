@@ -28,6 +28,11 @@ import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
 import {
+  defaultSupportApiLimits,
+  type SupportApiConfig,
+} from '../config/support-api.js';
+import { pendingUploads, take } from '../support/api-limits.js';
+import {
   attachFiles,
   companyLogos,
   deleteFiles,
@@ -46,11 +51,12 @@ import {
   UPLOAD_POLICY,
 } from '../support/files.js';
 import {
-  portalAdmitted,
+  isCustomerAccount,
+  portalAccess,
   portalContactOf,
   portalSeesTicket,
 } from '../support/portal.js';
-import { portalEnabled } from '../support/settings.js';
+import { pendingUploadsFull, rateLimited } from './support/api-limits.js';
 import { openableApproval } from './support/approval-access.js';
 import { CompanyLogo, SetCompanyLogoInput } from './support/schemas.js';
 import {
@@ -75,9 +81,10 @@ import { reachesTicket } from './support/ticket-access.js';
 type Row = Record<string, unknown>;
 type Principal = { readonly userId: string };
 
-/** The largest multipart body any policy may allow; the policy itself is checked on every request. */
-const BODY_CAP = 101 * 1024 * 1024;
 const MB = 1024 * 1024;
+// Allow one extra MiB for multipart framing, including on requests without Content-Length.
+const SINGLE_BODY_CAP = (UPLOAD_POLICY.maxFileSizeMb + 1) * MB;
+const BATCH_BODY_CAP = 101 * MB;
 
 const FILE_READ_FIELDS = [
   'id',
@@ -121,8 +128,8 @@ export const fileRepositoryRoutes: ReturnType<
         findMany: { maxLimit: 100 },
         findOne: {},
         deleteOne: {},
-        uploadOne: { maxSize: BODY_CAP },
-        uploadMany: { maxSize: BODY_CAP },
+        uploadOne: { maxSize: SINGLE_BODY_CAP },
+        uploadMany: { maxSize: BATCH_BODY_CAP },
       },
     },
   ],
@@ -153,6 +160,14 @@ async function uploadedIds(response: Response): Promise<string[]> {
   return records.map((record) => str(record.id)).filter(Boolean);
 }
 
+/** Staff have no portal contact. A customer whose contact was removed still belongs to the portal. */
+async function fileCaller(connection: DatabaseConnection, userId: string) {
+  const portal = await portalContactOf(connection, userId);
+  if (!portal && !(await isCustomerAccount(connection, userId)))
+    return undefined;
+  return portalAccess(connection, portal);
+}
+
 /** Who may read a file: its uploader while it waits; afterwards whoever may see what it is attached to. */
 export async function mayReadFile(
   connection: DatabaseConnection,
@@ -161,6 +176,8 @@ export async function mayReadFile(
   userId: string,
   file: Row,
 ): Promise<boolean> {
+  const portal = await fileCaller(connection, userId);
+  if (portal instanceof ApiError) return false;
   if (!file.ownerType) return str(file.uploadedById) === userId;
   const ownerType = str(file.ownerType);
   const ownerId = str(file.ownerId);
@@ -196,10 +213,7 @@ export async function mayReadFile(
   };
 
   // A customer: only files on tickets they see in the portal, and never an internal note's.
-  const portal = await portalContactOf(connection, userId);
   if (portal) {
-    if (!portalAdmitted(portal) || !(await portalEnabled(connection)))
-      return false;
     const found = await ticketOf();
     return Boolean(found?.visible && portalSeesTicket(portal, found.ticket));
   }
@@ -298,10 +312,31 @@ export const fileGuardRoutes: AppRouteContribution<Application> =
     const uploadGuard =
       (many: boolean): MiddlewareHandler<SupportEnv> =>
       async (c, next) => {
+        const userId = userIdOf(c);
+        const portal = await fileCaller(root(), userId);
+        if (portal instanceof ApiError) throw portal;
+        const limits = portal
+          ? (app.config.get<SupportApiConfig>('supportApi') ??
+            defaultSupportApiLimits)
+          : undefined;
+        if (limits) {
+          const rate = await take(
+            root(),
+            `portal:${userId}`,
+            'upload',
+            limits.uploadsPerMinute,
+          );
+          if (!rate.allowed) return rateLimited(c, 'upload', rate.retryAfter);
+          const pending = await pendingUploads(root(), userId);
+          if (
+            pending.count >= limits.pendingUploads ||
+            pending.bytes >= limits.pendingUploadMb * MB
+          )
+            throw pendingUploadsFull();
+        }
         const policy = UPLOAD_POLICY;
         const declared = Number(c.req.header('content-length') ?? 0);
-        const allowed =
-          policy.maxFileSizeMb * MB * (many ? policy.maxFiles : 1) + MB;
+        const allowed = many ? BATCH_BODY_CAP : SINGLE_BODY_CAP;
         if (declared > allowed)
           throw uploadError(
             'FILE_TOO_LARGE',
@@ -317,6 +352,17 @@ export const fileGuardRoutes: AppRouteContribution<Application> =
               .where('id', 'in', ids)
               .execute()
           : [];
+        if (limits) {
+          // The repository has committed the whole batch. Count its actual bytes and any concurrent uploads.
+          const pending = await pendingUploads(root(), userId);
+          if (
+            pending.count > limits.pendingUploads ||
+            pending.bytes > limits.pendingUploadMb * MB
+          ) {
+            await deleteFiles(root(), rows);
+            throw pendingUploadsFull();
+          }
+        }
         let refusal: { reason: string; message: string } | null =
           rows.length > policy.maxFiles
             ? {
@@ -370,7 +416,16 @@ export const fileGuardRoutes: AppRouteContribution<Application> =
         uploadGuard(action === 'uploadMany'),
       );
     for (const action of ['findMany', 'findOne', 'deleteOne'] as const)
-      router.post(`/${FILES_EXPOSURE}/${action}`, authenticate, authorization);
+      router.post(
+        `/${FILES_EXPOSURE}/${action}`,
+        authenticate,
+        authorization,
+        async (c, next) => {
+          const caller = await fileCaller(root(), userIdOf(c));
+          if (caller instanceof ApiError) throw caller;
+          return next();
+        },
+      );
 
     // The upload policy, for every uploader: staff and customers.
     const policyView = async () => {
