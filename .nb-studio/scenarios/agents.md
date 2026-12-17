@@ -38,6 +38,11 @@ function: Ticket assistance
     "permission": true
   },
   {
+    "key": "agents.current-notes",
+    "title": "Ask the assistant to recap a ticket after deleting an internal note",
+    "expected": "The recap includes the remaining note and the customer conversation in order and omits the deleted note."
+  },
+  {
     "key": "agents.stop",
     "title": "Interrupt an assistant answer",
     "expected": "The user can stop the active answer without submitting a second question."

@@ -15,6 +15,7 @@ import { afterAll, beforeAll, beforeEach, expect, vi } from 'vitest';
 
 import { supportAgentsToken } from '../../server/providers/support-agents.js';
 import { MOST_ATTEMPTS } from '../../server/providers/support-agents/service.js';
+import { exchangeOf } from '../../server/providers/support-agents/summary.js';
 import { createSupportTestServer } from '../helpers/support-test-server.js';
 import {
   leaveUnfoundGroup,
@@ -2110,6 +2111,61 @@ const waitForAnswer = (session: Session, ticketId: string) =>
     },
     { timeout: 8000, interval: 100 },
   );
+
+test('the assistant and the customer exchange skip soft-deleted timeline entries', async ({
+  app,
+  testApp,
+}) => {
+  const { agent, newTicket, turn } = await world(testApp);
+  await turn(true, { triage: 'off', nextStep: 'off' });
+  const ticketId = await newTicket();
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  const write = (type: 'customerMessage' | 'note' | 'reply', content: string) =>
+    appendEntry(connection, {
+      ticketId,
+      at: new Date(),
+      type,
+      actorType: type === 'customerMessage' ? 'customer' : 'person',
+      actorId: type === 'customerMessage' ? null : agent.user.id,
+      customerVisible: type !== 'note',
+      askAgents: false,
+      content,
+    });
+  await write('customerMessage', 'Login fails');
+  const note = await write('note', 'Obsolete diagnosis');
+  await write('note', 'Check the certificate');
+  const reply = await write('reply', 'Obsolete reply');
+  await write('reply', 'Please try again');
+  // Keep the text to test the read filter. The UI only allows deleting notes and clears their text.
+  const deleted = [String(note.id), String(reply.id)];
+  await connection.query
+    .updateTable('ticketEntries')
+    .set({ deletedAt: new Date() })
+    .where('id', 'in', deleted)
+    .execute();
+
+  model.script = [
+    { tool: 'support_get_ticket', args: {} },
+    { text: 'The team asked the customer to retry.' },
+  ];
+  await send(agent, 'POST', `/tickets/${ticketId}/assistant/messages`, {
+    text: 'What happened?',
+  });
+  await waitForAnswer(agent, ticketId);
+  const tool = model.requests
+    .flatMap((request) => request.messages)
+    .find((message) => message.role === 'tool');
+  const result = JSON.parse(String(tool?.content));
+  expect
+    .soft(result.conversation.map((entry: Body) => entry.content))
+    .toEqual(['Login fails', 'Check the certificate', 'Please try again']);
+  for (const id of deleted) expect.soft(result.entryIds).not.toContain(id);
+  const exchange = await exchangeOf(connection, ticketId);
+  expect(exchange.map((entry) => entry.content)).toEqual([
+    'Login fails',
+    'Please try again',
+  ]);
+});
 
 test('a colleague talks to the assistant about a ticket, in a conversation only they can read', async ({
   app,
