@@ -5,13 +5,17 @@ import {
   createServiceToken,
 } from '@nocobase/service-provider';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
-import { mailServiceToken } from '@nocobase/app-plugin-mail/server';
+import {
+  mailServiceToken,
+  mailHostResolverToken,
+} from '@nocobase/app-plugin-mail/server';
 import { serverFileRepositoryManagerToken } from '@nocobase/app-plugin-file/server';
 import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
 import { loggingToken } from '@nocobase/app-server/logging';
 import type { ScheduleExecutor } from '@nocobase/jobs';
 import { lifecycleRuntimeToken } from './lifecycles.js';
 import { supportTitle } from '../support/resources.js';
+import { resolveMailHost } from './support-mail/target.js';
 import { SupportMailServers } from './support-mail/servers.js';
 import { SupportMailService } from './support-mail/service.js';
 import {
@@ -40,12 +44,20 @@ export default class SupportMailProvider extends ServiceProvider<Application> {
   private schedule?: ScheduleExecutor;
   private serversTimer?: ReturnType<typeof setInterval>;
   override register(): void {
+    // The Mail patch calls this for credential checks and for new sync, IDLE and send connections.
+    this.app.container.instance(mailHostResolverToken, (host) =>
+      resolveMailHost(
+        host,
+        this.app.config.get('mail.allowPrivateRelays') === true,
+      ),
+    );
     this.app.container.singleton(
       supportMailServersToken,
       () =>
         new SupportMailServers(
           this.app.container.resolve(databaseManagerToken),
           this.app.config,
+          this.app.container.resolve(mailHostResolverToken),
         ),
     );
     this.app.container.singleton(
