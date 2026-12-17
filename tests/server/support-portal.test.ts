@@ -1174,6 +1174,96 @@ test('the impact a customer chooses sets the priority the administrators gave it
   expect((await staffView(stopped.id)).priority).toBe('urgent');
 });
 
+test('portal customers can read only published help through the open help center', async ({
+  testApp,
+  request,
+}) => {
+  const { lead, agent, alice } = await world(testApp);
+  const { session: customer } = await admit(testApp, lead, alice);
+  const upload = async (file: File) => {
+    const form = new FormData();
+    form.append('scope', 'help');
+    form.append('scopeId', '');
+    form.append('file', file);
+    const response = await lead.fetch('/knowledge/docs/upload', {
+      method: 'POST',
+      headers: {
+        origin: 'http://localhost',
+        'Idempotency-Key': operationKey(),
+      },
+      body: form,
+    });
+    expect(response.status).toBe(200);
+    return ((await response.json()) as Body).data.id as string;
+  };
+  const guide = await upload(
+    new File(['Daily backups'], 'guide.md', { type: 'text/markdown' }),
+  );
+  // The knowledge base stores images without extracting any public text.
+  const image = await upload(
+    new File(['original bytes'], 'diagram.png', { type: 'image/png' }),
+  );
+  await expect
+    .poll(
+      async () =>
+        (await send(agent, 'GET', `/knowledge/docs/${guide}`)).body.data.file
+          .parseStatus,
+    )
+    .toBe('ready');
+
+  const versions = `/knowledge/docs/${image}/versions`;
+  const file = `/knowledge/docs/${image}/file`;
+  const paths = [
+    '/knowledge/spaces?scope=help&scopeId=',
+    `/knowledge/docs/${guide}`,
+    versions,
+    file,
+  ];
+  for (const path of paths) expect((await request(path)).status).toBe(401);
+
+  for (const enabled of [false, true]) {
+    const settings = '/supportSettings/helpCenter';
+    const current = await send(lead, 'GET', settings);
+    const saved = await send(lead, 'PUT', settings, {
+      version: current.body.data.version,
+      values: { enabled },
+    });
+    expect(saved.status).toBe(200);
+    for (const path of paths) {
+      const denied = await customer.fetch(path);
+      expect(denied.status).toBe(403);
+      expect(await denied.json()).toMatchObject({
+        error: { reason: 'PORTAL_ACCOUNT_NOT_ALLOWED' },
+      });
+      const allowed = await agent.fetch(path);
+      expect(allowed.status).toBe(200);
+      if (path === versions)
+        expect(await allowed.json()).toMatchObject({
+          data: [{ docId: image, version: 1 }],
+        });
+      if (path === file) expect(await allowed.text()).toBe('original bytes');
+    }
+
+    const list = await send(customer, 'GET', '/publicHelp');
+    const read = await send(customer, 'GET', `/publicHelp/${guide}`);
+    if (!enabled) {
+      for (const response of [list, read]) {
+        expect(response.status).toBe(404);
+        expect(response.body.error.reason).toBe('HELP_CENTER_CLOSED');
+      }
+      continue;
+    }
+    expect(list.status).toBe(200);
+    const ids = list.body.data.map((row: Body) => row.id);
+    expect(ids).toContain(guide);
+    expect(ids).not.toContain(image);
+    expect(read.status).toBe(200);
+    expect(read.body.data.content).toBe('Daily backups');
+    expect(read.body.data).not.toHaveProperty('file');
+    expect((await customer.fetch(`/publicHelp/${image}`)).status).toBe(404);
+  }
+});
+
 test('a customer account manages no API keys and approves no device sign-in; staff still do', async ({
   testApp,
 }) => {

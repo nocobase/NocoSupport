@@ -1599,7 +1599,7 @@ const draftAnswer = (
   gap,
 });
 
-test('colleagues read both spaces and supervisors write them; customers and strangers read only what is public', async ({
+test('both knowledge spaces require a grant to read, and supervisors can write them', async ({
   testApp,
 }) => {
   const { lead, agent, admin } = await world(testApp);
@@ -1619,15 +1619,11 @@ test('colleagues read both spaces and supervisors write them; customers and stra
     content: 'x',
   });
   expect(proposeOnly.status).toBe(403);
-  expect(
-    (await send(agent, 'GET', `/knowledge/docs/${closed.id}`)).status,
-  ).toBe(200);
-  expect(
-    (await send(stranger, 'GET', `/knowledge/docs/${open.id}`)).status,
-  ).toBe(200);
-  expect(
-    (await send(stranger, 'GET', `/knowledge/docs/${closed.id}`)).status,
-  ).toBe(404);
+  for (const doc of [open, closed]) {
+    const path = `/knowledge/docs/${doc.id}`;
+    expect((await send(agent, 'GET', path)).status).toBe(200);
+    expect((await send(stranger, 'GET', path)).status).toBe(404);
+  }
 });
 
 test('the help center lists its articles as the knowledge base orders them, each naming the folders it is in', async ({

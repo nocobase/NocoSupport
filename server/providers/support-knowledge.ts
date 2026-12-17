@@ -70,7 +70,6 @@ export default class SupportKnowledgeProvider extends ServiceProvider<Applicatio
         };
         return {
           access: async (space) => {
-            const help = space.scope === HELP_SPACE.scope;
             // Public pages of other websites: what customer-facing agents may answer from, like the help space. Only
             // their sync writes there, as whoever saved the source; nobody proposes or manages them by hand.
             if (space.scope === EXTERNAL_SPACE.scope) {
@@ -83,14 +82,14 @@ export default class SupportKnowledgeProvider extends ServiceProvider<Applicatio
               return { ...NONE, read, edit };
             }
             if (reader.userId === HELP_CENTER_READER.userId)
-              return { ...NONE, read: help };
+              return { ...NONE, read: space.scope === HELP_SPACE.scope };
             const [read, propose, edit, manage] = await Promise.all([
               holds('read'),
               holds('propose'),
               holds('edit'),
               holds('manage'),
             ]);
-            return { read: read || help, propose, edit, manage };
+            return { read, propose, edit, manage };
           },
         };
       },
