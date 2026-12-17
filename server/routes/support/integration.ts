@@ -384,8 +384,9 @@ export function integrationRoutes(
   /**
    * Failed keys are limited by socket address only, never by forwarded headers. Once an address is over
    * its quota, each key that still fails is remembered for the rest of the window, so repeating it is
-   * refused before the key is hashed and looked up. Other keys from the same address, such as a valid one
-   * behind a shared proxy, still reach authentication.
+   * refused before the key is hashed and looked up. An address keeps at most as many marks per window as
+   * its quota of failed keys, which bounds the rows it can make us write and later delete. Other keys from
+   * the same address, such as a valid one behind a shared proxy, still reach authentication.
    */
   const authenticate: MiddlewareHandler<IntegrationEnv> = async (c, next) => {
     const address = getClientAddress(c) ?? 'unknown';
@@ -408,14 +409,15 @@ export function integrationRoutes(
     } else if (response.status !== 401) {
       return response;
     }
-    const decision = await take(
-      root(),
-      `ip:${address}`,
-      'auth',
-      limits().failedKeysPerMinute,
-    );
+    // One clock for the count and the mark, so a request crossing the minute cannot mark the next window.
+    const now = Date.now();
+    const owner = `ip:${address}`;
+    const limit = limits().failedKeysPerMinute;
+    const decision = await take(root(), owner, 'auth', limit, now);
     if (decision.allowed) return response;
-    if (knownBad) await markRefused(root(), knownBad, 'auth');
+    // An address keeps at most `limit` marks per window; past that a new key is authenticated each time.
+    if (knownBad)
+      await markRefused(root(), owner, knownBad, 'auth', limit, limit, now);
     return rateLimited(c, 'auth', decision.retryAfter);
   };
 

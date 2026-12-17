@@ -6,7 +6,7 @@ import {
 } from '@nocobase/app-plugin-authentication/testing';
 import { findUndeclaredApiRoutes } from '@nocobase/app-server/router';
 import { createAppTest } from '@nocobase/app-testing/server';
-import { databaseManagerToken } from '@nocobase/db';
+import { databaseManagerToken, type DatabaseManager } from '@nocobase/db';
 import { describe, expect, vi } from 'vitest';
 
 import { createSupportTestServer } from '../helpers/support-test-server.js';
@@ -21,6 +21,53 @@ const config = {
   auth: { secret: 'test-auth-secret-at-least-32-characters' },
   users: { initialAdmin: DEFAULT_ADMIN_CREDENTIALS },
 };
+
+/**
+ * The integration routes over the real rate windows, with Better Auth replaced by a stub that lets the
+ * key `valid` pass and answers every other key 401, recording each key it was asked about.
+ */
+function stubIntegration(
+  database: DatabaseManager,
+  appName: string,
+  address = '198.51.100.7',
+  onAuthenticate?: () => void,
+) {
+  const seen: string[] = [];
+  const routes = integrationRoutes({
+    database,
+    runtime: () => {
+      throw new Error('Not reached.');
+    },
+    appName,
+    limits: () => ({ ...defaultSupportApiLimits, failedKeysPerMinute: 2 }),
+    authenticate: async (c) => {
+      const key = c.req.header('x-api-key') ?? '';
+      seen.push(key);
+      onAuthenticate?.();
+      return key === 'valid'
+        ? c.json({ authenticated: true })
+        : c.json({ error: { reason: 'UNAUTHENTICATED' } }, 401);
+    },
+    files: () => {
+      throw new Error('Not reached.');
+    },
+  });
+  const call = (key: string, remoteAddress = address) =>
+    routes.request(
+      '/integration/tickets',
+      { headers: { 'x-api-key': key } },
+      { incoming: { socket: { remoteAddress } } },
+    );
+  const windows = () =>
+    database
+      .connection()
+      .query.selectFrom('supportApiRateWindows')
+      .select(['id', 'count'])
+      .where('id', 'like', `%${address}%`)
+      .orderBy('id')
+      .execute();
+  return { seen, call, windows };
+}
 
 const test = createAppTest({ createServer: createSupportTestServer, config });
 
@@ -1313,7 +1360,8 @@ describe('API access limits', () => {
           .orderBy('id')
           .execute(),
       ).toEqual([
-        { id: expect.stringMatching(/^ip:192\.0\.2\.100:auth:/), count: 2 },
+        // The quota of 2 plus the slot the refused key's mark claimed.
+        { id: expect.stringMatching(/^ip:192\.0\.2\.100:auth:/), count: 3 },
         { id: expect.stringMatching(/^ip:192\.0\.2\.101:auth:/), count: 1 },
       ]);
 
@@ -1335,41 +1383,11 @@ describe('API access limits', () => {
 
   test('refuses a key that already failed over the address quota before authenticating it again', async ({
     app,
-    connection,
   }) => {
-    const seen: string[] = [];
-    const routes = integrationRoutes({
-      database: app.container.resolve(databaseManagerToken),
-      runtime: () => {
-        throw new Error('Not reached.');
-      },
-      appName: app.appName,
-      limits: () => ({ ...defaultSupportApiLimits, failedKeysPerMinute: 2 }),
-      // Stands for Better Auth: the valid key passes, every other key is unknown.
-      authenticate: async (c) => {
-        const key = c.req.header('x-api-key') ?? '';
-        seen.push(key);
-        return key === 'valid'
-          ? c.json({ authenticated: true })
-          : c.json({ error: { reason: 'UNAUTHENTICATED' } }, 401);
-      },
-      files: () => {
-        throw new Error('Not reached.');
-      },
-    });
-    const call = (key: string, remoteAddress = '198.51.100.7') =>
-      routes.request(
-        '/integration/tickets',
-        { headers: { 'x-api-key': key } },
-        { incoming: { socket: { remoteAddress } } },
-      );
-    const windows = () =>
-      connection.query
-        .selectFrom('supportApiRateWindows')
-        .select(['id', 'count'])
-        .where('id', 'like', '%198.51.100.7%')
-        .orderBy('id')
-        .execute();
+    const { seen, call, windows } = stubIntegration(
+      app.container.resolve(databaseManagerToken),
+      app.appName,
+    );
     const minute = Math.floor(Date.now() / 60_000) * 60_000 + 120_000;
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(minute + 5_000);
@@ -1390,7 +1408,8 @@ describe('API access limits', () => {
           ),
           count: 1,
         },
-        { id: `ip:198.51.100.7:auth:${minute}`, count: 2 },
+        // The quota of 2 plus the slot the mark claimed.
+        { id: `ip:198.51.100.7:auth:${minute}`, count: 3 },
       ]);
 
       // Repeating it is refused without authentication and without another write.
@@ -1429,6 +1448,112 @@ describe('API access limits', () => {
         id: `ip:198.51.100.7:auth:${minute + 60_000}`,
         count: 1,
       });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('keeps at most the failed-key quota of marks per address while keys keep changing, and removes them with the window', async ({
+    app,
+  }) => {
+    const { seen, call, windows } = stubIntegration(
+      app.container.resolve(databaseManagerToken),
+      app.appName,
+      '198.51.100.20',
+    );
+    const minute = Math.floor(Date.now() / 60_000) * 60_000 + 120_000;
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(minute + 5_000);
+    try {
+      expect((await call('wrong')).status).toBe(401);
+      expect((await call('wrong')).status).toBe(401);
+      // A hundred different unknown keys past the quota: each has to be authenticated to be known, but
+      // only the first two are marked.
+      for (let i = 0; i < 100; i++)
+        expect((await call(`rotating-${i}`)).status).toBe(429);
+      expect(seen).toHaveLength(102);
+      const rows = await windows();
+      expect(rows).toHaveLength(3);
+      expect(rows.filter((row) => row.id.startsWith('badkey:'))).toHaveLength(
+        2,
+      );
+      expect(rows).toContainEqual({
+        id: `ip:198.51.100.20:auth:${minute}`,
+        count: 4,
+      });
+
+      // The marked keys are still refused before authentication and without a write.
+      expect((await call('rotating-0')).status).toBe(429);
+      expect((await call('rotating-1')).status).toBe(429);
+      expect(seen).toHaveLength(102);
+      // A key that found no free mark is authenticated again, still refused, and still not marked.
+      expect((await call('rotating-50')).status).toBe(429);
+      expect(seen).toHaveLength(103);
+      expect(await windows()).toEqual(rows);
+      // A valid key behind the same address is still authenticated.
+      expect((await call('valid')).status).toBe(200);
+
+      // The first window created after the retention removes the address's rows with the old window.
+      vi.setSystemTime(minute + 6 * 60_000 + 5_000);
+      expect((await call('wrong')).status).toBe(401);
+      expect(await windows()).toEqual([
+        { id: `ip:198.51.100.20:auth:${minute + 6 * 60_000}`, count: 1 },
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('marks a key in the window that refused it when the request crosses the minute', async ({
+    app,
+  }) => {
+    const database = app.container.resolve(databaseManagerToken);
+    const minute = Math.floor(Date.now() / 60_000) * 60_000 + 120_000;
+    let crossing = false;
+    // Once armed, the next query the request builds moves the clock into the next minute, as when the
+    // failure is counted in the minute's last moment and the mark is written after it.
+    const crossingDatabase = {
+      connection: () => {
+        const connection = database.connection();
+        return new Proxy(connection, {
+          get(target, property) {
+            if (property === 'query' && crossing) {
+              crossing = false;
+              vi.setSystemTime(minute + 60_000 + 1);
+            }
+            const value: unknown = Reflect.get(target, property, target);
+            return typeof value === 'function' ? value.bind(target) : value;
+          },
+        });
+      },
+    } as unknown as DatabaseManager;
+    const { seen, call, windows } = stubIntegration(
+      crossingDatabase,
+      app.appName,
+      '198.51.100.30',
+      () => {
+        if (Date.now() === minute + 60_000 - 1) crossing = true;
+      },
+    );
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(minute + 5_000);
+    try {
+      expect((await call('wrong')).status).toBe(401);
+      expect((await call('wrong')).status).toBe(401);
+      vi.setSystemTime(minute + 60_000 - 1);
+      const over = await call('wrong');
+      expect(over.status).toBe(429);
+      expect(over.headers.get('Retry-After')).toBe('1');
+      expect(Date.now()).toBe(minute + 60_000 + 1);
+      expect(
+        (await windows()).filter((row) => row.id.startsWith('badkey:')),
+      ).toEqual([
+        { id: expect.stringMatching(new RegExp(`:auth:${minute}$`)), count: 1 },
+      ]);
+
+      // In the next minute the key is authenticated and counted afresh instead of being refused again.
+      expect((await call('wrong')).status).toBe(401);
+      expect(seen).toHaveLength(4);
     } finally {
       vi.useRealTimers();
     }

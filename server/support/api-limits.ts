@@ -25,16 +25,35 @@ function windowOf(scope: string, kind: ApiLimitKind, now: number) {
 }
 
 /**
- * Marks `scope` refused for the rest of the current window, in the same table and window as `take`, so
- * the next request with it is answered by `refusedUntil` alone. Rows expire with the window's retention.
+ * Marks `scope` refused for the rest of the window, in the same table as `take`, so the next request with
+ * it is answered by `refusedUntil` alone. `owner` is the window `take` refused, and pass the `now` it was
+ * given: the mark lands in the window that refusal counted, even when the request crosses the minute.
+ * Each mark claims one slot past `limit` on the owner's counter first, so an owner keeps at most `cap`
+ * marks per window. Without a slot nothing is written and the key is simply authenticated next time.
+ * Returns whether the mark was written. Rows expire with the window's retention.
  */
 export async function markRefused(
   connection: DatabaseConnection,
+  owner: string,
   scope: string,
   kind: ApiLimitKind,
-  now = Date.now(),
-): Promise<void> {
+  limit: number,
+  cap: number,
+  now: number,
+): Promise<boolean> {
   const { id, windowStart } = windowOf(scope, kind, now);
+  const client = await connection.client<{
+    raw(sql: string, bindings: readonly (string | number)[]): unknown;
+  }>();
+  // `take` refuses at any count at or past `limit`, so counting marks on the same row changes no decision.
+  const claimed = await connection.query
+    .updateTable(WINDOWS)
+    .set({ count: client.raw('?? + ?', ['count', 1]) })
+    .where('id', '=', windowOf(owner, kind, now).id)
+    .where('count', '>=', limit)
+    .where('count', '<', limit + cap)
+    .execute();
+  if (claimed.updatedCount !== 1) return false;
   try {
     await connection.query
       .insertInto(WINDOWS)
@@ -43,6 +62,7 @@ export async function markRefused(
   } catch (error) {
     if (!isUniqueConstraintViolation(error)) throw error;
   }
+  return true;
 }
 
 /** Seconds until the window ends when `markRefused` marked `scope` in it, else null. One primary-key read. */
