@@ -15,6 +15,11 @@ function: Companies and contacts
     "expected": "The latest saved details survive a conflicting edit."
   },
   {
+    "key": "customers.linkedin",
+    "title": "Set a company’s LinkedIn page",
+    "expected": "The page is saved as https://www.linkedin.com/company/<name> and opens from the card; an address with another scheme or a user name before the host is refused with an invalid LinkedIn message."
+  },
+  {
     "key": "customers.logo",
     "title": "Replace a company logo",
     "expected": "The company returns the replacement image."

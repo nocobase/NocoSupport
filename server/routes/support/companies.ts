@@ -32,7 +32,7 @@ import {
   FILES_COLLECTION,
   type CompanyLogoView,
 } from '../../support/files.js';
-import { linkedinPath } from '../../support/linkedin.js';
+import { linkedinPath, linkedinUrl } from '../../support/linkedin.js';
 import { closeCompanyPortal } from '../../support/portal.js';
 import { isSubdivision } from '../../support/geography.js';
 import { isCountryCode } from '../../support/values.js';
@@ -426,7 +426,8 @@ export function companyRoutes(
             city: input.city || null,
             address: input.address || null,
             website: input.website ?? null,
-            linkedin: input.linkedin || null,
+            // Kept as the page's own address, however it was typed.
+            linkedin: input.linkedin ? linkedinUrl(input.linkedin) : null,
             employees: input.employees ?? null,
             // No amount, no currency to keep.
             annualRevenue: input.annualRevenue ?? null,
@@ -518,6 +519,9 @@ export function companyRoutes(
       ]);
       for (const key of ['state', 'city', 'address', 'linkedin'] as const)
         if (values[key] === '') values[key] = null;
+      // Kept as the page's own address, however it was typed.
+      if (typeof values.linkedin === 'string')
+        values.linkedin = linkedinUrl(values.linkedin);
       // No amount, no currency to keep.
       if (values.annualRevenue === null) values.currency = null;
       try {

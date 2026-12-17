@@ -10,6 +10,7 @@ import {
   PropertySelect,
   PropertyText,
 } from '#components/property-fields';
+import { linkHref } from '#lib/link-href';
 import { cn } from 'cn';
 
 import { CompanyStatusBadge } from '../../badges.js';
@@ -45,13 +46,18 @@ const ID = 'company-card';
 
 /**
  * A LinkedIn address as its page's name ("acme" for linkedin.com/company/acme): the row already says LinkedIn, and the
- * name is what tells pages apart. Anything else shows as written.
+ * name is what tells pages apart. Anything else, including an address with another scheme than http(s) or with a user
+ * name or password before its host, shows as written, so the row never hides where it points.
  */
 function linkedinLabel(value: string): string {
+  const href = linkHref(value);
+  if (!href) return value;
   try {
-    const url = new URL(
-      /^https?:\/\//iu.test(value) ? value : `https://${value}`,
-    );
+    const url = new URL(href);
+    const host = url.hostname.toLowerCase();
+    if (url.username || url.password) return value;
+    if (host !== 'linkedin.com' && !host.endsWith('.linkedin.com'))
+      return value;
     const [, name] = url.pathname.split('/').filter(Boolean);
     return name ? decodeURIComponent(name) : value;
   } catch {
