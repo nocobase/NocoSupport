@@ -8,6 +8,10 @@ Use ordinary packages for shared types, utilities or UI. Application-specific pa
 
 Keep internal package directories, workspace patterns and `workspace:` dependencies when merging a newer template. Template upgrades evolve the root application; they do not recreate its internal packages.
 
+## Plugin tests run with the application's
+
+A local plugin keeps its tests in its own `tests/` directory and says how they run in its own `vitest.config.ts`, as the plugin template generates it. The root `vitest.config.ts` reads every `packages/*/vitest.config.ts` and adds the plugin's projects under the plugin's directory, named `<package directory>/<its project>` (`app-plugin-slack/node`, `app-plugin-slack/client`), so `pnpm test`, CI and a release run them with the application's tests. A plugin added later needs nothing more; a package without a `vitest.config.ts` has no tests to run. `pnpm --filter <package-name> test` still runs one plugin alone, `pnpm exec vitest run --project 'app-plugin-*'` runs all of them, and `--project node` or `--project client` still selects only the application's tests. Change how a plugin's tests run in its own config, never in the root one.
+
 ## Dev server file access
 
 `vite.config.ts` sets `server.fs.deny` so the dev server never serves `storage/` (the SQLite database, uploaded files, saved sign-in sessions), `config.yml` / `config.*.yml`, SQLite files or the `nocosolution/` clone. The template's Vite preset sets no deny list, and Vite otherwise serves any file under the app root to anyone who can reach the dev port. Keep this list when merging a newer template, and add to it when the app starts keeping other secrets under its root.
