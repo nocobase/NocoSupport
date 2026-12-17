@@ -2,6 +2,10 @@
 import type { AppServerResource } from './en-US.js';
 
 const esES: AppServerResource = {
+  mail: {
+    providerUnavailable:
+      'El proveedor de correo seleccionado no está configurado o está deshabilitado.',
+  },
   inbox: {
     ticketReplyUndelivered: {
       title: 'Una respuesta en {{label}} no llegó al cliente',

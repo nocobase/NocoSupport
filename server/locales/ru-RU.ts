@@ -2,6 +2,9 @@
 import type { AppServerResource } from './en-US.js';
 
 const ruRU: AppServerResource = {
+  mail: {
+    providerUnavailable: 'Выбранный почтовый сервис не настроен или отключён.',
+  },
   inbox: {
     ticketReplyUndelivered: {
       title: 'Ответ по {{label}} не дошёл до клиента',

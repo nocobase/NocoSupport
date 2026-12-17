@@ -2,6 +2,10 @@
 import type { AppServerResource } from './en-US.js';
 
 const frFR: AppServerResource = {
+  mail: {
+    providerUnavailable:
+      'Le service de messagerie sélectionné n’est pas configuré ou est désactivé.',
+  },
   inbox: {
     ticketReplyUndelivered: {
       title: 'Une réponse sur {{label}} n’a pas été remise au client',

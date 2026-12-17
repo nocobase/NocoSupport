@@ -43,6 +43,24 @@ function: Support mailboxes
     "requires": ["mail"]
   },
   {
+    "key": "mail.connect-unconfigured",
+    "title": "Connect a mailbox before its mail server is configured",
+    "expected": "The connection request returns HTTP 400 and explains that the selected mail provider is not configured or is disabled.",
+    "permission": true
+  },
+  {
+    "key": "mail.authorize-unconfigured",
+    "title": "Authorize a mailbox before its OAuth provider is configured",
+    "expected": "The authorization request returns HTTP 400 and explains that the selected mail provider is not configured or is disabled.",
+    "permission": true
+  },
+  {
+    "key": "mail.draft-invalid-account",
+    "title": "Save a mail draft with a malformed account ID",
+    "expected": "The draft request returns HTTP 400 and identifies accountId as the invalid field.",
+    "permission": true
+  },
+  {
     "key": "mail.pause",
     "title": "Pause an active mailbox",
     "expected": "New mail is not consumed while the mailbox is disabled.",

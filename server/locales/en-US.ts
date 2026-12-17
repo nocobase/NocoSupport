@@ -4,6 +4,10 @@ import type { LocaleResource } from '@nocobase/i18n';
 // application's default language: what the inbox shows for an item no renderer words (the client renderers word
 // each type from its data in the viewer's language). Use `overrides` to reword a plugin's strings.
 const enUS = {
+  mail: {
+    providerUnavailable:
+      'The selected mail provider is not configured or is disabled.',
+  },
   inbox: {
     ticketReplyUndelivered: {
       title: 'A reply on {{label}} did not reach the customer',
