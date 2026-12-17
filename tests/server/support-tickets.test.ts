@@ -15,6 +15,7 @@ import { expect } from 'vitest';
 
 import renameMigration from '../../database/main/migrations/202611050003_rename_ticket_pending_to_open.js';
 import { lifecycleSweepToken } from '../../server/providers/lifecycles.js';
+import { changes } from '../../server/providers/support-live.js';
 import { createSupportTestServer } from '../helpers/support-test-server.js';
 import { ticketsResource } from '../../server/support/resources.js';
 import { appendEntry } from '../../server/support/tickets.js';
@@ -1133,6 +1134,170 @@ test('only supervisors and administrators delete a ticket entered by hand', asyn
   expect((await send(lead, 'GET', `/tickets/${withApproval}`)).status).toBe(
     200,
   );
+});
+
+test('deleting a ticket releases only its references and announces the change only on commit', async ({
+  connection,
+  testApp,
+}) => {
+  const { lead, company, contact } = await world(testApp);
+  const create = async (title: string) =>
+    (
+      await send(lead, 'POST', '/tickets', {
+        title,
+        companyId: company.id,
+        contactId: contact.id,
+        ownerId: lead.user.id,
+      })
+    ).body.data.id as string;
+  const id = await create('Entered twice');
+  const other = await create('Keep this ticket');
+  const { query } = connection;
+  const createdAt = new Date();
+  const chatId = randomUUID();
+  const bindings = [
+    { subjectType: 'ticket', subjectId: id },
+    { subjectType: 'ticket', subjectId: other },
+    { subjectType: 'company', subjectId: id },
+  ];
+  for (const binding of bindings) {
+    const messageId = randomUUID();
+    const common = {
+      ...binding,
+      id: randomUUID(),
+      platform: 'slack',
+      connectionId: 'test',
+      chatId,
+      createdAt,
+    };
+    await query
+      .insertInto('messagingThreads')
+      .values({
+        ...common,
+        rootMessageId: messageId,
+      })
+      .execute();
+    await query
+      .insertInto('messagingInbound')
+      .values({
+        ...common,
+        messageId,
+        rootMessageId: messageId,
+        messageType: 'text',
+        content: 'Question',
+        state: 'handled',
+      })
+      .execute();
+    await query
+      .insertInto('messagingOutbound')
+      .values({
+        ...common,
+        key: messageId,
+        targetMessageId: messageId,
+        kind: 'reply',
+        content: 'Answer',
+        state: 'sent',
+      })
+      .execute();
+  }
+  const forms = [id, other].map((ticketId) => ({
+    id: randomUUID(),
+    ticketId,
+    createdAt,
+    state: 'converted',
+    name: 'Customer',
+    email: 'customer@example.test',
+    title: 'Help',
+    description: 'Question',
+  }));
+  await query.insertInto('supportFormRequests').values(forms).execute();
+  const suggestions = [
+    { ticketId: other, action: 'maybeSame', value: id },
+    { ticketId: id, action: 'maybeSame', value: other },
+    { ticketId: other, action: 'addTag', value: id },
+    { ticketId: other, action: 'maybeSame', value: randomUUID() },
+  ].map((suggestion) => ({
+    ...suggestion,
+    id: randomUUID(),
+    runId: randomUUID(),
+    createdAt,
+    reason: 'Suggested',
+    status: 'pending',
+  }));
+  await query
+    .insertInto('supportAgentSuggestions')
+    .values(suggestions)
+    .execute();
+
+  async function checkReferences(deleted: boolean) {
+    for (const table of [
+      'messagingThreads',
+      'messagingInbound',
+      'messagingOutbound',
+    ] as const) {
+      const rows = await query
+        .selectFrom(table)
+        .select(['subjectType', 'subjectId'])
+        .where('chatId', '=', chatId)
+        .execute();
+      const expected = deleted ? bindings.slice(1) : bindings;
+      expect(rows).toHaveLength(expected.length);
+      expect(rows).toEqual(expect.arrayContaining(expected));
+    }
+    for (const form of forms)
+      expect(
+        await query
+          .selectFrom('supportFormRequests')
+          .select(['state', 'ticketId'])
+          .where('id', '=', form.id)
+          .executeTakeFirstOrThrow(),
+      ).toEqual({
+        state: form.state,
+        ticketId: deleted && form.ticketId === id ? null : form.ticketId,
+      });
+    const kept = await query
+      .selectFrom('supportAgentSuggestions')
+      .select('id')
+      .where('ticketId', 'in', [id, other])
+      .execute();
+    expect(kept.map((row) => row.id).sort()).toEqual(
+      suggestions
+        .slice(deleted ? 2 : 0)
+        .map((row) => row.id)
+        .sort(),
+    );
+  }
+
+  const commits: ReturnType<typeof changes>[] = [];
+  let fail = true;
+  const off = connection.onRepositoryMutation(
+    { collections: ['tickets', 'supportFormRequests'], keys: false },
+    {
+      inTransaction(event) {
+        if (fail && event.operation === 'deleteOne')
+          throw new Error('Abort ticket deletion');
+      },
+      afterCommit(events) {
+        commits.push(changes(events));
+      },
+    },
+  );
+  try {
+    expect((await send(lead, 'DELETE', `/tickets/${id}`)).status).toBe(500);
+    expect(commits).toEqual([]);
+    expect((await send(lead, 'GET', `/tickets/${id}`)).status).toBe(200);
+    await checkReferences(false);
+
+    fail = false;
+    expect((await send(lead, 'DELETE', `/tickets/${id}`)).status).toBe(204);
+    expect(commits).toMatchObject([
+      { tickets: new Set([id]), intake: new Set(['forms']) },
+    ]);
+    await checkReferences(true);
+    expect((await send(lead, 'GET', `/tickets/${other}`)).status).toBe(200);
+  } finally {
+    off();
+  }
 });
 
 test('an unrestricted administrator deletes a ticket entered by hand', async ({

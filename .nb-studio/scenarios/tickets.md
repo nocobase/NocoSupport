@@ -119,7 +119,7 @@ function: Tickets
   {
     "key": "tickets.delete-manual",
     "title": "Delete a ticket entered by hand",
-    "expected": "A supervisor can remove a manual ticket without approvals. Agents cannot delete it and channel tickets are protected.",
+    "expected": "When a supervisor deletes a manual ticket without approvals, it disappears from open ticket lists and the affected sidebar counts decrease without a refresh. Other tickets no longer suggest it as a possible match. Agents cannot delete tickets, and channel tickets remain protected.",
     "permission": true
   },
   {

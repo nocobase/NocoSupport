@@ -72,6 +72,10 @@ export async function deleteTicket(
     .deleteFrom('supportAgentSuggestions')
     .where('ticketId', '=', id)
     .execute();
+  // Only a maybeSame suggestion on another ticket uses its value as a ticket id.
+  await connection.repository('supportAgentSuggestions').deleteMany({
+    filter: { action: 'maybeSame', value: id },
+  });
   await query
     .deleteFrom('supportTranslations')
     .where('ticketId', '=', id)
@@ -84,6 +88,19 @@ export async function deleteTicket(
     .deleteFrom('supportAgentRuns')
     .where('ticketId', '=', id)
     .execute();
+
+  for (const table of [
+    'messagingThreads',
+    'messagingInbound',
+    'messagingOutbound',
+  ])
+    await connection.repository(table).deleteMany({
+      filter: { subjectType: 'ticket', subjectId: id },
+    });
+  await connection.repository('supportFormRequests').updateMany({
+    filter: { ticketId: id },
+    values: { ticketId: null },
+  });
 
   // Preserve deduplication tombstones after ticket deletion.
   await connection.repository('supportMailMessages').updateMany({
@@ -129,5 +146,5 @@ export async function deleteTicket(
     .where('id', '=', key)
     .execute();
 
-  await query.deleteFrom('tickets').where('id', '=', id).execute();
+  await connection.repository('tickets').deleteOne({ filter: { id } });
 }
