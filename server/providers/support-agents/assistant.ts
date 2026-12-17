@@ -481,11 +481,16 @@ export function configureAssistant(
     const reader = github()?.agentReader();
     const ticketId = (context.business as { ticketId?: unknown } | undefined)
       ?.ticketId;
+    // The turn's context (an earlier agent output on the ticket) and the GitHub repositories reach the conversation
+    // only for a caller who may view the ticket; the tools check again on every call.
+    const viewable =
+      typeof ticketId === 'string' &&
+      !!(await viewableTicket(database, context.authorization, ticketId));
     const [setting, skill, turn, readable] = await Promise.all([
       readSetting(root(), 'agent'),
       readSkill('ticket-assistant', { library: skills(), connection: root() }),
-      turnContext(context.business),
-      reader && typeof ticketId === 'string'
+      viewable ? turnContext(context.business) : '',
+      reader && viewable
         ? reader.reposFor(context.authorization, ticketId)
         : [],
     ]);
