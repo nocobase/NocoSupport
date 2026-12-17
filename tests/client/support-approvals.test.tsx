@@ -553,7 +553,7 @@ describe('approval page', () => {
     ).toHaveValue('');
   });
 
-  it('submits a draft after confirming the approver the setting gives now', async () => {
+  it('submits a draft after confirming its original approver', async () => {
     let submitted = false;
     detailAnswer = () => ({ data: submitted ? pending : draft });
     fireAnswer = (call) => {
@@ -604,14 +604,79 @@ describe('approval page', () => {
     );
   });
 
-  it('offers a withdrawn approval to submit again, as a draft is', async () => {
-    detailAnswer = () => ({ data: { ...draft, status: 'withdrawn' } });
+  it.each(['draft', 'withdrawn'])(
+    'offers only the original approver when submitting a %s request after settings change',
+    async (status) => {
+      detailAnswer = () => ({ data: { ...draft, status } });
+      await render('/approvals/mine/a-1');
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: enUS.approvals.actions.submit,
+        }),
+      );
+      const dialog = await screen.findByRole('alertdialog');
+      const picker = await within(dialog).findByRole('combobox', {
+        name: /Approver/u,
+      });
+      await userEvent.click(picker);
+      const original = await screen.findByRole('option', { name: wang.name });
+      expect(screen.getAllByRole('option')).toHaveLength(1);
+      expect(api).not.toHaveBeenCalledWith(
+        expect.objectContaining({ path: 'approvalApprovers' }),
+      );
+      await userEvent.click(original);
+      expect(picker).toHaveValue(wang.name);
+    },
+  );
+
+  it('replaces a previously saved invalid choice before submitting to the original approver', async () => {
+    const invalid = {
+      ...draft,
+      approver: { id: 'u-li', name: 'Li Lei' },
+      approverSource: 'manual',
+    };
+    let submitted = false;
+    detailAnswer = () => ({ data: submitted ? pending : invalid });
+    patchAnswer = () => ({
+      data: { ...invalid, approver: wang, version: 2 },
+    });
+    fireAnswer = () => {
+      submitted = true;
+      return { data: { record: {}, transition: 'submit' } };
+    };
     await render('/approvals/mine/a-1');
-    expect(
+    await userEvent.click(
       await screen.findByRole('button', {
         name: enUS.approvals.actions.submit,
       }),
-    ).toBeEnabled();
+    );
+    const dialog = within(await screen.findByRole('alertdialog'));
+    expect(
+      await dialog.findByRole('combobox', { name: /Approver/u }),
+    ).toHaveValue(wang.name);
+    await userEvent.click(
+      dialog.getByRole('button', {
+        name: enUS.approvals.submitConfirm.confirm,
+      }),
+    );
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'PATCH',
+        path: 'approvals/a-1',
+        json: { version: 1, approverId: wang.id },
+      }),
+    );
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: 'lifecycles/approvals/a-1/fire',
+          json: expect.objectContaining({
+            transition: 'submit',
+            expectVersion: 2,
+          }),
+        }),
+      ),
+    );
   });
 
   it('asks for the approver in the confirmation when none is set, saving the one picked before submitting', async () => {
