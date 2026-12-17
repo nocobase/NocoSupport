@@ -3002,6 +3002,49 @@ const ptBR: AppResource = {
       assignmentRules: 'Regras de atribuição',
       channelNotifications: 'Push de tickets',
     },
+    // What each business action lets a role do, beside it in the role editor.
+    descriptions: {
+      tickets: {
+        view: 'Abrir os tickets do escopo selecionado, com histórico, etiquetas e participantes.',
+        create: 'Abrir novos tickets para os clientes.',
+        handle:
+          'Responder, editar, etiquetar e avançar os tickets do escopo selecionado.',
+        assign: 'Trocar o responsável por um ticket.',
+        delete: 'Excluir tickets.',
+      },
+      tasks: {
+        view: 'Abrir as tarefas e os tickets vinculados a elas.',
+        create: 'Criar tarefas, avulsas ou a partir de um ticket.',
+        handle:
+          'Editar tarefas, trocar o responsável e o status, e adicionar notas e vínculos, dentro do escopo selecionado.',
+        delete: 'Excluir tarefas.',
+      },
+      approvals: {
+        view: 'Abrir as aprovações e o ticket de cada uma.',
+        create:
+          'Iniciar aprovações e editar, enviar ou retirar os próprios rascunhos.',
+        decide: 'Aprovar ou rejeitar as aprovações do escopo selecionado.',
+        delete: 'Excluir rascunhos de aprovação do escopo selecionado.',
+      },
+      companies: {
+        view: 'Abrir as empresas e seus dados.',
+        create: 'Adicionar novas empresas.',
+        edit: 'Alterar os dados, o responsável e o logotipo de uma empresa.',
+        delete: 'Excluir empresas.',
+      },
+      contacts: {
+        view: 'Abrir os contatos e a empresa de cada um.',
+        create: 'Adicionar contatos a empresas ativas.',
+        edit: 'Alterar os dados, o responsável e o acesso ao portal de um contato.',
+        delete: 'Excluir contatos.',
+      },
+      companyServices: {
+        view: 'Ver quais serviços cada empresa tem e suas datas.',
+        create: 'Adicionar um serviço a uma empresa.',
+        edit: 'Alterar o serviço de uma empresa e suas datas de início e término.',
+        delete: 'Remover um serviço de uma empresa.',
+      },
+    },
     permissionSets: { agent: 'Atendente', supervisor: 'Supervisor' },
   },
   support: {

@@ -2817,6 +2817,46 @@ const zhTW: AppResource = {
       assignmentRules: '分派規則',
       channelNotifications: '工單推播',
     },
+    // What each business action lets a role do, beside it in the role editor.
+    descriptions: {
+      tickets: {
+        view: '查看所選範圍內的工單，包括時間軸、標籤和參與人。',
+        create: '為客戶建立工單。',
+        handle: '在所選範圍內回覆、編輯工單，加上標籤並推進工單狀態。',
+        assign: '更換工單的負責人。',
+        delete: '刪除工單。',
+      },
+      tasks: {
+        view: '查看任務及其關聯的工單。',
+        create: '單獨建立任務，或從工單建立任務。',
+        handle: '在所選範圍內編輯任務，更換負責人和狀態，加上備註和關聯。',
+        delete: '刪除任務。',
+      },
+      approvals: {
+        view: '查看審批及其所屬工單。',
+        create: '發起審批，並編輯、提交或撤回自己的草稿。',
+        decide: '在所選範圍內核准或駁回審批。',
+        delete: '在所選範圍內刪除審批草稿。',
+      },
+      companies: {
+        view: '查看公司及其詳情。',
+        create: '建立公司。',
+        edit: '修改公司的資訊、負責人和標誌。',
+        delete: '刪除公司。',
+      },
+      contacts: {
+        view: '查看聯絡人及其所屬公司。',
+        create: '為使用中的公司新增聯絡人。',
+        edit: '修改聯絡人的資訊、負責人和入口網站存取權限。',
+        delete: '刪除聯絡人。',
+      },
+      companyServices: {
+        view: '查看每家公司開通的服務及其起訖日期。',
+        create: '為公司新增服務。',
+        edit: '修改公司的服務及其起訖日期。',
+        delete: '移除公司的服務。',
+      },
+    },
     permissionSets: { agent: '客服', supervisor: '主管' },
   },
   support: {

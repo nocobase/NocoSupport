@@ -2979,6 +2979,50 @@ const idID: AppResource = {
       assignmentRules: 'Aturan penugasan',
       channelNotifications: 'Push tiket',
     },
+    // What each business action lets a role do, beside it in the role editor.
+    descriptions: {
+      tickets: {
+        view: 'Membuka tiket dalam cakupan yang dipilih, beserta linimasa, tag, dan pesertanya.',
+        create: 'Membuat tiket baru untuk pelanggan.',
+        handle:
+          'Membalas, mengedit, memberi tag, dan memajukan status tiket dalam cakupan yang dipilih.',
+        assign: 'Mengganti penanggung jawab tiket.',
+        delete: 'Menghapus tiket.',
+      },
+      tasks: {
+        view: 'Membuka tugas dan tiket yang ditautkan.',
+        create: 'Membuat tugas, secara mandiri atau dari tiket.',
+        handle:
+          'Mengedit tugas, mengganti penanggung jawab dan status, serta menambah catatan dan tautan, dalam cakupan yang dipilih.',
+        delete: 'Menghapus tugas.',
+      },
+      approvals: {
+        view: 'Membuka persetujuan dan tiket tempat masing-masing berada.',
+        create:
+          'Mengajukan persetujuan, serta mengedit, mengirim, atau menarik draf sendiri.',
+        decide:
+          'Menyetujui atau menolak persetujuan dalam cakupan yang dipilih.',
+        delete: 'Menghapus draf persetujuan dalam cakupan yang dipilih.',
+      },
+      companies: {
+        view: 'Membuka perusahaan dan detailnya.',
+        create: 'Menambah perusahaan baru.',
+        edit: 'Mengubah detail, penanggung jawab, dan logo perusahaan.',
+        delete: 'Menghapus perusahaan.',
+      },
+      contacts: {
+        view: 'Membuka kontak dan perusahaan tempat masing-masing berada.',
+        create: 'Menambah kontak ke perusahaan yang aktif.',
+        edit: 'Mengubah detail, penanggung jawab, dan akses portal kontak.',
+        delete: 'Menghapus kontak.',
+      },
+      companyServices: {
+        view: 'Melihat layanan yang dimiliki tiap perusahaan beserta tanggalnya.',
+        create: 'Menambah layanan ke perusahaan.',
+        edit: 'Mengubah layanan perusahaan serta tanggal mulai dan berakhirnya.',
+        delete: 'Melepas layanan dari perusahaan.',
+      },
+    },
     permissionSets: { agent: 'Staf dukungan', supervisor: 'Supervisor' },
   },
   support: {

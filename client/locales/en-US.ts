@@ -3006,6 +3006,49 @@ const enUS = {
       assignmentRules: 'Assignment rules',
       channelNotifications: 'Ticket push',
     },
+    // What each business action lets a role do, beside it in the role editor.
+    descriptions: {
+      tickets: {
+        view: 'Open tickets within the selected scope, with their timeline, tags and participants.',
+        create: 'Open new tickets for customers.',
+        handle:
+          'Reply to, edit, tag and move tickets through their stages within the selected scope.',
+        assign: 'Change who owns a ticket.',
+        delete: 'Delete tickets.',
+      },
+      tasks: {
+        view: 'Open tasks and the tickets they are linked to.',
+        create: 'Create tasks, on their own or from a ticket.',
+        handle:
+          'Edit tasks, change their owner and status, and add notes and links, within the selected scope.',
+        delete: 'Delete tasks.',
+      },
+      approvals: {
+        view: 'Open approvals and the ticket each one belongs to.',
+        create:
+          "Start approvals, and edit, submit or withdraw one's own drafts.",
+        decide: 'Approve or reject approvals within the selected scope.',
+        delete: 'Delete draft approvals within the selected scope.',
+      },
+      companies: {
+        view: 'Open companies and their details.',
+        create: 'Add new companies.',
+        edit: "Change a company's details, owner and logo.",
+        delete: 'Delete companies.',
+      },
+      contacts: {
+        view: 'Open contacts and the company each one belongs to.',
+        create: 'Add contacts to active companies.',
+        edit: "Change a contact's details, owner and portal access.",
+        delete: 'Delete contacts.',
+      },
+      companyServices: {
+        view: 'See which services each company has, and their dates.',
+        create: 'Add a service to a company.',
+        edit: "Change a company's service and its start and end dates.",
+        delete: 'Remove a service from a company.',
+      },
+    },
     permissionSets: { agent: 'Agent', supervisor: 'Supervisor' },
   },
 

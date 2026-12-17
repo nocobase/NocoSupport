@@ -3031,6 +3031,49 @@ const frFR: AppResource = {
       assignmentRules: 'Règles d’assignation',
       channelNotifications: 'Diffusion des tickets',
     },
+    // What each business action lets a role do, beside it in the role editor.
+    descriptions: {
+      tickets: {
+        view: 'Ouvrir les tickets du périmètre choisi, avec leur historique, leurs étiquettes et leurs participants.',
+        create: 'Ouvrir de nouveaux tickets pour les clients.',
+        handle:
+          'Répondre aux tickets du périmètre choisi, les modifier, les étiqueter et les faire avancer.',
+        assign: 'Changer le responsable d’un ticket.',
+        delete: 'Supprimer des tickets.',
+      },
+      tasks: {
+        view: 'Ouvrir les tâches et les tickets auxquels elles sont liées.',
+        create: 'Créer des tâches, seules ou depuis un ticket.',
+        handle:
+          'Modifier les tâches, changer leur responsable et leur statut, et ajouter des notes et des liens, dans le périmètre choisi.',
+        delete: 'Supprimer des tâches.',
+      },
+      approvals: {
+        view: 'Ouvrir les approbations et le ticket de chacune.',
+        create:
+          'Lancer des approbations, et modifier, soumettre ou retirer ses propres brouillons.',
+        decide: 'Approuver ou refuser les approbations du périmètre choisi.',
+        delete: 'Supprimer les brouillons d’approbation du périmètre choisi.',
+      },
+      companies: {
+        view: 'Ouvrir les entreprises et leurs informations.',
+        create: 'Ajouter de nouvelles entreprises.',
+        edit: 'Modifier les informations, le responsable et le logo d’une entreprise.',
+        delete: 'Supprimer des entreprises.',
+      },
+      contacts: {
+        view: 'Ouvrir les contacts et l’entreprise de chacun.',
+        create: 'Ajouter des contacts aux entreprises actives.',
+        edit: 'Modifier les informations, le responsable et l’accès au portail d’un contact.',
+        delete: 'Supprimer des contacts.',
+      },
+      companyServices: {
+        view: 'Voir les services de chaque entreprise et leurs dates.',
+        create: 'Ajouter un service à une entreprise.',
+        edit: 'Modifier le service d’une entreprise et ses dates de début et de fin.',
+        delete: 'Retirer un service d’une entreprise.',
+      },
+    },
     permissionSets: { agent: 'Agent', supervisor: 'Superviseur' },
   },
 

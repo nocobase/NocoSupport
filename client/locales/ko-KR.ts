@@ -2914,6 +2914,48 @@ const koKR: AppResource = {
       assignmentRules: '배정 규칙',
       channelNotifications: '티켓 푸시',
     },
+    // What each business action lets a role do, beside it in the role editor.
+    descriptions: {
+      tickets: {
+        view: '선택한 범위의 티켓을 타임라인, 태그, 참여자와 함께 봅니다.',
+        create: '고객의 새 티켓을 만듭니다.',
+        handle:
+          '선택한 범위의 티켓에 답장하고, 편집하고, 태그를 달고, 상태를 진행합니다.',
+        assign: '티켓의 담당자를 바꿉니다.',
+        delete: '티켓을 삭제합니다.',
+      },
+      tasks: {
+        view: '작업과 연결된 티켓을 봅니다.',
+        create: '단독으로 또는 티켓에서 작업을 만듭니다.',
+        handle:
+          '선택한 범위의 작업을 편집하고, 담당자와 상태를 바꾸고, 메모와 링크를 추가합니다.',
+        delete: '작업을 삭제합니다.',
+      },
+      approvals: {
+        view: '승인과 각 승인이 속한 티켓을 봅니다.',
+        create: '승인을 요청하고, 자신의 초안을 편집, 제출 또는 철회합니다.',
+        decide: '선택한 범위의 승인을 승인하거나 반려합니다.',
+        delete: '선택한 범위의 승인 초안을 삭제합니다.',
+      },
+      companies: {
+        view: '회사와 그 상세 정보를 봅니다.',
+        create: '새 회사를 추가합니다.',
+        edit: '회사의 정보, 담당자, 로고를 바꿉니다.',
+        delete: '회사를 삭제합니다.',
+      },
+      contacts: {
+        view: '연락처와 각 연락처가 속한 회사를 봅니다.',
+        create: '활성 회사에 연락처를 추가합니다.',
+        edit: '연락처의 정보, 담당자, 포털 접근 권한을 바꿉니다.',
+        delete: '연락처를 삭제합니다.',
+      },
+      companyServices: {
+        view: '각 회사가 이용하는 서비스와 그 기간을 봅니다.',
+        create: '회사에 서비스를 추가합니다.',
+        edit: '회사의 서비스와 시작일, 종료일을 바꿉니다.',
+        delete: '회사에서 서비스를 제거합니다.',
+      },
+    },
     permissionSets: { agent: '상담원', supervisor: '감독자' },
   },
 

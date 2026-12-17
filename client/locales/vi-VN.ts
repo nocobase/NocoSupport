@@ -2955,6 +2955,49 @@ const viVN: AppResource = {
       assignmentRules: 'Quy tắc phân công',
       channelNotifications: 'Đẩy ticket',
     },
+    // What each business action lets a role do, beside it in the role editor.
+    descriptions: {
+      tickets: {
+        view: 'Mở các ticket trong phạm vi đã chọn, cùng dòng thời gian, thẻ và người tham gia.',
+        create: 'Tạo ticket mới cho khách hàng.',
+        handle:
+          'Trả lời, chỉnh sửa, gắn thẻ và chuyển trạng thái các ticket trong phạm vi đã chọn.',
+        assign: 'Đổi người phụ trách ticket.',
+        delete: 'Xóa ticket.',
+      },
+      tasks: {
+        view: 'Mở các công việc và ticket được liên kết.',
+        create: 'Tạo công việc riêng lẻ hoặc từ một ticket.',
+        handle:
+          'Chỉnh sửa công việc, đổi người phụ trách và trạng thái, thêm ghi chú và liên kết, trong phạm vi đã chọn.',
+        delete: 'Xóa công việc.',
+      },
+      approvals: {
+        view: 'Mở các phê duyệt và ticket mà mỗi phê duyệt thuộc về.',
+        create:
+          'Khởi tạo phê duyệt, và chỉnh sửa, gửi hoặc rút lại bản nháp của mình.',
+        decide: 'Phê duyệt hoặc từ chối các phê duyệt trong phạm vi đã chọn.',
+        delete: 'Xóa bản nháp phê duyệt trong phạm vi đã chọn.',
+      },
+      companies: {
+        view: 'Mở các công ty và thông tin chi tiết.',
+        create: 'Thêm công ty mới.',
+        edit: 'Đổi thông tin, người phụ trách và logo của công ty.',
+        delete: 'Xóa công ty.',
+      },
+      contacts: {
+        view: 'Mở các liên hệ và công ty mà mỗi liên hệ thuộc về.',
+        create: 'Thêm liên hệ cho các công ty đang hoạt động.',
+        edit: 'Đổi thông tin, người phụ trách và quyền truy cập cổng thông tin của liên hệ.',
+        delete: 'Xóa liên hệ.',
+      },
+      companyServices: {
+        view: 'Xem mỗi công ty dùng những dịch vụ nào và thời hạn của chúng.',
+        create: 'Thêm dịch vụ cho công ty.',
+        edit: 'Đổi dịch vụ của công ty và ngày bắt đầu, ngày kết thúc.',
+        delete: 'Gỡ dịch vụ khỏi công ty.',
+      },
+    },
     permissionSets: { agent: 'Nhân viên hỗ trợ', supervisor: 'Giám sát viên' },
   },
 

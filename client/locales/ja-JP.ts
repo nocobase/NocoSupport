@@ -2973,6 +2973,48 @@ const jaJP: AppResource = {
       assignmentRules: '割り当てルール',
       channelNotifications: 'チケットのプッシュ',
     },
+    // What each business action lets a role do, beside it in the role editor.
+    descriptions: {
+      tickets: {
+        view: '選択した範囲のチケットを、タイムライン・タグ・参加者とともに表示します。',
+        create: '顧客の新しいチケットを作成します。',
+        handle:
+          '選択した範囲のチケットに返信・編集・タグ付けし、ステータスを進めます。',
+        assign: 'チケットの担当者を変更します。',
+        delete: 'チケットを削除します。',
+      },
+      tasks: {
+        view: 'タスクと、リンクされたチケットを表示します。',
+        create: '単独で、またはチケットからタスクを作成します。',
+        handle:
+          '選択した範囲のタスクを編集し、担当者とステータスを変更し、メモやリンクを追加します。',
+        delete: 'タスクを削除します。',
+      },
+      approvals: {
+        view: '承認と、それぞれが属するチケットを表示します。',
+        create: '承認を申請し、自分の下書きを編集・提出・取り下げます。',
+        decide: '選択した範囲の承認を承認または却下します。',
+        delete: '選択した範囲の承認の下書きを削除します。',
+      },
+      companies: {
+        view: '会社とその詳細を表示します。',
+        create: '新しい会社を追加します。',
+        edit: '会社の情報・担当者・ロゴを変更します。',
+        delete: '会社を削除します。',
+      },
+      contacts: {
+        view: '連絡先と、それぞれが属する会社を表示します。',
+        create: '有効な会社に連絡先を追加します。',
+        edit: '連絡先の情報・担当者・ポータルへのアクセスを変更します。',
+        delete: '連絡先を削除します。',
+      },
+      companyServices: {
+        view: '各会社が利用しているサービスとその期間を表示します。',
+        create: '会社にサービスを追加します。',
+        edit: '会社のサービスと開始日・終了日を変更します。',
+        delete: '会社からサービスを外します。',
+      },
+    },
     permissionSets: { agent: 'サポート担当', supervisor: 'スーパーバイザー' },
   },
   support: {
