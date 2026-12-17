@@ -3013,18 +3013,19 @@ const ptBR: AppResource = {
         delete: 'Excluir tickets.',
       },
       tasks: {
-        view: 'Abrir as tarefas e os tickets vinculados a elas.',
+        view: 'Abrir as tarefas e ver a quais tickets estão vinculadas. Abrir um ticket exige Visualizar em Tickets.',
         create: 'Criar tarefas, avulsas ou a partir de um ticket.',
         handle:
           'Editar tarefas, trocar o responsável e o status, e adicionar notas e vínculos, dentro do escopo selecionado.',
         delete: 'Excluir tarefas.',
       },
       approvals: {
-        view: 'Abrir as aprovações e o ticket de cada uma.',
+        view: 'Abrir as aprovações e ver o número e o título do ticket de cada uma. Abrir o ticket exige Visualizar em Tickets.',
         create:
-          'Iniciar aprovações e editar, enviar ou retirar os próprios rascunhos.',
+          'Iniciar aprovações, editar e enviar os próprios rascunhos e aprovações retiradas, e retirar as próprias aprovações aguardando decisão.',
         decide: 'Aprovar ou rejeitar as aprovações do escopo selecionado.',
-        delete: 'Excluir rascunhos de aprovação do escopo selecionado.',
+        delete:
+          'Excluir rascunhos e aprovações retiradas do escopo selecionado.',
       },
       companies: {
         view: 'Abrir as empresas e seus dados.',
@@ -3033,7 +3034,7 @@ const ptBR: AppResource = {
         delete: 'Excluir empresas.',
       },
       contacts: {
-        view: 'Abrir os contatos e a empresa de cada um.',
+        view: 'Abrir os contatos e ver o nome da empresa de cada um. Abrir a empresa exige Visualizar em Empresas.',
         create: 'Adicionar contatos a empresas ativas.',
         edit: 'Alterar os dados, o responsável e o acesso ao portal de um contato.',
         delete: 'Excluir contatos.',

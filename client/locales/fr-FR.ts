@@ -3042,18 +3042,19 @@ const frFR: AppResource = {
         delete: 'Supprimer des tickets.',
       },
       tasks: {
-        view: 'Ouvrir les tâches et les tickets auxquels elles sont liées.',
+        view: 'Ouvrir les tâches et voir à quels tickets elles sont liées. Ouvrir un ticket demande Voir sur Tickets.',
         create: 'Créer des tâches, seules ou depuis un ticket.',
         handle:
           'Modifier les tâches, changer leur responsable et leur statut, et ajouter des notes et des liens, dans le périmètre choisi.',
         delete: 'Supprimer des tâches.',
       },
       approvals: {
-        view: 'Ouvrir les approbations et le ticket de chacune.',
+        view: 'Ouvrir les approbations et voir le numéro et le titre du ticket de chacune. Ouvrir le ticket demande Voir sur Tickets.',
         create:
-          'Lancer des approbations, et modifier, soumettre ou retirer ses propres brouillons.',
+          'Lancer des approbations, modifier et soumettre ses propres brouillons et approbations retirées, et retirer ses propres approbations en attente de décision.',
         decide: 'Approuver ou refuser les approbations du périmètre choisi.',
-        delete: 'Supprimer les brouillons d’approbation du périmètre choisi.',
+        delete:
+          'Supprimer les brouillons et les approbations retirées du périmètre choisi.',
       },
       companies: {
         view: 'Ouvrir les entreprises et leurs informations.',
@@ -3062,7 +3063,7 @@ const frFR: AppResource = {
         delete: 'Supprimer des entreprises.',
       },
       contacts: {
-        view: 'Ouvrir les contacts et l’entreprise de chacun.',
+        view: 'Ouvrir les contacts et voir le nom de l’entreprise de chacun. Ouvrir l’entreprise demande Voir sur Entreprises.',
         create: 'Ajouter des contacts aux entreprises actives.',
         edit: 'Modifier les informations, le responsable et l’accès au portail d’un contact.',
         delete: 'Supprimer des contacts.',

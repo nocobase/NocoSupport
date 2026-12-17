@@ -3022,18 +3022,19 @@ const esES: AppResource = {
         delete: 'Eliminar tickets.',
       },
       tasks: {
-        view: 'Abrir las tareas y los tickets a los que están vinculadas.',
+        view: 'Abrir las tareas y ver a qué tickets están vinculadas. Abrir un ticket requiere Ver en Tickets.',
         create: 'Crear tareas, sueltas o desde un ticket.',
         handle:
           'Editar tareas, cambiar su responsable y su estado, y añadir notas y vínculos, dentro del ámbito seleccionado.',
         delete: 'Eliminar tareas.',
       },
       approvals: {
-        view: 'Abrir las aprobaciones y el ticket al que pertenece cada una.',
+        view: 'Abrir las aprobaciones y ver el número y el título del ticket de cada una. Abrir el ticket requiere Ver en Tickets.',
         create:
-          'Iniciar aprobaciones y editar, enviar o retirar los borradores propios.',
+          'Iniciar aprobaciones, editar y enviar los borradores y aprobaciones retiradas propios, y retirar las aprobaciones propias pendientes de decisión.',
         decide: 'Aprobar o rechazar las aprobaciones del ámbito seleccionado.',
-        delete: 'Eliminar borradores de aprobación del ámbito seleccionado.',
+        delete:
+          'Eliminar borradores y aprobaciones retiradas del ámbito seleccionado.',
       },
       companies: {
         view: 'Abrir las empresas y sus datos.',
@@ -3042,7 +3043,7 @@ const esES: AppResource = {
         delete: 'Eliminar empresas.',
       },
       contacts: {
-        view: 'Abrir los contactos y la empresa a la que pertenece cada uno.',
+        view: 'Abrir los contactos y ver el nombre de la empresa de cada uno. Abrir la empresa requiere Ver en Empresas.',
         create: 'Añadir contactos a empresas activas.',
         edit: 'Cambiar los datos, el responsable y el acceso al portal de un contacto.',
         delete: 'Eliminar contactos.',

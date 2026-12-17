@@ -3060,18 +3060,19 @@ const deDE: AppResource = {
         delete: 'Tickets löschen.',
       },
       tasks: {
-        view: 'Aufgaben und die verknüpften Tickets öffnen.',
+        view: 'Aufgaben öffnen und sehen, mit welchen Tickets sie verknüpft sind. Zum Öffnen eines Tickets braucht es Anzeigen bei Tickets.',
         create: 'Aufgaben einzeln oder aus einem Ticket erstellen.',
         handle:
           'Aufgaben im gewählten Bereich bearbeiten, Verantwortlichen und Status ändern sowie Notizen und Verknüpfungen hinzufügen.',
         delete: 'Aufgaben löschen.',
       },
       approvals: {
-        view: 'Genehmigungen und das jeweils zugehörige Ticket öffnen.',
+        view: 'Genehmigungen öffnen und Nummer und Titel des jeweiligen Tickets sehen. Zum Öffnen des Tickets braucht es Anzeigen bei Tickets.',
         create:
-          'Genehmigungen anfordern und eigene Entwürfe bearbeiten, einreichen oder zurückziehen.',
+          'Genehmigungen anfordern, eigene Entwürfe und zurückgezogene Genehmigungen bearbeiten und einreichen sowie eigene Genehmigungen zurückziehen, die auf eine Entscheidung warten.',
         decide: 'Genehmigungen im gewählten Bereich genehmigen oder ablehnen.',
-        delete: 'Genehmigungsentwürfe im gewählten Bereich löschen.',
+        delete:
+          'Entwürfe und zurückgezogene Genehmigungen im gewählten Bereich löschen.',
       },
       companies: {
         view: 'Unternehmen und ihre Angaben öffnen.',
@@ -3080,7 +3081,7 @@ const deDE: AppResource = {
         delete: 'Unternehmen löschen.',
       },
       contacts: {
-        view: 'Kontakte und das jeweils zugehörige Unternehmen öffnen.',
+        view: 'Kontakte öffnen und den Namen des jeweiligen Unternehmens sehen. Zum Öffnen des Unternehmens braucht es Anzeigen bei Unternehmen.',
         create: 'Aktiven Unternehmen Kontakte hinzufügen.',
         edit: 'Angaben, Verantwortlichen und Portalzugang eines Kontakts ändern.',
         delete: 'Kontakte löschen.',

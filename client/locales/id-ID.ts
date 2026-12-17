@@ -2990,19 +2990,20 @@ const idID: AppResource = {
         delete: 'Menghapus tiket.',
       },
       tasks: {
-        view: 'Membuka tugas dan tiket yang ditautkan.',
+        view: 'Membuka tugas dan melihat tiket mana yang ditautkan. Membuka tiket memerlukan Lihat pada Tiket.',
         create: 'Membuat tugas, secara mandiri atau dari tiket.',
         handle:
           'Mengedit tugas, mengganti penanggung jawab dan status, serta menambah catatan dan tautan, dalam cakupan yang dipilih.',
         delete: 'Menghapus tugas.',
       },
       approvals: {
-        view: 'Membuka persetujuan dan tiket tempat masing-masing berada.',
+        view: 'Membuka persetujuan dan melihat nomor serta judul tiket masing-masing. Membuka tiket memerlukan Lihat pada Tiket.',
         create:
-          'Mengajukan persetujuan, serta mengedit, mengirim, atau menarik draf sendiri.',
+          'Mengajukan persetujuan, mengedit dan mengirim draf serta persetujuan yang ditarik milik sendiri, dan menarik persetujuan sendiri yang menunggu keputusan.',
         decide:
           'Menyetujui atau menolak persetujuan dalam cakupan yang dipilih.',
-        delete: 'Menghapus draf persetujuan dalam cakupan yang dipilih.',
+        delete:
+          'Menghapus draf dan persetujuan yang ditarik dalam cakupan yang dipilih.',
       },
       companies: {
         view: 'Membuka perusahaan dan detailnya.',
@@ -3011,7 +3012,7 @@ const idID: AppResource = {
         delete: 'Menghapus perusahaan.',
       },
       contacts: {
-        view: 'Membuka kontak dan perusahaan tempat masing-masing berada.',
+        view: 'Membuka kontak dan melihat nama perusahaan masing-masing. Membuka perusahaan memerlukan Lihat pada Perusahaan.',
         create: 'Menambah kontak ke perusahaan yang aktif.',
         edit: 'Mengubah detail, penanggung jawab, dan akses portal kontak.',
         delete: 'Menghapus kontak.',

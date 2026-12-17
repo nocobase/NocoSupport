@@ -3017,18 +3017,19 @@ const enUS = {
         delete: 'Delete tickets.',
       },
       tasks: {
-        view: 'Open tasks and the tickets they are linked to.',
+        view: 'Open tasks and see which tickets they are linked to. Opening a ticket needs View on Tickets.',
         create: 'Create tasks, on their own or from a ticket.',
         handle:
           'Edit tasks, change their owner and status, and add notes and links, within the selected scope.',
         delete: 'Delete tasks.',
       },
       approvals: {
-        view: 'Open approvals and the ticket each one belongs to.',
+        view: "Open approvals and see the number and title of each one's ticket. Opening the ticket needs View on Tickets.",
         create:
-          "Start approvals, and edit, submit or withdraw one's own drafts.",
+          "Start approvals, edit and submit one's own drafts and withdrawn approvals, and withdraw one's own approvals awaiting a decision.",
         decide: 'Approve or reject approvals within the selected scope.',
-        delete: 'Delete draft approvals within the selected scope.',
+        delete:
+          'Delete draft and withdrawn approvals within the selected scope.',
       },
       companies: {
         view: 'Open companies and their details.',
@@ -3037,7 +3038,7 @@ const enUS = {
         delete: 'Delete companies.',
       },
       contacts: {
-        view: 'Open contacts and the company each one belongs to.',
+        view: "Open contacts and see the name of each one's company. Opening the company needs View on Companies.",
         create: 'Add contacts to active companies.',
         edit: "Change a contact's details, owner and portal access.",
         delete: 'Delete contacts.',
