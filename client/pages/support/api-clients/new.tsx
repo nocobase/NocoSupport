@@ -162,6 +162,8 @@ function NewApiClientForm({
     <FeedbackForm
       id={FORM_ID}
       noValidate
+      // Spaces the failure message above the fields from the first one.
+      className='flex flex-col gap-4'
       values={() =>
         createdRef.current
           ? BLANK
