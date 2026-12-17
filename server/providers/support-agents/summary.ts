@@ -189,6 +189,7 @@ export async function exchangeOf(
     .selectFrom('ticketEntries')
     .select(['id', 'at', 'type', 'content', 'action', 'changes'])
     .where('ticketId', '=', ticketId)
+    .where('deletedAt', 'is', null)
     .where('type', 'in', ['customerMessage', 'reply'])
     // In timeline order, as the page shows it: by when it happened, then as written.
     .orderBy('at', 'desc')

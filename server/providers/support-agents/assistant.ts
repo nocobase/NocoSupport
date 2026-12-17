@@ -166,6 +166,7 @@ export function configureAssistant(
                 .selectFrom('ticketEntries')
                 .select(['id', 'type', 'actorType', 'at', 'content', 'action'])
                 .where('ticketId', '=', str(ticket.id))
+                .where('deletedAt', 'is', null)
                 .orderBy('id', 'desc')
                 .limit(MOST_ENTRIES)
                 .execute(),
