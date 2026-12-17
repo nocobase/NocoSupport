@@ -4,6 +4,7 @@
 import { request as httpRequest, type IncomingMessage } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { isIP } from 'node:net';
+import type { Readable } from 'node:stream';
 import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
 
 import {
@@ -71,14 +72,15 @@ interface Hop {
   readonly body: string;
 }
 
-function decoded(response: IncomingMessage): NodeJS.ReadableStream {
+function decoded(response: IncomingMessage): Readable {
+  const options = { maxOutputLength: MOST_BYTES + 1 };
   switch (response.headers['content-encoding']) {
     case 'gzip':
-      return response.pipe(createGunzip());
+      return response.pipe(createGunzip(options));
     case 'deflate':
-      return response.pipe(createInflate());
+      return response.pipe(createInflate(options));
     case 'br':
-      return response.pipe(createBrotliDecompress());
+      return response.pipe(createBrotliDecompress(options));
     default:
       return response;
   }
@@ -91,7 +93,6 @@ function hop(url: URL, allowPrivate: boolean): Promise<Hop> {
       url,
       {
         method: 'GET',
-        timeout: TIMEOUT_MS,
         headers: {
           'user-agent': USER_AGENT,
           accept:
@@ -104,12 +105,18 @@ function hop(url: URL, allowPrivate: boolean): Promise<Hop> {
         const status = response.statusCode ?? 0;
         const location = response.headers.location ?? null;
         const type = response.headers['content-type'] ?? '';
-        if (status >= 300 || (type && !/text|xml|html/iu.test(type))) {
-          response.resume();
+        if (
+          status < 200 ||
+          status >= 300 ||
+          (type && !/text|xml|html/iu.test(type))
+        ) {
+          clearTimeout(timer);
+          response.destroy();
           resolve({ status, location, type, body: '' });
           return;
         }
         if (Number(response.headers['content-length'] ?? 0) > MOST_BYTES) {
+          clearTimeout(timer);
           response.destroy();
           reject(new FetchRefused('FETCH_TOO_LARGE'));
           return;
@@ -117,33 +124,44 @@ function hop(url: URL, allowPrivate: boolean): Promise<Hop> {
         const chunks: Buffer[] = [];
         let size = 0;
         const stream = decoded(response);
+        stopReading = () => {
+          if (stream !== response) stream.destroy();
+          response.destroy();
+        };
+        // maxOutputLength alone does not limit streaming zlib output.
         stream.on('data', (chunk: Buffer) => {
           size += chunk.length;
           if (size > MOST_BYTES) {
-            response.destroy();
-            reject(new FetchRefused('FETCH_TOO_LARGE'));
+            fail('FETCH_TOO_LARGE');
             return;
           }
           chunks.push(chunk);
         });
-        stream.on('end', () =>
+        stream.on('end', () => {
+          clearTimeout(timer);
           resolve({
             status,
             location,
             type,
             body: Buffer.concat(chunks).toString('utf8'),
-          }),
-        );
-        stream.on('error', () => reject(new FetchRefused('FETCH_FAILED')));
+          });
+        });
+        stream.on('error', () => fail('FETCH_FAILED'));
+        if (stream !== response)
+          response.on('error', () => fail('FETCH_FAILED'));
       },
     );
-    outgoing.on('timeout', () => outgoing.destroy());
+    let stopReading = () => {
+      outgoing.destroy();
+    };
+    const timer = setTimeout(() => fail('FETCH_FAILED'), TIMEOUT_MS);
+    function fail(code: FetchRefusal) {
+      clearTimeout(timer);
+      stopReading();
+      reject(new FetchRefused(code));
+    }
     outgoing.on('error', (error: NodeJS.ErrnoException) =>
-      reject(
-        new FetchRefused(
-          error.code === TARGET_BLOCKED ? 'URL_PRIVATE' : 'FETCH_FAILED',
-        ),
-      ),
+      fail(error.code === TARGET_BLOCKED ? 'URL_PRIVATE' : 'FETCH_FAILED'),
     );
     outgoing.end();
   });
