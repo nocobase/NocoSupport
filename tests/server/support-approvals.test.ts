@@ -427,6 +427,53 @@ test("an agent starts an approval on a ticket they handle; the item's approvers 
   ).toBe(403);
 });
 
+test('draft and withdrawn approvals still offer their original approver after the setting changes', async ({
+  testApp,
+}) => {
+  const { admin, agent, lead, boss, ticket, refund } = await world(testApp);
+  const input = {
+    ticketId: ticket.id,
+    itemId: refund.id,
+    description: 'Refund request',
+  };
+  await setApprovers(admin, { refund: [user(lead.user.id)] });
+  const draft = (await send(agent, 'POST', '/approvals', input)).body.data;
+  const pending = (
+    await send(agent, 'POST', '/approvals', { ...input, submit: true })
+  ).body.data;
+  expect((await fire(agent, pending.id, 'withdraw')).body.data.state).toBe(
+    'withdrawn',
+  );
+
+  await setApprovers(admin, { refund: [user(boss.user.id)] });
+  for (const [id, status] of [
+    [draft.id, 'draft'],
+    [pending.id, 'withdrawn'],
+  ]) {
+    const path = `/approvals/${id}`;
+    const detail = (await send(agent, 'GET', path)).body.data;
+    expect(detail).toMatchObject({
+      status,
+      approverChoices: { approvers: [{ id: lead.user.id }] },
+    });
+    const submitted = await send(agent, 'PATCH', path, {
+      version: detail.version,
+      approverId: detail.approverChoices.approvers[0].id,
+      submit: true,
+    });
+    expect(submitted.body.data).toMatchObject({
+      status: 'pending',
+      approver: { id: lead.user.id },
+      approverSource: 'manual',
+    });
+  }
+
+  const fresh = (await send(agent, 'POST', '/approvals', input)).body.data;
+  expect(fresh.approverChoices).toMatchObject({
+    approvers: [{ id: boss.user.id }],
+  });
+});
+
 test('save and submit in one request; a refusal saves nothing, and a draft keeps the approvers it was created with', async ({
   testApp,
 }) => {

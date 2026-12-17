@@ -7,7 +7,7 @@ function: Approvals
   {
     "key": "approvals.draft",
     "title": "Save an approval for later",
-    "expected": "The request appears as a draft without a pending decision.",
+    "expected": "The new draft shows the approvers configured for the item at creation and has no pending decision.",
     "permission": true
   },
   {
@@ -24,8 +24,8 @@ function: Approvals
   },
   {
     "key": "approvals.submit",
-    "title": "Submit a request to the designated approver",
-    "expected": "The submitted request is pending with the approver allowed by the original workflow settings.",
+    "title": "Submit a draft after the approver settings change",
+    "expected": "The request is pending with the approver the applicant selected from the original choices shown in the draft.",
     "permission": true
   },
   {
@@ -54,8 +54,8 @@ function: Approvals
   },
   {
     "key": "approvals.resubmit",
-    "title": "Resubmit a withdrawn request",
-    "expected": "The corrected request returns to Pending under its existing number.",
+    "title": "Resubmit a withdrawn request after the approver settings change",
+    "expected": "The request returns to Pending under its existing number with the approver selected from the original choices shown in the withdrawn request.",
     "permission": true
   },
   {

@@ -490,9 +490,10 @@ export async function approvalDetail(
     companyLogos(connection, company ? [company] : []),
   ]);
   const status = str(row.status) as ApprovalState;
-  // A draft, or one withdrawn, shows whom the item's approvers setting offers, so the form can offer it.
+  // Drafts and withdrawn approvals offer the same choices that submission checks against.
   const approverChoices = isApplicantState(status)
     ? await approverOptions(connection, {
+        approvalId: str(row.id),
         itemId: str(row.itemId),
         applicantId: str(row.applicantId),
       })
