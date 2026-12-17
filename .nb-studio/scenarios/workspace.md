@@ -1,0 +1,48 @@
+---
+function: Personal workspace
+---
+
+```json
+[
+  {
+    "key": "workspace.search",
+    "title": "Find a record across the workspace",
+    "expected": "Search returns matches across the record types available to the viewer.",
+    "permission": true
+  },
+  {
+    "key": "workspace.inbox",
+    "title": "Read an inbox notification",
+    "expected": "Opening the item marks it read.",
+    "permission": true
+  },
+  {
+    "key": "workspace.all-read",
+    "title": "Clear unread notifications",
+    "expected": "The inbox shows no remaining unread items for the current account.",
+    "permission": true
+  },
+  {
+    "key": "workspace.profile",
+    "title": "Update a personal display name",
+    "expected": "The saved name is visible on the account."
+  },
+  {
+    "key": "workspace.key",
+    "title": "Issue a personal API key",
+    "expected": "A new personal key appears under the signed-in account.",
+    "permission": true
+  },
+  {
+    "key": "workspace.revoke",
+    "title": "Revoke a personal API key",
+    "expected": "The retired personal key no longer grants access.",
+    "permission": true
+  },
+  {
+    "key": "workspace.preferences",
+    "title": "Change personal notification preferences",
+    "expected": "The saved delivery choice remains selected on return."
+  }
+]
+```

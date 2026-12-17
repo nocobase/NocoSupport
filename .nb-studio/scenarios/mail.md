@@ -1,0 +1,114 @@
+---
+function: Support mailboxes
+---
+
+```json
+[
+  {
+    "key": "mail.identity",
+    "title": "Create a dedicated mailbox identity",
+    "expected": "The new service identity can be selected without staff privileges.",
+    "permission": true
+  },
+  {
+    "key": "mail.server",
+    "title": "Set up an incoming and outgoing mail server",
+    "expected": "The new server is immediately available for mailbox setup.",
+    "permission": true
+  },
+  {
+    "key": "mail.edit-server",
+    "title": "Change a mail server",
+    "expected": "The mail service picks up the revised settings without a restart.",
+    "permission": true
+  },
+  {
+    "key": "mail.remove-server",
+    "title": "Remove an unused mail server",
+    "expected": "The server disappears from the configuration list.",
+    "permission": true
+  },
+  {
+    "key": "mail.connect",
+    "title": "Connect a support mailbox with mail server credentials",
+    "expected": "The selected mailbox can synchronize mail for support.",
+    "permission": true,
+    "requires": [
+      "mail"
+    ]
+  },
+  {
+    "key": "mail.authorize",
+    "title": "Authorize a support mailbox through its provider",
+    "expected": "The provider returns the user to setup with the selected account authorized.",
+    "permission": true,
+    "requires": [
+      "mail"
+    ]
+  },
+  {
+    "key": "mail.pause",
+    "title": "Pause an active mailbox",
+    "expected": "New mail is not consumed while the mailbox is disabled.",
+    "permission": true
+  },
+  {
+    "key": "mail.resume",
+    "title": "Resume a paused mailbox",
+    "expected": "Mail intake resumes without importing the disabled interval.",
+    "permission": true
+  },
+  {
+    "key": "mail.delete",
+    "title": "Retire an unused mailbox",
+    "expected": "The unused account disappears and a mailbox with prior traffic is preserved.",
+    "permission": true
+  },
+  {
+    "key": "mail.intake",
+    "title": "Turn a known sender’s message into a ticket",
+    "expected": "The message produces a single email ticket even after replay."
+  },
+  {
+    "key": "mail.ignore",
+    "title": "Ignore mail from a sender",
+    "expected": "Other waiting messages from the same sender are set aside.",
+    "permission": true
+  },
+  {
+    "key": "mail.restore",
+    "title": "Return ignored mail for processing",
+    "expected": "The selected message leaves the ignored queue.",
+    "permission": true
+  },
+  {
+    "key": "mail.retry",
+    "title": "Recover a failed incoming attachment",
+    "expected": "A retry imports the message and file without duplicating work.",
+    "permission": true
+  },
+  {
+    "key": "mail.cc",
+    "title": "Change who receives copies of a reply",
+    "expected": "The reply uses the manually selected recipients.",
+    "permission": true
+  },
+  {
+    "key": "mail.deliver",
+    "title": "Answer by email with attachments",
+    "expected": "The sender receives the public reply with the attached files in the email thread.",
+    "requires": [
+      "mail"
+    ]
+  },
+  {
+    "key": "mail.resend",
+    "title": "Retry a failed send from the mailbox log",
+    "expected": "The log shows a new send result for the selected message.",
+    "permission": true,
+    "requires": [
+      "mail"
+    ]
+  }
+]
+```

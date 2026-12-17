@@ -1,0 +1,85 @@
+---
+function: Companies and contacts
+---
+
+```json
+[
+  {
+    "key": "customers.company",
+    "title": "Add a company with a short name",
+    "expected": "Searching by short name finds the saved company."
+  },
+  {
+    "key": "customers.update",
+    "title": "Update company details without losing a newer edit",
+    "expected": "The latest saved details survive a conflicting edit."
+  },
+  {
+    "key": "customers.logo",
+    "title": "Replace a company logo",
+    "expected": "The company returns the replacement image."
+  },
+  {
+    "key": "customers.clear-logo",
+    "title": "Remove a company logo",
+    "expected": "The previous image is no longer available on the company."
+  },
+  {
+    "key": "customers.attach",
+    "title": "Store a document on a company",
+    "expected": "The document is available through the company’s files.",
+    "permission": true
+  },
+  {
+    "key": "customers.remove-file",
+    "title": "Remove an obsolete company document",
+    "expected": "The deleted file no longer appears among company files.",
+    "permission": true
+  },
+  {
+    "key": "customers.company-delete",
+    "title": "Delete an unused company",
+    "expected": "A supervisor can remove an unused company. An in-use company remains listed and an agent has no delete action.",
+    "permission": true
+  },
+  {
+    "key": "customers.contact",
+    "title": "Add a contact from the contact list",
+    "expected": "The saved contact belongs to the selected company and the list remains open."
+  },
+  {
+    "key": "customers.primary",
+    "title": "Change a company’s primary contact",
+    "expected": "The newly selected contact is the only primary contact."
+  },
+  {
+    "key": "customers.contact-delete",
+    "title": "Delete an unused contact",
+    "expected": "A supervisor can remove an unused contact. A contact with tickets remains listed and an agent has no delete action.",
+    "permission": true
+  },
+  {
+    "key": "customers.company-service",
+    "title": "Give a company a service",
+    "expected": "The supervisor can add a service to the company’s terms. Agents may read the terms without changing them.",
+    "permission": true
+  },
+  {
+    "key": "customers.terms",
+    "title": "Adjust a company’s service dates",
+    "expected": "The revised period is shown on the company’s Services tab.",
+    "permission": true
+  },
+  {
+    "key": "customers.remove-service",
+    "title": "Remove an unused service from a company",
+    "expected": "The service disappears from this company while remaining in the catalog.",
+    "permission": true
+  },
+  {
+    "key": "customers.tickets",
+    "title": "Review a contact’s tickets",
+    "expected": "The contact opens on the ticket list with a link to the company."
+  }
+]
+```
