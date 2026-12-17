@@ -624,6 +624,7 @@ const zhTW: AppResource = {
     previous: '上一篇',
     next: '下一篇',
     subheadingWide: '搜尋說明文章，或從左側目錄瀏覽。',
+    noArticles: '還沒有說明文章。',
   },
   knowledgeSources: {
     title: '外部文件',

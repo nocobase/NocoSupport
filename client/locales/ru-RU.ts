@@ -677,6 +677,7 @@ const ruRU: AppResource = {
     next: 'Далее',
     subheadingWide:
       'Найдите справочную статью или просмотрите содержание слева.',
+    noArticles: 'Справочных статей пока нет.',
   },
   knowledgeSources: {
     title: 'Внешние документы',

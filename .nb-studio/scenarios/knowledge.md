@@ -70,6 +70,11 @@ function: Knowledge base
     "expected": "A public reader can open a matching published article."
   },
   {
+    "key": "knowledge.helpEmpty",
+    "title": "Open the help center before any article is published",
+    "expected": "The contents say there are no help articles yet, beside the page on a desktop and under the search on a phone, and no line invites the reader to browse them."
+  },
+  {
     "key": "knowledge.close",
     "title": "Close public access to the help center",
     "expected": "Public visitors can no longer read the help articles.",

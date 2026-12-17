@@ -679,6 +679,7 @@ const ptBR: AppResource = {
     next: 'Próximo',
     subheadingWide:
       'Pesquise nos artigos de ajuda ou navegue pelo conteúdo à esquerda.',
+    noArticles: 'Ainda não há artigos de ajuda.',
   },
   knowledgeSources: {
     title: 'Documentos externos',
