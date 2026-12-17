@@ -60,9 +60,15 @@ export function decrypt(
     decipher.final(),
   ]);
   const padding = plain[plain.length - 1];
-  if (!padding || padding > BLOCK) throw new Error('Malformed padding.');
+  if (
+    !padding ||
+    padding > BLOCK ||
+    plain.length % BLOCK !== 0 ||
+    plain.length < 20 + padding ||
+    !plain.subarray(-padding).every((byte) => byte === padding)
+  )
+    throw new Error('Malformed padding.');
   const body = plain.subarray(16, plain.length - padding);
-  if (body.length < 4) throw new Error('Malformed message.');
   const length = body.readUInt32BE(0);
   if (4 + length > body.length) throw new Error('Malformed length.');
   if (body.subarray(4 + length).toString('utf8') !== receiveId)

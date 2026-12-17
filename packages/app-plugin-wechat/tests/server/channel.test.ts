@@ -147,12 +147,13 @@ test('a callback is kept only when signed and encrypted for the connection, and 
 }) => {
   const { service, connection } = setup(database, handled);
   const webhook = service.platform().webhook!;
+  const timestamp = String(Math.floor(Date.now() / 1000));
   const event = `<xml><Event>kf_msg_or_event</Event><Token>tk</Token><OpenKfId>${OPEN_KF}</OpenKfId></xml>`;
-  const request = (corp = CORP, sign?: string) => {
+  const request = (corp = CORP, sign?: string, token = TOKEN) => {
     const encrypted = encrypt(KEY, event, corp);
     const query = new URLSearchParams({
-      msg_signature: sign ?? signature(TOKEN, '1', '2', encrypted),
-      timestamp: '1',
+      msg_signature: sign ?? signature(token, timestamp, '2', encrypted),
+      timestamp,
       nonce: '2',
     });
     return {
@@ -165,6 +166,12 @@ test('a callback is kept only when signed and encrypted for the connection, and 
     webhook.verify(request(CORP, '0'.repeat(40)), connection),
   ).rejects.toThrow();
   await expect(webhook.verify(request('other'), connection)).rejects.toThrow();
+  await expect(
+    webhook.verify(request(CORP, undefined, ''), {
+      ...connection,
+      secrets: { appSecret: SECRET, encodingAesKey: KEY },
+    }),
+  ).rejects.toThrow();
   const good = request();
   await expect(webhook.verify(good, connection)).resolves.toMatchObject({
     externalId: `${OPEN_KF}:tk`,
@@ -230,8 +237,8 @@ test('a callback is kept only when signed and encrypted for the connection, and 
   const echo = encrypt(KEY, 'echo-1', CORP);
   await expect(
     service.verifyAddress('c-1', {
-      signature: signature(TOKEN, '1', '2', echo),
-      timestamp: '1',
+      signature: signature(TOKEN, timestamp, '2', echo),
+      timestamp,
       nonce: '2',
       echostr: echo,
     }),
@@ -239,7 +246,7 @@ test('a callback is kept only when signed and encrypted for the connection, and 
   await expect(
     service.verifyAddress('c-1', {
       signature: '0'.repeat(40),
-      timestamp: '1',
+      timestamp,
       nonce: '2',
       echostr: echo,
     }),
