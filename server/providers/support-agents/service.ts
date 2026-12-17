@@ -1133,7 +1133,8 @@ export class SupportAgentService {
     // Carried out while someone waited: one whose process was lost is not taken up again.
     if (
       run.capability === 'translateReply' ||
-      run.capability === 'translateAck'
+      run.capability === 'translateAck' ||
+      run.capability === 'gapAdvice'
     )
       return null;
     if (run.capability === 'translate') {
@@ -1886,32 +1887,35 @@ export class SupportAgentService {
         },
       };
     }
-    const skill = await skillOf('ticket-triage');
-    const subject = await triageSubject(this.root(), ticketId);
-    if (!subject) return null;
-    readEntries(subject.traceEntries, subject.traceEntryCharacters);
-    return {
-      ...triagePrompt(skill.text, subject.tags, subject.ticket),
-      sourceEntryId: subject.sourceEntryId,
-      skillVersion: skill.version,
-      finish: async (tx, text) => {
-        const result = heldToChoice(
-          parseTriage(
-            text,
-            subject.tags.map((tag) => str(tag.id)),
-          ),
-          subject.ticket,
-        );
-        // Carried out by the agent itself: the timeline's entries are its record, not a triage line.
-        const applied = await applyTriage(
-          tx,
-          { id, ticketId, sourceEntryId: subject.sourceEntryId },
-          result,
-          new Date(),
-        );
-        await this.finish(id, 'succeeded', null, { ...result, applied }, tx);
-      },
-    };
+    if (run.capability === 'triage') {
+      const skill = await skillOf('ticket-triage');
+      const subject = await triageSubject(this.root(), ticketId);
+      if (!subject) return null;
+      readEntries(subject.traceEntries, subject.traceEntryCharacters);
+      return {
+        ...triagePrompt(skill.text, subject.tags, subject.ticket),
+        sourceEntryId: subject.sourceEntryId,
+        skillVersion: skill.version,
+        finish: async (tx, text) => {
+          const result = heldToChoice(
+            parseTriage(
+              text,
+              subject.tags.map((tag) => str(tag.id)),
+            ),
+            subject.ticket,
+          );
+          // Carried out by the agent itself: the timeline's entries are its record, not a triage line.
+          const applied = await applyTriage(
+            tx,
+            { id, ticketId, sourceEntryId: subject.sourceEntryId },
+            result,
+            new Date(),
+          );
+          await this.finish(id, 'succeeded', null, { ...result, applied }, tx);
+        },
+      };
+    }
+    return null;
   }
 
   /**

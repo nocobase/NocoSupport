@@ -454,11 +454,17 @@ test('a new ticket is triaged on the word of whoever turned the agents on, which
 
   const [run] = await runsOf(app, ticketId);
   expect(run).toMatchObject({
+    capability: 'triage',
     status: 'succeeded',
     attempts: 1,
     modelService: expect.any(String),
     model: 'fake-chat',
     failureCode: null,
+  });
+  expect(JSON.parse(run!.result)).toMatchObject({
+    applied: true,
+    priority: 'high',
+    tagIds: [tag.id],
   });
 
   // The invented tag stops here.
@@ -628,6 +634,111 @@ test('runs go with their ticket', async ({ app, testApp }) => {
 const triageAnswer = (tagIds: string[], priority = 'high') => ({
   text: JSON.stringify({ tagIds, priority, reason: '客户无法登录。' }),
 });
+
+for (const capability of ['gapAdvice', 'unknown']) {
+  test(`an expired ${capability} run is skipped once without triaging its ticket`, async ({
+    app,
+    testApp,
+  }) => {
+    const { lead, tag, company, contact, turn } = await world(testApp);
+    await turn(true, { triage: 'off' });
+    const existing = await send(lead, 'POST', '/tags', {
+      name: `VIP${worlds}`,
+      color: 'red',
+    });
+    const created = await send(lead, 'POST', '/tickets', {
+      title: '无法登录',
+      companyId: company.id,
+      contactId: contact.id,
+      priority: 'normal',
+      tagIds: [existing.body.data.id],
+    });
+    expect(created.status).toBe(201);
+    const ticketId = created.body.data.id;
+    await turn(true);
+    const { query } = app.container.resolve(databaseManagerToken).connection();
+    const now = new Date();
+    await query
+      .insertInto('supportKnowledgeGaps')
+      .values({
+        id: randomUUID(),
+        ticketId,
+        runId: randomUUID(),
+        question: '如何重置密码？',
+        status: 'open',
+        createdAt: now,
+      })
+      .execute();
+    const gaps = () =>
+      query
+        .selectFrom('supportKnowledgeGaps')
+        .selectAll()
+        .where('ticketId', '=', ticketId)
+        .execute();
+    const before = await gaps();
+    await query
+      .insertInto('supportAgentRuns')
+      .values({
+        id: randomUUID(),
+        ticketId,
+        capability,
+        trigger: 'person',
+        authorizedById: lead.user.id,
+        settingVersion: 1,
+        trace: JSON.stringify({
+          instruction: { skill: 'knowledge-gap-advice' },
+          steps: [],
+        }),
+        status: 'running',
+        attempts: 1,
+        leaseUntil: later(5),
+        nextAttemptAt: now,
+        startedAt: now,
+        createdAt: now,
+      })
+      .execute();
+    const [original] = await runsOf(app, ticketId);
+    model.answer = triageAnswer([tag.id]);
+    const service = app.container.resolve(supportAgentsToken);
+
+    expect(await service.drain(later(6))).toBe(1);
+    expect(model.requests).toHaveLength(0);
+    const [run] = await runsOf(app, ticketId);
+    expect(run).toMatchObject({
+      capability,
+      status: 'skipped',
+      failureCode: 'ticketGone',
+      attempts: 2,
+      result: null,
+      leaseUntil: null,
+      finishedAt: expect.anything(),
+      trace: original!.trace,
+    });
+    expect(await service.drain(later(12))).toBe(0);
+    expect(await runsOf(app, ticketId)).toEqual([run]);
+    expect(model.requests).toHaveLength(0);
+    const ticket = await send(lead, 'GET', `/tickets/${ticketId}`);
+    expect(ticket.body.data).toMatchObject({
+      priority: 'normal',
+      tags: [{ id: existing.body.data.id }],
+    });
+    expect(await gaps()).toEqual(before);
+    expect(
+      await query
+        .selectFrom('ticketEntries')
+        .select('id')
+        .where('agentRunId', '=', run!.id)
+        .execute(),
+    ).toEqual([]);
+    expect(
+      await query
+        .selectFrom('supportAgentSuggestions')
+        .select('id')
+        .where('ticketId', '=', ticketId)
+        .execute(),
+    ).toEqual([]);
+  });
+}
 
 const insightsOf = async (session: Session, ticketId: string) =>
   (await send(session, 'GET', `/tickets/${ticketId}/agentInsights`)).body.data;
