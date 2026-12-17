@@ -94,6 +94,8 @@ export interface RemotePickerProps {
   readonly name?: string;
   /** The options endpoint, such as `supportAssignees` or `companyOptions`; it takes the typed text as `q`. */
   readonly path: string;
+  /** When the record supplies the complete list, search only these options without calling the endpoint. */
+  readonly options?: readonly Named[];
   /** Fixed parameters sent with every search, such as the `companyId` contacts belong to. */
   readonly query?: Readonly<Record<string, string>>;
   /** The chosen record, with its name, so it shows before any search has run. */
@@ -232,6 +234,7 @@ export function RemotePicker({
   id,
   name,
   path,
+  options: fixedOptions,
   query: fixedQuery,
   value,
   onChange,
@@ -245,7 +248,12 @@ export function RemotePicker({
   mark,
 }: RemotePickerProps): ReactElement {
   const { t } = useTranslation();
-  const search = useRemoteSearch({ path, fixedQuery, toOption, disabled });
+  const search = useRemoteSearch({
+    path,
+    fixedQuery,
+    toOption,
+    disabled: disabled || fixedOptions !== undefined,
+  });
   const { found, loading, query, typed, failure } = search;
   const fieldRef = useRef<HTMLDivElement>(null);
   const options =
@@ -253,17 +261,17 @@ export function RemotePicker({
       ? [value, ...found]
       : found;
 
-  if (failure) return failure;
+  if (!fixedOptions && failure) return failure;
 
   return (
     <Combobox
-      items={options}
+      items={fixedOptions ?? options}
       value={value}
-      // The endpoint has already matched the text; filtering again in the browser would hide nothing new.
-      filter={null}
+      // Only remote results have already been filtered.
+      filter={fixedOptions ? undefined : null}
       disabled={disabled}
       onValueChange={(item: Named | null) => onChange(item)}
-      onInputValueChange={typed}
+      onInputValueChange={fixedOptions ? undefined : typed}
       itemToStringLabel={(item: Named) => item.name}
       isItemEqualToValue={(item: Named, current: Named) =>
         item.id === current.id
@@ -278,7 +286,7 @@ export function RemotePicker({
           placeholder={placeholder}
           aria-label={ariaLabel}
           aria-invalid={invalid || undefined}
-          aria-busy={loading || query}
+          aria-busy={!fixedOptions && (loading || query)}
           onBlur={onBlur}
           // Entering a field that shows a choice selects its text, so typing searches anew instead of editing the name.
           // After the click has placed the caret, which would otherwise undo the selection.
@@ -302,7 +310,9 @@ export function RemotePicker({
         anchor={() => fieldRef.current?.firstElementChild ?? null}
       >
         <ComboboxEmpty>
-          {loading ? t('status.loading') : t('support.picker.empty')}
+          {!fixedOptions && loading
+            ? t('status.loading')
+            : t('support.picker.empty')}
         </ComboboxEmpty>
         <ComboboxList>
           {(item: Named) => (

@@ -24,8 +24,14 @@ function: Approvals
   },
   {
     "key": "approvals.submit",
-    "title": "Submit a draft after the approver settings change",
-    "expected": "The request is pending with the approver the applicant selected from the original choices shown in the draft.",
+    "title": "Submit a request to the designated approver",
+    "expected": "The submitted request is pending with the approver allowed by the original workflow settings.",
+    "permission": true
+  },
+  {
+    "key": "approvals.submit-original",
+    "title": "Submit a draft after an administrator replaces or clears the approvers",
+    "expected": "The confirmation lists only the draft's original approvers, and the request is pending with the selected approver.",
     "permission": true
   },
   {
@@ -54,8 +60,14 @@ function: Approvals
   },
   {
     "key": "approvals.resubmit",
-    "title": "Resubmit a withdrawn request after the approver settings change",
-    "expected": "The request returns to Pending under its existing number with the approver selected from the original choices shown in the withdrawn request.",
+    "title": "Resubmit a withdrawn request",
+    "expected": "The corrected request returns to Pending under its existing number.",
+    "permission": true
+  },
+  {
+    "key": "approvals.resubmit-original",
+    "title": "Resubmit a withdrawn request after an administrator replaces or clears the approvers",
+    "expected": "The confirmation lists only the original approvers, and the same request returns to Pending with the selected approver.",
     "permission": true
   },
   {

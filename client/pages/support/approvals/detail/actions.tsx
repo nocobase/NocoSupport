@@ -201,9 +201,15 @@ export function SubmitConfirm({
       : null;
   const suggested = soleApprover(fresh?.approverChoices);
   const current = manual ?? suggested ?? null;
+  const configured = fresh?.approverChoices?.approvers;
+  // An earlier attempt may have saved a manual choice outside the approval's original list.
+  const offered =
+    manual && configured?.length && !configured.some((p) => p.id === manual.id)
+      ? suggested
+      : current;
   // The approver to submit to: offered from what is set, until another is picked.
   const [picked, setPicked] = useState<{ value: Named | null }>();
-  const chosen = picked ? picked.value : current;
+  const chosen = picked ? picked.value : offered;
   const missingDescription = fresh !== undefined && !fresh.description?.trim();
   const approverId = useId();
 
@@ -302,11 +308,7 @@ export function SubmitConfirm({
           id={approverId}
           name='approver'
           path='approvalApprovers'
-          query={
-            fresh.approverChoices?.approvers.length && fresh.item
-              ? { itemId: fresh.item.id }
-              : undefined
-          }
+          options={configured?.length ? configured : undefined}
           mark={personMark}
           value={chosen}
           onChange={(person) => {
