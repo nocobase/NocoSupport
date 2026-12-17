@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { expect, test } from 'vitest';
 
 import {
@@ -60,6 +61,46 @@ test('an address with another scheme shows as plain text, as written', () => {
     'data-copy',
     value,
   );
+});
+
+test('an address with another scheme gives its whole text in a hint, and stays plain', async () => {
+  const value = 'vscode:123@linkedin.com/company/acme';
+  const { container } = inline(value);
+  const chip = screen.getByText(value).closest('[data-copy]')!;
+  // Not a native title, which a touch screen never shows.
+  expect(chip).not.toHaveAttribute('title');
+  await userEvent.setup().hover(screen.getByText(value));
+  await waitFor(() =>
+    expect(
+      document.querySelector('[data-slot="tooltip-content"][data-open]'),
+    ).toHaveTextContent(value),
+  );
+  expect(container.querySelector('a[href]')).toBeNull();
+  expect(document.querySelector('a[href^="vscode"]')).toBeNull();
+});
+
+test('read only, an address with another scheme gives its hint on a tap', async () => {
+  const value = 'vscode:123@linkedin.com/company/acme';
+  render(
+    <PropertyCard title='About' variant='inline'>
+      <PropertyLink
+        id='site'
+        label='Website'
+        value={value}
+        disabled
+        onChange={() => true}
+      />
+    </PropertyCard>,
+  );
+  await userEvent
+    .setup()
+    .pointer({ keys: '[TouchA]', target: screen.getByText(value) });
+  await waitFor(() =>
+    expect(
+      document.querySelector('[data-slot="tooltip-content"][data-open]'),
+    ).toHaveTextContent(value),
+  );
+  expect(document.querySelector('a[href]')).toBeNull();
 });
 
 test('a scheme followed by digits shows as plain text, as written', () => {

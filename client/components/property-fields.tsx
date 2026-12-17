@@ -34,6 +34,7 @@ import {
   AvatarGroupCount,
   AvatarImage,
 } from '#components/ui/avatar';
+import { Hint } from '#components/hint';
 import { buttonVariants } from '#components/ui/button';
 import { linkHref } from '#lib/link-href';
 import {
@@ -1287,14 +1288,19 @@ export function PropertyLink({
           className='flex items-center'
         >
           {value && !linkHref(value) ? (
-            // Not a web address (one saved before addresses were checked): its text, never a link.
-            <span
-              title={value}
-              data-copy={value}
-              className='-my-0.5 inline-flex min-w-0 items-center rounded-md bg-muted px-1.5 py-0.5 text-foreground'
+            // Not a web address (one saved before addresses were checked): its text, never a link. The whole address
+            // in a hint, since a long one is cut off, shown on a tap too.
+            <Hint
+              text={value}
+              render={
+                <span
+                  data-copy={value}
+                  className='-my-0.5 inline-flex min-w-0 items-center rounded-md bg-muted px-1.5 py-0.5 text-foreground'
+                />
+              }
             >
               <span className='min-w-0 truncate'>{display(value)}</span>
-            </span>
+            </Hint>
           ) : value ? (
             <a
               href={linkHref(value)}
