@@ -388,3 +388,29 @@ it('keeps a failed account action in its dialog with no success toast', async ()
   expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeEnabled();
   expect(screen.queryByText('internal details')).not.toBeInTheDocument();
 });
+
+it('keeps the email column a width of its own, so a phone cuts the address off rather than squeezing it out', async () => {
+  const calls = vi.fn(({ path }: { path: string }) => {
+    if (path === 'authorization/permissions')
+      return { data: { unrestricted: true, permissions: [] } };
+    if (path === 'users/options') return options;
+    return { data: [userRow], meta: { total: 1 } };
+  });
+  await renderWithApp(<UsersPage />, {
+    route: '/settings/users',
+    namespace,
+    namespaces,
+    services,
+    fetch: answerApi(calls),
+  });
+  const address = await screen.findByText(userRow.email);
+  const cell = address.closest('td')!;
+  const header = screen.getByRole('columnheader', {
+    name: enUS.settings.email,
+  });
+  // Without a minimum, `max-w-0` let the other columns take the whole width of a phone: the column shrank to 22px, its
+  // title ran into Status's and no address showed. jsdom lays nothing out, so the classes stand in for the widths.
+  for (const element of [header, cell])
+    expect(element).toHaveClass('w-full', 'max-w-0', 'min-w-40');
+  expect(address).toHaveClass('block', 'truncate');
+});
