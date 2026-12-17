@@ -106,6 +106,10 @@ export async function world(
       return run;
     }),
     listMessages: vi.fn(async (_ctx, input) => {
+      // The scheduled poll also checks mailboxes from earlier tests in this app.
+      // Returning this account's mail there would create unrelated retry records.
+      if (input.accountIds && !input.accountIds.includes(accountId))
+        return { items: [] };
       const ordered = [
         ...new Map(
           incoming.map((item) => [item.message.id, item.message]),
