@@ -4,6 +4,7 @@ import {
   DEFAULT_ADMIN_CREDENTIALS,
   signIn,
 } from '@nocobase/app-plugin-authentication/testing';
+import { driveManagerToken } from '@nocobase/app-server/drive';
 import { findUndeclaredApiRoutes } from '@nocobase/app-server/router';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
@@ -216,6 +217,7 @@ async function uploadMany(session: Session, ...sizes: number[]) {
 }
 
 test('portal uploads share the live count and byte limits and refuse a whole batch', async ({
+  app,
   testApp,
   connection,
 }) => {
@@ -228,10 +230,19 @@ test('portal uploads share the live count and byte limits and refuse a whole bat
   };
   const first = await upload(customer, 'first.bin', new Uint8Array(512 * 1024));
   expect(first.status).toBe(201);
-  expect(await uploadMany(customer, 256 * 1024, 256 * 1024 + 1)).toMatchObject(
-    full,
+  const writes = vi.spyOn(
+    app.container.resolve(driveManagerToken).use('local'),
+    'putStream',
   );
-  expect(await uploadMany(customer, 1, 1, 1)).toMatchObject(full);
+  try {
+    expect(
+      await uploadMany(customer, 256 * 1024, 256 * 1024 + 1),
+    ).toMatchObject(full);
+    expect(await uploadMany(customer, 1, 1, 1)).toMatchObject(full);
+    expect(writes).not.toHaveBeenCalled();
+  } finally {
+    writes.mockRestore();
+  }
   const list = await send(customer, 'POST', '/supportFiles/findMany', {});
   expect(list.body.data).toMatchObject([{ id: first.record.id }]);
   const batch = await uploadMany(customer, 256 * 1024, 256 * 1024);

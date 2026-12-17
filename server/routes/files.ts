@@ -25,6 +25,8 @@ import {
 } from '@nocobase/db';
 import type { FilterBuilder } from '@nocobase/repository-input';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { cloneRawRequest } from 'hono/request';
 import { z } from 'zod';
 
 import {
@@ -145,10 +147,58 @@ const uploadError = (reason: string, message: string) =>
     reason,
     domain: SUPPORT_DOMAIN,
     message,
-    ...(reason === 'FILE_TOO_LARGE' ? { httpStatus: 413 } : {}),
+    ...(reason === 'FILE_TOO_LARGE' || reason === 'BODY_TOO_LARGE'
+      ? { httpStatus: 413 }
+      : {}),
     fieldViolations: [{ field: 'file', reason, description: message }],
     metadata: { retryable: false },
   });
+
+/** Check the actual multipart files before the repository writes any of them. */
+async function checkPortalUpload(
+  c: Context<SupportEnv, string>,
+  maxSize: number,
+  remainingFiles: number,
+  remainingBytes: number,
+) {
+  if (remainingFiles <= 0 || remainingBytes <= 0) throw pendingUploadsFull();
+  if (
+    !c.req
+      .header('content-type')
+      ?.toLowerCase()
+      .startsWith('multipart/form-data;')
+  )
+    return; // The repository reports unsupported media types.
+
+  await bodyLimit({
+    maxSize,
+    onError: () => {
+      throw uploadError('BODY_TOO_LARGE', 'Upload request body is too large.');
+    },
+  })(c, async () => {
+    const { file } = await c.req.parseBody({ all: true }).catch(() => {
+      throw uploadError('INVALID_MULTIPART', 'Invalid multipart body.');
+    });
+    const files = Array.isArray(file) ? file : [file];
+    if (files.length > UPLOAD_POLICY.maxFiles)
+      throw uploadError(
+        'TOO_MANY_ATTACHMENTS',
+        `At most ${UPLOAD_POLICY.maxFiles} files can be uploaded at once.`,
+      );
+    let bytes = 0;
+    for (const item of files) {
+      if (!(item instanceof File)) break; // The repository rejects invalid fields.
+      bytes += item.size;
+    }
+    if (files.length > remainingFiles || bytes > remainingBytes)
+      throw pendingUploadsFull();
+
+    // Hono caches the parsed form for the repository. Its body limiter also needs a readable raw stream
+    // when there is no trusted length, so replay the bounded bytes from that same cache.
+    if (!c.req.header('content-length') || c.req.header('transfer-encoding'))
+      c.req.raw = await cloneRawRequest(c.req);
+  });
+}
 
 /** The records an upload answered, from its body. */
 async function uploadedIds(response: Response): Promise<string[]> {
@@ -327,12 +377,6 @@ export const fileGuardRoutes: AppRouteContribution<Application> =
             limits.uploadsPerMinute,
           );
           if (!rate.allowed) return rateLimited(c, 'upload', rate.retryAfter);
-          const pending = await pendingUploads(root(), userId);
-          if (
-            pending.count >= limits.pendingUploads ||
-            pending.bytes >= limits.pendingUploadMb * MB
-          )
-            throw pendingUploadsFull();
         }
         const policy = UPLOAD_POLICY;
         const declared = Number(c.req.header('content-length') ?? 0);
@@ -342,6 +386,15 @@ export const fileGuardRoutes: AppRouteContribution<Application> =
             'FILE_TOO_LARGE',
             `A file can be at most ${policy.maxFileSizeMb} MB.`,
           );
+        if (limits) {
+          const pending = await pendingUploads(root(), userId);
+          await checkPortalUpload(
+            c,
+            allowed,
+            limits.pendingUploads - pending.count,
+            limits.pendingUploadMb * MB - pending.bytes,
+          );
+        }
         await next();
         if (c.res.status !== 201) return;
         const ids = await uploadedIds(c.res);
