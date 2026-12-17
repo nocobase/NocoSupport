@@ -15,6 +15,51 @@ type LimitDecision =
   | { allowed: true }
   | { allowed: false; retryAfter: number; firstRefusal: boolean };
 
+function windowOf(scope: string, kind: ApiLimitKind, now: number) {
+  const windowStart = Math.floor(now / MINUTE_MS) * MINUTE_MS;
+  return {
+    id: `${scope}:${kind}:${windowStart}`,
+    windowStart,
+    retryAfter: Math.ceil((windowStart + MINUTE_MS - now) / 1000),
+  };
+}
+
+/**
+ * Marks `scope` refused for the rest of the current window, in the same table and window as `take`, so
+ * the next request with it is answered by `refusedUntil` alone. Rows expire with the window's retention.
+ */
+export async function markRefused(
+  connection: DatabaseConnection,
+  scope: string,
+  kind: ApiLimitKind,
+  now = Date.now(),
+): Promise<void> {
+  const { id, windowStart } = windowOf(scope, kind, now);
+  try {
+    await connection.query
+      .insertInto(WINDOWS)
+      .values({ id, count: 1, windowStart: new Date(windowStart) })
+      .execute();
+  } catch (error) {
+    if (!isUniqueConstraintViolation(error)) throw error;
+  }
+}
+
+/** Seconds until the window ends when `markRefused` marked `scope` in it, else null. One primary-key read. */
+export async function refusedUntil(
+  connection: DatabaseConnection,
+  scope: string,
+  kind: ApiLimitKind,
+  now = Date.now(),
+): Promise<number | null> {
+  const { id, retryAfter } = windowOf(scope, kind, now);
+  const marked = await connection.query
+    .selectFrom(WINDOWS)
+    .where('id', '=', id)
+    .exists();
+  return marked ? retryAfter : null;
+}
+
 /** The connection is the root: every statement commits independently of the request's business transaction. */
 export async function take(
   connection: DatabaseConnection,
@@ -23,9 +68,7 @@ export async function take(
   limit: number,
   now = Date.now(),
 ): Promise<LimitDecision> {
-  const windowStart = Math.floor(now / MINUTE_MS) * MINUTE_MS;
-  const id = `${scope}:${kind}:${windowStart}`;
-  const retryAfter = Math.ceil((windowStart + MINUTE_MS - now) / 1000);
+  const { id, windowStart, retryAfter } = windowOf(scope, kind, now);
   const query = connection.query;
   // QueryAdapter maps the table name and binds the predicates. Its driver client supplies the arithmetic expression.
   const client = await connection.client<{

@@ -10,6 +10,8 @@ import { databaseManagerToken } from '@nocobase/db';
 import { describe, expect, vi } from 'vitest';
 
 import { createSupportTestServer } from '../helpers/support-test-server.js';
+import { defaultSupportApiLimits } from '../../server/config/support-api.js';
+import { integrationRoutes } from '../../server/routes/support/integration.js';
 import { take } from '../../server/support/api-limits.js';
 import { appendEntry } from '../../server/support/tickets.js';
 
@@ -1297,6 +1299,8 @@ describe('API access limits', () => {
         reason: 'RATE_LIMITED',
         metadata: { limit: 'auth' },
       });
+      // The same failed key again is refused before authentication, and a valid key still passes.
+      expect((await fromAddress('192.0.2.4')).status).toBe(429);
       expect((await fromAddress('192.0.2.3', secret)).status).toBe(200);
       expect(
         (await fromAddress('192.0.2.3', 'invalid', '192.0.2.101')).status,
@@ -1324,6 +1328,107 @@ describe('API access limits', () => {
       const inactiveLimit = await fromAddress('192.0.2.3', secret);
       expect(inactiveLimit.status).toBe(429);
       expect((await inactiveLimit.json()).error.metadata.limit).toBe('read');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('refuses a key that already failed over the address quota before authenticating it again', async ({
+    app,
+    connection,
+  }) => {
+    const seen: string[] = [];
+    const routes = integrationRoutes({
+      database: app.container.resolve(databaseManagerToken),
+      runtime: () => {
+        throw new Error('Not reached.');
+      },
+      appName: app.appName,
+      limits: () => ({ ...defaultSupportApiLimits, failedKeysPerMinute: 2 }),
+      // Stands for Better Auth: the valid key passes, every other key is unknown.
+      authenticate: async (c) => {
+        const key = c.req.header('x-api-key') ?? '';
+        seen.push(key);
+        return key === 'valid'
+          ? c.json({ authenticated: true })
+          : c.json({ error: { reason: 'UNAUTHENTICATED' } }, 401);
+      },
+      files: () => {
+        throw new Error('Not reached.');
+      },
+    });
+    const call = (key: string, remoteAddress = '198.51.100.7') =>
+      routes.request(
+        '/integration/tickets',
+        { headers: { 'x-api-key': key } },
+        { incoming: { socket: { remoteAddress } } },
+      );
+    const windows = () =>
+      connection.query
+        .selectFrom('supportApiRateWindows')
+        .select(['id', 'count'])
+        .where('id', 'like', '%198.51.100.7%')
+        .orderBy('id')
+        .execute();
+    const minute = Math.floor(Date.now() / 60_000) * 60_000 + 120_000;
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(minute + 5_000);
+    try {
+      // Up to the quota a failed key is answered as before.
+      expect((await call('wrong')).status).toBe(401);
+      expect((await call('wrong')).status).toBe(401);
+      // The first failure past the quota still has to be authenticated to be known.
+      const over = await call('wrong');
+      expect(over.status).toBe(429);
+      expect(over.headers.get('Retry-After')).toBe('55');
+      expect(seen).toEqual(['wrong', 'wrong', 'wrong']);
+      const before = await windows();
+      expect(before).toEqual([
+        {
+          id: expect.stringMatching(
+            /^badkey:198\.51\.100\.7:[0-9a-f]{32}:auth:/,
+          ),
+          count: 1,
+        },
+        { id: `ip:198.51.100.7:auth:${minute}`, count: 2 },
+      ]);
+
+      // Repeating it is refused without authentication and without another write.
+      for (let i = 0; i < 3; i++) {
+        const repeated = await call('wrong');
+        expect(repeated.status).toBe(429);
+        expect((await repeated.json()).error).toMatchObject({
+          reason: 'RATE_LIMITED',
+          metadata: { limit: 'auth' },
+        });
+      }
+      expect(seen).toHaveLength(3);
+      expect(await windows()).toEqual(before);
+
+      // A valid key behind the same address is still authenticated.
+      expect((await call('valid')).status).toBe(200);
+      // Another unknown key is authenticated once, then is refused on its own.
+      expect((await call('other')).status).toBe(429);
+      expect((await call('other')).status).toBe(429);
+      // The same key from another address is not refused.
+      expect((await call('wrong', '198.51.100.8')).status).toBe(401);
+      expect(seen).toEqual([
+        'wrong',
+        'wrong',
+        'wrong',
+        'valid',
+        'other',
+        'wrong',
+      ]);
+
+      // In the next window the key is authenticated and counted again.
+      vi.setSystemTime(minute + 65_000);
+      expect((await call('wrong')).status).toBe(401);
+      expect(seen).toHaveLength(7);
+      expect(await windows()).toContainEqual({
+        id: `ip:198.51.100.7:auth:${minute + 60_000}`,
+        count: 1,
+      });
     } finally {
       vi.useRealTimers();
     }

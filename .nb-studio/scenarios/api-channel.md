@@ -33,6 +33,11 @@ function: Customer API
     "expected": "A throttled operation can use its unspent key in the next minute."
   },
   {
+    "key": "api-channel.failed-key-limit",
+    "title": "Keep working while a wrong key is throttled from the same address",
+    "expected": "Repeating the wrong key past the failed-key limit gets RATE_LIMITED until the next minute, while a valid key from the same address still reads tickets."
+  },
+  {
     "key": "api-channel.rotate",
     "title": "Replace a company’s access key",
     "expected": "Only the replacement key works.",
