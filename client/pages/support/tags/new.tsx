@@ -187,10 +187,14 @@ function NewTagForm({
   }
 
   const customValid = HEX.test(custom.trim());
+  // While the result is unknown, the explanation above the form says it instead of the generic failure.
+  const rootError = outcome.unknown ? undefined : errors.root;
   return (
     <FeedbackForm
       id={FORM_ID}
       noValidate
+      // Spaces the failure message above the fields from the first of them.
+      className='flex flex-col gap-4'
       // What a new tag starts from, so leaving after typing asks first, and after the save's own close it does not.
       values={() =>
         createdRef.current
@@ -198,6 +202,9 @@ function NewTagForm({
           : { name: name.trim(), color, description: description.trim() }
       }
       savedValues={BLANK}
+      // A failure that is not about one field shows once above the form, which stays open with its input.
+      error={rootError}
+      errorContent={rootError}
       onSubmit={async () => {
         await submit();
       }}
@@ -326,12 +333,6 @@ function NewTagForm({
             tag={{ name: name.trim() || t('tags.fields.name'), color }}
           />
         </div>
-
-        {errors.root ? (
-          <p role='alert' className='text-sm text-destructive'>
-            {errors.root}
-          </p>
-        ) : null}
       </FieldGroup>
     </FeedbackForm>
   );
