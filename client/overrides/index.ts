@@ -5,6 +5,23 @@ import {
 } from '@nocobase/app-client/plugins';
 
 const routeComponentOverrides: readonly AppClientRouteComponentOverrideDefinition[] =
-  defineClientRouteComponentOverrides([]);
+  defineClientRouteComponentOverrides([
+    {
+      routeId: '@nocobase/app-plugin-api-keys:apiKeysPersonalCreate',
+      componentEntry:
+        './@nocobase/app-plugin-api-keys/pages/personal-key-create.js',
+      componentLoader: () =>
+        import('./@nocobase/app-plugin-api-keys/pages/personal-key-create.js'),
+      presentation: 'inherit',
+    },
+    {
+      routeId: '@nocobase/app-plugin-api-keys:apiKeysSystemCreate',
+      componentEntry:
+        './@nocobase/app-plugin-api-keys/pages/system-key-create.js',
+      componentLoader: () =>
+        import('./@nocobase/app-plugin-api-keys/pages/system-key-create.js'),
+      presentation: 'inherit',
+    },
+  ]);
 
 export default routeComponentOverrides;
