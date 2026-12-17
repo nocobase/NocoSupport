@@ -565,6 +565,78 @@ test('a pull request shows as GitHub writes it and is named as one, while the ke
   ]);
 });
 
+async function ticketCustomer(lead: Session, repo: string) {
+  const company = (
+    await send(lead, 'POST', '/companies', {
+      name: `Acme ${repo}`,
+      ownerId: lead.user.id,
+    })
+  ).body.data as Body;
+  const contact = (
+    await send(lead, 'POST', '/contacts', {
+      name: 'Han',
+      companyId: company.id,
+    })
+  ).body.data as Body;
+  return { companyId: company.id, contactId: contact.id };
+}
+
+test('a merged ticket prevents task creation before any GitHub issue is opened', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, repo } = await world(testApp);
+  const customer = await ticketCustomer(lead, repo);
+  const makeTicket = async (title: string) => {
+    const result = await send(lead, 'POST', '/tickets', {
+      ...customer,
+      title,
+      ownerId: lead.user.id,
+    });
+    expect(result.status).toBe(201);
+    return result.body.data.id as string;
+  };
+  const sourceId = await makeTicket('Duplicate report');
+  const targetId = await makeTicket('Original report');
+  const merge = await send(lead, 'POST', `/tickets/${sourceId}/merge`, {
+    targetId,
+  });
+  expect(merge.status).toBe(200);
+
+  const database = app.container.resolve(databaseManagerToken);
+  const tasks = database.repository('tasks');
+  const links = database.repository('ticketTaskLinks');
+  const taskCount = await tasks.count();
+  const linkCount = await links.count();
+  const before = created.length;
+  const input = { title: 'Investigate the report', ownerId: lead.user.id };
+  for (const options of [
+    { ticketIds: [sourceId] },
+    { ticketIds: [sourceId], externalRepo: repo },
+    { ticketIds: [targetId, sourceId], externalRepo: repo },
+  ]) {
+    const result = await send(lead, 'POST', '/tasks', {
+      ...input,
+      ...options,
+    });
+    expect(result).toMatchObject({
+      status: 400,
+      body: { error: { reason: 'TICKET_MERGED' } },
+    });
+    expect(created).toHaveLength(before);
+    expect(await tasks.count()).toBe(taskCount);
+    expect(await links.count()).toBe(linkCount);
+  }
+  const made = await send(lead, 'POST', '/tasks', {
+    ...input,
+    ticketIds: [targetId],
+    externalRepo: repo,
+  });
+  expect(made.status).toBe(201);
+  expect(created).toHaveLength(before + 1);
+  expect(made.body.data.tickets).toMatchObject([{ id: targetId }]);
+});
+
 test('a new issue opened as a task is created goes without our attachment links', async ({
   testApp,
 }) => {
@@ -665,23 +737,11 @@ test('comments written on the issue after the task follows it become internal no
     updated_at: at,
   });
   comments.set(key, [comment(1, 'Said before', '2020-01-01T00:00:00Z')]);
-  const company = (
-    await send(lead, 'POST', '/companies', {
-      name: `Acme ${repo}`,
-      ownerId: lead.user.id,
-    })
-  ).body.data as Body;
-  const contact = (
-    await send(lead, 'POST', '/contacts', {
-      name: 'Han',
-      companyId: company.id,
-    })
-  ).body.data as Body;
+  const customer = await ticketCustomer(lead, repo);
   const ticket = (
     await send(lead, 'POST', '/tickets', {
       title: 'Export fails',
-      companyId: company.id,
-      contactId: contact.id,
+      ...customer,
       ownerId: lead.user.id,
     })
   ).body.data as Body;

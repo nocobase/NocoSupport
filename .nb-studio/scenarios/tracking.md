@@ -19,6 +19,12 @@ function: External tasks
     "requires": ["gitHost"]
   },
   {
+    "key": "tracking.merged-ticket",
+    "title": "Open a GitHub issue for a ticket that was merged into another ticket",
+    "expected": "The agent is told to use the destination ticket. No task or GitHub issue is created.",
+    "requires": ["gitHost"]
+  },
+  {
     "key": "tracking.refresh",
     "title": "Refresh a linked issue",
     "expected": "The task reflects the latest state of its issue.",

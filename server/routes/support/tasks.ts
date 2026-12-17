@@ -84,6 +84,7 @@ import {
   denied,
   handleDenied,
   reachesTicket,
+  ticketMerged,
   ticketNotFound,
   ticketPolicy,
 } from './ticket-access.js';
@@ -457,7 +458,7 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
         ...apiErrorResponses,
         '400': apiErrorResponse(
           400,
-          'A field is invalid (`OWNER_INVALID`, `TICKET_INVALID`, or `INVALID_INPUT` for a link that names no issue), the operation key is (`INVALID_OPERATION_KEY`, `OPERATION_EXPIRED`), or the issue cannot be followed: GitHub is not connected (`GITHUB_NOT_CONNECTED`), has no such issue (`GITHUB_NOT_FOUND`), refused (`GITHUB_REFUSED`) or could not be reached (`GITHUB_UNREACHABLE`), or another task follows it (`EXTERNAL_ALREADY_LINKED`).',
+          'A ticket was merged into another (`TICKET_MERGED`), a field is invalid (`OWNER_INVALID`, `TICKET_INVALID`, or `INVALID_INPUT` for a link that names no issue), the operation key is (`INVALID_OPERATION_KEY`, `OPERATION_EXPIRED`), or the issue cannot be followed: GitHub is not connected (`GITHUB_NOT_CONNECTED`), has no such issue (`GITHUB_NOT_FOUND`), refused (`GITHUB_REFUSED`) or could not be reached (`GITHUB_UNREACHABLE`), or another task follows it (`EXTERNAL_ALREADY_LINKED`).',
         ),
         '409': apiErrorResponse(
           409,
@@ -477,14 +478,17 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
       if (ticketIds.length) {
         const viewable = await ticketPolicy(authz, 'view');
         for (const ticketId of ticketIds) {
-          const exists = viewable
+          const ticket = viewable
             ? await database
                 .repository('tickets')
                 .withPolicy(viewable)
-                .exists({ filter: { id: ticketId } })
-            : false;
+                .findOne({
+                  filter: { id: ticketId },
+                  select: (s) => s.fields('mergedIntoId'),
+                })
+            : null;
           // Several can be asked for at once, so the refusal names which one.
-          if (!exists) {
+          if (!ticket) {
             const message = `Ticket ${ticketId} does not exist.`;
             throw new ApiError({
               status: 'INVALID_ARGUMENT',
@@ -509,6 +513,8 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
               message: `Handling ticket ${ticketId} is not allowed.`,
               metadata: { ticketIds: [ticketId] },
             });
+          // Opening an external issue cannot be undone if linking the task fails.
+          if (ticket.mergedIntoId) throw ticketMerged();
         }
       }
       // An issue to follow is read before anything is written: GitHub is not called inside the transaction.

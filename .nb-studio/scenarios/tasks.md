@@ -11,6 +11,11 @@ function: Tasks
     "permission": true
   },
   {
+    "key": "tasks.merged-ticket",
+    "title": "Create a task for a ticket that was merged into another ticket",
+    "expected": "The agent is told to use the destination ticket. No task is created or linked to any selected ticket."
+  },
+  {
     "key": "tasks.standalone",
     "title": "Add an independent task to the work queue",
     "expected": "The new task appears in the list, ready for follow-up."

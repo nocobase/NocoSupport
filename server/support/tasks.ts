@@ -398,7 +398,7 @@ export async function createTask(
   if (input.ticketIds.length) {
     const tickets = await connection.query
       .selectFrom('tickets')
-      .select(['id', 'number', 'title'])
+      .select(['id', 'number', 'title', 'mergedIntoId'])
       .where('id', 'in', [...input.ticketIds])
       .execute();
     for (const ticket of tickets)
