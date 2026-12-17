@@ -235,49 +235,76 @@ export class SlackGateway {
         'file_not_found',
         'Slack gave no address for the file.',
       );
-    let response: Response;
-    try {
-      response = await fetch(url, {
-        headers: { authorization: `Bearer ${this.tokens.botToken}` },
-      });
-    } catch (error) {
+    // Both event links and files.info results must be safe before sending the bot token.
+    const target = URL.parse(url);
+    const testOrigin = this.apiUrl && URL.parse(this.apiUrl)?.origin;
+    if (
+      !target ||
+      target.username ||
+      target.password ||
+      (target.protocol !== 'https:' && target.protocol !== 'http:') ||
+      (target.origin !== 'https://files.slack.com' &&
+        target.origin !== testOrigin)
+    )
       throw new SlackApiError(
-        SLACK_UNREACHABLE,
-        error instanceof Error ? error.message : 'Slack could not be reached.',
+        'FILE_NOT_FETCHED',
+        'Invalid Slack file address.',
       );
-    }
-    if (!response.ok)
-      throw new SlackApiError(
-        `http_${response.status}`,
-        'Slack refused the file.',
-      );
+
     const tooLarge = () =>
       new SlackApiError('FILE_TOO_LARGE', 'The file is larger than allowed.');
-    if (
-      file.maxBytes !== undefined &&
-      Number(response.headers.get('content-length') ?? 0) > file.maxBytes
-    )
-      throw tooLarge();
-    const mimeType =
-      response.headers.get('content-type')?.split(';')[0]?.trim() ||
-      'application/octet-stream';
-    if (mimeType === 'text/html' && expected !== 'text/html')
-      throw new SlackApiError(
-        'missing_scope',
-        'Slack answered with a page, not the file: the app may lack files:read.',
-      );
-    const bytes = Buffer.from(await response.arrayBuffer());
-    if (file.maxBytes !== undefined && bytes.length > file.maxBytes)
-      throw tooLarge();
-    return {
-      bytes,
-      // What Slack said the file is, over a download's generic type.
-      mimeType:
-        mimeType === 'application/octet-stream' && expected
-          ? expected
-          : mimeType,
-      name,
-    };
+    let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+    try {
+      const response = await fetch(target, {
+        headers: { authorization: `Bearer ${this.tokens.botToken}` },
+        redirect: 'error',
+        signal: AbortSignal.timeout(15_000),
+      });
+      reader = response.body?.getReader();
+      if (!response.ok)
+        throw new SlackApiError(
+          `http_${response.status}`,
+          'Slack refused the file.',
+        );
+      if (
+        file.maxBytes !== undefined &&
+        Number(response.headers.get('content-length')) > file.maxBytes
+      )
+        throw tooLarge();
+      const mimeType =
+        response.headers.get('content-type')?.split(';')[0]?.trim() ||
+        'application/octet-stream';
+      if (mimeType === 'text/html' && expected !== 'text/html')
+        throw new SlackApiError(
+          'missing_scope',
+          'Slack answered with a page, not the file: the app may lack files:read.',
+        );
+
+      const chunks: Uint8Array[] = [];
+      let size = 0;
+      while (reader) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (file.maxBytes !== undefined && size > file.maxBytes)
+          throw tooLarge();
+        chunks.push(value);
+      }
+      return {
+        bytes: Buffer.concat(chunks, size),
+        // What Slack said the file is, over a download's generic type.
+        mimeType:
+          mimeType === 'application/octet-stream' && expected
+            ? expected
+            : mimeType,
+        name,
+      };
+    } catch (error) {
+      // Stop the transfer on early refusal, preserving the original error even if the stream already failed.
+      await reader?.cancel().catch(() => undefined);
+      if (error instanceof SlackApiError) throw error;
+      throw new SlackApiError(SLACK_UNREACHABLE, 'Slack could not be reached.');
+    }
   }
 
   /** Uploads files into a thread (`files:write`), one message holding them all. */
