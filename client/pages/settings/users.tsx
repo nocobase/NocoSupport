@@ -54,9 +54,11 @@ const USER_VIEWS = ['staff', 'customers'] as const;
 type UserView = (typeof USER_VIEWS)[number];
 const CUSTOMER_PORTAL_SCOPE = 'customerPortal';
 
-// Columns shrunk to their content, and the one that takes what is left (see DataTable's `meta.className`).
+// Columns shrunk to their content, and the one that takes what is left (see DataTable's `meta.className`). The one that
+// takes what is left keeps a width of its own: `max-w-0` alone let a phone squeeze it to nothing, its title running into
+// the next column's; with a minimum the table scrolls sideways instead and the value shows cut off with an ellipsis.
 const FIT = { className: 'w-px whitespace-nowrap' };
-const FILL = { className: 'w-full max-w-0' };
+const FILL = { className: 'w-full max-w-0 min-w-40' };
 
 /** What the customer tab reads of a customer account's contact (GET /contacts?userIds=…). */
 interface CustomerContact {
@@ -404,7 +406,7 @@ export default function UsersPage(): ReactElement {
         accessorKey: 'email',
         header: t('settings.email'),
         enableSorting: false,
-        // The column that takes the spare width; a longer address is cut off with its whole in the title.
+        // The column that takes the spare width; a longer address is cut off, whole in a hint on hover, focus or a tap.
         meta: FILL,
         cell: ({ row }) => (
           <Hint
