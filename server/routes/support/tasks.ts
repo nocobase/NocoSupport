@@ -478,17 +478,14 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
       if (ticketIds.length) {
         const viewable = await ticketPolicy(authz, 'view');
         for (const ticketId of ticketIds) {
-          const ticket = viewable
+          const exists = viewable
             ? await database
                 .repository('tickets')
                 .withPolicy(viewable)
-                .findOne({
-                  filter: { id: ticketId },
-                  select: (s) => s.fields('mergedIntoId'),
-                })
-            : null;
+                .exists({ filter: { id: ticketId } })
+            : false;
           // Several can be asked for at once, so the refusal names which one.
-          if (!ticket) {
+          if (!exists) {
             const message = `Ticket ${ticketId} does not exist.`;
             throw new ApiError({
               status: 'INVALID_ARGUMENT',
@@ -513,9 +510,16 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
               message: `Handling ticket ${ticketId} is not allowed.`,
               metadata: { ticketIds: [ticketId] },
             });
-          // Opening an external issue cannot be undone if linking the task fails.
-          if (ticket.mergedIntoId) throw ticketMerged();
         }
+        // The view policy hides mergedIntoId. Check only authorized tickets before opening an issue we cannot undo.
+        const merged = await database
+          .connection()
+          .query.selectFrom('tickets')
+          .select('id')
+          .where('id', 'in', ticketIds)
+          .where('mergedIntoId', 'is not', null)
+          .executeTakeFirst();
+        if (merged) throw ticketMerged();
       }
       // An issue to follow is read before anything is written: GitHub is not called inside the transaction.
       let issue: TrackedIssue | null = null;
