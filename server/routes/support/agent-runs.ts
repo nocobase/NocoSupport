@@ -2375,7 +2375,15 @@ export function agentRunRoutes(
         (values.customerAgent === 'suggest' || values.customerAgent === 'auto')
           ? root()
               .query.selectFrom('supportAgentRuns')
-              .select(['id', 'status', 'result'])
+              .leftJoin('user', 'user.id', 'supportAgentRuns.authorizedById')
+              .select([
+                'supportAgentRuns.id as id',
+                'supportAgentRuns.status as status',
+                'supportAgentRuns.result as result',
+                'supportAgentRuns.trigger as trigger',
+                'supportAgentRuns.authorizedById as authorizedById',
+                'user.name as authorizedByName',
+              ])
               .where('ticketId', '=', ticketId)
               .where('capability', '=', 'reply')
               .orderBy('supportAgentRuns.id', 'desc')
@@ -4343,7 +4351,7 @@ export function agentRunRoutes(
   const gapOf = (
     row: Record<string, unknown>,
     ticket: Record<string, unknown> | undefined,
-    people?: ReadonlyMap<string, { id: string; name: string }>,
+    people: ReadonlyMap<string, { id: string; name: string }>,
   ) => ({
     id: str(row.id),
     question: str(row.question),
@@ -4360,7 +4368,7 @@ export function agentRunRoutes(
     advisedAt: toDate(row.advisedAt)?.toISOString() ?? null,
     resolvedAt: toDate(row.resolvedAt)?.toISOString() ?? null,
     resolvedBy: row.resolvedById
-      ? (people?.get(str(row.resolvedById)) ?? null)
+      ? (people.get(str(row.resolvedById)) ?? null)
       : null,
   });
   const knowledgeCan =
@@ -4460,13 +4468,11 @@ export function agentRunRoutes(
         domain: SUPPORT_DOMAIN,
         message: 'There is no such knowledge gap.',
       });
-    const tickets = await byIds(
-      root(),
-      'tickets',
-      ['id', 'number', 'title'],
-      [str(row.ticketId)],
-    );
-    return gapOf(row, tickets.get(str(row.ticketId)));
+    const [tickets, people] = await Promise.all([
+      byIds(root(), 'tickets', ['id', 'number', 'title'], [str(row.ticketId)]),
+      userNames(root(), [row.resolvedById]),
+    ]);
+    return gapOf(row, tickets.get(str(row.ticketId)), people);
   };
 
   routes.get(

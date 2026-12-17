@@ -124,13 +124,13 @@ function: Knowledge base
   {
     "key": "knowledge.fill",
     "title": "Mark a knowledge gap as filled",
-    "expected": "The gap leaves the open list.",
+    "expected": "The gap moves from the open list to the resolved list. The resolved list and gap details both name the person who filled it.",
     "permission": true
   },
   {
     "key": "knowledge.reopen",
     "title": "Reopen an unresolved knowledge gap",
-    "expected": "The gap is available for work again.",
+    "expected": "The gap is open for work again and no longer lists a resolver.",
     "permission": true
   },
   {

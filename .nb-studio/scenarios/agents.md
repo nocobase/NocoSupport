@@ -71,6 +71,11 @@ function: Ticket assistance
     "expected": "When the draft cites no sources or only nonexistent ones, the question it identifies as unanswered appears in the ticket’s open knowledge gaps."
   },
   {
+    "key": "agents.reply-source",
+    "title": "Check what prompted the latest customer reply",
+    "expected": "Ticket insights identify the trigger and the person who authorized the latest reply, or just the trigger if no authorizer was recorded."
+  },
+  {
     "key": "agents.dismiss",
     "title": "Discard a suggested reply",
     "expected": "The draft is set aside without sending a message."
