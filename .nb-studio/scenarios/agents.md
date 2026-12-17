@@ -62,8 +62,13 @@ function: Ticket assistance
   {
     "key": "agents.draft",
     "title": "Prepare a cited reply",
-    "expected": "The unsent draft cites material available to its author.",
+    "expected": "The unsent draft lists only the cited sources available to its author, even if some citations are invalid.",
     "permission": true
+  },
+  {
+    "key": "agents.draft-gap",
+    "title": "Track a question a reply draft cannot answer",
+    "expected": "When the draft cites no sources or only nonexistent ones, the question it identifies as unanswered appears in the ticket’s open knowledge gaps."
   },
   {
     "key": "agents.dismiss",

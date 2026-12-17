@@ -1674,7 +1674,11 @@ test('a draft rests on what the person may read, names what it cites, and sends 
 
   model.script = [
     { text: JSON.stringify({ queries: ['登录转圈'] }) },
-    { text: JSON.stringify(draftAnswer('请清除缓存后重试。', [1, 9], null)) },
+    {
+      text: JSON.stringify(
+        draftAnswer('请清除缓存后重试。', [1, 9], '登录转圈怎么办'),
+      ),
+    },
   ];
   const asked = await send(agent, 'POST', `/tickets/${ticketId}/agentDrafts`);
   expect(asked.status).toBe(200);
@@ -1688,6 +1692,7 @@ test('a draft rests on what the person may read, names what it cites, and sends 
   expect(data.draft).toMatchObject({
     text: '请清除缓存后重试。',
     answerable: true,
+    gap: null,
     citations: [{ docId: doc.id, scope: 'help' }],
   });
   expect(JSON.stringify(model.requests.at(-1)?.messages)).toContain(
@@ -1717,6 +1722,47 @@ test('a draft rests on what the person may read, names what it cites, and sends 
   const after = await send(lead, 'GET', '/supportAgentStats');
   expect(count(after.body, 'edited')).toBe(count(before.body, 'edited') + 1);
 });
+
+for (const citations of [[99], []]) {
+  test(`a draft marked answerable with citations [${citations.join(', ')}] still records the gap`, async ({
+    app,
+    testApp,
+  }) => {
+    const { agent, newTicket, turn } = await world(testApp);
+    await turn(true);
+    const ticketId = await newTicket();
+    model.answer = triageAnswer([]);
+    await app.container.resolve(supportAgentsToken).drain(later(1));
+
+    const gap = `企业版支持多少并发${worlds}`;
+    model.script = [
+      { text: JSON.stringify({ queries: ['并发'] }) },
+      {
+        text: JSON.stringify({
+          reply: '支持一百个并发。',
+          answerable: true,
+          citations,
+          gap,
+        }),
+      },
+    ];
+    const path = `/tickets/${ticketId}/agentDrafts`;
+    const asked = await send(agent, 'POST', path);
+    expect(asked.status).toBe(200);
+    const run = await vi.waitFor(async () => {
+      const { data } = (
+        await send(agent, 'GET', `${path}/${asked.body.data.id}`)
+      ).body;
+      expect(data.status).toBe('succeeded');
+      return data;
+    });
+    expect(run.draft).toMatchObject({ answerable: false, citations: [], gap });
+
+    const gaps = await send(agent, 'GET', '/supportKnowledgeGaps?pageSize=50');
+    const row = gaps.body.data.find((item: Body) => item.question === gap);
+    expect(row).toMatchObject({ ticket: { id: ticketId } });
+  });
+}
 
 test('what the knowledge base cannot answer becomes a gap for a person to fill', async ({
   app,
