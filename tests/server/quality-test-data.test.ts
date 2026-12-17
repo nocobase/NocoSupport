@@ -5,6 +5,7 @@ import {
   DEFAULT_ADMIN_CREDENTIALS,
   signIn,
 } from '@nocobase/app-plugin-authentication/testing';
+import { apiDocsToken } from '@nocobase/app-server/router';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { expect, it } from 'vitest';
 
@@ -154,6 +155,40 @@ test('builds the quality dataset at startup, matching what the API enforces', as
   expect(bases.map((entry) => entry.id).sort()).toEqual(recordIds.sort());
   for (const condition of manifest.conditions)
     expect(condition.errors).not.toHaveLength(0);
+  // Every operation key the manifest names matches an operation of the API document, as the scan matches them:
+  // `METHOD /path` or `/path`, either ending in `*` for a prefix.
+  const document = await app.container.resolve(apiDocsToken).getDocument();
+  const operations = Object.entries(document.paths ?? {}).flatMap(
+    ([path, item]) =>
+      Object.keys(item ?? {})
+        .filter((method) =>
+          ['get', 'post', 'put', 'patch', 'delete'].includes(method),
+        )
+        .map((method) => ({ method: method.toUpperCase(), path })),
+  );
+  const documented = (key: string) => {
+    const [method, rest] = /^[A-Z]+ /.test(key)
+      ? [key.slice(0, key.indexOf(' ')), key.slice(key.indexOf(' ') + 1)]
+      : [null, key];
+    return operations.some(
+      (op) =>
+        (!method || method === op.method) &&
+        (rest.endsWith('*')
+          ? op.path.startsWith(rest.slice(0, -1))
+          : rest === op.path),
+    );
+  };
+  const keys = [
+    ...manifest.protected.flatMap((entry) => entry.on ?? []),
+    ...manifest.declarations.flatMap((entry) => entry.on),
+    ...manifest.conditions.flatMap((entry) => entry.on),
+    ...Object.keys(manifest.bindings.paths),
+  ];
+  expect(keys.filter((key) => !documented(key))).toEqual([]);
+  // The administrator also holds the actions the document names that only the agents plugin's caller gate answers.
+  expect(adminGrants).toEqual(
+    expect.arrayContaining(['user/read', 'agents.agents/view']),
+  );
 
   const sessions = new Map<string, Session>();
   for (const { key, signIn: credentials } of manifest.identities)

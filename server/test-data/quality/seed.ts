@@ -13,6 +13,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import type { ResourceRef } from '@nocobase/authorization';
+import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
+import { apiDocsToken } from '@nocobase/app-server/router';
 import { userManagementServiceToken } from '@nocobase/app-plugin-users/server/tokens';
 import type { Application } from '@nocobase/app-server/application';
 import { databaseManagerToken, type DatabaseConnection } from '@nocobase/db';
@@ -661,6 +663,50 @@ async function grantsOf(app: Application, userId: string): Promise<string[]> {
   return grants.sort();
 }
 
+/**
+ * The business actions the API document's operations name (`x-cli.action`) that a person holds: a page's or a setting's
+ * (`<type>:<id>/<action>`) and a composite's through the permission sets, any other through the agents plugin's caller
+ * gate, which also answers the agents' own actions and this application's command-line ones.
+ */
+async function documentedActionsHeld(
+  app: Application,
+  userId: string,
+  displayName: string,
+): Promise<string[]> {
+  const { container } = app;
+  const document = await container.resolve(apiDocsToken).getDocument();
+  const documented = new Set<string>();
+  for (const item of Object.values(document.paths ?? {}))
+    for (const operation of Object.values(item ?? {})) {
+      const action = (operation as { 'x-cli'?: { action?: unknown } } | null)?.[
+        'x-cli'
+      ]?.action;
+      if (typeof action === 'string') documented.add(action);
+    }
+  const authorization = container.resolve(authorizationToken);
+  const authz = await readerAuthorization(authorization, userId);
+  const gate = container.has(agentsToken)
+    ? await container
+        .resolve(agentsToken)
+        .gate.allowed({ kind: 'user', userId, displayName })
+    : new Set<string>();
+  const held: string[] = [];
+  for (const action of documented) {
+    const [, type = '', id = '', name = ''] =
+      /^(?:([^:/]+):)?(.+)\/([^/]+)$/.exec(action) ?? [];
+    const holds = type
+      ? await authz.can({ resource: { type, id }, action: name })
+      : id && authorization.compositeResources.getAction(id, name)
+        ? await authz.can({
+            resource: { type: 'composite', id },
+            action: name,
+          })
+        : gate.has(action);
+    if (holds) held.push(action);
+  }
+  return held;
+}
+
 /** The operations the protected entries cover, by the business action that gates each. */
 const DECLARATIONS: QualityManifest['declarations'] = [
   { on: ['GET /api/companies/{companyId}'], action: 'support.companies/view' },
@@ -873,7 +919,13 @@ async function manifestOf(
     );
   for (const identity of identities)
     if (unrestricted.includes(identity.key))
-      identity.grants = [...new Set([...identity.grants, ...held])].sort();
+      identity.grants = [
+        ...new Set([
+          ...identity.grants,
+          ...held,
+          ...(await documentedActionsHeld(app, identity.id, identity.key)),
+        ]),
+      ].sort();
 
   const staff = staffReaders();
   const protectedRecords: ProtectedEntry[] = [];

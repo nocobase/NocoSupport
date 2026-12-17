@@ -29,8 +29,9 @@ A customer's account is made by `syncPortalAccount`, as turning portal access on
 
 Grants in the manifest are read from the running permission sets: `<resource>/<action>`, with `.related` where a
 record scope limits the action, and `<type>:<id>/<action>` for pages and settings. A scan reads a wildcard as no
-grant, so root's list names every registered composite and catalog action it is permitted, plus the page grants the
-other identities hold, since the server has no list of the client's pages.
+grant, so root's list names every registered composite and catalog action it is permitted, the page grants the
+other identities hold, since the server has no list of the client's pages, and every action the API document names
+(`x-cli.action`) that it holds, the ones only the agents plugin's caller gate answers included (`agents.*`, `user/read`).
 
 Every record has a marker ending in `.`, so no marker is part of another one, and the scan's search for markers in
 responses finds only the record it means.
@@ -51,6 +52,8 @@ responses finds only the record it means.
   spare company, contact, task and draft, the manual ticket, a portal contact and a staff account no identity signs in
   as, and the submitted approval. Companies and contacts in use cannot be deleted (`COMPANY_IN_USE`,
   `CONTACT_IN_USE`), and only tickets entered by hand without approvals can be.
+- Every operation key the manifest names (`on`, `bindings.paths`) must match an operation of the API document, or the
+  scan reports it unused; the test checks this against the generated document.
 - The marker row records its shape's version; a database seeded by an earlier version is refused, not upgraded.
 
 ## Known gaps
