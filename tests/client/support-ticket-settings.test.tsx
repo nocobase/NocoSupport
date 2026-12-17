@@ -425,6 +425,48 @@ describe('tags', () => {
       }),
     );
   });
+
+  it('shows a failed save once above the fields, keeping the dialog and its input, and saves on retry', async () => {
+    postTag = () => apiError(400);
+    await render('/settings/tags');
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: enUS.tags.new }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: enUS.tags.newTitle,
+    });
+    const name = within(dialog).getByRole('textbox', {
+      name: new RegExp(`^${enUS.tags.fields.name}`, 'u'),
+    });
+    await userEvent.type(name, 'Billing');
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: enUS.actions.create }),
+    );
+    const failures = await within(dialog).findAllByText(
+      enUS.supportEdit.saveFailed,
+    );
+    expect(failures).toHaveLength(1);
+    // Above the first field, not after the last one.
+    expect(
+      failures[0]!.compareDocumentPosition(name) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(dialog).toBeInTheDocument();
+    expect(name).toHaveValue('Billing');
+
+    postTag = (call) => ({
+      data: { ...tag, ...(call.json as object), id: 'tag-2', version: 1 },
+    });
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: enUS.actions.create }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: enUS.tags.newTitle }),
+      ).not.toBeInTheDocument(),
+    );
+  });
 });
 
 describe('the ticket flow diagram', () => {
