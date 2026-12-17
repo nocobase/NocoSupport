@@ -28,7 +28,12 @@ User management never assigns the unrestricted root set, so the seed gives root 
 A customer's account is made by `syncPortalAccount`, as turning portal access on makes it, and holds no role.
 
 Grants in the manifest are read from the running permission sets: `<resource>/<action>`, with `.related` where a
-record scope limits the action, `<type>:<id>/<action>` for pages and settings, and `*` for root.
+record scope limits the action, and `<type>:<id>/<action>` for pages and settings. A scan reads a wildcard as no
+grant, so root's list names every registered composite and catalog action it is permitted, plus the page grants the
+other identities hold, since the server has no list of the client's pages.
+
+Every record has a marker ending in `.`, so no marker is part of another one, and the scan's search for markers in
+responses finds only the record it means.
 
 ## Keeping it true
 
@@ -37,9 +42,16 @@ record scope limits the action, `<type>:<id>/<action>` for pages and settings, a
 - A new business table the generator writes goes into `BUSINESS_TABLES` in `seed.ts`, so the isolation check covers it.
 - A route the API document gives no business action for needs an entry in `DECLARATIONS`, and a route that needs an
   external platform the isolated instance lacks needs one in `CONDITIONS`.
-- Companies and contacts in use cannot be deleted by anyone (`COMPANY_IN_USE`, `CONTACT_IN_USE`), and only tickets
-  entered by hand without approvals can be. The spare company, the spare contact and the manual ticket carry those
-  delete boundaries.
+- Every protected record has one base entry without `on`: who reads it anywhere (customers through the portal, a
+  company's contacts on its shared tickets) and who changes it. An entry with `on` only replaces those lists for the
+  operations it names, such as the portal's routes, deleting, or refreshing a followed issue, which reading allows.
+- Each condition lists the `errors` its absence answers with; a scan refuses a condition without them and excuses only
+  those answers. A new route that reaches an external platform adds its platform's errors.
+- Operations that delete, lock an account out or decide are bound in `bindings.paths` to records kept for them: the
+  spare company, contact, task and draft, the manual ticket, a portal contact and a staff account no identity signs in
+  as, and the submitted approval. Companies and contacts in use cannot be deleted (`COMPANY_IN_USE`,
+  `CONTACT_IN_USE`), and only tickets entered by hand without approvals can be.
+- The marker row records its shape's version; a database seeded by an earlier version is refused, not upgraded.
 
 ## Known gaps
 

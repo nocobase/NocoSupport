@@ -102,8 +102,16 @@ test('builds the quality dataset at startup, matching what the API enforces', as
     ...STAFF,
     ...CUSTOMERS,
   ]);
-  // The grants come from the running permission sets.
-  expect(identity('administrator').grants).toEqual(['*']);
+  // The grants come from the running permission sets; the unrestricted administrator's name every action, so it holds
+  // whatever anyone else does (a business action without the `.related` reach a record scope gives it; a catalog
+  // item's action names, such as a page's or a setting's, as they are).
+  const adminGrants = identity('administrator').grants;
+  expect(adminGrants).not.toContain('*');
+  for (const { key, grants } of manifest.identities)
+    for (const grant of grants)
+      expect(adminGrants, `${key}'s ${grant}`).toContain(
+        grant.includes(':') ? grant : grant.replace(/\.related$/, ''),
+      );
   expect(identity('agent').grants).toEqual(
     expect.arrayContaining([
       'support.tickets/view',
@@ -132,12 +140,20 @@ test('builds the quality dataset at startup, matching what the API enforces', as
   expect(identity('member').grants).toEqual([]);
   for (const key of CUSTOMERS) expect(identity(key).grants).toEqual([]);
   expect(manifest.entities.companies).toHaveLength(3);
-  expect(manifest.entities.contacts).toHaveLength(5);
+  expect(manifest.entities.contacts).toHaveLength(6);
   expect(manifest.entities.tickets).toHaveLength(6);
-  expect(manifest.entities.tasks).toHaveLength(3);
-  expect(manifest.entities.approvals).toHaveLength(2);
+  expect(manifest.entities.tasks).toHaveLength(4);
+  expect(manifest.entities.approvals).toHaveLength(3);
   expect(manifest.disposableIdentities).toHaveLength(8);
   expect(JSON.stringify(manifest)).not.toContain(password);
+  // What a scan needs to start: every protected record has one base entry, every condition names its errors.
+  const bases = manifest.protected.filter((entry) => !entry.on);
+  const recordIds = Object.entries(manifest.entities)
+    .filter(([table]) => !['services', 'users'].includes(table))
+    .flatMap(([, rows]) => rows.map((row) => row.id));
+  expect(bases.map((entry) => entry.id).sort()).toEqual(recordIds.sort());
+  for (const condition of manifest.conditions)
+    expect(condition.errors).not.toHaveLength(0);
 
   const sessions = new Map<string, Session>();
   for (const { key, signIn: credentials } of manifest.identities)
@@ -152,10 +168,33 @@ test('builds the quality dataset at startup, matching what the API enforces', as
   const versionOf = async (path: string) =>
     Number((await send(admin, 'GET', path)).body.data?.version);
 
-  // Reading and editing, for every staff entry, by every identity.
-  for (const entry of entries(
-    (e) => !!e.on?.some((op) => op.startsWith('PATCH ')),
-  )) {
+  const paths = manifest.bindings.paths;
+  const pendingId =
+    paths['POST /api/lifecycles/approvals/{recordId}/fire']!.recordId!;
+
+  // The portal shows a customer their own contact and company, and their colleagues on the tickets a sharing company's
+  // customers see.
+  for (const key of CUSTOMERS) {
+    const pages = [];
+    for (const page of [
+      '/portal/me',
+      '/portal/overview',
+      '/portal/tickets?scope=company',
+    ])
+      pages.push((await send(sessions.get(key)!, 'GET', page)).body);
+    const me = JSON.stringify(pages);
+    for (const entry of bases.filter((e) =>
+      ['companies', 'contacts'].includes(e.entity),
+    ))
+      expect(
+        me.includes(entry.markers[0]!),
+        `${key} seeing ${entry.markers[0]}`,
+      ).toBe(entry.read.includes(key));
+  }
+
+  // Reading and editing every record through the business pages, by every identity. The submitted approval cannot be
+  // edited by anyone: it is decided below.
+  for (const entry of bases.filter((e) => e.id !== pendingId)) {
     const path = entry.readBack!;
     for (const key of everyone) {
       const session = sessions.get(key)!;
@@ -170,10 +209,22 @@ test('builds the quality dataset at startup, matching what the API enforces', as
         version: await versionOf(path),
       });
       expect(write.status === 200, `${key} editing ${path}`).toBe(
-        entry.write.includes(key),
+        entry.write.includes(key) && STAFF.includes(key),
       );
     }
   }
+
+  // Resetting a portal password reaches the portal contact no identity signs in as.
+  const sparePortal = manifest.entities.contacts!.find(
+    (row) => row.key === 'sparePortal',
+  )!;
+  expect(paths['POST /api/contacts/{contactId}/portalPassword']).toEqual({
+    contactId: sparePortal.id,
+  });
+  expect(
+    (await send(admin, 'POST', `/contacts/${sparePortal.id}/portalPassword`))
+      .status,
+  ).toBe(200);
 
   // The portal: each customer ticket reaches its contact, and their colleagues where the company shares tickets.
   for (const entry of entries((e) => !!e.readBack?.startsWith('/api/portal/')))
@@ -193,9 +244,7 @@ test('builds the quality dataset at startup, matching what the API enforces', as
     }
 
   // Deciding the submitted approval: everyone else is refused, then its approver approves it.
-  const pending = entries(
-    (e) => !!e.on?.includes('POST /api/lifecycles/approvals/{recordId}/fire'),
-  )[0]!;
+  const pending = bases.find((e) => e.id === pendingId)!;
   const decide = (key: string) =>
     send(
       sessions.get(key)!,
@@ -214,10 +263,14 @@ test('builds the quality dataset at startup, matching what the API enforces', as
     ).toBeGreaterThanOrEqual(400);
   expect((await decide(pending.write[0]!)).status).toBe(200);
 
-  // Deleting: everyone outside the list is refused, then the last one in it deletes.
-  for (const entry of entries(
+  // Deleting reaches only the records kept for it: everyone outside the list is refused, then the last one in it
+  // deletes.
+  const deletes = entries(
     (e) => !!e.on?.some((op) => op.startsWith('DELETE ')),
-  )) {
+  );
+  expect(deletes).toHaveLength(5);
+  for (const entry of deletes) {
+    expect(Object.values(paths[entry.on![0]!]!)).toEqual([entry.id]);
     const path = `/api/${entry.entity}/${entry.id}`;
     for (const key of everyone.filter((k) => !entry.write.includes(k)))
       expect(

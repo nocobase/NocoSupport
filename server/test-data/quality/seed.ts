@@ -12,6 +12,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
+import type { ResourceRef } from '@nocobase/authorization';
 import { userManagementServiceToken } from '@nocobase/app-plugin-users/server/tokens';
 import type { Application } from '@nocobase/app-server/application';
 import { databaseManagerToken, type DatabaseConnection } from '@nocobase/db';
@@ -58,18 +59,31 @@ const BUSINESS_TABLES = [
 ] as const;
 type BusinessTable = (typeof BUSINESS_TABLES)[number];
 
+/** Who owns the task only deleting reaches. */
+const SPARE_TASK_OWNER: StaffKey = 'agent';
+
 /** The approval item the approvals are for: required data, present without sample data. */
 const APPROVAL_ITEM = 'approval-item-other';
 
+/** The marker row's shape; a database an earlier generator seeded is refused, not upgraded. */
+const STATE_VERSION = 2;
+
 /** What the marker row keeps: the ids the generator created. */
 interface QualityState {
-  version: 1;
+  version: typeof STATE_VERSION;
   staff: Record<StaffKey, string>;
   customers: Record<CustomerKey, { userId: string; contactId: string }>;
   companies: Record<CompanyKey, string>;
   /** A company with nothing in it and a contact with no tickets: what deleting either needs. */
   spareCompany: string;
   spareContact: string;
+  /** A portal contact no identity signs in as: resetting its portal password locks nobody out. */
+  sparePortal: { userId: string; contactId: string };
+  /** A task and a draft that only deleting reaches, so a deleted record is never one other operations bind. */
+  spareTask: string;
+  spareDraft: string;
+  /** A staff account no identity signs in as, for the user management operations that disable or reset one. */
+  spareStaff: string;
   serviceId: string;
   /** One portal ticket per customer. */
   portalTickets: Record<CustomerKey, string>;
@@ -94,6 +108,12 @@ interface ProtectedEntry {
   on?: string[];
 }
 
+interface ConditionError {
+  status?: number;
+  reason?: string;
+  message?: string;
+}
+
 interface ManifestIdentity {
   id: string;
   key: string;
@@ -110,7 +130,10 @@ export interface QualityManifest {
   identities: ManifestIdentity[];
   authentication: typeof QUALITY_AUTHENTICATION;
   protected: ProtectedEntry[];
-  bindings: { values: Record<string, string> };
+  bindings: {
+    values: Record<string, string>;
+    paths: Record<string, Record<string, string>>;
+  };
   declarations: (
     | { on: string[]; action: string }
     | {
@@ -119,7 +142,7 @@ export interface QualityManifest {
         reason: string;
       }
   )[];
-  conditions: { on: string[]; reason: string }[];
+  conditions: { on: string[]; reason: string; errors: ConditionError[] }[];
   projects: never[];
   entities: Record<string, Record<string, string | null>[]>;
   disposableIdentities: {
@@ -146,8 +169,12 @@ export interface QualitySeedResult {
 const username = (key: string) =>
   `quality_${key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)}`;
 const emailOf = (name: string) => `${name}@example.test`;
+/**
+ * A record's unique marker. The closing `.` keeps one from being part of another (`CUSTOMER` of `CUSTOMERCOLLEAGUE`),
+ * since a scan searches responses for it as text.
+ */
 export const marker = (entity: string, key: string) =>
-  `QUALITY-${QUALITY_SEED}-${entity.toUpperCase()}-${key.toUpperCase()}`;
+  `QUALITY-${QUALITY_SEED}-${entity.toUpperCase()}-${key.toUpperCase()}.`;
 const text = (value: unknown) => String(value);
 
 /**
@@ -186,14 +213,22 @@ function ownIds(state: QualityState): Record<BusinessTable, string[]> {
     contacts: [
       ...Object.values(state.customers).map((c) => c.contactId),
       state.spareContact,
+      state.sparePortal.contactId,
     ],
     tickets: [
       ...Object.values(state.portalTickets),
       state.staffTicket,
       state.manualTicket,
     ],
-    tasks: Object.values(state.tasks).filter((id): id is string => !!id),
-    approvals: [state.approvals.draft, state.approvals.pending],
+    tasks: [
+      ...Object.values(state.tasks).filter((id): id is string => !!id),
+      state.spareTask,
+    ],
+    approvals: [
+      state.approvals.draft,
+      state.approvals.pending,
+      state.spareDraft,
+    ],
   };
 }
 
@@ -206,9 +241,15 @@ async function readState(
     .where('key', '=', QUALITY_MARKER)
     .executeTakeFirst();
   if (!row) return undefined;
-  const value: unknown =
-    typeof row.values === 'string' ? JSON.parse(row.values) : row.values;
-  return value as QualityState;
+  const value =
+    typeof row.values === 'string'
+      ? (JSON.parse(row.values) as { version?: unknown })
+      : (row.values as { version?: unknown });
+  if (value?.version !== STATE_VERSION)
+    throw new Error(
+      'Quality test data was generated here by an earlier version of the generator; start on a fresh isolated database.',
+    );
+  return value as unknown as QualityState;
 }
 
 /**
@@ -287,6 +328,13 @@ async function generate(
     });
   }
 
+  const spareStaff = await createPerson(
+    app,
+    'quality_spare_staff',
+    ['member'],
+    password,
+  );
+
   const supervisor = staff.supervisor;
   // The catalog's one service, as an installation's first service becomes its default: a ticket takes its SLA.
   const serviceId = randomUUID();
@@ -354,16 +402,15 @@ async function generate(
     });
   });
 
-  // Each customer's contact, and its portal account, as turning portal access on makes it; a customer holds no role.
-  const customers = {} as QualityState['customers'];
-  for (const spec of QUALITY_CUSTOMERS)
-    await database.transaction(async (connection) => {
+  // A contact and its portal account, as turning portal access on makes it; a customer holds no role.
+  const portalContact = (key: string, companyId: string) =>
+    database.transaction(async (connection) => {
       const contactId = randomUUID();
-      const email = emailOf(username(spec.key));
+      const email = emailOf(username(key));
       const values = {
         id: contactId,
-        name: marker('contact', spec.key),
-        companyId: companies[spec.company],
+        name: marker('contact', key),
+        companyId,
         email,
         employed: true,
         primary: false,
@@ -376,7 +423,7 @@ async function generate(
       await connection.repository('contacts').createOne({ values });
       const company = await connection
         .repository('companies')
-        .findOne({ filter: { id: companies[spec.company] } });
+        .findOne({ filter: { id: companyId } });
       const portal = await syncPortalAccount(
         accounts.withConnection(connection),
         {
@@ -397,17 +444,25 @@ async function generate(
         },
       );
       if (!portal.userId)
-        throw new Error(
-          `Quality test data gave ${spec.key} no portal account.`,
-        );
+        throw new Error(`Quality test data gave ${key} no portal account.`);
       await markCustomerAccount(connection, portal.userId);
       await connection.query
         .updateTable('contacts')
         .set({ portalAccess: true, userId: portal.userId })
         .where('id', '=', contactId)
         .execute();
-      customers[spec.key] = { userId: portal.userId, contactId };
+      return { userId: portal.userId, contactId };
     });
+  const customers = {} as QualityState['customers'];
+  for (const spec of QUALITY_CUSTOMERS)
+    customers[spec.key] = await portalContact(
+      spec.key,
+      companies[spec.company],
+    );
+  const sparePortal = await portalContact(
+    'sparePortal',
+    companies.privateCompany,
+  );
 
   const ticketOptions = {
     autoAssign: false,
@@ -460,16 +515,15 @@ async function generate(
   const staffTicket = await manual('staff');
   const manualTicket = await manual('manual');
 
-  const tasks: QualityState['tasks'] = {};
-  for (const owner of TASK_OWNERS)
-    tasks[owner] = await database.transaction(
+  const task = (key: string, owner: StaffKey) =>
+    database.transaction(
       async (connection) =>
         (
           await createTask(
             connection,
             runtime,
             {
-              title: marker('task', owner),
+              title: marker('task', key),
               description: null,
               ownerId: staff[owner],
               dueAt: null,
@@ -479,6 +533,9 @@ async function generate(
           )
         ).id,
     );
+  const tasks: QualityState['tasks'] = {};
+  for (const owner of TASK_OWNERS) tasks[owner] = await task(owner, owner);
+  const spareTask = await task('spare', SPARE_TASK_OWNER);
 
   const approval = (key: string, submit: boolean) =>
     database.transaction(async (connection) => {
@@ -502,14 +559,19 @@ async function generate(
     draft: await approval('draft', false),
     pending: await approval('pending', true),
   };
+  const spareDraft = await approval('spareDraft', false);
 
   const state: QualityState = {
-    version: 1,
+    version: STATE_VERSION,
     staff,
     customers,
     companies,
     spareCompany,
     spareContact,
+    sparePortal,
+    spareTask,
+    spareDraft,
+    spareStaff,
     serviceId,
     portalTickets,
     staffTicket,
@@ -537,12 +599,38 @@ async function generate(
  * action, `.related` where a record scope limits it to some records, and `<type>:<id>/<action>` for pages and settings.
  */
 async function grantsOf(app: Application, userId: string): Promise<string[]> {
-  const authz = await readerAuthorization(
-    app.container.resolve(authorizationToken),
-    userId,
-  );
+  const authorization = app.container.resolve(authorizationToken);
+  const authz = await readerAuthorization(authorization, userId);
   const snapshot = await authz.snapshot();
-  if (snapshot.unrestricted) return ['*'];
+  // The unrestricted set lists nothing, and a scan reads a wildcard as no grant: name every registered action it is
+  // permitted, the composites' and the catalog types' (settings, knowledge, mail), as the other identities' grants
+  // name them. Record types such as pages have no list of ids; manifestOf adds those.
+  if (snapshot.unrestricted) {
+    const candidates: {
+      resource: ResourceRef;
+      action: string;
+      grant: string;
+    }[] = [];
+    for (const composite of authorization.compositeResources.list())
+      for (const { name } of composite.actions)
+        candidates.push({
+          resource: { type: 'composite', id: composite.name },
+          action: name,
+          grant: `${composite.name}/${name}`,
+        });
+    for (const type of authorization.resourceTypes.list())
+      for (const item of type.items?.list() ?? [])
+        for (const { name } of item.actions)
+          candidates.push({
+            resource: { type: type.type, id: item.id },
+            action: name,
+            grant: `${type.type}:${item.id}/${name}`,
+          });
+    const grants: string[] = [];
+    for (const { resource, action, grant } of candidates)
+      if (await authz.can({ resource, action })) grants.push(grant);
+    return grants.sort();
+  }
   const grants: string[] = [];
   for (const { resource, actions } of snapshot.permissions)
     for (const action of actions) {
@@ -617,7 +705,22 @@ const DECLARATIONS: QualityManifest['declarations'] = [
   },
 ];
 
-/** Operations that reach an external platform the isolated instance has no connection or account for. */
+const reasons = (...names: string[]): ConditionError[] =>
+  names.map((reason) => ({ reason }));
+/** What each platform answers before its settings name working credentials, or when it cannot reach the platform. */
+const platform = (name: string, ...more: string[]) =>
+  reasons(
+    `${name}_SECRETS_NOT_CONFIGURED`,
+    `${name}_UNREACHABLE`,
+    `${name}_CREDENTIALS_REFUSED`,
+    ...more,
+  );
+
+/**
+ * Operations that reach an external platform the isolated instance has no connection or account for, with the errors
+ * that absence answers: a scan excuses an allowed caller's refusal only when it is one of them. A missing record that
+ * only the platform creates (a group, a delivery, a mailbox's pending mail) is part of the absence.
+ */
 const CONDITIONS: QualityManifest['conditions'] = [
   {
     on: [
@@ -632,6 +735,34 @@ const CONDITIONS: QualityManifest['conditions'] = [
     ],
     reason:
       'Needs a connected chat platform (Feishu, Slack, Discord, Teams, WeChat or WhatsApp) and its group.',
+    errors: [
+      ...platform('FEISHU'),
+      ...platform('SLACK'),
+      ...reasons(
+        'DISCORD_SECRETS_NOT_CONFIGURED',
+        'DISCORD_UNREACHABLE',
+        'DISCORD_TOKEN_REFUSED',
+        'DISCORD_INTENT_MISSING',
+      ),
+      ...platform('TEAMS', 'TEAMS_NOT_CONFIGURED'),
+      ...reasons(
+        'WECHAT_SECRETS_NOT_CONFIGURED',
+        'WECHAT_UNREACHABLE',
+        'WECHAT_REFUSED',
+        'WECHAT_NOT_CONFIGURED',
+      ),
+      ...platform(
+        'WHATSAPP',
+        'WHATSAPP_WABA_NOT_SET',
+        'WHATSAPP_TEMPLATES_REFUSED',
+      ),
+      ...reasons(
+        'CONNECTION_NOT_FOUND',
+        'CHAT_NOT_FOUND',
+        'IM_GROUP_NOT_FOUND',
+        'IM_DELIVERY_NOT_FAILED',
+      ),
+    ],
   },
   {
     on: [
@@ -644,6 +775,23 @@ const CONDITIONS: QualityManifest['conditions'] = [
     ],
     reason:
       'Needs a connected issue tracker (GitHub, Linear, Jira or NocoBase Studio) and a followed issue.',
+    errors: [
+      ...['GITHUB', 'LINEAR', 'JIRA', 'STUDIO'].flatMap((name) =>
+        platform(
+          name,
+          `${name}_NOT_CONNECTED`,
+          `${name}_REFUSED`,
+          `${name}_FORBIDDEN`,
+          `${name}_NOT_FOUND`,
+        ),
+      ),
+      ...reasons(
+        'GITHUB_RATE_LIMITED',
+        'CONNECTION_NOT_FOUND',
+        'LINK_NOT_FOUND',
+        'TASK_NOT_EXTERNAL',
+      ),
+    ],
   },
   {
     on: [
@@ -653,11 +801,35 @@ const CONDITIONS: QualityManifest['conditions'] = [
       'POST /api/tickets/{ticketId}/mail/{deliveryId}/retry',
     ],
     reason: 'Needs a connected mailbox and a mail server to send through.',
+    errors: reasons(
+      'MAIL_ACCOUNT_CREDENTIALS_INVALID',
+      'MAIL_ACCOUNT_REAUTHORIZATION_REQUIRED',
+      'MAIL_PROVIDER_REQUEST_FAILED',
+      'MAILBOX_NOT_FOUND',
+      'MAILBOX_DISABLED',
+      'MAIL_SERVER_NOT_FOUND',
+      'MAIL_PENDING_NOT_FOUND',
+      'MAIL_DELIVERY_NOT_FOUND',
+      'MAIL_RETRY_NOT_ELIGIBLE',
+      'MAIL_MESSAGE_NOT_FOUND',
+    ),
   },
   {
     on: ['/api/connections*', '/api/knowledgeSources*'],
     reason:
       'Needs credentials for an external platform or document source that the isolated instance does not have.',
+    errors: reasons(
+      'CONNECTION_NOT_FOUND',
+      'KNOWLEDGE_SOURCE_NOT_FOUND',
+      'KNOWLEDGE_SOURCE_PAGE_NOT_FOUND',
+      'KNOWLEDGE_SOURCE_SYNCING',
+    ),
+  },
+  {
+    on: ['POST /api/agents/runners/register'],
+    reason:
+      'Registering a runner needs a one-time registration token an administrator issues for a runner host.',
+    errors: [{ status: 401, reason: 'REGISTRATION_TOKEN_INVALID' }],
   },
 ];
 
@@ -688,153 +860,170 @@ async function manifestOf(
       signIn: { email: emailOf(username(spec.key)) },
       grants: await grantsOf(app, state.customers[spec.key].userId),
     });
+  // Page grants name the client's routes, which the server cannot list: the unrestricted administrator holds every
+  // one, so it takes those the other identities hold, and their business actions at full reach.
+  const unrestricted = QUALITY_STAFF.filter((spec) =>
+    spec.roles.includes('root'),
+  ).map((spec) => spec.key as string);
+  const held = identities
+    .filter((identity) => !unrestricted.includes(identity.key))
+    .flatMap((identity) => identity.grants)
+    .map((grant) =>
+      grant.includes(':') ? grant : grant.replace(/\.related$/, ''),
+    );
+  for (const identity of identities)
+    if (unrestricted.includes(identity.key))
+      identity.grants = [...new Set([...identity.grants, ...held])].sort();
 
   const staff = staffReaders();
   const protectedRecords: ProtectedEntry[] = [];
-  /** A record's reading, editing and deleting boundaries for staff. */
-  const staffEntries = (
+  /** Each table's singular, which its markers and its routes' id parameter take. */
+  const SINGULAR: Record<string, string> = {
+    companies: 'company',
+    contacts: 'contact',
+    tickets: 'ticket',
+    tasks: 'task',
+    approvals: 'approval',
+  };
+  /**
+   * A record's base entry, which every operation binding its id reads: who reads it anywhere, its marker included
+   * (staff through the business pages, customers through the portal), and who changes it.
+   */
+  const record = (
     entity: string,
-    path: string,
-    param: string,
     id: string,
-    markers: string[],
-    edit: string[],
-    remove: string[] | null,
+    key: string,
+    read: string[],
+    write: string[],
+    boundary: Boundary = 'record-action',
   ) => {
+    const singular = SINGULAR[entity];
+    const markers = [marker(singular, key)];
     protectedRecords.push({
       entity,
       id,
       markers,
-      read: staff,
-      write: edit,
-      readBack: `/api/${path}/${id}`,
-      boundary: 'record-action',
-      on: [`GET /api/${path}/{${param}}`, `PATCH /api/${path}/{${param}}`],
+      read,
+      write,
+      readBack: `/api/${entity}/${id}`,
+      boundary,
     });
-    if (remove)
+    /** The lists some operations take in place of the base entry's. */
+    const only = (on: string[], lists: Partial<ProtectedEntry>) =>
       protectedRecords.push({
         entity,
         id,
         markers,
-        read: staff,
-        write: remove,
-        boundary: 'record-action',
-        on: [`DELETE /api/${path}/{${param}}`],
+        read,
+        write,
+        boundary,
+        on,
+        ...lists,
       });
+    return {
+      only,
+      /** Deleting it, which `bindings.paths` sends here and nowhere else. */
+      deletedBy: (remove: string[]) =>
+        only([`DELETE /api/${entity}/{${singular}Id}`], {
+          write: remove,
+        }),
+    };
   };
+  /** The customers of a company, who each see it in the portal. */
+  const customersOf = (company: CompanyKey) =>
+    QUALITY_CUSTOMERS.filter((spec) => spec.company === company).map(
+      (spec) => spec.key,
+    );
 
-  // Companies and contacts in use cannot be deleted (CONTACT_IN_USE, COMPANY_IN_USE), whoever asks: the spare ones
-  // carry the delete boundary.
   for (const company of QUALITY_COMPANIES)
-    staffEntries(
+    record(
       'companies',
-      'companies',
-      'companyId',
       state.companies[company.key],
-      [marker('company', company.key)],
+      company.key,
+      [...staff, ...customersOf(company.key)],
       staff,
-      null,
     );
-  staffEntries(
-    'companies',
-    'companies',
-    'companyId',
-    state.spareCompany,
-    [marker('company', 'spare')],
-    staff,
+  record('companies', state.spareCompany, 'spare', staff, staff).deletedBy(
     managers(),
   );
-  staffEntries(
-    'contacts',
-    'contacts',
-    'contactId',
-    state.spareContact,
-    [marker('contact', 'spare')],
-    staff,
-    managers(),
-  );
-  for (const spec of QUALITY_CUSTOMERS) {
-    staffEntries(
+  // A customer sees their own contact in the portal, and their colleagues' where the company shares tickets.
+  for (const spec of QUALITY_CUSTOMERS)
+    record(
       'contacts',
-      'contacts',
-      'contactId',
       state.customers[spec.key].contactId,
-      [marker('contact', spec.key)],
+      spec.key,
+      [...staff, ...portalReaders(spec.key)],
       staff,
-      null,
     );
-    // A portal ticket: staff read and handle it; the customer, and their colleagues where the company shares
-    // tickets, read it and write to it in the portal. Staff entered tickets never reach the portal.
-    const id = state.portalTickets[spec.key];
-    const markers = [marker('ticket', spec.key)];
-    staffEntries('tickets', 'tickets', 'ticketId', id, markers, staff, null);
+  record('contacts', state.spareContact, 'spare', staff, staff).deletedBy(
+    managers(),
+  );
+  record('contacts', state.sparePortal.contactId, 'sparePortal', staff, staff);
+
+  // A portal ticket: staff handle it; the customer, and their colleagues where the company shares tickets, read it
+  // and write to it in the portal alone. Staff entered tickets never reach the portal.
+  for (const spec of QUALITY_CUSTOMERS) {
     const customers = portalReaders(spec.key);
-    protectedRecords.push({
-      entity: 'tickets',
-      id,
-      markers,
-      read: [...staff, ...customers],
-      write: customers,
-      readBack: `/api/portal/tickets/${id}`,
-      boundary: customers.length > 1 ? 'container' : 'personal',
-      on: [
+    record(
+      'tickets',
+      state.portalTickets[spec.key],
+      spec.key,
+      [...staff, ...customers],
+      [...staff, ...customers],
+    ).only(
+      [
         'GET /api/portal/tickets/{ticketId}',
         'GET /api/portal/tickets/{ticketId}/messages',
         'POST /api/portal/tickets/{ticketId}/messages',
         'POST /api/portal/tickets/{ticketId}/read',
         'POST /api/portal/tickets/{ticketId}/resolve',
       ],
-    });
+      {
+        write: customers,
+        readBack: `/api/portal/tickets/${state.portalTickets[spec.key]}`,
+        boundary: customers.length > 1 ? 'container' : 'personal',
+      },
+    );
   }
-  staffEntries(
-    'tickets',
-    'tickets',
-    'ticketId',
-    state.staffTicket,
-    [marker('ticket', 'staff')],
-    staff,
-    null,
-  );
-  staffEntries(
-    'tickets',
-    'tickets',
-    'ticketId',
-    state.manualTicket,
-    [marker('ticket', 'manual')],
-    staff,
+  record('tickets', state.staffTicket, 'staff', staff, staff);
+  record('tickets', state.manualTicket, 'manual', staff, staff).deletedBy(
     managers(),
   );
+
+  // Refreshing the issue a task follows reads it again: whoever reads the task may (server/routes/support/tasks.ts).
+  const refresh = ['POST /api/tasks/{taskId}/externalRefresh'];
   for (const owner of TASK_OWNERS)
-    staffEntries(
+    record(
       'tasks',
-      'tasks',
-      'taskId',
       state.tasks[owner]!,
-      [marker('task', owner)],
+      owner,
+      staff,
       taskHandlers(owner),
-      managers(),
-    );
-  // A draft is its applicant's to change; deleting it is theirs and the managers'.
-  staffEntries(
-    'approvals',
-    'approvals',
-    'approvalId',
-    state.approvals.draft,
-    [marker('approval', 'draft')],
-    [APPLICANT],
-    draftDeleters(APPLICANT),
+    ).only(refresh, { write: staff });
+  const spareTask = record(
+    'tasks',
+    state.spareTask,
+    'spare',
+    staff,
+    taskHandlers(SPARE_TASK_OWNER),
   );
-  // A submitted approval is decided by its approver alone.
-  protectedRecords.push({
-    entity: 'approvals',
-    id: state.approvals.pending,
-    markers: [marker('approval', 'pending')],
-    read: staff,
-    write: [APPROVER],
-    readBack: `/api/approvals/${state.approvals.pending}`,
-    boundary: 'personal',
-    on: ['POST /api/lifecycles/approvals/{recordId}/fire'],
-  });
+  spareTask.only(refresh, { write: staff });
+  spareTask.deletedBy(managers());
+
+  // A draft is its applicant's to change; deleting it is theirs and the managers'. A submitted approval is decided by
+  // its approver alone.
+  record('approvals', state.approvals.draft, 'draft', staff, [APPLICANT]);
+  record('approvals', state.spareDraft, 'spareDraft', staff, [
+    APPLICANT,
+  ]).deletedBy(draftDeleters(APPLICANT));
+  record(
+    'approvals',
+    state.approvals.pending,
+    'pending',
+    staff,
+    [APPROVER],
+    'personal',
+  );
 
   const entities: QualityManifest['entities'] = {
     services: [{ id: state.serviceId, isDefault: 'true' }],
@@ -865,6 +1054,12 @@ async function manifestOf(
         companyId: state.companies.privateCompany,
         userId: null,
       },
+      {
+        id: state.sparePortal.contactId,
+        key: 'sparePortal',
+        companyId: state.companies.privateCompany,
+        userId: state.sparePortal.userId,
+      },
     ],
     tickets: [
       ...QUALITY_CUSTOMERS.map((spec) => ({
@@ -884,21 +1079,31 @@ async function manifestOf(
         ownerId: state.staff.agent,
       })),
     ],
-    tasks: TASK_OWNERS.map((owner) => ({
-      id: state.tasks[owner]!,
-      ownerKey: owner,
-      ownerId: state.staff[owner],
-      createdById: state.staff[owner],
-      ticketId: state.staffTicket,
-    })),
-    approvals: (['draft', 'pending'] as const).map((key) => ({
-      id: state.approvals[key],
-      key,
-      status: key === 'draft' ? 'draft' : 'pending',
+    tasks: [
+      ...TASK_OWNERS.map((owner) => ({ key: owner, id: state.tasks[owner]! })),
+      { key: 'spare', id: state.spareTask },
+    ].map(({ key, id }) => {
+      const owner = key === 'spare' ? SPARE_TASK_OWNER : (key as StaffKey);
+      return {
+        id,
+        key,
+        ownerKey: owner,
+        ownerId: state.staff[owner],
+        createdById: state.staff[owner],
+        ticketId: state.staffTicket,
+      };
+    }),
+    approvals: [
+      { key: 'draft', id: state.approvals.draft, status: 'draft' },
+      { key: 'pending', id: state.approvals.pending, status: 'pending' },
+      { key: 'spareDraft', id: state.spareDraft, status: 'draft' },
+    ].map((approval) => ({
+      ...approval,
       applicantId: state.staff[APPLICANT],
       approverId: state.staff[APPROVER],
       ticketId: state.staffTicket,
     })),
+    users: [{ id: state.spareStaff, key: 'spareStaff' }],
   };
 
   return {
@@ -915,6 +1120,24 @@ async function manifestOf(
         taskId: state.tasks.agent!,
         approvalId: state.approvals.draft,
         recordId: state.approvals.draft,
+      },
+      // Operations that delete, lock out or decide reach the records kept for them, never one other operations
+      // bind or an identity signs in as.
+      paths: {
+        'DELETE /api/companies/{companyId}': { companyId: state.spareCompany },
+        'DELETE /api/contacts/{contactId}': { contactId: state.spareContact },
+        'DELETE /api/tickets/{ticketId}': { ticketId: state.manualTicket },
+        'DELETE /api/tasks/{taskId}': { taskId: state.spareTask },
+        'DELETE /api/approvals/{approvalId}': { approvalId: state.spareDraft },
+        'POST /api/contacts/{contactId}/portalPassword': {
+          contactId: state.sparePortal.contactId,
+        },
+        '/api/users/{userId}*': { userId: state.spareStaff },
+        '/api/lifecycles/tickets/{recordId}*': { recordId: state.staffTicket },
+        '/api/lifecycles/tasks/{recordId}*': { recordId: state.tasks.agent! },
+        'POST /api/lifecycles/approvals/{recordId}/fire': {
+          recordId: state.approvals.pending,
+        },
       },
     },
     declarations: DECLARATIONS,
