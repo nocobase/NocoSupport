@@ -79,7 +79,7 @@ function: Approvals
   {
     "key": "approvals.delete-draft",
     "title": "Discard an approval draft",
-    "expected": "The applicant can delete a draft, another agent cannot, and submitted requests stay on record.",
+    "expected": "Deleting a draft as the applicant removes its attachments from storage. Another agent cannot delete the draft, and submitted requests keep their attachments.",
     "permission": true
   }
 ]
