@@ -1,6 +1,9 @@
 import { createHmac } from 'node:crypto';
 
-import type { OpenConnection } from '@nocobase/app-plugin-connections/server';
+import {
+  type OpenConnection,
+  outboundPolicy,
+} from '@nocobase/app-plugin-connections/server';
 import {
   IssueGoneError,
   type IssueReceived,
@@ -18,7 +21,11 @@ import {
 import { EMAIL, FakeJira, TOKEN } from '../helpers/fake-jira.js';
 
 const jira = new FakeJira();
-beforeAll(() => jira.start());
+// The fake Jira runs on this machine, over plain HTTP.
+beforeAll(() => {
+  outboundPolicy.allowPrivateTargets = true;
+  return jira.start();
+});
 afterAll(() => jira.stop());
 
 const connection = (

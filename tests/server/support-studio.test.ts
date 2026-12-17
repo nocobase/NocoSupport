@@ -186,6 +186,8 @@ const test = createAppTest({
   createServer: createStandaloneServer,
   config: {
     app: { publicOrigin: 'http://localhost' },
+    // The fake platform runs on this machine, over plain HTTP.
+    connections: { allowPrivateTargets: true },
     auth: { secret: 'test-auth-secret-at-least-32-characters' },
     users: { initialAdmin: DEFAULT_ADMIN_CREDENTIALS },
     secrets: {
@@ -309,6 +311,27 @@ test('settings check the key with Studio, and only supervisors reach them', asyn
   expect(
     (await send(lead, 'PUT', '/supportStudio', {})).body.data,
   ).toMatchObject({ configured: true, server: SERVER });
+  // A server is an address and nothing more: a query or fragment could cut off the API path the key is sent to.
+  for (const server of [`${SERVER}/api/healthz#`, `${SERVER}?`]) {
+    expect((await send(lead, 'PUT', '/supportStudio', { server })).status).toBe(
+      400,
+    );
+    expect(
+      (await send(lead, 'POST', '/supportStudio/members', { server, key: KEY }))
+        .status,
+    ).toBe(400);
+  }
+  // The saved key was given for this server: another server needs it typed again, and nothing is saved without it.
+  const moved = await send(lead, 'PUT', '/supportStudio', {
+    server: 'http://127.0.0.2:9/main',
+  });
+  expect(moved.status).toBe(400);
+  expect(moved.body.error.fieldViolations).toContainEqual(
+    expect.objectContaining({ field: 'key' }),
+  );
+  expect((await send(lead, 'GET', '/supportStudio')).body.data.server).toBe(
+    SERVER,
+  );
   expect((await send(agent, 'GET', '/supportStudio')).status).toBe(403);
   expect(
     (await send(agent, 'GET', '/taskExternalPlatforms')).body.data,

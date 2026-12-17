@@ -24,6 +24,7 @@ export {
 export {
   credentialOf,
   DefaultJiraService,
+  isJiraSite,
   JIRA_CAPABILITIES,
   JIRA_CAPABILITY_OFF,
   jiraSettingsSchema,

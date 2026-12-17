@@ -16,6 +16,7 @@ import {
   CONNECTIONS_SETTINGS,
   INTEGRATIONS_SECTION,
 } from '../constants.js';
+import { type ConnectionsConfig, outboundPolicy } from '../outbound.js';
 import { DefaultConnectionsService } from '../services/connections.js';
 import { DefaultConnectionPlatformRegistry } from '../services/registry.js';
 import { createConnectionsSecretsStore } from '../services/secrets-store.js';
@@ -57,6 +58,9 @@ export class ConnectionsProvider extends ServiceProvider<AppPluginApplication> {
   }
 
   public override boot(): Promise<void> {
+    outboundPolicy.allowPrivateTargets =
+      this.app.config.get<ConnectionsConfig>('connections')
+        ?.allowPrivateTargets === true;
     const database = this.app.container.resolve(databaseManagerToken);
     // So `secrets rotate` reseals every connection's secrets along with everything else.
     this.app.container

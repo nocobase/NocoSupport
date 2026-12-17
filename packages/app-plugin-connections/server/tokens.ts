@@ -129,6 +129,15 @@ export interface ConnectionPlatform {
   readonly secretFields: readonly string[];
   /** Validates the non-secret settings before they are saved. */
   readonly settingsSchema?: ZodType<Record<string, unknown>>;
+  /**
+   * Where the secrets are sent, for a platform whose address is a setting (a Jira site, a Studio server): `of` reads it
+   * from validated settings, and `secrets` names the fields sent there. A change of address that does not give those
+   * secrets again is refused (`SECRETS_REQUIRED`), so saved credentials never go to an address they were not given for.
+   */
+  readonly credentialTarget?: {
+    of(settings: Record<string, unknown>): string;
+    readonly secrets: readonly string[];
+  };
   /** Checks the credentials against the platform; also run before every scheduled run. */
   test(connection: OpenConnection): Promise<ConnectionTestResult>;
   readonly webhook?: ConnectionWebhookHandler;

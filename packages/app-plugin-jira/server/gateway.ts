@@ -9,6 +9,8 @@ import {
   type TrackedIssue,
 } from '@nocobase/app-plugin-issue-tracking/server';
 
+import { connectionFetch } from '@nocobase/app-plugin-connections/server';
+
 import { adfToMarkdown, markdownToAdf } from './adf.js';
 
 const TIMEOUT_MS = 15_000;
@@ -59,10 +61,23 @@ export function parseJiraCredential(value: string): JiraCredential | null {
   return null;
 }
 
-/** A site as typed (`acme.atlassian.net`, with or without its scheme or a trailing slash) as its origin. */
-export function normalizeSite(value: string): string {
+/** A site as typed (`acme.atlassian.net`, with or without its scheme), with `https://` when it has none. */
+export function siteAddress(value: string): string {
   const trimmed = value.trim().replace(/\/+$/u, '');
   return /^https?:\/\//iu.test(trimmed) ? trimmed : `https://${trimmed}`;
+}
+
+/**
+ * A site as typed (`acme.atlassian.net`, with or without its scheme or a trailing slash) as its origin: a path, query
+ * or fragment never becomes part of the address requests go to.
+ */
+export function normalizeSite(value: string): string {
+  const address = siteAddress(value);
+  try {
+    return new URL(address).origin;
+  } catch {
+    return address;
+  }
 }
 
 /**
@@ -197,7 +212,7 @@ export class JiraGateway implements JiraClient {
   ): Promise<Payload> {
     let response: Response;
     try {
-      response = await fetch(`${this.site}${path}`, {
+      response = await connectionFetch(`${this.site}${path}`, {
         method: init.method ?? 'GET',
         headers: {
           accept: 'application/json',
@@ -222,7 +237,13 @@ export class JiraGateway implements JiraClient {
     if (response.ok) {
       const body = await response.text();
       if (!body) return {};
-      const parsed = JSON.parse(body) as unknown;
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(body) as unknown;
+      } catch {
+        // Not Jira's API at this address: a page, a proxy's answer. Its text stays out of the error.
+        throw new JiraApiError(JIRA_UNREACHABLE, status);
+      }
       // An upload answers with the list of what it attached.
       return Array.isArray(parsed) ? { values: parsed } : (parsed as Payload);
     }

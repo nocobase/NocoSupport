@@ -7,6 +7,15 @@ export {
 } from './errors.js';
 export { secretPurpose } from './services/secrets-store.js';
 export {
+  connectionFetch,
+  isPrivateAddress,
+  OutboundRequestError,
+  outboundPolicy,
+  outboundProblem,
+  type ConnectionsConfig,
+  type OutboundProblem,
+} from './outbound.js';
+export {
   BACKOFF_MINUTES,
   MAX_WEBHOOK_ATTEMPTS,
   RETENTION_DAYS,

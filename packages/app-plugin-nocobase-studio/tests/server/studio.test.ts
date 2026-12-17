@@ -1,6 +1,7 @@
-import type {
-  ConnectionsService,
-  OpenConnection,
+import {
+  type ConnectionsService,
+  type OpenConnection,
+  outboundPolicy,
 } from '@nocobase/app-plugin-connections/server';
 import { IssueGoneError } from '@nocobase/app-plugin-issue-tracking/server';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -25,7 +26,11 @@ import {
 } from '../helpers/fake-studio.js';
 
 const studio = new FakeStudio();
-beforeAll(() => studio.start());
+// The fake Studio runs on this machine, over plain HTTP.
+beforeAll(() => {
+  outboundPolicy.allowPrivateTargets = true;
+  return studio.start();
+});
 afterAll(() => studio.stop());
 
 const connection = (

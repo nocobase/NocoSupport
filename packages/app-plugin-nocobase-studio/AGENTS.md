@@ -161,7 +161,7 @@ NocoBase Studio as an issue tracker. It depends on `@nocobase/app-plugin-connect
 
 ### Connection
 
-- Registers the `studio` connection platform: settings `{ server, defaultOwner }` (`server` the address with its application path, kept as `https://host/main`; `defaultOwner` a Studio user id, or null); secret field `token`, an API key made in Studio, sent as `x-api-key`.
+- Registers the `studio` connection platform: settings `{ server, defaultOwner }` (`server` the address with its application path, kept as `https://host/main`, and refused unless `outboundProblem` passes it: `https:`, a public host, no user, query or fragment; a new server needs the `token` again, through `credentialTarget`; every request goes through `connectionFetch`, which refuses a private address and follows no redirect, so `x-api-key` never reaches another origin; `defaultOwner` a Studio user id, or null); secret field `token`, an API key made in Studio, sent as `x-api-key`.
 - Capability `issues` (following issues and opening new ones), on for a new connection; no `checkCapabilities`.
 - `test`: asks the server who the key is (`GET <server>/api/auth/get-session`, as Studio makes a key a session of its owner) and keeps `{ login }` as the identity: the person's email, or an organization key's name.
 - No webhook: Studio sends none. Its links stay current through the issue-tracking schedule and on-demand reads.
