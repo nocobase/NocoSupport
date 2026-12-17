@@ -2,6 +2,9 @@
 import type { AppServerResource } from './en-US.js';
 
 const jaJP: AppServerResource = {
+  mail: {
+    providerUnavailable: '選択したメールサービスは未設定か無効になっています。',
+  },
   inbox: {
     ticketReplyUndelivered: {
       title: '{{label}} の返信が顧客に届きませんでした',

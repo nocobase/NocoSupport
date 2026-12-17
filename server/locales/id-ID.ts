@@ -2,6 +2,10 @@
 import type { AppServerResource } from './en-US.js';
 
 const idID: AppServerResource = {
+  mail: {
+    providerUnavailable:
+      'Layanan email yang dipilih belum dikonfigurasi atau dinonaktifkan.',
+  },
   inbox: {
     ticketReplyUndelivered: {
       title: 'Balasan pada {{label}} tidak sampai ke pelanggan',

@@ -2,6 +2,10 @@
 import type { AppServerResource } from './en-US.js';
 
 const deDE: AppServerResource = {
+  mail: {
+    providerUnavailable:
+      'Der ausgewählte E-Mail-Anbieter ist nicht konfiguriert oder deaktiviert.',
+  },
   inbox: {
     ticketReplyUndelivered: {
       title: 'Eine Antwort zu {{label}} hat den Kunden nicht erreicht',

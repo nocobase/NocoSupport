@@ -2,6 +2,10 @@
 import type { AppServerResource } from './en-US.js';
 
 const koKR: AppServerResource = {
+  mail: {
+    providerUnavailable:
+      '선택한 메일 서비스가 설정되지 않았거나 비활성화되어 있습니다.',
+  },
   inbox: {
     ticketReplyUndelivered: {
       title: '{{label}}의 답장이 고객에게 전달되지 않았습니다',

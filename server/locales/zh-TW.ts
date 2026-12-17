@@ -2,6 +2,9 @@
 import type { AppServerResource } from './en-US.js';
 
 const zhTW: AppServerResource = {
+  mail: {
+    providerUnavailable: '所選郵件服務尚未設定或已停用。',
+  },
   inbox: {
     ticketReplyUndelivered: {
       title: '{{label}} 的回覆沒有傳到客戶',

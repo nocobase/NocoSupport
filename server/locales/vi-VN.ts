@@ -2,6 +2,10 @@
 import type { AppServerResource } from './en-US.js';
 
 const viVN: AppServerResource = {
+  mail: {
+    providerUnavailable:
+      'Dịch vụ email đã chọn chưa được cấu hình hoặc đã bị vô hiệu hóa.',
+  },
   inbox: {
     ticketReplyUndelivered: {
       title: 'Câu trả lời trên {{label}} chưa đến được khách hàng',
