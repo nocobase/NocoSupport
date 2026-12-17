@@ -10,6 +10,7 @@ import {
   listResponse,
 } from '@nocobase/app-server/router';
 import { Hono, type MiddlewareHandler } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { createMiddleware } from 'hono/factory';
 
 import { CONNECTIONS_DOMAIN, CONNECTIONS_SETTINGS } from '../constants.js';
@@ -53,6 +54,16 @@ export interface ConnectionsRoutesOptions {
 const tags = ['Connections'];
 /** The largest webhook body the inbox stores. */
 const MAX_WEBHOOK_BYTES = 1024 * 1024;
+
+function rejectOversizedWebhook(): never {
+  throw new ApiError({
+    status: 'RESOURCE_EXHAUSTED',
+    httpStatus: 413,
+    reason: 'WEBHOOK_TOO_LARGE',
+    domain: CONNECTIONS_DOMAIN,
+    message: 'The webhook body is larger than 1 MiB.',
+  });
+}
 
 const iso = (date: Date | null) => (date ? date.toISOString() : null);
 
@@ -444,20 +455,12 @@ export function createConnectionsRoutes(
       },
     }),
     apiValidator('param', ConnectionParams),
+    bodyLimit({ maxSize: MAX_WEBHOOK_BYTES, onError: rejectOversizedWebhook }),
     async (context) => {
       const { connectionId } = context.req.valid('param');
-      const tooLarge = () =>
-        new ApiError({
-          status: 'RESOURCE_EXHAUSTED',
-          httpStatus: 413,
-          reason: 'WEBHOOK_TOO_LARGE',
-          domain: CONNECTIONS_DOMAIN,
-          message: 'The webhook body is larger than 1 MiB.',
-        });
-      if (Number(context.req.header('content-length') ?? 0) > MAX_WEBHOOK_BYTES)
-        throw tooLarge();
       const body = await context.req.text();
-      if (Buffer.byteLength(body) > MAX_WEBHOOK_BYTES) throw tooLarge();
+      // Invalid UTF-8 can expand when decoded into the text stored in the inbox.
+      if (Buffer.byteLength(body) > MAX_WEBHOOK_BYTES) rejectOversizedWebhook();
       const receipt = await mapped(() =>
         service.receive(connectionId, {
           headers: context.req.header(),
