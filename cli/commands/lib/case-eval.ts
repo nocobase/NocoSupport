@@ -6,6 +6,7 @@ import {
   evaluateSet,
   type EvalSetEntry,
 } from '../../../server/providers/support-agents/eval-sets.js';
+import { assertEvalModelArgument } from './eval-context.js';
 import {
   evalModelOrMissing,
   finishEval,
@@ -15,14 +16,11 @@ import {
 export { baseEvalFlags as caseEvalFlags } from './ticket-eval.js';
 
 /**
- * The eval commands that keep their own request and judgment per case (customer reply, grouping, group brief, weekly
- * insight and reply review, in `server/providers/support-agents/eval-cases.ts`): they ask with the system their run is
- * given, in English unless a case names another language, and score any failed call, whatever its cause, as a failed
- * attempt. What they share with the others is `evaluateSet`, the report and its
- * record on the Evaluations page.
+ * Commands with their own request and judgment per case share `evaluateSet` with the Evaluations page.
  */
 export abstract class CaseEvalCommand extends AppCommand {
   protected async evaluateCases(flags: EvalFlags, entry: EvalSetEntry) {
+    assertEvalModelArgument(flags.model);
     const report = await this.withApp(async ({ app }) => {
       await app.start();
       const agents = app.container.resolve(agentsToken);
