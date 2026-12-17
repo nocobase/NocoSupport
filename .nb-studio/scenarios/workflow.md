@@ -30,14 +30,14 @@ function: Workflows and routing
   },
   {
     "key": "workflow.create-rule",
-    "title": "Set up automatic assignment",
-    "expected": "A named rule is saved with the selected recipients.",
+    "title": "Set up automatic assignment for multiple ticket sources",
+    "expected": "The saved rule shows the chosen recipients and every selected ticket source, including selections of three or all sources.",
     "permission": true
   },
   {
     "key": "workflow.edit-rule",
-    "title": "Change the recipients of an assignment rule",
-    "expected": "Reopening the rule shows the revised recipients.",
+    "title": "Change the sources and recipients of an assignment rule",
+    "expected": "Reopening the rule shows the revised recipients and the complete set of sources after switching between three sources and all sources.",
     "permission": true
   },
   {
@@ -73,6 +73,12 @@ function: Workflows and routing
     "key": "workflow.approvers",
     "title": "Set approvers by role",
     "expected": "The submitted approval configuration includes the chosen role for the item.",
+    "permission": true
+  },
+  {
+    "key": "workflow.approver-history",
+    "title": "Review changes to approval workflow approvers",
+    "expected": "The parameter history lists the saved approvers and who saved each revision, newest first.",
     "permission": true
   },
   {
