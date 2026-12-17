@@ -686,6 +686,7 @@ const frFR: AppResource = {
     next: 'Suivant',
     subheadingWide:
       'Recherchez dans les articles d’aide, ou parcourez le sommaire à gauche.',
+    noArticles: 'Aucun article d’aide pour l’instant.',
   },
   knowledgeSources: {
     title: 'Documents externes',

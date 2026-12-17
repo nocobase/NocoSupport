@@ -668,6 +668,7 @@ const viVN: AppResource = {
     next: 'Tiếp',
     subheadingWide:
       'Tìm trong các bài viết trợ giúp, hoặc duyệt mục lục bên trái.',
+    noArticles: 'Chưa có bài viết trợ giúp nào.',
   },
   knowledgeSources: {
     title: 'Tài liệu bên ngoài',

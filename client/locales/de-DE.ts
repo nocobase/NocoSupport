@@ -686,6 +686,7 @@ const deDE: AppResource = {
     next: 'Weiter',
     subheadingWide:
       'Durchsuchen Sie die Hilfeartikel oder stöbern Sie im Inhaltsverzeichnis links.',
+    noArticles: 'Noch keine Hilfeartikel.',
   },
   knowledgeSources: {
     title: 'Externe Dokumente',

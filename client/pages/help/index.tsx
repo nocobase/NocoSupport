@@ -55,6 +55,8 @@ export default function HelpCenterPage(): ReactElement {
   );
   const request = q ? search : all;
   const articles = request.data?.data;
+  // Read, and nothing published: the contents say so, and no line under the heading invites anyone to browse them.
+  const noArticles = all.data?.data.length === 0;
   return (
     <HelpShell>
       {/* Where to start: what the page is for, and the search, at the width of a sentence. */}
@@ -70,12 +72,14 @@ export default function HelpCenterPage(): ReactElement {
         <h1 className='text-3xl font-semibold tracking-tight text-balance sm:text-4xl'>
           {t('helpCenter.heading')}
         </h1>
-        <p className='max-w-xl text-pretty text-muted-foreground'>
-          <span className='lg:hidden'>{t('helpCenter.subheading')}</span>
-          <span className='hidden lg:inline'>
-            {t('helpCenter.subheadingWide')}
-          </span>
-        </p>
+        {noArticles ? null : (
+          <p className='max-w-xl text-pretty text-muted-foreground'>
+            <span className='lg:hidden'>{t('helpCenter.subheading')}</span>
+            <span className='hidden lg:inline'>
+              {t('helpCenter.subheadingWide')}
+            </span>
+          </p>
+        )}
         {request.error ? null : (
           <InputGroup className='mt-2 h-11 w-full max-w-xl bg-card shadow-sm'>
             <InputGroupAddon>

@@ -671,6 +671,7 @@ const enUS = {
     next: 'Next',
     subheadingWide:
       'Search the help articles, or browse the contents on the left.',
+    noArticles: 'No help articles yet.',
   },
   knowledgeSources: {
     title: 'External documents',

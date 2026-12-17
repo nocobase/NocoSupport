@@ -677,6 +677,7 @@ const jaJP: AppResource = {
     previous: '前へ',
     next: '次へ',
     subheadingWide: 'ヘルプ記事を検索するか、左の目次から探してください。',
+    noArticles: 'ヘルプ記事はまだありません。',
   },
   knowledgeSources: {
     title: '外部ドキュメント',

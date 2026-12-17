@@ -622,6 +622,7 @@ const zhCN: AppResource = {
     previous: '上一篇',
     next: '下一篇',
     subheadingWide: '搜索帮助文章，或从左侧目录浏览。',
+    noArticles: '还没有帮助文章。',
   },
   knowledgeSources: {
     title: '外部文档',

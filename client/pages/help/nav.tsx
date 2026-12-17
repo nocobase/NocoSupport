@@ -10,6 +10,7 @@ import {
 import { type ReactElement, useState } from 'react';
 import { Link } from 'react-router';
 
+import { ListFeedback } from '#components/list-feedback';
 import { Button } from '#components/ui/button';
 import { useListData } from '#hooks/use-list-data';
 import { cn } from 'cn';
@@ -34,7 +35,8 @@ export function HelpNav({
   const { t } = useTranslation();
   const request = useListData<{ data: HelpArticle[] }>('publicHelp');
   const articles = request.data?.data;
-  if (!articles?.length) return null;
+  // Nothing while it loads or when the help center is closed, which the page says itself.
+  if (!articles) return null;
   return (
     // The heading stays put while the list under it scrolls.
     <nav
@@ -46,15 +48,20 @@ export function HelpNav({
           {t('helpCenter.navLabel')}
         </h2>
       ) : null}
-      {/* Room on every side for a focused link's ring, which the scrolling would otherwise cut. */}
-      <div className='-m-1 min-h-0 flex-1 overflow-y-auto p-1'>
-        <NavLevel
-          nodes={helpTree(articles)}
-          currentId={currentId}
-          depth={0}
-          onOpen={onOpen}
-        />
-      </div>
+      {articles.length ? (
+        // Room on every side for a focused link's ring, which the scrolling would otherwise cut.
+        <div className='-m-1 min-h-0 flex-1 overflow-y-auto p-1'>
+          <NavLevel
+            nodes={helpTree(articles)}
+            currentId={currentId}
+            depth={0}
+            onOpen={onOpen}
+          />
+        </div>
+      ) : (
+        // No article published yet: said in the contents' place, not left a blank column or an empty card.
+        <ListFeedback state='empty' empty={t('helpCenter.noArticles')} />
+      )}
     </nav>
   );
 }

@@ -674,6 +674,7 @@ const idID: AppResource = {
     next: 'Berikutnya',
     subheadingWide:
       'Cari artikel bantuan, atau telusuri daftar isi di sebelah kiri.',
+    noArticles: 'Belum ada artikel bantuan.',
   },
   knowledgeSources: {
     title: 'Dokumen eksternal',

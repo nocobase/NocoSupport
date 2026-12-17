@@ -662,6 +662,7 @@ const koKR: AppResource = {
     previous: '이전',
     next: '다음',
     subheadingWide: '도움말 문서를 검색하거나 왼쪽 목차를 둘러보세요.',
+    noArticles: '아직 도움말 문서가 없습니다.',
   },
   knowledgeSources: {
     title: '외부 문서',

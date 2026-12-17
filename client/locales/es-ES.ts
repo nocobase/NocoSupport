@@ -681,6 +681,7 @@ const esES: AppResource = {
     next: 'Siguiente',
     subheadingWide:
       'Busca en los artículos de ayuda o consulta el índice de la izquierda.',
+    noArticles: 'Todavía no hay artículos de ayuda.',
   },
   knowledgeSources: {
     title: 'Documentos externos',
