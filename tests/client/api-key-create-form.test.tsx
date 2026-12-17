@@ -1,5 +1,6 @@
 // The personal and system key create pages, ejected from the API keys plugin: the name is marked required, and a
 // missing name is reported under the name field, which turns invalid and takes focus.
+import { defineClientPlugin } from '@nocobase/app-client/plugins';
 import {
   answerApi,
   renderWithApp,
@@ -10,10 +11,7 @@ import {
   authenticationClientToken,
 } from '@nocobase/app-plugin-authentication/client';
 import apiKeys from '@nocobase/app-plugin-api-keys/client';
-import {
-  AuthorizationSettings,
-  authorizationSettingsToken,
-} from '@nocobase/app-plugin-authorization/client/settings';
+import authorization from '@nocobase/app-plugin-authorization/client';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactElement } from 'react';
@@ -48,8 +46,18 @@ const created = (name: string) => ({
   secret: 'not-a-real-secret',
 });
 
+// The authentication plugin's provider without its service provider, so the test's session client stands in.
+const authentication = defineClientPlugin({
+  packageName: '@nocobase/app-plugin-authentication',
+  reactProviders: [
+    { name: 'authentication', component: AuthenticationProvider },
+  ],
+});
+
 let posted: unknown[];
 const api = vi.fn(({ method, path, json }: ApiCall) => {
+  if (method === 'GET' && path === 'authorization/permissions')
+    return { data: { unrestricted: true, permissions: [] } };
   if (method === 'GET' && path === 'apiKeys/grantable')
     return { data: grantable };
   if (method === 'POST' && (path === 'apiKeys' || path === 'systemApiKeys')) {
@@ -64,29 +72,26 @@ beforeEach(() => {
   api.mockClear();
 });
 
-async function renderPage(page: ReactElement, strict: boolean) {
-  renderWithApp(
-    <AuthenticationProvider>
-      <Routes>
-        <Route path='/create' element={page} />
-      </Routes>
-    </AuthenticationProvider>,
+async function renderPage(page: ReactElement) {
+  await renderWithApp(
+    <Routes>
+      <Route path='/create' element={page} />
+    </Routes>,
     {
       route: '/create',
       namespace: NAMESPACE,
-      plugins: [apiKeys({ routes: false })],
-      // The system key's permission table draws the authorization plugin's editor, whose strings that plugin brings;
-      // it is not under test here.
-      strictTranslations: strict,
+      // The permission table loads the authorization plugin's editor lazily, so it may draw before or after a step;
+      // registering that plugin brings the editor's own strings either way.
+      plugins: [
+        authentication(),
+        authorization({ routes: false }),
+        apiKeys({ routes: false }),
+      ],
       fetch: answerApi(api),
       services: (app) => {
         app.container.instance(authenticationClientToken, {
           getSession: async () => ({ data: null }),
         });
-        app.container.instance(
-          authorizationSettingsToken,
-          new AuthorizationSettings(),
-        );
       },
     },
   );
@@ -98,7 +103,7 @@ describe.each([
   ['system', () => <SystemKeyCreatePage />, undefined],
 ] as const)('the %s key create form', (_kind, page, scope) => {
   it('marks the name as required before anything is submitted', async () => {
-    const name = await renderPage(page(), scope !== undefined);
+    const name = await renderPage(page());
     expect(name).toHaveAttribute('aria-required', 'true');
     expect(name).not.toHaveAttribute('aria-invalid');
     const label = document.querySelector(`label[for='${name.id}']`);
@@ -108,7 +113,7 @@ describe.each([
 
   it('reports a missing name under the name field and focuses it', async () => {
     const user = userEvent.setup();
-    const name = await renderPage(page(), scope !== undefined);
+    const name = await renderPage(page());
     await user.click(screen.getByRole('button', { name: 'Create key' }));
 
     const error = await screen.findByText(INVALID_NAME);
@@ -129,7 +134,16 @@ describe.each([
 
   it('creates the key once it has a name', async () => {
     const user = userEvent.setup();
-    const name = await renderPage(page(), scope !== undefined);
+    const name = await renderPage(page());
+    // The permission table's editor loads lazily and reads its labels as it mounts, then asks for its catalog;
+    // wait for that request so the steps below never race the editor.
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: 'authorization/permissionSets/grantableOptions',
+        }),
+      ),
+    );
     await user.click(screen.getByRole('button', { name: 'Create key' }));
     await screen.findByText(INVALID_NAME);
 
