@@ -3,6 +3,7 @@ import {
   JiraApiError,
   type JiraCredential,
   type JiraService,
+  isJiraSite,
   normalizeSite,
 } from '@nocobase/app-plugin-jira/server';
 import type { Application } from '@nocobase/app-server/application';
@@ -53,16 +54,10 @@ const Site = z
   .trim()
   .min(1)
   .max(255)
-  .refine(
-    (value) => {
-      try {
-        return Boolean(new URL(normalizeSite(value)).hostname);
-      } catch {
-        return false;
-      }
-    },
-    { message: 'Write the site, such as acme.atlassian.net.' },
-  );
+  // Where the API token is sent: an `https:` address of a public host, without a user, query or fragment.
+  .refine(isJiraSite, {
+    message: 'Write the site, such as acme.atlassian.net.',
+  });
 
 const AppInput = z.strictObject({
   site: Site.optional().meta({
@@ -219,7 +214,10 @@ export function jiraRoutes(deps: JiraRouteDeps): Hono<SupportEnv> {
       const saved = demo ? null : existing;
       const site = input.site ?? saved?.site;
       const email = input.email ?? saved?.email;
-      const token = input.token ?? saved?.token;
+      // The saved token was given for the saved site: another site needs the token typed again.
+      const sameSite =
+        !!saved && !!site && normalizeSite(site) === normalizeSite(saved.site);
+      const token = input.token ?? (sameSite ? saved?.token : undefined);
       const keepDemo = demo && !input.token;
       if (!keepDemo && (!site || !email || !token))
         throw new ApiError({

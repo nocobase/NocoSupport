@@ -5,6 +5,7 @@ import {
   hasCapability,
   type IncomingWebhook,
   type OpenConnection,
+  outboundProblem,
   type StoredWebhookEvent,
 } from '@nocobase/app-plugin-connections/server';
 import {
@@ -28,6 +29,7 @@ import {
   JiraGateway,
   jiraLabelOf,
   normalizeSite,
+  siteAddress,
   parseJiraRef,
   type JiraClient,
   type JiraCredential,
@@ -35,23 +37,22 @@ import {
 } from '../gateway.js';
 import type { JiraBusiness, JiraGatewayInput, JiraService } from '../tokens.js';
 
-/** A site as typed (`acme.atlassian.net`), kept as its origin. */
+/**
+ * A site as typed (`acme.atlassian.net`), kept as its origin. It is where the API token is sent, so it is an `https:`
+ * address of a public host, without a user, query or fragment (`outboundProblem`).
+ */
+export const isJiraSite = (value: string): boolean =>
+  outboundProblem(siteAddress(value)) === null;
+
 const Site = z
   .string()
   .trim()
   .min(1)
   .max(255)
-  .transform(normalizeSite)
-  .refine(
-    (value) => {
-      try {
-        return Boolean(new URL(value).hostname);
-      } catch {
-        return false;
-      }
-    },
-    { message: 'Write the site, such as acme.atlassian.net.' },
-  );
+  .refine(isJiraSite, {
+    message: 'Write the site, such as acme.atlassian.net.',
+  })
+  .transform(normalizeSite);
 
 /** The non-secret settings of a Jira connection: the site, and the email of the account the API token is. */
 export const jiraSettingsSchema: z.ZodType<Record<string, unknown>> =
@@ -285,6 +286,12 @@ export class DefaultJiraService implements JiraService {
       id: JIRA_PLATFORM,
       secretFields: ['token', 'webhookSecret'],
       settingsSchema: jiraSettingsSchema,
+      // The API token goes to the site: another site needs it again.
+      credentialTarget: {
+        of: (settings) =>
+          normalizeSite(typeof settings.site === 'string' ? settings.site : ''),
+        secrets: ['token'],
+      },
       capabilities: JIRA_CAPABILITIES.map((id) => ({ id })),
       test: async (connection: OpenConnection) => {
         if (!connection.secrets.token)

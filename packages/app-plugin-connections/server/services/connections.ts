@@ -489,7 +489,19 @@ export class DefaultConnectionsService implements ConnectionsService {
     let reconfigured = false;
     if (input.name !== undefined) changes.name = input.name;
     if (input.settings !== undefined) {
-      changes.settings = jsonText(this.validSettings(platform, input.settings));
+      const settings = this.validSettings(platform, input.settings);
+      const target = platform.credentialTarget;
+      if (
+        target &&
+        target.of(settings) !== target.of(record.settings) &&
+        target.secrets.some((field) => !input.secrets?.[field])
+      )
+        throw new ConnectionsError(
+          'SECRETS_REQUIRED',
+          `Changing where connection ${id} is sent needs its ${target.secrets.join(', ')} again.`,
+          { fields: target.secrets },
+        );
+      changes.settings = jsonText(settings);
       reconfigured = true;
     }
     if (input.secrets !== undefined && Object.keys(input.secrets).length > 0) {

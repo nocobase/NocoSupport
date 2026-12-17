@@ -31,6 +31,7 @@ import users from './users.js';
 // Application change: Support keeps the Knowledge plugin, which the template no longer registers.
 import knowledge from './knowledge.js';
 import feishu from './feishu.js';
+import connections from './connections.js';
 import github from './github.js';
 import linear from './linear.js';
 import slack from './slack.js';
@@ -74,6 +75,7 @@ const defaultConfigs: AppConfigFactory<{
   users: ReturnType<typeof users>;
   knowledge: ReturnType<typeof knowledge>;
   feishu: ReturnType<typeof feishu>;
+  connections: ReturnType<typeof connections>;
   github: ReturnType<typeof github>;
   linear: ReturnType<typeof linear>;
   slack: ReturnType<typeof slack>;
@@ -114,6 +116,7 @@ const defaultConfigs: AppConfigFactory<{
   users,
   knowledge,
   feishu,
+  connections,
   github,
   linear,
   slack,

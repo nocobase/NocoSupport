@@ -161,8 +161,9 @@ Jira Cloud as an issue tracker. It depends on `@nocobase/app-plugin-connections`
 
 ### Connection
 
-- Registers the `jira` connection platform: settings `{ site, email }` (`site` kept as its origin, such as `https://acme.atlassian.net`; `email` the account the API token belongs to); secret fields `token` (the account's API token, sent with the email as Basic authentication) and `webhookSecret` (generated on the form, or made by whoever creates the connection, and pasted into Jira's webhook).
+- Registers the `jira` connection platform: settings `{ site, email }` (`site` kept as its origin, such as `https://acme.atlassian.net`, and refused unless `outboundProblem` passes it: `https:`, a public host, no user, query or fragment; a new site needs the `token` again, through `credentialTarget`; `email` the account the API token belongs to); secret fields `token` (the account's API token, sent with the email as Basic authentication) and `webhookSecret` (generated on the form, or made by whoever creates the connection, and pasted into Jira's webhook).
 - Capability `issues` (following work items and opening new ones), on for a new connection; no `checkCapabilities`.
+- Every request goes through the connections plugin's `connectionFetch` (a private address refused, no redirect followed); an answer that is not JSON is `JIRA_UNREACHABLE`, its text kept out of the error.
 - `test`: asks Jira who the credentials are (`GET /rest/api/3/myself`) and keeps `{ login }` (the account's email, else its display name) as the connection's identity.
 - `webhook.verify` checks `X-Hub-Signature` (`sha256=` and the HMAC of the body) against `webhookSecret` and answers `X-Atlassian-Webhook-Identifier` as the `externalId`. Events other than `jira:issue_*` are answered and not stored, and so are those while `issues` is off. `webhook.handle` passes the issue's id to `issueTrackingToken.received` to be read again, or that it was deleted (`JIRA_NOT_FOUND`).
 - No configuration section: the site is each connection's own.

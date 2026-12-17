@@ -26,6 +26,7 @@ import {
 import { spaRootRoutes } from '@nocobase/app-server/spa';
 import { demoEffectsGuard } from '@nocobase/app-plugin-demo-mode/server';
 import { hideCustomerDemoAccounts } from './support/demo-mode-accounts.js';
+import { portalAccountRoutesGuard } from './support/portal-routes-guard.js';
 
 export function createApp(runtime: AppRuntimeContext): Application {
   const app = createAppFromRuntime(runtime);
@@ -58,6 +59,10 @@ export function createApp(runtime: AppRuntimeContext): Application {
   );
   // Application change: the Demo Mode account switcher lists staff, not customer portal accounts.
   app.addHttpMiddleware(hideCustomerDemoAccounts());
+  // Application change: customer portal accounts are ordinary people without a permission set, and Agents' routes
+  // admit any signed-in person; the plugin has no option to refuse some, so they are kept out here (403
+  // `PORTAL_ACCOUNT_NOT_ALLOWED`).
+  app.addHttpMiddleware(portalAccountRoutesGuard(['/api/agents/*']));
   app.addRoutes(healthCheckApiRoutes);
   app.addRuntimeContributions(runtime);
   app.addRoutes(spaRootRoutes);

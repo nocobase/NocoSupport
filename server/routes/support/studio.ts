@@ -1,4 +1,5 @@
 import {
+  isStudioServer,
   normalizeServer,
   STUDIO_UNREACHABLE,
   StudioApiError,
@@ -37,16 +38,10 @@ const Server = z
   .trim()
   .min(1)
   .max(255)
-  .refine(
-    (value) => {
-      try {
-        return Boolean(new URL(normalizeServer(value)).hostname);
-      } catch {
-        return false;
-      }
-    },
-    { message: 'Write the server’s address, such as studio.example.com/main.' },
-  );
+  // Where the API key is sent: an `https:` address of a public host, without a user, query or fragment.
+  .refine(isStudioServer, {
+    message: 'Write the server’s address, such as studio.example.com/main.',
+  });
 
 const AppInput = z.strictObject({
   server: Server.optional().meta({
@@ -198,7 +193,12 @@ export function studioRoutes(deps: StudioRouteDeps): Hono<SupportEnv> {
       // What is left out is the saved credential's, unless that is the demo's, which has none to give.
       const saved = demo ? null : existing;
       const server = input.server ?? saved?.server;
-      const key = input.key ?? saved?.token;
+      // The saved key was given for the saved server: another server needs the key typed again.
+      const sameServer =
+        !!saved &&
+        !!server &&
+        normalizeServer(server) === normalizeServer(saved.server);
+      const key = input.key ?? (sameServer ? saved?.token : undefined);
       const keepDemo = demo && !input.key;
       if (!keepDemo && (!server || !key))
         throw new ApiError({

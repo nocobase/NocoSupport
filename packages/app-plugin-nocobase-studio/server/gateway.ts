@@ -2,6 +2,7 @@
 // a new issue and the files it takes. A connection is a Studio server's address (its application path included, such
 // as `https://studio.example.com/main`) and an API key.
 
+import { connectionFetch } from '@nocobase/app-plugin-connections/server';
 import {
   IssueTrackerError,
   type IssueAssignee,
@@ -75,6 +76,18 @@ export function parseStudioCredential(value: string): StudioCredential | null {
  * origin and the application's path, under which its pages and its `/api` are.
  */
 export function normalizeServer(value: string): string {
+  const address = serverAddress(value);
+  try {
+    // A query or fragment never becomes part of the address requests go to.
+    const url = new URL(address);
+    return `${url.origin}${url.pathname.replace(/\/+$/u, '')}`;
+  } catch {
+    return address;
+  }
+}
+
+/** A server as typed, with `https://` when it has none and no trailing slash. */
+export function serverAddress(value: string): string {
   const trimmed = value.trim().replace(/\/+$/u, '');
   return /^https?:\/\//iu.test(trimmed) ? trimmed : `https://${trimmed}`;
 }
@@ -230,7 +243,7 @@ export class StudioGateway implements StudioClient {
   ): Promise<unknown> {
     let response: Response;
     try {
-      response = await fetch(`${this.server}/api${path}`, {
+      response = await connectionFetch(`${this.server}/api${path}`, {
         method: init.method ?? 'GET',
         headers: {
           accept: 'application/json',

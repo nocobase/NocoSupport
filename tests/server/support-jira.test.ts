@@ -205,6 +205,8 @@ const test = createAppTest({
   createServer: createStandaloneServer,
   config: {
     app: { publicOrigin: 'http://localhost' },
+    // The fake platform runs on this machine, over plain HTTP.
+    connections: { allowPrivateTargets: true },
     auth: { secret: 'test-auth-secret-at-least-32-characters' },
     users: { initialAdmin: DEFAULT_ADMIN_CREDENTIALS },
     secrets: {
@@ -366,6 +368,20 @@ test('settings check the site, the email and the token, and only supervisors rea
   expect((await send(lead, 'PUT', '/supportJira', {})).body.data).toMatchObject(
     { configured: true, login: EMAIL },
   );
+  // A site is an address and nothing more: a query or fragment could cut off the API path the token is sent to.
+  for (const site of [`${SITE}/api/healthz#`, `${SITE}/?`])
+    expect((await send(lead, 'PUT', '/supportJira', { site })).status).toBe(
+      400,
+    );
+  // The saved token was given for this site: another site needs it typed again, and nothing is saved without it.
+  const moved = await send(lead, 'PUT', '/supportJira', {
+    site: 'http://127.0.0.2:9',
+  });
+  expect(moved.status).toBe(400);
+  expect(moved.body.error.fieldViolations).toContainEqual(
+    expect.objectContaining({ field: 'token' }),
+  );
+  expect((await send(lead, 'GET', '/supportJira')).body.data.site).toBe(SITE);
   expect((await send(agent, 'GET', '/supportJira')).status).toBe(403);
   expect(
     (await send(agent, 'GET', '/taskExternalPlatforms')).body.data,

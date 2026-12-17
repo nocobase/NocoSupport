@@ -86,6 +86,7 @@ function apiError(error: unknown): unknown {
     case 'UNKNOWN_PLATFORM':
     case 'INVALID_SETTINGS':
     case 'UNKNOWN_SECRET_FIELD':
+    case 'SECRETS_REQUIRED':
     case 'UNKNOWN_CAPABILITY':
       return new ApiError({ status: 'INVALID_ARGUMENT', ...base });
     case 'SECRETS_NOT_CONFIGURED':

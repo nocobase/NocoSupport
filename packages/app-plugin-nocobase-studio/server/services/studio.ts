@@ -5,6 +5,7 @@ import {
   type ConnectionsService,
   hasCapability,
   type OpenConnection,
+  outboundProblem,
 } from '@nocobase/app-plugin-connections/server';
 import {
   IssueGoneError,
@@ -18,6 +19,7 @@ import { STUDIO_PLATFORM } from '../constants.js';
 import {
   isStudioProjectId,
   normalizeServer,
+  serverAddress,
   parseStudioRef,
   STUDIO_NOT_FOUND,
   STUDIO_UNAUTHORIZED,
@@ -45,14 +47,12 @@ export const STUDIO_CAPABILITIES = ['issues'] as const;
 /** How long Studio's people are kept for matching owners and for a settings page's list. */
 const MEMBERS_KEPT_MS = 5 * 60_000;
 
-/** Whether a typed address is one: a host, with or without its scheme and application path. */
-export const isStudioServer = (value: string): boolean => {
-  try {
-    return Boolean(new URL(normalizeServer(value)).hostname);
-  } catch {
-    return false;
-  }
-};
+/**
+ * Whether a typed address is one: a host, with or without its scheme and application path. It is where the API key is
+ * sent, so it is an `https:` address of a public host, without a user, query or fragment (`outboundProblem`).
+ */
+export const isStudioServer = (value: string): boolean =>
+  outboundProblem(serverAddress(value)) === null;
 
 /**
  * A Studio connection's settings: the server's address with its application path (kept as `https://host/main`), and the
@@ -296,6 +296,14 @@ export class DefaultStudioService implements StudioService {
       id: STUDIO_PLATFORM,
       secretFields: ['token'],
       settingsSchema: studioSettingsSchema,
+      // The API key goes to the server: another server needs it again.
+      credentialTarget: {
+        of: (settings) =>
+          normalizeServer(
+            typeof settings.server === 'string' ? settings.server : '',
+          ),
+        secrets: ['token'],
+      },
       capabilities: STUDIO_CAPABILITIES.map((id) => ({ id })),
       test: async (connection: OpenConnection) => {
         if (!connection.secrets.token)
