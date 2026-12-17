@@ -33,6 +33,12 @@ function: Tasks
     "permission": true
   },
   {
+    "key": "tasks.ticket-participation",
+    "title": "Work on a task linked to another agent’s ticket",
+    "expected": "The colleague who completes or reopens the task appears once as a participant on each linked ticket they do not own.",
+    "permission": true
+  },
+  {
     "key": "tasks.reopen",
     "title": "Reopen a completed task",
     "expected": "Each linked ticket records that work has reopened."

@@ -354,6 +354,10 @@ test('a change the customer can see is told, signed and without the conversation
   });
   await drain(app);
   const afterAnswer = w.arrived().slice(3);
+  expect(afterAnswer.map((item) => item.body.type).sort()).toEqual([
+    'message.created',
+    'ticket.statusChanged',
+  ]);
   expect(
     afterAnswer.find((item) => item.body.type === 'message.created')!.body
       .message.kind,

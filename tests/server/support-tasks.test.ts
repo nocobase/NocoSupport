@@ -340,11 +340,11 @@ test('a task is created from a ticket, and handled by its owner and creator only
 });
 
 test('status changes are told to every linked ticket', async ({ testApp }) => {
-  const { agent, ticket } = await world(testApp);
+  const { agent, other, ticket } = await world(testApp);
   const task = (
     await send(agent, 'POST', '/tasks', {
       title: '寄送备件',
-      ownerId: agent.user.id,
+      ownerId: other.user.id,
       ticketIds: [ticket.id],
     })
   ).body.data;
@@ -353,12 +353,18 @@ test('status changes are told to every linked ticket', async ({ testApp }) => {
   expect((await fire(agent, task.id, 'reopen')).body.error.reason).toBe(
     'INVALID_STATE',
   );
-  const done = await fire(agent, task.id, 'complete', task.version);
+  const participants = async () =>
+    (await send(agent, 'GET', `/tickets/${ticket.id}`)).body.data
+      .participantIds;
+  expect(await participants()).toEqual([]);
+  const done = await fire(other, task.id, 'complete', task.version);
   expect(done.body.data).toMatchObject({ state: 'done' });
+  expect(await participants()).toEqual([other.user.id]);
   expect(
     (await send(agent, 'GET', `/tasks/${task.id}`)).body.data.completedAt,
   ).not.toBeNull();
-  await fire(agent, task.id, 'reopen');
+  expect((await fire(other, task.id, 'reopen')).status).toBe(200);
+  expect(await participants()).toEqual([other.user.id]);
 
   const entries = (await send(agent, 'GET', `/tickets/${ticket.id}/entries`))
     .body.data as Body[];

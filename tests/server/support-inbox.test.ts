@@ -356,8 +356,34 @@ test('a customer message tells the owner and participants, never who recorded it
   });
   expect(shared.status).toBe(200);
   const ticket = shared.body.data;
+  expect(ticket.participantIds).toEqual([other.user.id]);
 
-  // Written in the portal: the owner and the participant hear of it; the customer receives nothing, ever.
+  // The lead also takes part by changing the status, without posting a note or reply.
+  for (const transition of ['pause', 'resume']) {
+    const moved = await send(
+      lead,
+      'POST',
+      `/lifecycles/tickets/${ticketId}/fire`,
+      {
+        transition,
+        input: {},
+        requestId: randomUUID(),
+      },
+    );
+    expect(moved.status).toBe(200);
+    const detail = (await send(lead, 'GET', `/tickets/${ticketId}`)).body.data;
+    expect(detail.participantIds.sort()).toEqual(
+      [other.user.id, lead.user.id].sort(),
+    );
+  }
+  const involved = await send(
+    lead,
+    'GET',
+    '/tickets?view=mine&role=participant',
+  );
+  expect(involved.body.data.map((row: Body) => row.id)).toContain(ticketId);
+
+  // Both the manually added participant and the lead hear from the customer.
   expect(
     (
       await send(customer, 'POST', `/portal/tickets/${ticket.id}/messages`, {
@@ -374,6 +400,12 @@ test('a customer message tells the owner and participants, never who recorded it
     recordedBy: null,
   });
   const [heard] = await noticesOf(app, other.user.id, 'ticketCustomerMessage');
+  const updates = await noticesOf(app, lead.user.id, 'ticketCustomerMessage');
+  expect(updates).toHaveLength(1);
+  expect(parsed(updates[0]!.data)).toMatchObject({
+    ticket: { id: ticketId },
+    role: 'participant',
+  });
   expect(parsed(heard!.data)).toMatchObject({
     ticket: { id: ticket.id, number: ticket.number },
     customer: { id: contact.id, name: '韩梅梅' },
