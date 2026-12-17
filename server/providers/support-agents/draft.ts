@@ -441,18 +441,20 @@ export function parseDraft(
   if (!parsed.success)
     throw new InvalidModelOutput('The answer has the wrong shape.');
   const { reply, answerable, citations, gap } = parsed.data;
+  const resolvedCitations = [...new Set(citations)].flatMap((number) => {
+    const source = sources[number - 1];
+    if (!source) return [];
+    const { docId, title, version, scope, url } = source;
+    return [{ docId, title, version, scope, ...(url ? { url } : {}) }];
+  });
+  // Only a citation that refers to a source the model was given can back an answer.
+  const isAnswerable = answerable && resolvedCitations.length > 0;
   return {
     text: withoutSourceMarks(reply).trim().slice(0, REPLY_CHARACTERS),
-    // A claim to have answered from sources it does not cite is not one: nothing backs it.
-    answerable: answerable && citations.length > 0,
+    answerable: isAnswerable,
     // Only when it says what is missing: asking the customer for a version is no gap in the knowledge base.
-    gap: answerable ? null : gap?.trim().slice(0, GAP_CHARACTERS) || null,
-    citations: [...new Set(citations)].flatMap((number) => {
-      const source = sources[number - 1];
-      if (!source) return [];
-      const { docId, title, version, scope, url } = source;
-      return [{ docId, title, version, scope, ...(url ? { url } : {}) }];
-    }),
+    gap: isAnswerable ? null : gap?.trim().slice(0, GAP_CHARACTERS) || null,
+    citations: resolvedCitations,
   };
 }
 
