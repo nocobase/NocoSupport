@@ -112,6 +112,11 @@ function: Knowledge base
     "permission": true
   },
   {
+    "key": "knowledge.interrupted-advice",
+    "title": "Review a ticket after a knowledge gap advice request was interrupted",
+    "expected": "The interrupted request appears as skipped, and the ticket retains its original priority and tags."
+  },
+  {
     "key": "knowledge.fill",
     "title": "Mark a knowledge gap as filled",
     "expected": "The gap leaves the open list.",
