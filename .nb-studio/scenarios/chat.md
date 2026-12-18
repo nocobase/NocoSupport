@@ -76,6 +76,16 @@ function: Chat intake
     "expected": "The waiting customer’s message becomes a ticket after binding."
   },
   {
+    "key": "chat.wechat-address",
+    "title": "Verify the WeCom callback address",
+    "expected": "The address returns the decrypted challenge only for a correctly signed request with complete callback settings and a timestamp within 300 seconds of the server clock."
+  },
+  {
+    "key": "chat.wechat-reject",
+    "title": "Keep invalid WeCom callbacks out of the inbox",
+    "expected": "No event enters the inbox when callback credentials or signed fields are missing or blank, the timestamp is malformed or more than 300 seconds off, or the encrypted message has invalid padding."
+  },
+  {
     "key": "chat.resend",
     "title": "Retry a failed group reply",
     "expected": "The selected reply is submitted for delivery again.",

@@ -42,7 +42,7 @@ Client: the default plugin factory registers `WechatConnectionForm` in `connecti
 
 ## Failure modes
 
-- Callbacks refused: the token or key differs from WeCom's settings, or the Corp ID is wrong (decryption checks it). A disabled connection refuses them too.
+- If callbacks or address checks fail, check that the connection is enabled and its token, AES key and Corp ID are set and match WeCom. Both requests need a signature, a nonce and a Unix timestamp in seconds within 300 seconds of the server clock. Connections that only fetch on schedule can omit the callback token and AES key.
 - `60020` (IP not trusted), `60030` (app visibility), `40001` (secret) from sign-in.
 - `WINDOW_CLOSED` (48 hours since the customer's last message) and `TOO_MANY_MESSAGES` (five per customer message) fail a reply at once; `wechat_fail_<n>` when WeCom later reports it undelivered.
 

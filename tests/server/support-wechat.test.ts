@@ -283,17 +283,20 @@ async function world(testApp: TestApp, app: { container: any }) {
   const chatId = `${OPEN_KF}:${customer}`;
   const callback = (
     inner: string,
-    options: { corp?: string; signature?: string } = {},
+    options: { corp?: string; signature?: string; timestamp?: string } = {},
   ) => {
     const encrypted = encrypt(
       setup.encodingAesKey,
       inner,
       options.corp ?? CORP,
     );
+    const timestamp =
+      options.timestamp ?? String(Math.floor(Date.now() / 1000));
     const query = new URLSearchParams({
       msg_signature:
-        options.signature ?? signature(setup.token, '100', '200', encrypted),
-      timestamp: '100',
+        options.signature ??
+        signature(setup.token, timestamp, '200', encrypted),
+      timestamp,
       nonce: '200',
     });
     return routes.request(`/webhooks/wechat?${query.toString()}`, {
@@ -468,22 +471,26 @@ test('the public address answers WeCom’s check and keeps nothing it cannot pro
 }) => {
   const w = await world(testApp, app);
   const echo = encrypt(w.setup.encodingAesKey, 'echo-123', CORP);
-  const check = (given: string) =>
+  const now = Math.floor(Date.now() / 1000);
+  const stale = String(now - 301);
+  const check = (timestamp: string, given?: string) =>
     w.routes.request(
       `/webhooks/wechat?${new URLSearchParams({
-        msg_signature: given,
-        timestamp: '1',
+        msg_signature: given ?? signature(w.setup.token, timestamp, '2', echo),
+        timestamp,
         nonce: '2',
         echostr: echo,
       }).toString()}`,
     );
-  const good = await check(signature(w.setup.token, '1', '2', echo));
+  const good = await check(String(now));
   expect(good.status).toBe(200);
   expect(await good.text()).toBe('echo-123');
-  expect((await check('0'.repeat(40))).status).toBe(403);
+  expect((await check(String(now), '0'.repeat(40))).status).toBe(403);
+  expect((await check(stale)).status).toBe(403);
 
   const event = `<xml><MsgType>event</MsgType><Event>kf_msg_or_event</Event><Token>tk</Token><OpenKfId>${OPEN_KF}</OpenKfId></xml>`;
   const before = syncCalls.length;
+  expect((await w.callback(event, { timestamp: stale })).status).toBe(401);
   expect((await w.callback(event, { signature: '0'.repeat(40) })).status).toBe(
     401,
   );

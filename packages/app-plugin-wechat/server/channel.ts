@@ -607,52 +607,60 @@ export class WechatChannel extends MessagingChannel {
   }
 }
 
-/** What a callback request proves: its decrypted event, or null when its signature or encryption is wrong. */
-export function openCallback(
-  body: string,
+interface CallbackSecrets {
+  readonly callbackToken: string;
+  readonly encodingAesKey: string;
+  readonly corpId: string;
+}
+
+const MAX_CLOCK_SKEW_SECONDS = 300;
+
+const nonBlank = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim().length > 0;
+
+function openSignedMessage(
+  encrypted: string | null | undefined,
   query: WechatSignedQuery,
-  secrets: {
-    readonly callbackToken: string;
-    readonly encodingAesKey: string;
-    readonly corpId: string;
-  },
+  { callbackToken, encodingAesKey, corpId }: CallbackSecrets,
 ): string | null {
-  const encrypted = xmlField(body, 'Encrypt');
-  if (!encrypted) return null;
-  const expected = signature(
-    secrets.callbackToken,
-    query.timestamp ?? '',
-    query.nonce ?? '',
-    encrypted,
-  );
+  const { timestamp, nonce } = query;
+  if (
+    !nonBlank(callbackToken) ||
+    !nonBlank(encodingAesKey) ||
+    !nonBlank(corpId) ||
+    !nonBlank(query.signature) ||
+    !nonBlank(nonce) ||
+    !nonBlank(encrypted) ||
+    typeof timestamp !== 'string' ||
+    !/^\d+$/.test(timestamp)
+  )
+    return null;
+
+  const now = Math.floor(Date.now() / 1000);
+  if (Math.abs(now - Number(timestamp)) > MAX_CLOCK_SKEW_SECONDS) return null;
+
+  const expected = signature(callbackToken, timestamp, nonce, encrypted);
   if (!signatureMatches(expected, query.signature)) return null;
   try {
-    return decrypt(secrets.encodingAesKey, encrypted, secrets.corpId);
+    return decrypt(encodingAesKey, encrypted, corpId);
   } catch {
     return null;
   }
 }
 
-/** WeCom's check of the address: the decrypted `echostr`, only when the signature is right. */
+/** The decrypted event, or null if the callback cannot be verified. */
+export function openCallback(
+  body: string,
+  query: WechatSignedQuery,
+  secrets: CallbackSecrets,
+): string | null {
+  return openSignedMessage(xmlField(body, 'Encrypt'), query, secrets);
+}
+
+/** The decrypted `echostr` for WeCom's address check. */
 export function verifyAddress(
   query: WechatSignedQuery & { readonly echostr?: string },
-  secrets: {
-    readonly callbackToken: string;
-    readonly encodingAesKey: string;
-    readonly corpId: string;
-  },
+  secrets: CallbackSecrets,
 ): string | null {
-  if (!query.echostr) return null;
-  const expected = signature(
-    secrets.callbackToken,
-    query.timestamp ?? '',
-    query.nonce ?? '',
-    query.echostr,
-  );
-  if (!signatureMatches(expected, query.signature)) return null;
-  try {
-    return decrypt(secrets.encodingAesKey, query.echostr, secrets.corpId);
-  } catch {
-    return null;
-  }
+  return openSignedMessage(query.echostr, query, secrets);
 }
