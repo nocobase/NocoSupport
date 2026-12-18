@@ -266,11 +266,13 @@ export class DefaultLinearService implements LinearService {
               'LINEAR_SIGNATURE_REFUSED: The delivery is not signed with this connection’s secret.',
             );
           const payload = parsePayload(request.body);
-          const sentAt = Number(payload.webhookTimestamp);
+          const sentAt = payload.webhookTimestamp;
           const now = this.deps.now?.() ?? Date.now();
           // Without a usable timestamp the delivery's age is unknown, so it is refused like a stale one: a replayed
-          // body cannot slip past the window by leaving the field out.
+          // body cannot slip past the window by leaving the field out. Linear sends a JSON number; anything else, a
+          // numeric string or a one-element array included, is not read as one.
           if (
+            typeof sentAt !== 'number' ||
             !Number.isFinite(sentAt) ||
             Math.abs(now - sentAt) > LINEAR_WEBHOOK_SKEW_MS
           )

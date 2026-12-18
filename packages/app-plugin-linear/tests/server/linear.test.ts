@@ -229,8 +229,16 @@ describe('Linear as an issue tracker', () => {
         open,
       ),
     ).rejects.toThrow(/LINEAR_DELIVERY_STALE/u);
-    // So is a signed delivery whose age cannot be told: no timestamp, or one that is not a number.
-    for (const webhookTimestamp of [undefined, 'soon', null]) {
+    // So is a signed delivery whose age cannot be told: no timestamp, or one that is not a JSON number, even
+    // when it would read as the current time.
+    for (const webhookTimestamp of [
+      undefined,
+      'soon',
+      null,
+      String(NOW),
+      [NOW],
+      true,
+    ]) {
       const undated = JSON.stringify({
         type: 'Issue',
         data: { id: 'x' },
