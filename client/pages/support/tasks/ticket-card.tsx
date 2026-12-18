@@ -212,6 +212,7 @@ export function TicketTasksCard({
   focusTaskId,
   onFocused,
   onChanged,
+  onSettled,
 }: {
   readonly ticketId: string;
   readonly canHandle: boolean;
@@ -224,6 +225,8 @@ export function TicketTasksCard({
   readonly onFocused: () => void;
   /** A link changed: the ticket's timeline and the view behind read again. */
   readonly onChanged: () => void;
+  /** Its first read answered, so the side column can show it at its size. */
+  readonly onSettled?: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -251,6 +254,10 @@ export function TicketTasksCard({
     if (revision > 0) reload();
   }, [revision, reload]);
   const tasks = request.rows;
+  const settled = tasks !== undefined || request.error !== undefined;
+  useEffect(() => {
+    if (settled) onSettled?.();
+  }, [settled, onSettled]);
   // One of its tasks changed, here or on GitHub; a task linked meanwhile comes with the ticket's own change.
   useTasksChanged((ids) => {
     if (ids.length === 0 || tasks?.some((task) => ids.includes(task.id)))

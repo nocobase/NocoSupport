@@ -32,6 +32,7 @@ import {
   approvalSummaries,
   approverOptions,
   createApproval,
+  approvalDecidingSets,
   decidesApprovals,
   submitApproval,
   updateApprovalIf,
@@ -59,6 +60,7 @@ import {
   approvalPolicy,
   openableApproval,
   reachesApproval,
+  reachesApprovalWith,
   takesPartInApprovals,
 } from './approval-access.js';
 import {
@@ -100,6 +102,7 @@ import {
   handleDenied,
   lifecycleApiError,
   reachesTicket,
+  reachesTicketWith,
   ticketMerged,
   ticketNotFound,
   ticketPolicy,
@@ -170,15 +173,22 @@ async function detailFor(
   row: Row,
 ): Promise<ApprovalDetailView> {
   const id = str(row.id);
-  const [creates, decides, deletes, ticketCanOpen, history] = await Promise.all(
-    [
-      approvalPolicy(authz, 'create').then(Boolean),
-      reachesApproval(deps.database, authz, 'decide', id),
-      reachesApproval(deps.database, authz, 'delete', id),
-      reachesTicket(deps.database, authz, 'view', str(row.ticketId)),
-      deps.runtime().history(APPROVAL_LIFECYCLE, id),
-    ],
-  );
+  // Each policy once; the approval was just read, so a policy over every approval reaches it without another query.
+  // A ticket that no longer exists shows no link, so the same holds for its `view`.
+  const [createPolicy, decidePolicy, deletePolicy, ticketViewPolicy] =
+    await Promise.all([
+      approvalPolicy(authz, 'create'),
+      approvalPolicy(authz, 'decide'),
+      approvalPolicy(authz, 'delete'),
+      ticketPolicy(authz, 'view'),
+    ]);
+  const creates = Boolean(createPolicy);
+  const [decides, deletes, ticketCanOpen, history] = await Promise.all([
+    reachesApprovalWith(deps.database, decidePolicy, id),
+    reachesApprovalWith(deps.database, deletePolicy, id),
+    reachesTicketWith(deps.database, ticketViewPolicy, str(row.ticketId)),
+    deps.runtime().history(APPROVAL_LIFECYCLE, id),
+  ]);
   const available = await availableTransitionsOf(
     deps.runtime(),
     APPROVAL_LIFECYCLE,
@@ -468,13 +478,24 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
           ]),
         );
       }
-      // Only whoever may decide approvals: read in name order until the page is full.
-      const rows = await query.orderBy('name', 'asc').execute();
-      const deciders: typeof rows = [];
-      for (const row of rows) {
-        if (deciders.length >= limit) break;
-        if (await decidesApprovals(root(), str(row.id))) deciders.push(row);
-      }
+      // Only whoever may decide approvals, filtered in the same read whatever the number of people.
+      const deciding = await approvalDecidingSets(root());
+      if (!deciding.everyone)
+        query = query.where((eb) =>
+          eb(
+            'id',
+            'in',
+            eb
+              .selectFrom('authorizationPermissionSetAssignments')
+              .select('subjectId')
+              .where('subjectType', '=', 'user')
+              .where('permissionSetKey', 'in', deciding.keys),
+          ),
+        );
+      const deciders = await query
+        .orderBy('name', 'asc')
+        .limit(limit)
+        .execute();
       return c.json({
         data: deciders.map((row) => ({
           id: str(row.id),

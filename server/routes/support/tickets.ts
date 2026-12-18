@@ -63,6 +63,7 @@ import {
   handleDenied,
   lifecycleApiError,
   reachesTicket,
+  reachesTicketWith,
   ticketMerged,
   ticketNotFound,
   ticketPolicy,
@@ -187,17 +188,22 @@ export async function detailFor(
   row: Row,
 ): Promise<TicketDetailView> {
   const id = str(row.id);
+  // Each policy once; the row was just read, so a policy over every ticket reaches it without another query.
+  const [handlePolicy, assignPolicy, deletePolicy] = await Promise.all([
+    ticketPolicy(authz, 'handle'),
+    ticketPolicy(authz, 'assign'),
+    row.source === 'manual' ? ticketPolicy(authz, 'delete') : undefined,
+  ]);
   const [handle, assign, deletable] = await Promise.all([
-    reachesTicket(deps.database, authz, 'handle', id),
-    reachesTicket(deps.database, authz, 'assign', id),
-    row.source === 'manual'
-      ? reachesTicket(deps.database, authz, 'delete', id)
-      : false,
+    reachesTicketWith(deps.database, handlePolicy, id),
+    reachesTicketWith(deps.database, assignPolicy, id),
+    reachesTicketWith(deps.database, deletePolicy, id),
   ]);
   const runtime = deps.runtime();
   const [available, days, taskCount, approvalCount] = await Promise.all([
     availableTransitions(runtime, id, userId, handle),
-    reopenWithinDays(runtime, row),
+    // Only a done ticket shows until when it reopens: the others skip reading the lifecycle's parameters again.
+    row.status === 'done' ? reopenWithinDays(runtime, row) : undefined,
     linkedTaskCount(deps.database, authz, { ticketId: id }),
     ticketApprovalCount(deps.database, authz, id),
   ]);
@@ -206,7 +212,7 @@ export async function detailFor(
     can: {
       handle,
       assign,
-      claim: !row.ownerId && Boolean(await ticketPolicy(authz, 'handle')),
+      claim: !row.ownerId && Boolean(handlePolicy),
       delete: deletable,
     },
     taskCount,

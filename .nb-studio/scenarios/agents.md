@@ -131,6 +131,11 @@ function: Ticket assistance
     "expected": "The team sees the translation alongside the original words."
   },
   {
+    "key": "agents.renamedTitle",
+    "title": "Translate a ticket title after it is renamed",
+    "expected": "Whether the viewer or a colleague renamed it, translating the title shows the new title's translation, never the old one's."
+  },
+  {
     "key": "agents.reply",
     "title": "Translate a response before sending",
     "expected": "The writer receives a translated draft to review before sending."

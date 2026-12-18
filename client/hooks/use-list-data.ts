@@ -1,5 +1,7 @@
 import { ApiClientError, useApiClient } from '@nocobase/app-client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+import { sharedFirstRead } from './shared-read.js';
 import {
   useDataChange,
   type DataChange,
@@ -71,7 +73,12 @@ export function useListData<T>(
     const request = new AbortController();
     controllerRef.current = request;
     const ticket = generationRef.current;
-    void api.request<T>({ path, signal: request.signal }).then(
+    // A first read joins an identical one another view of the page has under way; a read again never does.
+    const read =
+      key.revision === 0
+        ? sharedFirstRead<T>(api, path, request.signal)
+        : api.request<T>({ path, signal: request.signal });
+    void read.then(
       (data) => {
         if (!request.signal.aborted && ticket === generationRef.current)
           setResult({ path, key, data });

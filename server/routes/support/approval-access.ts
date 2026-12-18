@@ -3,7 +3,7 @@ import type { ApiError } from '@nocobase/app-server/router';
 import type { DatabaseManager, RepositoryPolicy } from '@nocobase/db';
 
 import { APPROVALS_RESOURCE } from '../../support/resources.js';
-import { authorizeAction, notFound } from './shared.js';
+import { authorizeAction, notFound, readsEverything } from './shared.js';
 import { denied } from './ticket-access.js';
 
 export type ApprovalAction = 'view' | 'create' | 'decide' | 'delete';
@@ -30,6 +30,20 @@ export async function reachesApproval(
 ): Promise<boolean> {
   const policy = await approvalPolicy(authz, action);
   if (!policy) return false;
+  return database
+    .repository('approvals')
+    .withPolicy(policy)
+    .exists({ filter: { id: approvalId } });
+}
+
+/** Whether `policy` reaches an approval the caller has just read: no query when the policy reaches every approval. */
+export async function reachesApprovalWith(
+  database: DatabaseManager,
+  policy: RepositoryPolicy | undefined,
+  approvalId: string,
+): Promise<boolean> {
+  if (!policy) return false;
+  if (readsEverything(policy)) return true;
   return database
     .repository('approvals')
     .withPolicy(policy)
@@ -75,7 +89,11 @@ export async function openableApproval(
   if (!row) return undefined;
   if (row.applicantId === userId || row.approverId === userId)
     return (await takesPartInApprovals(authz)) ? row : undefined;
-  return (await reachesApproval(database, authz, 'view', approvalId))
+  return (await reachesApprovalWith(
+    database,
+    await approvalPolicy(authz, 'view'),
+    approvalId,
+  ))
     ? row
     : undefined;
 }

@@ -191,6 +191,7 @@ export function TicketApprovalsCard({
   revision,
   focusApprovalId,
   onFocused,
+  onSettled,
 }: {
   readonly ticketId: string;
   readonly canHandle: boolean;
@@ -200,6 +201,8 @@ export function TicketApprovalsCard({
   /** An approval a dialog just created: focused once it shows. */
   readonly focusApprovalId: string | null;
   readonly onFocused: () => void;
+  /** Its first read answered, or it has nothing to read, so the side column can show it at its size. */
+  readonly onSettled?: () => void;
 }): ReactElement | null {
   const { t } = useTranslation();
   const location = useLocation();
@@ -240,6 +243,12 @@ export function TicketApprovalsCard({
     if (revision > 0 && any) reload();
   }, [revision, reload, any]);
   const approvals = request.rows;
+  const settled =
+    !pending &&
+    (!any || approvals !== undefined || request.error !== undefined);
+  useEffect(() => {
+    if (settled) onSettled?.();
+  }, [settled, onSettled]);
   // Back from an approval opened over this ticket: focus its row again (A6), else the card's title.
   const ownPath = useResolvedPath('.').pathname.replace(/\/+$/u, '');
   const focusTitle = useCallback(

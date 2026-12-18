@@ -11,6 +11,7 @@ import { Link, useLocation, useOutletContext } from 'react-router';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 
 import { StatusBadge } from '#components/status-badge';
+import { Skeleton } from '#components/ui/skeleton';
 import { cn } from 'cn';
 
 import { PriorityIcon, TagBadge } from '../../badges.js';
@@ -26,6 +27,7 @@ import type {
 import { useLiveSummarySla } from './live-sla.js';
 import { QueueBar, QueueFoot } from './queue-bar.js';
 import { QueueOwner, QueueOwnerPicker } from './queue-owner.js';
+import { LoadError } from '../../load-error.js';
 import { RelativeTime } from '../../relative-time.js';
 import { Hint } from '#components/hint';
 import {
@@ -172,6 +174,40 @@ export function TicketQueue({
       </ul>
       {shownMore ? <QueueFoot more={shownMore} /> : null}
     </nav>
+  );
+}
+
+/**
+ * The list beside a ticket while its tickets are read: rows as tall as a ticket's, so the column stands where it will
+ * and the ticket beside it does not move when they arrive.
+ */
+export function QueueSkeleton(): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <div role='status' aria-label={t('status.loading')}>
+      {Array.from({ length: 6 }, (_, index) => (
+        <div key={index} className='flex flex-col gap-2 border-b px-4 py-3'>
+          <Skeleton className='h-4 w-1/2' />
+          <Skeleton className='h-4 w-full' />
+          <Skeleton className='h-4 w-2/3' />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The queue's tickets could not be read: said in the queue's own column, with a retry, the ticket staying put. */
+export function QueueError({
+  error,
+  onRetry,
+}: {
+  readonly error: unknown;
+  readonly onRetry: () => void;
+}): ReactElement {
+  return (
+    <div className='p-3'>
+      <LoadError error={error} onRetry={onRetry} />
+    </div>
   );
 }
 

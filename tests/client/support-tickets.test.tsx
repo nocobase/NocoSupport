@@ -1250,6 +1250,340 @@ describe('ticket page', () => {
     expect(within(message).queryByText(/portal/iu)).toBeNull();
   });
 
+  const getsOf = (path: string) =>
+    api.mock.calls.filter(
+      ([call]) => (call.method ?? 'GET') === 'GET' && call.path === path,
+    ).length;
+  /** A promise and what settles it, for an answer held back until a test lets it go. */
+  function held<T>(): { promise: Promise<T>; release: (value: T) => void } {
+    let release!: (value: T) => void;
+    const promise = new Promise<T>((resolve) => {
+      release = resolve;
+    });
+    return { promise, release };
+  }
+  /** Lets every answer under way arrive and what it starts run, a few rounds over. */
+  const settle = () =>
+    act(() => new Promise<void>((resolve) => setTimeout(resolve, 80)));
+
+  it.each([
+    ['/tickets/all/t-1', 'ticket'],
+    ['/tickets/all/t-1', 'timeline'],
+    ['/my-tickets/t-1', 'ticket'],
+    ['/my-tickets/t-1', 'timeline'],
+  ] as const)(
+    'reads what its parts share once as it opens at %s, its %s arriving last: the agents’ insights, the translations, the tags',
+    async (route, last) => {
+      const late = held<void>();
+      if (last === 'ticket') {
+        const answer = detailAnswer;
+        detailAnswer = () => late.promise.then(answer);
+      } else {
+        const answer = entriesAnswer;
+        entriesAnswer = () => late.promise.then(answer);
+      }
+      await render(route);
+      // Whichever part arrived first reads the translations: the title with the timeline, the reply box with the ticket.
+      await waitFor(() => expect(getsOf('tickets/t-1/translations')).toBe(1));
+      await settle();
+      late.release();
+      // Every part shows, each having read: the title, the timeline, the reply box.
+      expect(
+        await screen.findByText('The console is', { exact: false }),
+      ).toBeInTheDocument();
+      expect(
+        await screen.findByRole('region', {
+          name: enUS.tickets.composer.label,
+        }),
+      ).toBeInTheDocument();
+      await settle();
+      expect(getsOf('tickets/t-1/agentInsights')).toBe(1);
+      expect(getsOf('tickets/t-1/translations')).toBe(1);
+      expect(getsOf('ticketOptions')).toBe(1);
+    },
+  );
+
+  it.each([
+    ['/tickets/all/t-1', 'saved here'],
+    ['/tickets/all/t-1', 'renamed by a colleague'],
+    ['/my-tickets/t-1', 'saved here'],
+    ['/my-tickets/t-1', 'renamed by a colleague'],
+  ] as const)(
+    'at %s, translates the new title when it is %s while the timeline is still on its way, not showing the old one’s',
+    async (route, how) => {
+      const renamedTitle = 'Console blank after login';
+      // The timeline's first read is held back: the reply box reads the translations first, the old title's among them.
+      const late = held<void>();
+      const answerEntries = entriesAnswer;
+      let entryReads = 0;
+      entriesAnswer = () => {
+        entryReads += 1;
+        return entryReads === 1
+          ? late.promise.then(answerEntries)
+          : answerEntries();
+      };
+      const meta = {
+        enabled: true,
+        teamLanguage: 'zh-CN',
+        customerLanguage: 'en-US',
+        customerLanguageSource: 'detected',
+      };
+      // Renaming takes the old title's translation away, as the server does.
+      let renamed = false;
+      translationsAnswer = () => ({
+        data: renamed
+          ? []
+          : [
+              {
+                sourceKey: 'title',
+                targetLanguage: 'zh-CN',
+                state: 'ready',
+                language: 'en',
+                title: null,
+                text: '旧标题的译文',
+              },
+            ],
+        meta,
+      });
+      const renamedDetail = {
+        data: { ...detail, title: renamedTitle, version: 4 },
+      };
+      patchTicket = vi.fn(() => {
+        renamed = true;
+        return renamedDetail;
+      });
+      const translate = vi.fn(() => ({
+        data: { sourceKey: 'title', state: 'pending' },
+      }));
+      const answer = api.getMockImplementation();
+      api.mockImplementation((call: ApiCall) =>
+        call.method === 'POST' && call.path === 'tickets/t-1/translations/title'
+          ? translate()
+          : answer?.(call),
+      );
+      const watches: {
+        topic: string;
+        onEvent?: (event: { payload: unknown }) => void;
+      }[] = [];
+      await renderSupport(<Pages />, {
+        route,
+        grants: handler,
+        api,
+        services: (app) => {
+          const realtime = app.container.resolve(realtimeClientToken);
+          vi.spyOn(realtime, 'watch').mockImplementation((topic, options) => {
+            watches.push({ topic, ...(options as object) });
+            return { close: vi.fn() } as never;
+          });
+        },
+      });
+      await waitFor(() => expect(getsOf('tickets/t-1/translations')).toBe(1));
+      await settle();
+      if (how === 'saved here') {
+        const heading = await screen.findByRole('heading', {
+          level: 1,
+          name: new RegExp(detail.title),
+        });
+        // The timeline not read yet, nothing is offered to translate: the pencil after the title.
+        await userEvent.click(
+          await within(heading).findByTitle(enUS.tickets.detail.editTitle),
+        );
+        const box = await screen.findByRole('textbox', {
+          name: new RegExp(enUS.tickets.fields.title),
+        });
+        await userEvent.clear(box);
+        await userEvent.type(box, `${renamedTitle}{Enter}`);
+        await waitFor(() => expect(patchTicket).toHaveBeenCalled());
+      } else {
+        renamed = true;
+        detailAnswer = () => renamedDetail;
+        await act(() => {
+          for (const watch of watches)
+            if (watch.topic === 'support:tickets')
+              watch.onEvent?.({ payload: { ids: ['t-1'] } });
+        });
+      }
+      const heading = await screen.findByRole('heading', {
+        level: 1,
+        name: new RegExp(renamedTitle),
+      });
+      // The timeline arrives after the rename.
+      late.release();
+      await settle();
+      await userEvent.click(
+        await within(heading).findByRole('button', {
+          name: enUS.tickets.translation.translate,
+        }),
+      );
+      await userEvent.click(
+        await screen.findByRole('menuitem', { name: /Chinese \(Simplified\)/ }),
+      );
+      // The new title is sent to be translated; the old one's translation is not shown under it.
+      await waitFor(() => expect(translate).toHaveBeenCalledTimes(1));
+      expect(screen.queryByText('旧标题的译文')).not.toBeInTheDocument();
+    },
+  );
+
+  it('drops the old title’s translation it shows when a colleague renames the ticket, and translates the new title', async () => {
+    const renamedTitle = 'Console blank after login';
+    let renamed = false;
+    translationsAnswer = () => ({
+      data: renamed
+        ? []
+        : [
+            {
+              sourceKey: 'title',
+              targetLanguage: 'zh-CN',
+              state: 'ready',
+              language: 'en',
+              title: null,
+              text: '旧标题的译文',
+            },
+          ],
+      meta: {
+        enabled: true,
+        teamLanguage: 'zh-CN',
+        customerLanguage: 'en-US',
+        customerLanguageSource: 'detected',
+      },
+    });
+    const translate = vi.fn(() => ({
+      data: { sourceKey: 'title', state: 'pending' },
+    }));
+    const answer = api.getMockImplementation();
+    api.mockImplementation((call: ApiCall) =>
+      call.method === 'POST' && call.path === 'tickets/t-1/translations/title'
+        ? translate()
+        : answer?.(call),
+    );
+    const watches: {
+      topic: string;
+      onEvent?: (event: { payload: unknown }) => void;
+    }[] = [];
+    await renderSupport(<Pages />, {
+      route: '/tickets/all/t-1',
+      grants: handler,
+      api,
+      services: (app) => {
+        const realtime = app.container.resolve(realtimeClientToken);
+        vi.spyOn(realtime, 'watch').mockImplementation((topic, options) => {
+          watches.push({ topic, ...(options as object) });
+          return { close: vi.fn() } as never;
+        });
+      },
+    });
+    const chooseChinese = async (heading: HTMLElement) => {
+      await userEvent.click(
+        await within(heading).findByRole('button', {
+          name: enUS.tickets.translation.translate,
+        }),
+      );
+      await userEvent.click(
+        await screen.findByRole('menuitem', { name: /Chinese \(Simplified\)/ }),
+      );
+    };
+    // Kept from before: shown with no model call.
+    await chooseChinese(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: new RegExp(detail.title),
+      }),
+    );
+    expect(await screen.findByText('旧标题的译文')).toBeInTheDocument();
+    expect(translate).not.toHaveBeenCalled();
+    // A colleague renames it: the old title's translation goes with the old title.
+    renamed = true;
+    detailAnswer = () => ({
+      data: { ...detail, title: renamedTitle, version: 4 },
+    });
+    await act(() => {
+      for (const watch of watches)
+        if (watch.topic === 'support:tickets')
+          watch.onEvent?.({ payload: { ids: ['t-1'] } });
+    });
+    const heading = await screen.findByRole('heading', {
+      level: 1,
+      name: new RegExp(renamedTitle),
+    });
+    await waitFor(() =>
+      expect(screen.queryByText('旧标题的译文')).not.toBeInTheDocument(),
+    );
+    await settle();
+    await chooseChinese(heading);
+    await waitFor(() => expect(translate).toHaveBeenCalledTimes(1));
+  });
+
+  it('keeps the translations a write brought when the first read answers late', async () => {
+    const meta = (enabled: boolean) => ({
+      enabled,
+      teamLanguage: 'zh-CN',
+      customerLanguage: 'en-US',
+      customerLanguageSource: 'detected',
+    });
+    // The first read, from before the reply, says translating is off; every read after it says it is on.
+    const first = held<void>();
+    let read = 0;
+    translationsAnswer = () => {
+      read += 1;
+      return read === 1
+        ? first.promise.then(() => ({ data: [], meta: meta(false) }))
+        : { data: [], meta: meta(true) };
+    };
+    postEntry = vi.fn(() => ({
+      data: { entries: [], ticket: { ...detail, version: 5 } },
+    }));
+    await render('/tickets/all/t-1');
+    const heading = await screen.findByRole('heading', {
+      level: 1,
+      name: new RegExp(detail.title),
+    });
+    await waitFor(() => expect(getsOf('tickets/t-1/translations')).toBe(1));
+    const composer = await openComposer();
+    await userEvent.type(within(composer).getByRole('textbox'), 'Fixed.');
+    await userEvent.keyboard('{Meta>}{Enter}{/Meta}');
+    await waitFor(() => expect(postEntry).toHaveBeenCalled());
+    // Read again after the reply, which says translating is on: the title offers it.
+    await waitFor(() =>
+      expect(getsOf('tickets/t-1/translations')).toBeGreaterThan(1),
+    );
+    expect(
+      await within(heading).findByRole('button', {
+        name: enUS.tickets.translation.translate,
+      }),
+    ).toBeInTheDocument();
+    // The read from before the reply answers at last, and changes nothing.
+    first.release();
+    await settle();
+    expect(
+      within(heading).getByRole('button', {
+        name: enUS.tickets.translation.translate,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('says in the list’s column when the tickets beside a ticket could not be read, and reads them again there', async () => {
+    let failing = true;
+    const rows = listAnswer;
+    listAnswer = (call) => (failing ? apiError(500) : rows(call));
+    await render('/tickets/all/t-1');
+    expect(
+      await screen.findByText('The console is', { exact: false }),
+    ).toBeInTheDocument();
+    // In the column the list keeps beside the ticket, in place of its placeholder rows.
+    const column = (
+      await screen.findByText(enUS.support.error.requestFailed)
+    ).closest<HTMLElement>('[role="alert"]')!.parentElement!.parentElement!;
+    expect(within(column).queryByRole('status')).not.toBeInTheDocument();
+    failing = false;
+    await userEvent.click(
+      within(column).getByRole('button', { name: 'Retry' }),
+    );
+    expect(await within(column).findByText(summary.title)).toBeInTheDocument();
+    expect(
+      screen.queryByText(enUS.support.error.requestFailed),
+    ).not.toBeInTheDocument();
+  });
+
   it('translates a ticket’s title only when asked, by itself', async () => {
     let asked = false;
     detailAnswer = () => ({
@@ -1290,7 +1624,8 @@ describe('ticket page', () => {
     const heading = (
       await screen.findByText('The console stays blank after signing in')
     ).closest('h1')!;
-    const translateTitle = within(heading).getByRole('button', {
+    // Once the timeline is read, with which the translations are read.
+    const translateTitle = await within(heading).findByRole('button', {
       name: enUS.tickets.translation.translate,
     });
     await userEvent.click(translateTitle);

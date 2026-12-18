@@ -1,6 +1,7 @@
 import { KnowledgeView } from '@nocobase/app-plugin-knowledge/client/pages';
 import { useTranslation } from '@nocobase/i18n/client';
-import { type ReactElement } from 'react';
+import { type Query, useQueryClient } from '@tanstack/react-query';
+import { type ReactElement, useMemo } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { cn } from 'cn';
@@ -15,6 +16,18 @@ const SPACES = {
 } as const;
 type Space = keyof typeof SPACES;
 
+/** The knowledge plugin's query of what the knowledge base can do (`useKnowledgeCapabilities`). */
+const CAPABILITIES = ['knowledge', 'capabilities'];
+
+/**
+ * What the knowledge base can do is read again as a view of it mounts only when it is the first to (the page is entered
+ * again) or the answer was marked stale (a change, the subscription coming ready, a reconnect): the space's home, which
+ * mounts beside the view once its tree arrives, takes the view's answer rather than reading it again. A failed read is
+ * read again by whatever mounts next, having no answer to keep.
+ */
+const firstViewOrStale = (query: Query): boolean =>
+  query.getObserversCount() <= 1 || query.state.isInvalidated;
+
 /**
  * Route `/knowledge`: one of the two spaces of articles, the Help center and Internal tabs of the knowledge base
  * (`KnowledgeHeader`), by the address (`?space=internal`), so a link to an internal article opens it there. What is in
@@ -25,6 +38,15 @@ type Space = keyof typeof SPACES;
  */
 export default function KnowledgePage(): ReactElement {
   const { t } = useTranslation();
+  const client = useQueryClient();
+  // Before the view mounts, for its first read and every one after; the same each time, so setting it again is harmless.
+  useMemo(
+    () =>
+      client.setQueryDefaults(CAPABILITIES, {
+        refetchOnMount: firstViewOrStale,
+      }),
+    [client],
+  );
   const [params] = useSearchParams();
   const space: Space = params.get('space') === 'internal' ? 'internal' : 'help';
   return (

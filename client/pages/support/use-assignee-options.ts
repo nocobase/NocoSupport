@@ -3,6 +3,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useCallback, useEffect, useState } from 'react';
 
 import type { PropertyOption } from '#components/property-fields';
+import { sharedFirstRead } from '#hooks/shared-read';
 
 import type { Named } from './types.js';
 
@@ -20,19 +21,18 @@ export function useAssigneeOptions(
   useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
-    api
-      .request<{ data: Named[] }>({
-        path: 'supportAssignees',
-        query: { limit: 500 },
-        signal: controller.signal,
-      })
-      .then(
-        ({ data }) => {
-          if (!controller.signal.aborted) setPeople(data);
-        },
-        // Without the list, the select still offers the current owner; a save then reports its own failure.
-        () => undefined,
-      );
+    // Shared with another select of the page opening at the same time, such as the participants' beside the owner's.
+    sharedFirstRead<{ data: Named[] }>(
+      api,
+      'supportAssignees?limit=500',
+      controller.signal,
+    ).then(
+      ({ data }) => {
+        if (!controller.signal.aborted) setPeople(data);
+      },
+      // Without the list, the select still offers the current owner; a save then reports its own failure.
+      () => undefined,
+    );
     return () => controller.abort();
   }, [api, enabled]);
   const options = people.map((person) => ({

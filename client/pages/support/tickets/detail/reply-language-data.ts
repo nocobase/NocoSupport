@@ -1,12 +1,11 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { franc } from 'franc-min';
-import { useState } from 'react';
-
-import { useListData } from '#hooks/use-list-data';
+import { useEffect, useState } from 'react';
 
 import { demoRefused, reasonOf } from '../../errors.js';
 import { TEAM_LANGUAGES, useViewerLanguage } from '../../languages.js';
+import { useTranslationReads } from './translation-reads.js';
 
 /** `GET /tickets/:ticketId/translations`'s `meta`: whether translating is on, and the two languages. */
 interface LanguageMeta {
@@ -133,12 +132,27 @@ export function useReplyLanguage(ticketId: string): ReplyLanguageState {
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
-  const meta = useListData<{ meta: LanguageMeta }>(
-    `tickets/${encodeURIComponent(ticketId)}/translations`,
-  );
+  // The page's first read of the ticket's translations, shared with the title's and the timeline's whichever opens
+  // first (`translation-reads`).
+  const reads = useTranslationReads(api, ticketId);
+  const [meta, setMeta] = useState<{
+    readonly ticketId: string;
+    readonly meta: LanguageMeta;
+  } | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    reads.read<{ meta: LanguageMeta }>({ first: true }, controller.signal).then(
+      (body) => {
+        if (!controller.signal.aborted) setMeta({ ticketId, meta: body.meta });
+      },
+      // Replied in the team's language until it is read.
+      () => undefined,
+    );
+    return () => controller.abort();
+  }, [reads, ticketId]);
   const [chosen, setChosen] = useState<string | null>(null);
   const [translating, setTranslating] = useState(false);
-  const info = meta.data?.meta;
+  const info = meta?.ticketId === ticketId ? meta.meta : undefined;
   // Who writes the reply writes in the language they read the application in, not the agents' working language.
   const team = useViewerLanguage();
   const customer = chosen ?? info?.customerLanguage ?? null;
