@@ -375,11 +375,7 @@ test('only who may manage it connects Slack; each token is checked and neither c
     .executeTakeFirstOrThrow();
   expect(String(stored.secrets)).not.toContain(GOOD_BOT);
   expect(String(stored.secrets)).not.toContain(GOOD_APP);
-  expect(
-    typeof stored.identity === 'string'
-      ? JSON.parse(stored.identity)
-      : stored.identity,
-  ).toMatchObject({
+  expect(stored.identity).toMatchObject({
     userId: BOT,
     teamId: OWN_TEAM,
   });

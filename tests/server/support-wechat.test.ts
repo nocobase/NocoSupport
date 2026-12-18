@@ -875,6 +875,16 @@ test('WeChat retries an unsent body without repeating its already sent image or 
   await w.service.drain();
   expect(sent.slice(before).map(({ msgtype }) => msgtype)).toEqual(['image']);
   expect(
+    await connection.query
+      .selectFrom('messagingOutbound')
+      .where('subjectId', '=', ticketId)
+      .where('state', '=', 'pending')
+      .value('payload'),
+  ).toMatchObject({
+    fileIds: [image],
+    wechatProgress: { done: [image], textDone: 0 },
+  });
+  expect(
     (await send(w.lead, 'GET', `/tickets/${ticketId}/imThread`)).body.data
       .replyMessagesLeft,
   ).toBe(4);
