@@ -17,11 +17,7 @@ import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
 import { reopenUntil, TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
-import {
-  portalEnabled,
-  readSetting,
-  serviceExpiringDays,
-} from '../../support/settings.js';
+import { readSetting, serviceExpiringDays } from '../../support/settings.js';
 import {
   localDate,
   serviceTermStatus,
@@ -29,7 +25,12 @@ import {
   TICKET_TITLE_WIDTH,
 } from '../../support/values.js';
 import { attachFiles, filesOf } from '../../support/files.js';
-import { portalContactOf } from '../../support/portal.js';
+import {
+  portalAccess,
+  type PortalCaller,
+  portalAdmitted,
+  portalContactOf,
+} from '../../support/portal.js';
 import { recordCustomerMessage } from '../../support/customer-message.js';
 import {
   CUSTOMER_STATUSES,
@@ -64,11 +65,6 @@ import { decodeCursor, encodeCursor } from './tickets.js';
 // status, and the conversation of customer messages and support replies. Every 404 means "not there or not yours".
 
 type Row = Record<string, unknown>;
-
-interface PortalCaller {
-  contact: Row;
-  company: Row;
-}
 
 type PortalEnv = {
   Variables: AuthEnv['Variables'] & { portal: PortalCaller };
@@ -359,21 +355,6 @@ const ResolveHeader = z.object({
   'idempotency-key': z.string().min(1).max(200).optional(),
 });
 
-const accessDenied = () =>
-  new ApiError({
-    status: 'PERMISSION_DENIED',
-    reason: 'PORTAL_ACCESS_DENIED',
-    domain: SUPPORT_DOMAIN,
-    message: 'The customer portal is for customers who may sign in to it.',
-  });
-/** The portal as a whole is off: told apart from `accessDenied`, which is about this person. */
-const portalClosed = () =>
-  new ApiError({
-    status: 'PERMISSION_DENIED',
-    reason: 'PORTAL_CLOSED',
-    domain: SUPPORT_DOMAIN,
-    message: 'The customer portal is closed for now.',
-  });
 /** The ticket moved on meanwhile: done already, or closed. */
 const stateChanged = (message: string) =>
   new ApiError({
@@ -389,16 +370,6 @@ const ticketNotFound = () =>
     domain: SUPPORT_DOMAIN,
     message: 'The ticket does not exist.',
   });
-
-/** Whether this contact may use the portal now. */
-function admitted(caller: PortalCaller | undefined): caller is PortalCaller {
-  return Boolean(
-    caller &&
-    caller.contact.portalAccess &&
-    caller.contact.employed &&
-    caller.company.status === 'active',
-  );
-}
 
 export interface PortalRouteDeps {
   database: DatabaseManager;
@@ -423,9 +394,11 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
    * are refused too, as `PORTAL_CLOSED`; `/portal/session` still counts them, so they land on the page that says so.
    */
   const customersOnly: MiddlewareHandler<PortalEnv> = async (c, next) => {
-    const caller = await portalContactOf(root(), signedInUser(c));
-    if (!admitted(caller)) throw accessDenied();
-    if (!(await portalEnabled(root()))) throw portalClosed();
+    const caller = await portalAccess(
+      root(),
+      await portalContactOf(root(), signedInUser(c)),
+    );
+    if (caller instanceof ApiError) throw caller;
     c.set('portal', caller);
     return next();
   };
@@ -752,7 +725,9 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
     async (c) =>
       c.json({
         data: {
-          portal: admitted(await portalContactOf(root(), signedInUser(c))),
+          portal: portalAdmitted(
+            await portalContactOf(root(), signedInUser(c)),
+          ),
         },
       }),
   );

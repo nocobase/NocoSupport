@@ -57,6 +57,22 @@ function: Customer portal
     "expected": "Only the remaining attachment is included in the customer’s message."
   },
   {
+    "key": "portal.pending-files",
+    "title": "Add attachments to an unsent request",
+    "expected": "Single and batch uploads share one personal allowance for pending files and bytes. An upload that exceeds either limit returns PENDING_UPLOADS_FULL and adds no files."
+  },
+  {
+    "key": "portal.upload-rate",
+    "title": "Resume uploading after reaching the request limit",
+    "expected": "Single and batch uploads share the customer's rate limit. The customer sees a retry interval and can upload again in the next minute."
+  },
+  {
+    "key": "portal.file-access",
+    "title": "Access attachments while drafting a portal request",
+    "expected": "Only an admitted customer with an open portal can upload or retrieve their pending files. Staff retain access to their own files when the portal closes.",
+    "permission": true
+  },
+  {
     "key": "portal.resolve",
     "title": "Confirm that an issue is resolved",
     "expected": "The ticket is marked resolved in the customer’s view."

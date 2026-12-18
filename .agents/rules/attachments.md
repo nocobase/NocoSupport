@@ -6,6 +6,8 @@ Read this when changing what may be uploaded, or adding an administration page f
 
 Every upload — staff, the customer portal, mail, the chat channels and the API — is held to `UPLOAD_POLICY` in `server/support/files.ts`: 20 MB a file, ten files to a record (a message, a note, a ticket, an approval; for a company, ten to a batch), and a list of blocked extensions (programs, scripts and active web content; a web page is accepted and only ever downloaded). Unattached uploads are deleted 24 hours after upload (`UNATTACHED_RETENTION_HOURS`). Clients read the policy from `GET /uploadPolicy` and `GET /portal/uploadPolicy` and the server checks every upload against it again.
 
+Portal customers share one upload rate and one allowance for live unattached files across single and batch uploads per user. The three upload settings in `supportApi` also govern these limits, with a separate rate window from API clients. Staff do not use the portal quota. Check portal admission and the portal switch before serving even the uploader's own pending files. A removed contact's account remains a customer account.
+
 Until 2026-11-30 the policy was a support setting (`uploads`) with a page in System settings › Business › Attachments (upload rules, the storage status, and every file's metadata with deletion of unattached uploads), behind the settings item `support.attachments`. The user had it removed: few teams would ever change the limits. This is a deliberate departure from the AGENTS.md rule that a used capability ships its administration surface; do not bring the page back unless asked.
 
 - Changing a limit is a code change to `UPLOAD_POLICY`; nothing reads a stored `uploads` setting any more, and one left in `supportSettings` is ignored.
