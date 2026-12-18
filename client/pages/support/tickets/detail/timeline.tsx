@@ -353,6 +353,101 @@ export function Timeline({
       />
     </li>
   );
+  const renderHistory = () =>
+    withTriages(
+      // What a triage set reads as one line, where its first change stands: the rest of its entries follow it there.
+      shown.filter(
+        (entry) => !opening.includes(entry) && !triageRest.has(entry),
+      ),
+      // A triage that set something is told by that line; the others have a line of their own.
+      customerOnly ? [] : triages.filter((triage) => !triage.applied),
+      // An earlier page not read yet holds what came before the first entry shown.
+      timeline.hasMore ? entries[0]?.at : undefined,
+    ).map((item) =>
+      'runId' in item ? (
+        <li key={`triage-${item.runId}`} data-activity=''>
+          <TriageActivity triage={item} format={format} />
+        </li>
+      ) : triageSets.has(item) ? (
+        <li key={item.id} data-entry-id={item.id} data-activity=''>
+          <TriageRecord
+            entries={triageSets.get(item)!}
+            refs={refs}
+            format={format}
+          />
+        </li>
+      ) : item === acknowledgedAfter ? (
+        <Fragment key={item.id}>
+          {entryItem(item)}
+          {acknowledgement}
+        </Fragment>
+      ) : (
+        entryItem(item)
+      ),
+    );
+  const renderDescription = () => (
+    <li ref={firstRef} tabIndex={-1} className='flex flex-col outline-none'>
+      <MessageCard
+        icon={<MessageSquareIcon />}
+        label={t('tickets.timeline.description')}
+        meta={[]}
+        at={ticket.createdAt}
+        format={format}
+        channel={
+          openingChannel ? (
+            <CustomerChannelMark channel={openingChannel} ticket={ticket} />
+          ) : undefined
+        }
+        // What the web form said, over its words, as a mail's envelope is; and how widely the problem reaches, as a
+        // customer in the portal or a system through the API said submitting it.
+        byline={
+          ticket.form || asksImpact(ticket) ? (
+            <FormEnvelopeLine form={ticket.form} ticket={ticket} />
+          ) : undefined
+        }
+        speaker={{
+          side: 'customer',
+          id: ticket.contact?.id ?? ticket.id,
+          name: contactName,
+        }}
+        files={ticket.descriptionFiles}
+        actions={
+          translatable(ticket.description) ? (
+            <TranslateControl
+              pending={firstPending(translations.get(OPENING))}
+              translated={translated.get(OPENING)}
+              onTranslate={(language) => void translate(OPENING, language)}
+            />
+          ) : undefined
+        }
+        footer={
+          <>
+            {im.refusedFiles.get(OPENING)?.length ? (
+              <RefusedFilesNotice files={im.refusedFiles.get(OPENING)!} />
+            ) : null}
+            <TranslationBlock
+              translation={
+                firstPending(translations.get(OPENING))
+                  ? undefined
+                  : translations.get(OPENING)
+              }
+              translated={translated.get(OPENING)}
+              files={ticket.descriptionFiles}
+              languagesAbove={translatable(ticket.description)}
+              onTranslate={
+                canTranslate
+                  ? (language, again) =>
+                      void translate(OPENING, language, again)
+                  : undefined
+              }
+            />
+          </>
+        }
+      >
+        {ticket.description ?? ''}
+      </MessageCard>
+    </li>
+  );
   return (
     <section
       aria-label={t('tickets.timeline.label')}
@@ -366,110 +461,9 @@ export function Timeline({
         className='flex flex-col gap-3 [&>[data-activity]+[data-activity]]:-mt-1.5 [&>[data-activity]+[data-activity]_[data-activity-rail]]:-top-1.5 [&>[data-activity]:has(+[data-activity])_[data-activity-rail]]:bottom-0'
       >
         {opening.map(entryItem)}
-        {opensWithDescription ? (
-          <li
-            ref={firstRef}
-            tabIndex={-1}
-            className='flex flex-col outline-none'
-          >
-            <MessageCard
-              icon={<MessageSquareIcon />}
-              label={t('tickets.timeline.description')}
-              meta={[]}
-              at={ticket.createdAt}
-              format={format}
-              channel={
-                openingChannel ? (
-                  <CustomerChannelMark
-                    channel={openingChannel}
-                    ticket={ticket}
-                  />
-                ) : undefined
-              }
-              // What the web form said, over its words, as a mail's envelope is; and how widely the problem reaches, as a
-              // customer in the portal or a system through the API said submitting it.
-              byline={
-                ticket.form || asksImpact(ticket) ? (
-                  <FormEnvelopeLine form={ticket.form} ticket={ticket} />
-                ) : undefined
-              }
-              speaker={{
-                side: 'customer',
-                id: ticket.contact?.id ?? ticket.id,
-                name: contactName,
-              }}
-              files={ticket.descriptionFiles}
-              actions={
-                translatable(ticket.description) ? (
-                  <TranslateControl
-                    pending={firstPending(translations.get(OPENING))}
-                    translated={translated.get(OPENING)}
-                    onTranslate={(language) =>
-                      void translate(OPENING, language)
-                    }
-                  />
-                ) : undefined
-              }
-              footer={
-                <>
-                  {im.refusedFiles.get(OPENING)?.length ? (
-                    <RefusedFilesNotice files={im.refusedFiles.get(OPENING)!} />
-                  ) : null}
-                  <TranslationBlock
-                    translation={
-                      firstPending(translations.get(OPENING))
-                        ? undefined
-                        : translations.get(OPENING)
-                    }
-                    translated={translated.get(OPENING)}
-                    files={ticket.descriptionFiles}
-                    languagesAbove={translatable(ticket.description)}
-                    onTranslate={
-                      canTranslate
-                        ? (language, again) =>
-                            void translate(OPENING, language, again)
-                        : undefined
-                    }
-                  />
-                </>
-              }
-            >
-              {ticket.description ?? ''}
-            </MessageCard>
-          </li>
-        ) : null}
+        {opensWithDescription ? renderDescription() : null}
         {opensWithDescription ? acknowledgement : null}
-        {withTriages(
-          // What a triage set reads as one line, where its first change stands: the rest of its entries follow it there.
-          shown.filter(
-            (entry) => !opening.includes(entry) && !triageRest.has(entry),
-          ),
-          // A triage that set something is told by that line; the others have a line of their own.
-          customerOnly ? [] : triages.filter((triage) => !triage.applied),
-          // An earlier page not read yet holds what came before the first entry shown.
-          timeline.hasMore ? entries[0]?.at : undefined,
-        ).map((item) =>
-          'runId' in item ? (
-            <li key={`triage-${item.runId}`} data-activity=''>
-              <TriageActivity triage={item} format={format} />
-            </li>
-          ) : triageSets.has(item) ? (
-            <li key={item.id} data-entry-id={item.id} data-activity=''>
-              <TriageRecord
-                entries={triageSets.get(item)!}
-                refs={refs}
-                format={format}
-              />
-            </li>
-          ) : item === acknowledgedAfter ? (
-            <Fragment key={item.id}>
-              {entryItem(item)}
-              {acknowledgement}
-            </Fragment>
-          ) : (
-            entryItem(item)
-          ),
-        )}
+        {renderHistory()}
       </ol>
       {footer}
     </section>
@@ -649,6 +643,32 @@ function CustomerEntry({
     ticketMail?.refusedFiles.get(entry.id) ?? im.refusedFiles.get(entry.id);
   // A reply shown without the earlier mail it quoted: where its whole mail is read.
   const quoteHiddenUrl = ticketMail?.quoteHidden.get(entry.id);
+  const renderCustomerFooter = () =>
+    (translation && !firstPending(translation)) ||
+    fullBody ||
+    bodyMissing ||
+    quoteHiddenUrl ||
+    refusedFiles?.length ? (
+      <>
+        {/* What is said of the original mail first, beside it; its translation after. */}
+        {quoteHiddenUrl ? <QuoteHiddenNotice url={quoteHiddenUrl} /> : null}
+        {fullBody ? (
+          <FullBodyNotice body={fullBody} />
+        ) : bodyMissing ? (
+          <MissingBodyNotice />
+        ) : null}
+        {refusedFiles?.length ? (
+          <RefusedFilesNotice files={refusedFiles} />
+        ) : null}
+        <TranslationBlock
+          translation={firstPending(translation) ? undefined : translation}
+          files={entry.files}
+          translated={translated}
+          languagesAbove={translatable}
+          onTranslate={onTranslate}
+        />
+      </>
+    ) : undefined;
   return (
     <MessageCard
       icon={<MessageSquareIcon />}
@@ -692,33 +712,7 @@ function CustomerEntry({
         ) : undefined
       }
       byline={envelope ? <MailEnvelopeLine envelope={envelope} /> : undefined}
-      footer={
-        (translation && !firstPending(translation)) ||
-        fullBody ||
-        bodyMissing ||
-        quoteHiddenUrl ||
-        refusedFiles?.length ? (
-          <>
-            {/* What is said of the original mail first, beside it; its translation after. */}
-            {quoteHiddenUrl ? <QuoteHiddenNotice url={quoteHiddenUrl} /> : null}
-            {fullBody ? (
-              <FullBodyNotice body={fullBody} />
-            ) : bodyMissing ? (
-              <MissingBodyNotice />
-            ) : null}
-            {refusedFiles?.length ? (
-              <RefusedFilesNotice files={refusedFiles} />
-            ) : null}
-            <TranslationBlock
-              translation={firstPending(translation) ? undefined : translation}
-              files={entry.files}
-              translated={translated}
-              languagesAbove={translatable}
-              onTranslate={onTranslate}
-            />
-          </>
-        ) : undefined
-      }
+      footer={renderCustomerFooter()}
     >
       {entry.content ?? ''}
     </MessageCard>
@@ -851,6 +845,28 @@ function ReplyEntry(props: EntryItemProps & { name: string }) {
   if (!hasReplyChannel(ticket)) meta.push(t('tickets.timeline.replyManual'));
   if (entry.agentFlag === 'flagged')
     meta.push(t('tickets.timeline.flaggedMark'));
+  const renderReplyFooter = () =>
+    delivery ||
+    (entry.original && originalOpen) ||
+    refusedFiles?.length ||
+    agentWords.block ? (
+      <>
+        {delivery ? <DeliveryProblem delivery={delivery} /> : null}
+        {refusedFiles?.length ? (
+          <RefusedFilesNotice files={refusedFiles} />
+        ) : null}
+        {agentWords.block}
+        {/* Not there at all until its language is chosen in the menu; hiding it takes it away again. */}
+        {entry.original && originalOpen ? (
+          <OriginalBlock
+            original={entry.original}
+            files={entry.files}
+            open
+            onOpenChange={setOriginalOpen}
+          />
+        ) : null}
+      </>
+    ) : undefined;
   return (
     <MessageCard
       icon={<ReplyIcon />}
@@ -899,29 +915,7 @@ function ReplyEntry(props: EntryItemProps & { name: string }) {
           />
         ) : undefined
       }
-      footer={
-        delivery ||
-        (entry.original && originalOpen) ||
-        refusedFiles?.length ||
-        agentWords.block ? (
-          <>
-            {delivery ? <DeliveryProblem delivery={delivery} /> : null}
-            {refusedFiles?.length ? (
-              <RefusedFilesNotice files={refusedFiles} />
-            ) : null}
-            {agentWords.block}
-            {/* Not there at all until its language is chosen in the menu; hiding it takes it away again. */}
-            {entry.original && originalOpen ? (
-              <OriginalBlock
-                original={entry.original}
-                files={entry.files}
-                open
-                onOpenChange={setOriginalOpen}
-              />
-            ) : null}
-          </>
-        ) : undefined
-      }
+      footer={renderReplyFooter()}
     >
       {entry.content ?? ''}
     </MessageCard>
@@ -1062,28 +1056,11 @@ function NoteEntry({
   readonly onEdited: (entry: Entry) => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const { session } = useAuthentication();
+  const { processRunId, session, mine, deletable, byAgent, latestLook } =
+    useNoteMetadata(entry, ticketId, canHandle);
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const mine =
-    canHandle &&
-    entry.actorType === 'person' &&
-    entry.actorId === session?.user.id;
-  // Whoever may handle the ticket deletes an agent's note; a person's only its author.
-  const deletable = mine || (canHandle && entry.actorType === 'agent');
-  // An agent's note, or one the ticket assistant wrote on someone's question: the note's mark with a sparkle where a
-  // person's has its pen, told apart at a glance in the same colour.
-  const byAgent =
-    entry.actorType === 'agent' || Boolean(entry.agentExecutionId);
-  // The latest investigation's note: looking into the ticket again stands on it, beside translating it, while
-  // investigating is on (what the panel read of it).
-  const investigation = useInvestigationFreshness(ticketId);
-  const latestLook =
-    investigation?.on === true &&
-    investigation.noteEntryId === entry.id &&
-    !entry.deletedAt
-      ? investigation
-      : null;
+
   // A note, an agent's or a colleague's, for a colleague to read in their own language.
   const agentWords = useAgentWordsTranslation(
     entry.deletedAt ? '' : (entry.content ?? ''),
@@ -1113,11 +1090,7 @@ function NoteEntry({
         }
         // An investigation's note opens its process from its name, as triage's line does: which sources it read, and
         // why it left the others.
-        processRunId={
-          entry.agentCapability === 'investigation' && entry.agentRunId
-            ? entry.agentRunId
-            : undefined
-        }
+        processRunId={processRunId}
         entryId={entry.id}
         onEdit={mine ? () => setEditing(true) : undefined}
         onDelete={deletable ? () => setDeleting(true) : undefined}
@@ -1490,6 +1463,119 @@ export function MessageCard({
   const textRef = useRef<HTMLDivElement>(null);
   // On a phone the More menu holds the way to translate too, rather than an icon of its own beside it.
   const phone = useMediaQuery('(max-width: 767px)');
+  const renderBody = () =>
+    body ??
+    (children.trim() ? (
+      <div ref={textRef} className='min-w-0'>
+        {/* Files in the text are not cut off with it: it stands whole around them. */}
+        {hasInlineFiles(children) ? (
+          <EntryMarkdown files={files}>{children}</EntryMarkdown>
+        ) : (
+          <LongText lines={5}>
+            <EntryMarkdown files={files}>{children}</EntryMarkdown>
+          </LongText>
+        )}
+      </div>
+    ) : null);
+  const renderMetadata = () => (
+    <div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1'>
+      {/* A bubble is headed by who said it, as in any chat, its side and colour saying what kind it is; a note's
+            icon stands where the avatar would. */}
+      <span className='inline-flex items-center gap-1.5 font-medium [&_svg]:size-4'>
+        {speaker ? null : icon}
+        {/* An agent's name opens how it did what it did, as the words auto reply do. */}
+        <ProcessName runId={processRunId}>
+          {speaker ? speaker.name : label}
+        </ProcessName>
+      </span>
+      {/* Between the name and the time: how the customer agent's reply went out, read with the name before it. */}
+      {autoReply ? (
+        <AutoReplyMark runId={autoReply.runId} used={autoReply.used} />
+      ) : null}
+      {meta.map((item) => (
+        <span
+          key={item}
+          className={cn(
+            'text-xs',
+            speaker?.side === 'note'
+              ? 'text-(--status-warning)'
+              : 'text-muted-foreground',
+          )}
+        >
+          {item}
+        </span>
+      ))}
+      <RelativeTime
+        at={at}
+        full={format.fullDateTime(at)}
+        className={cn(
+          'text-xs text-muted-foreground',
+          // After the name in the conversation; a card has the column to set it apart in.
+          !speaker && 'ml-auto',
+        )}
+      />
+      {channel}
+      {status}
+      {agentMark ? (
+        <span className='text-xs text-muted-foreground'>
+          {agentMark === 'sent'
+            ? t('tickets.activity.sentByAgent')
+            : agentMark === 'assistant'
+              ? t('ticketAgent.viaAssistant')
+              : t('tickets.activity.draftedByAgent')}
+        </span>
+      ) : null}
+      {agentSource}
+      {editedAt ? (
+        <Hint
+          text={format.fullDateTime(editedAt)}
+          render={<span className='text-xs text-muted-foreground' />}
+        >
+          {t('tickets.noteEdit.edited')}
+        </Hint>
+      ) : null}
+    </div>
+  );
+  const renderMessageActions = () => {
+    if (!speaker || body) return null;
+    return (
+      // With a mouse, shown while the message is pointed at, focused into, has a menu open or is translating; on a
+      // touch screen, which cannot point, always. As tall as the first line, the buttons standing out of it, so
+      // the header is no taller for them.
+      <span
+        className={cn(
+          'flex h-[1lh] shrink-0 items-center transition-opacity',
+          'md:pointer-fine:opacity-0 md:pointer-fine:group-hover/entry:opacity-100 md:pointer-fine:focus-within:opacity-100',
+          'md:pointer-fine:has-[[data-popup-open]]:opacity-100 md:pointer-fine:has-[[role=status]]:opacity-100',
+        )}
+      >
+        {phone && actions ? (
+          <TranslateIn place='status'>{actions}</TranslateIn>
+        ) : (
+          actions
+        )}
+        <MessageMenu
+          translate={
+            phone && actions ? (
+              <TranslateIn place='menu'>{actions}</TranslateIn>
+            ) : undefined
+          }
+          entryId={entryId}
+          onEdit={onEdit}
+          onDelete={onDelete}
+          onFlag={onFlag}
+          onCopy={
+            children.trim()
+              ? () =>
+                  textRef.current
+                    ? copyFormatted(textRef.current, children)
+                    : copyText(children)
+              : undefined
+          }
+        />
+      </span>
+    );
+  };
   const card = (
     <article
       aria-label={speaker ? label : undefined}
@@ -1505,115 +1591,11 @@ export function MessageCard({
           that: in the same wrapping row they fell to a line of their own over the text when the row was long, as a
           failed send's status and its Retry make it. */}
       <header className='flex items-start gap-2 text-sm'>
-        <div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1'>
-          {/* A bubble is headed by who said it, as in any chat, its side and colour saying what kind it is; a note's
-            icon stands where the avatar would. */}
-          <span className='inline-flex items-center gap-1.5 font-medium [&_svg]:size-4'>
-            {speaker ? null : icon}
-            {/* An agent's name opens how it did what it did, as the words auto reply do. */}
-            <ProcessName runId={processRunId}>
-              {speaker ? speaker.name : label}
-            </ProcessName>
-          </span>
-          {/* Between the name and the time: how the customer agent's reply went out, read with the name before it. */}
-          {autoReply ? (
-            <AutoReplyMark runId={autoReply.runId} used={autoReply.used} />
-          ) : null}
-          {meta.map((item) => (
-            <span
-              key={item}
-              className={cn(
-                'text-xs',
-                speaker?.side === 'note'
-                  ? 'text-(--status-warning)'
-                  : 'text-muted-foreground',
-              )}
-            >
-              {item}
-            </span>
-          ))}
-          <RelativeTime
-            at={at}
-            full={format.fullDateTime(at)}
-            className={cn(
-              'text-xs text-muted-foreground',
-              // After the name in the conversation; a card has the column to set it apart in.
-              !speaker && 'ml-auto',
-            )}
-          />
-          {channel}
-          {status}
-          {agentMark ? (
-            <span className='text-xs text-muted-foreground'>
-              {agentMark === 'sent'
-                ? t('tickets.activity.sentByAgent')
-                : agentMark === 'assistant'
-                  ? t('ticketAgent.viaAssistant')
-                  : t('tickets.activity.draftedByAgent')}
-            </span>
-          ) : null}
-          {agentSource}
-          {editedAt ? (
-            <Hint
-              text={format.fullDateTime(editedAt)}
-              render={<span className='text-xs text-muted-foreground' />}
-            >
-              {t('tickets.noteEdit.edited')}
-            </Hint>
-          ) : null}
-        </div>
-        {speaker && !body ? (
-          // With a mouse, shown while the message is pointed at, focused into, has a menu open or is translating; on a
-          // touch screen, which cannot point, always. As tall as the first line, the buttons standing out of it, so
-          // the header is no taller for them.
-          <span
-            className={cn(
-              'flex h-[1lh] shrink-0 items-center transition-opacity',
-              'md:pointer-fine:opacity-0 md:pointer-fine:group-hover/entry:opacity-100 md:pointer-fine:focus-within:opacity-100',
-              'md:pointer-fine:has-[[data-popup-open]]:opacity-100 md:pointer-fine:has-[[role=status]]:opacity-100',
-            )}
-          >
-            {phone && actions ? (
-              <TranslateIn place='status'>{actions}</TranslateIn>
-            ) : (
-              actions
-            )}
-            <MessageMenu
-              translate={
-                phone && actions ? (
-                  <TranslateIn place='menu'>{actions}</TranslateIn>
-                ) : undefined
-              }
-              entryId={entryId}
-              onEdit={onEdit}
-              onDelete={onDelete}
-              onFlag={onFlag}
-              onCopy={
-                children.trim()
-                  ? () =>
-                      textRef.current
-                        ? copyFormatted(textRef.current, children)
-                        : copyText(children)
-                  : undefined
-              }
-            />
-          </span>
-        ) : null}
+        {renderMetadata()}
+        {renderMessageActions()}
       </header>
       {byline}
-      {body ??
-        (children.trim() ? (
-          <div ref={textRef} className='min-w-0'>
-            {/* Files in the text are not cut off with it: it stands whole around them. */}
-            {hasInlineFiles(children) ? (
-              <EntryMarkdown files={files}>{children}</EntryMarkdown>
-            ) : (
-              <LongText lines={5}>
-                <EntryMarkdown files={files}>{children}</EntryMarkdown>
-              </LongText>
-            )}
-          </div>
-        ) : null)}
+      {renderBody()}
       {/* What the text shows is not listed again. */}
       <EntryFiles files={filesOutsideText(files, children)} />
       {footer}
@@ -1727,4 +1709,31 @@ function FormEnvelopeLine({
       ))}
     </dl>
   );
+}
+function useNoteMetadata(entry: Entry, ticketId: string, canHandle: boolean) {
+  const { session } = useAuthentication();
+  const mine =
+    canHandle &&
+    entry.actorType === 'person' &&
+    entry.actorId === session?.user.id;
+  // Whoever may handle the ticket deletes an agent's note; a person's only its author.
+  const deletable = mine || (canHandle && entry.actorType === 'agent');
+  // An agent's note, or one the ticket assistant wrote on someone's question: the note's mark with a sparkle where a
+  // person's has its pen, told apart at a glance in the same colour.
+  const byAgent =
+    entry.actorType === 'agent' || Boolean(entry.agentExecutionId);
+  // The latest investigation's note: looking into the ticket again stands on it, beside translating it, while
+  // investigating is on (what the panel read of it).
+  const investigation = useInvestigationFreshness(ticketId);
+  const latestLook =
+    investigation?.on === true &&
+    investigation.noteEntryId === entry.id &&
+    !entry.deletedAt
+      ? investigation
+      : null;
+  const processRunId =
+    entry.agentCapability === 'investigation' && entry.agentRunId
+      ? entry.agentRunId
+      : undefined;
+  return { processRunId, session, mine, deletable, byAgent, latestLook };
 }

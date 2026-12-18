@@ -165,24 +165,7 @@ export function AgentDraft({
   const [sendingDraft, setSendingDraft] = useState(false);
   // Whether what a draft rests on has gone out of date, as the assistant panel last read it.
   const investigationShown = useInvestigationFreshness(ticketId);
-  const run = useListData<{ data: DraftRun }>(
-    `${path}/agentDrafts/${encodeURIComponent(runId ?? '')}`,
-    {
-      active: Boolean(runId),
-      placeholderData:
-        preparedRun && preparedRun.data.id === runId ? preparedRun : undefined,
-    },
-  );
-  const current = runId ? run.data?.data : undefined;
-  const working =
-    Boolean(runId) &&
-    (!current || current.status === 'queued' || current.status === 'running');
-  const { reload } = run;
-  useEffect(() => {
-    if (!working) return;
-    const timer = window.setTimeout(reload, POLL_MS);
-    return () => window.clearTimeout(timer);
-  }, [working, reload, run.data]);
+  const { current, working } = useDraftRun(path, runId, preparedRun);
 
   const enabled = insights?.data.enabled;
   // The draft translated, asked for from the translate icon on its title's line, as a message's is, whatever language
@@ -244,12 +227,8 @@ export function AgentDraft({
       ? 'ticketAgent.replyTitleHeld'
       : 'ticketAgent.replyTitleTrial',
   );
-  if (
-    handoff &&
-    current.kind === 'reply' &&
-    current.id === prepared?.runId &&
-    current.status === 'succeeded'
-  )
+  const renderHandoff = () => {
+    if (!handoff) return null;
     return (
       <section
         aria-label={replyTitle}
@@ -306,6 +285,14 @@ export function AgentDraft({
             stays until someone answers the customer. */}
       </section>
     );
+  };
+  if (
+    handoff &&
+    current.kind === 'reply' &&
+    current.id === prepared?.runId &&
+    current.status === 'succeeded'
+  )
+    return renderHandoff();
   if (current.status !== 'succeeded' || !draft)
     return (
       <div className='flex flex-wrap items-center gap-2 text-xs text-muted-foreground'>
@@ -313,6 +300,47 @@ export function AgentDraft({
         <AgentSource source={current} target={{ runId: current.id }} />
       </div>
     );
+  const renderDraftActions = () => (
+    <div className='flex items-center gap-2 border-t border-dashed border-foreground/15 pt-3'>
+      {draft.text && !current.stale && onSend ? (
+        <Button
+          size='sm'
+          disabled={sendingDraft}
+          onClick={() => {
+            setSendingDraft(true);
+            void onSend(draft.text, current.id, () =>
+              setDismissed(true),
+            ).finally(() => setSendingDraft(false));
+          }}
+        >
+          {t('ticketAgent.draftSend')}
+        </Button>
+      ) : null}
+      {/* Send and Edit are a pair of buttons, Edit outlined on the card's own tint rather than white; Reject stands
+            apart at the far end as quiet words. */}
+      {draft.text && !current.stale ? (
+        <Button
+          variant='outline'
+          size='sm'
+          className='bg-transparent dark:bg-transparent'
+          onClick={() => {
+            onUse(draft.text, current.id);
+            setDismissed(true);
+          }}
+        >
+          {t('ticketAgent.draftUse')}
+        </Button>
+      ) : null}
+      <Button
+        variant='ghost'
+        size='sm'
+        className={`ml-auto ${QUIET_ACTION}`}
+        onClick={() => void reject(current.id)}
+      >
+        {t('ticketAgent.reject')}
+      </Button>
+    </div>
+  );
   return (
     <section
       aria-label={t('ticketAgent.draftTitle')}
@@ -332,45 +360,7 @@ export function AgentDraft({
         basisStale={basisStale}
         draftWords={draftWords}
       />
-      <div className='flex items-center gap-2 border-t border-dashed border-foreground/15 pt-3'>
-        {draft.text && !current.stale && onSend ? (
-          <Button
-            size='sm'
-            disabled={sendingDraft}
-            onClick={() => {
-              setSendingDraft(true);
-              void onSend(draft.text, current.id, () =>
-                setDismissed(true),
-              ).finally(() => setSendingDraft(false));
-            }}
-          >
-            {t('ticketAgent.draftSend')}
-          </Button>
-        ) : null}
-        {/* Send and Edit are a pair of buttons, Edit outlined on the card's own tint rather than white; Reject stands
-            apart at the far end as quiet words. */}
-        {draft.text && !current.stale ? (
-          <Button
-            variant='outline'
-            size='sm'
-            className='bg-transparent dark:bg-transparent'
-            onClick={() => {
-              onUse(draft.text, current.id);
-              setDismissed(true);
-            }}
-          >
-            {t('ticketAgent.draftUse')}
-          </Button>
-        ) : null}
-        <Button
-          variant='ghost'
-          size='sm'
-          className={`ml-auto ${QUIET_ACTION}`}
-          onClick={() => void reject(current.id)}
-        >
-          {t('ticketAgent.reject')}
-        </Button>
-      </div>
+      {renderDraftActions()}
     </section>
   );
 }
@@ -437,16 +427,8 @@ function DraftContent({
 }) {
   const { t } = useTranslation();
   const format = useTicketFormat();
-  return (
-    <div className='-mr-3 flex max-h-[35dvh] min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain pr-3'>
-      {current.stale ? (
-        <p className='text-xs text-(--status-warning)'>
-          {t('ticketAgent.draftStale')}
-        </p>
-      ) : null}
-      {/* Why a reply of the customer agent waits for a person: while it sends, the figures or a person's reply held
-            it; on trial, only a draft from before replies its words keep were handed over says it would wait too. A
-            trial's other drafts are each one sending would send, so they say nothing. */}
+  const renderDraftWarnings = () => (
+    <>
       {current.kind === 'reply' && current.level && current.held ? (
         <p
           data-reply-held={current.held}
@@ -472,6 +454,19 @@ function DraftContent({
           {draft.gap ? ` ${t('ticketAgent.draftGapNoted')}` : ''}
         </p>
       ) : null}
+    </>
+  );
+  return (
+    <div className='-mr-3 flex max-h-[35dvh] min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain pr-3'>
+      {current.stale ? (
+        <p className='text-xs text-(--status-warning)'>
+          {t('ticketAgent.draftStale')}
+        </p>
+      ) : null}
+      {/* Why a reply of the customer agent waits for a person: while it sends, the figures or a person's reply held
+            it; on trial, only a draft from before replies its words keep were handed over says it would wait too. A
+            trial's other drafts are each one sending would send, so they say nothing. */}
+      {renderDraftWarnings()}
       {draft.text ? (
         <div className='flex flex-col gap-1'>
           <div className='text-sm'>
@@ -513,4 +508,29 @@ function DraftContent({
       {draftWords.block}
     </div>
   );
+}
+function useDraftRun(
+  path: string,
+  runId: string | undefined,
+  preparedRun?: PreparedDraft,
+) {
+  const run = useListData<{ data: DraftRun }>(
+    `${path}/agentDrafts/${encodeURIComponent(runId ?? '')}`,
+    {
+      active: Boolean(runId),
+      placeholderData:
+        preparedRun && preparedRun.data.id === runId ? preparedRun : undefined,
+    },
+  );
+  const current = runId ? run.data?.data : undefined;
+  const working =
+    Boolean(runId) &&
+    (!current || current.status === 'queued' || current.status === 'running');
+  const { reload } = run;
+  useEffect(() => {
+    if (!working) return;
+    const timer = window.setTimeout(reload, POLL_MS);
+    return () => window.clearTimeout(timer);
+  }, [working, reload, run.data]);
+  return { current, working };
 }

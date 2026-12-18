@@ -593,79 +593,76 @@ function MailHandling({ model }: { model: ReturnType<typeof usePendingMail> }) {
     processed,
     retry,
   } = model;
+  if (processed)
+    return (
+      <>
+        <dt className='font-medium'>{t('mail.handling')}</dt>
+        <dd>
+          {item.processedBy
+            ? t('mail.claimedBy', {
+                name: item.processedBy.name || t('mail.someone'),
+              })
+            : t(
+                item.outcome === 'added'
+                  ? 'mail.autoAdded'
+                  : 'mail.autoCreated',
+              )}
+          {item.processedAt ? (
+            <span className='text-muted-foreground'>
+              {' · '}
+              {new Date(String(item.processedAt)).toLocaleString(locale)}
+            </span>
+          ) : null}
+        </dd>
+      </>
+    );
   return (
     <>
-      {/* Then why it is where it is, and what answers that; then the ticket it went into or replies to. */}
-      {processed ? (
-        <>
-          <dt className='font-medium'>{t('mail.handling')}</dt>
-          <dd>
-            {item.processedBy
-              ? t('mail.claimedBy', {
-                  name: item.processedBy.name || t('mail.someone'),
-                })
-              : t(
-                  item.outcome === 'added'
-                    ? 'mail.autoAdded'
-                    : 'mail.autoCreated',
-                )}
-            {item.processedAt ? (
-              <span className='text-muted-foreground'>
-                {' · '}
-                {new Date(String(item.processedAt)).toLocaleString(locale)}
-              </span>
-            ) : null}
-          </dd>
-        </>
-      ) : (
-        <>
-          <dt className='font-medium'>
-            {t(ignored ? 'mail.ignoredReason' : 'mail.reason')}
-          </dt>
-          {/* The tag the list shows, and what answers it beside it. */}
-          <dd className='flex flex-wrap items-center gap-x-3 gap-y-1'>
-            <MailReasonBadge mail={item} />
-            {retry ? (
-              // A quiet action in the sentence's flow, as the reason's answer; it turns while the retry runs.
-              <Button
-                type='button'
-                variant='link'
-                size='xs'
-                className='h-auto px-0 text-sm hover:text-primary/80 hover:no-underline'
-                disabled={busy}
-                onClick={() => void retryMail()}
-              >
-                <RefreshCwIcon
-                  data-icon='inline-start'
-                  className={busy ? 'animate-spin' : undefined}
-                />
-                {t('mail.retryProcessing')}
-              </Button>
-            ) : null}
-            {/* Setting it aside answers why it waits too: beside the reason, quieter than retrying, apart from the
+      <dt className='font-medium'>
+        {t(ignored ? 'mail.ignoredReason' : 'mail.reason')}
+      </dt>
+      {/* The tag the list shows, and what answers it beside it. */}
+      <dd className='flex flex-wrap items-center gap-x-3 gap-y-1'>
+        <MailReasonBadge mail={item} />
+        {retry ? (
+          // A quiet action in the sentence's flow, as the reason's answer; it turns while the retry runs.
+          <Button
+            type='button'
+            variant='link'
+            size='xs'
+            className='h-auto px-0 text-sm hover:text-primary/80 hover:no-underline'
+            disabled={busy}
+            onClick={() => void retryMail()}
+          >
+            <RefreshCwIcon
+              data-icon='inline-start'
+              className={busy ? 'animate-spin' : undefined}
+            />
+            {t('mail.retryProcessing')}
+          </Button>
+        ) : null}
+        {/* Setting it aside answers why it waits too: beside the reason, quieter than retrying, apart from the
                 claim form's decision below. */}
-            {canIgnore.can && !ignored ? (
-              <Button
-                type='button'
-                variant='link'
-                size='xs'
-                className='h-auto px-0 text-sm text-muted-foreground hover:text-foreground hover:no-underline'
-                disabled={busy}
-                onClick={() => setIgnoring(true)}
-              >
-                <EyeOffIcon data-icon='inline-start' />
-                {t('mail.ignore')}
-              </Button>
-            ) : null}
-          </dd>
-        </>
-      )}
+        {canIgnore.can && !ignored ? (
+          <Button
+            type='button'
+            variant='link'
+            size='xs'
+            className='h-auto px-0 text-sm text-muted-foreground hover:text-foreground hover:no-underline'
+            disabled={busy}
+            onClick={() => setIgnoring(true)}
+          >
+            <EyeOffIcon data-icon='inline-start' />
+            {t('mail.ignore')}
+          </Button>
+        ) : null}
+      </dd>
     </>
   );
 }
 
 function MailFacts({ model }: { model: ReturnType<typeof usePendingMail> }) {
-  const { item, t, locale, message, received, ignored, processed } = model;
+  const { item, t, locale, message, received, ignored } = model;
   return (
     <dl
       className={cn(
@@ -716,36 +713,7 @@ function MailFacts({ model }: { model: ReturnType<typeof usePendingMail> }) {
           </dd>
         </>
       ) : null}
-      {item.tickets?.length ? (
-        <>
-          {/* The tickets its thread names when they disagree, one a line, each with how it is named: the claim form
-                offers each. */}
-          <dt className='font-medium'>{t('mail.namedTickets')}</dt>
-          <dd className='flex min-w-0 flex-col gap-1'>
-            {item.tickets.map((ticket) => (
-              // Why it is named, in words, on one quieter line under it.
-              <span key={ticket.id} className='flex flex-col'>
-                <TicketReference ticket={ticket} />
-                <span className='text-xs leading-5 text-muted-foreground'>
-                  {ticket.via
-                    .map((via) => t(`mail.namedVia.${via}`))
-                    .join(t('mail.namedViaSeparator'))}
-                </span>
-              </span>
-            ))}
-          </dd>
-        </>
-      ) : null}
-      {item.ticket ? (
-        <>
-          <dt className='font-medium'>
-            {t(processed ? 'mail.wentInto' : 'mail.repliesTo')}
-          </dt>
-          <dd className='min-w-0'>
-            <TicketReference ticket={item.ticket} />
-          </dd>
-        </>
-      ) : null}
+      <MailTicketReferences model={model} />
       <dt className='font-medium'>{t('mail.from')}</dt>
       <dd className='break-all'>
         {message.from ? (
@@ -783,16 +751,7 @@ function MailMessageBody({
 }: {
   model: ReturnType<typeof usePendingMail>;
 }) {
-  const {
-    item,
-    t,
-
-    quoteShown,
-    setQuoteShown,
-    message,
-    onlyPreview,
-    processed,
-  } = model;
+  const { item, t, quoteShown, setQuoteShown, onlyPreview, processed } = model;
   return (
     <>
       {/* Its heading on the facts' pitch: as tall a line as theirs, as close under the last as they are to each
@@ -805,24 +764,7 @@ function MailMessageBody({
         </h2>
         {/* As the ticket will show it: the same text, through the same renderer as its timeline. */}
         <div className='max-h-96 overflow-auto rounded-md border bg-muted/30 p-4 text-sm'>
-          {item.snapshot.ready && item.replyText && !quoteShown ? (
-            <EntryMarkdown files={item.files}>{item.replyText}</EntryMarkdown>
-          ) : item.snapshot.ready ? (
-            <EntryMarkdown files={item.files}>
-              {mailText(
-                message.text ||
-                  (message.html ? htmlToPlainText(message.html) : ''),
-              ) || t('mail.noBody')}
-            </EntryMarkdown>
-          ) : onlyPreview ? (
-            <EntryMarkdown files={item.files}>
-              {mailText(message.preview ?? '')}
-            </EntryMarkdown>
-          ) : (
-            <p className='text-muted-foreground'>
-              {t('mail.bodyNotDownloaded')}
-            </p>
-          )}
+          <MailText model={model} />
         </div>
         {item.snapshot.ready && item.replyText ? (
           <p className='text-xs text-muted-foreground'>
@@ -1085,46 +1027,7 @@ function ClaimContactFields({
           />
         </>
       ) : (
-        <>
-          {/* One grid cell under the choice: the picker also renders a hidden input, which would take one too. */}
-          <div className='min-w-0 sm:col-start-2'>
-            <RemotePicker
-              id='mail-contact'
-              aria-label={t('mail.contact')}
-              path='ticketOptions/contacts'
-              query={{ companyId: company?.id ?? '' }}
-              mark={personMark}
-              value={contact}
-              onChange={(v) => {
-                setContact(v as ContactChoice | null);
-                setPhone('');
-                setJobTitle('');
-              }}
-              placeholder={t('mail.chooseContact')}
-              disabled={!company || busy || outcome.unknown}
-            />
-          </div>
-          {contact ? (
-            <>
-              <ReadOnlyField
-                id='mail-contact-email'
-                label={t('mail.email')}
-                value={contact.email || sender}
-              >
-                {/* Under the address it is about: what claiming adds, or why it cannot. */}
-                {otherAddress ? (
-                  <p className='text-sm text-destructive'>
-                    {t('mail.otherAddress', { sender })}
-                  </p>
-                ) : contact.email ? null : (
-                  <p className='text-sm text-muted-foreground'>
-                    {t('mail.addedOnClaim')}
-                  </p>
-                )}
-              </ReadOnlyField>
-            </>
-          ) : null}
-        </>
+        <ExistingContactFields model={model} />
       )}
       {create || (contact && !otherAddress) ? (
         <>
@@ -1351,5 +1254,129 @@ function IgnoreMailDialog({
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+  );
+}
+
+function MailTicketReferences({
+  model,
+}: {
+  model: ReturnType<typeof usePendingMail>;
+}) {
+  const { item, t, processed } = model;
+  return (
+    <>
+      {item.tickets?.length ? (
+        <>
+          {/* The tickets its thread names when they disagree, one a line, each with how it is named: the claim form
+                offers each. */}
+          <dt className='font-medium'>{t('mail.namedTickets')}</dt>
+          <dd className='flex min-w-0 flex-col gap-1'>
+            {item.tickets.map((ticket) => (
+              // Why it is named, in words, on one quieter line under it.
+              <span key={ticket.id} className='flex flex-col'>
+                <TicketReference ticket={ticket} />
+                <span className='text-xs leading-5 text-muted-foreground'>
+                  {ticket.via
+                    .map((via) => t(`mail.namedVia.${via}`))
+                    .join(t('mail.namedViaSeparator'))}
+                </span>
+              </span>
+            ))}
+          </dd>
+        </>
+      ) : null}
+      {item.ticket ? (
+        <>
+          <dt className='font-medium'>
+            {t(processed ? 'mail.wentInto' : 'mail.repliesTo')}
+          </dt>
+          <dd className='min-w-0'>
+            <TicketReference ticket={item.ticket} />
+          </dd>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+function MailText({ model }: { model: ReturnType<typeof usePendingMail> }) {
+  const { item, t, quoteShown, message, onlyPreview } = model;
+  if (item.snapshot.ready && item.replyText && !quoteShown)
+    return <EntryMarkdown files={item.files}>{item.replyText}</EntryMarkdown>;
+  if (item.snapshot.ready)
+    return (
+      <EntryMarkdown files={item.files}>
+        {mailText(
+          message.text || (message.html ? htmlToPlainText(message.html) : ''),
+        ) || t('mail.noBody')}
+      </EntryMarkdown>
+    );
+  if (onlyPreview)
+    return (
+      <EntryMarkdown files={item.files}>
+        {mailText(message.preview ?? '')}
+      </EntryMarkdown>
+    );
+  return <p className='text-muted-foreground'>{t('mail.bodyNotDownloaded')}</p>;
+}
+
+function ExistingContactFields({
+  model,
+}: {
+  model: ReturnType<typeof usePendingMail>;
+}) {
+  const {
+    t,
+    company,
+    contact,
+    setContact,
+    setPhone,
+    setJobTitle,
+    sender,
+    otherAddress,
+    busy,
+    outcome,
+  } = model;
+  return (
+    <>
+      {/* One grid cell under the choice: the picker also renders a hidden input, which would take one too. */}
+      <div className='min-w-0 sm:col-start-2'>
+        <RemotePicker
+          id='mail-contact'
+          aria-label={t('mail.contact')}
+          path='ticketOptions/contacts'
+          query={{ companyId: company?.id ?? '' }}
+          mark={personMark}
+          value={contact}
+          onChange={(v) => {
+            setContact(v as ContactChoice | null);
+            setPhone('');
+            setJobTitle('');
+          }}
+          placeholder={t('mail.chooseContact')}
+          disabled={!company || busy || outcome.unknown}
+        />
+      </div>
+      {contact ? (
+        <>
+          <ReadOnlyField
+            id='mail-contact-email'
+            label={t('mail.email')}
+            value={contact.email || sender}
+          >
+            {/* Under the address it is about: what claiming adds, or why it cannot. */}
+            {otherAddress ? (
+              <p className='text-sm text-destructive'>
+                {t('mail.otherAddress', { sender })}
+              </p>
+            ) : contact.email ? null : (
+              <p className='text-sm text-muted-foreground'>
+                {t('mail.addedOnClaim')}
+              </p>
+            )}
+          </ReadOnlyField>
+        </>
+      ) : null}
+    </>
   );
 }

@@ -319,7 +319,7 @@ export function TicketAssistantPanel({
 
   // A look into the ticket on its way, or the last that did not finish, said at the timeline's foot over the summary,
   // where its note will come: what it found is that note, which offers looking again. Not while it is switched off.
-  const investigationLine =
+  const renderInvestigation = () =>
     investigation?.on !== false && (investigating || investigation?.failure) ? (
       <div
         data-investigation-status=''
@@ -349,8 +349,10 @@ export function TicketAssistantPanel({
         ) : null}
       </div>
     ) : null;
+  const investigationLine = renderInvestigation();
   const summaryCard = showsSummary ? (
     <SummaryCard
+      hasSummary={hasSummary}
       merged={merged}
       insights={insights}
       summaryTarget={summaryTarget}
@@ -387,12 +389,14 @@ export function TicketAssistantPanel({
   );
 }
 function SummaryCard({
+  hasSummary,
   merged,
   insights,
   summaryTarget,
   summaryWords,
   request,
 }: {
+  hasSummary: boolean;
   insights: Insights;
   merged: boolean;
   summaryTarget?: HTMLElement | null;
@@ -403,10 +407,97 @@ function SummaryCard({
   const format = useTicketFormat();
   const summaryState = insights.summary.state;
   const updating = summaryState === 'pending' || summaryState === 'needed';
-  const hasSummary =
-    Boolean(insights.summary.text) ||
-    summaryState === 'pending' ||
-    summaryState === 'failed';
+
+  const renderRefresh = () => (
+    <>
+      {/* Written again on the asker's word, when it reads wrong or is out of date; while it is being written,
+                    the same button turns, as the same-problem card's does, in place of words saying so. */}
+      {insights.summary.text &&
+      !merged &&
+      (summaryState === 'ready' ||
+        summaryState === 'failed' ||
+        updating ||
+        insights.summary.stale) ? (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant='ghost'
+                size='icon-xs'
+                // On its way it answers no press and still the pointer, as the same-problem card's does.
+                className={cn(
+                  'text-muted-foreground',
+                  updating &&
+                    'cursor-default hover:bg-transparent hover:text-muted-foreground dark:hover:bg-transparent active:not-aria-[haspopup]:translate-y-0',
+                )}
+                aria-label={t(
+                  updating
+                    ? 'ticketAgent.summaryUpdating'
+                    : 'ticketAgent.summaryAgain',
+                )}
+                aria-disabled={updating || undefined}
+                onClick={() => {
+                  if (!updating) void request(true);
+                }}
+              />
+            }
+          >
+            {updating ? <Spinner /> : <RefreshCwIcon />}
+          </TooltipTrigger>
+          <TooltipContent side='left'>
+            {t(
+              updating
+                ? 'ticketAgent.summaryUpdating'
+                : 'ticketAgent.summaryAgain',
+            )}
+          </TooltipContent>
+        </Tooltip>
+      ) : null}
+    </>
+  );
+  const renderSummary = () => {
+    if (!hasSummary && !insights.triagePending && summaryState !== 'none')
+      return null;
+    return (
+      <div className='flex flex-col gap-2'>
+        {insights.summary.text ? (
+          <div className='flex flex-col gap-1'>
+            {/* Out of date, it is being written again, which the heading's turning button shows: nothing is said
+                        under it. */}
+            <SummaryText text={insights.summary.text} />
+            {summaryWords.block}
+          </div>
+        ) : summaryState === 'none' ? (
+          <p className='text-xs text-muted-foreground'>
+            {t('ticketAgent.summaryNone')}
+          </p>
+        ) : summaryState === 'pending' ? (
+          <div
+            role='status'
+            aria-label={t('ticketAgent.summarizing')}
+            className='flex flex-col gap-1.5'
+          >
+            <Skeleton className='h-3.5 w-full' />
+            <Skeleton className='h-3.5 w-4/5' />
+          </div>
+        ) : null}
+        {summaryState === 'failed' ? (
+          <div className='flex items-center gap-2 text-xs text-muted-foreground'>
+            {t('ticketAgent.summaryFailed')}
+            <Button variant='link' size='xs' onClick={() => void request()}>
+              {t('ticketAgent.retry')}
+            </Button>
+          </div>
+        ) : null}
+        {/* A triage on its way: what it sets shows on the timeline and in the properties. */}
+        {insights.triagePending ? (
+          <p role='status' className='text-xs text-muted-foreground'>
+            {t('ticketAgent.thinking')}
+          </p>
+        ) : null}
+      </div>
+    );
+  };
   return (
     // ui-component-exception: The compact summary at the timeline's foot reads at 13px, a step below the messages above it and the size of a PropertyCard's values (client/styles.css); the type scale has 12px and 14px only.
     <section
@@ -447,90 +538,10 @@ function SummaryCard({
             </span>
           ) : null}
           {insights.summary.text ? summaryWords.control : null}
-          {/* Written again on the asker's word, when it reads wrong or is out of date; while it is being written,
-                    the same button turns, as the same-problem card's does, in place of words saying so. */}
-          {insights.summary.text &&
-          !merged &&
-          (summaryState === 'ready' ||
-            summaryState === 'failed' ||
-            updating ||
-            insights.summary.stale) ? (
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    variant='ghost'
-                    size='icon-xs'
-                    // On its way it answers no press and still the pointer, as the same-problem card's does.
-                    className={cn(
-                      'text-muted-foreground',
-                      updating &&
-                        'cursor-default hover:bg-transparent hover:text-muted-foreground dark:hover:bg-transparent active:not-aria-[haspopup]:translate-y-0',
-                    )}
-                    aria-label={t(
-                      updating
-                        ? 'ticketAgent.summaryUpdating'
-                        : 'ticketAgent.summaryAgain',
-                    )}
-                    aria-disabled={updating || undefined}
-                    onClick={() => {
-                      if (!updating) void request(true);
-                    }}
-                  />
-                }
-              >
-                {updating ? <Spinner /> : <RefreshCwIcon />}
-              </TooltipTrigger>
-              <TooltipContent side='left'>
-                {t(
-                  updating
-                    ? 'ticketAgent.summaryUpdating'
-                    : 'ticketAgent.summaryAgain',
-                )}
-              </TooltipContent>
-            </Tooltip>
-          ) : null}
+          {renderRefresh()}
         </div>
       </div>
-      {hasSummary || insights.triagePending || summaryState === 'none' ? (
-        <div className='flex flex-col gap-2'>
-          {insights.summary.text ? (
-            <div className='flex flex-col gap-1'>
-              {/* Out of date, it is being written again, which the heading's turning button shows: nothing is said
-                        under it. */}
-              <SummaryText text={insights.summary.text} />
-              {summaryWords.block}
-            </div>
-          ) : summaryState === 'none' ? (
-            <p className='text-xs text-muted-foreground'>
-              {t('ticketAgent.summaryNone')}
-            </p>
-          ) : summaryState === 'pending' ? (
-            <div
-              role='status'
-              aria-label={t('ticketAgent.summarizing')}
-              className='flex flex-col gap-1.5'
-            >
-              <Skeleton className='h-3.5 w-full' />
-              <Skeleton className='h-3.5 w-4/5' />
-            </div>
-          ) : null}
-          {summaryState === 'failed' ? (
-            <div className='flex items-center gap-2 text-xs text-muted-foreground'>
-              {t('ticketAgent.summaryFailed')}
-              <Button variant='link' size='xs' onClick={() => void request()}>
-                {t('ticketAgent.retry')}
-              </Button>
-            </div>
-          ) : null}
-          {/* A triage on its way: what it sets shows on the timeline and in the properties. */}
-          {insights.triagePending ? (
-            <p role='status' className='text-xs text-muted-foreground'>
-              {t('ticketAgent.thinking')}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
+      {renderSummary()}
     </section>
   );
 }
@@ -630,14 +641,69 @@ function SimilarTickets({
     : insights.triagePending
       ? 'ticketAgent.similarWaitingTriage'
       : 'ticketAgent.similarQueued';
-  // Asking for a look reads as what it would be: the first, another, or one already on its way.
-  const similarAction = insights.similar?.pending
-    ? similarPendingKey
-    : groups.length || insights.similar?.at
-      ? 'ticketAgent.similarAgain'
-      : 'ticketAgent.actions.findSimilar';
 
+  const renderSimilarActions = () => {
+    // Asking for a look reads as what it would be: the first, another, or one already on its way.
+    const similarAction = insights.similar?.pending
+      ? similarPendingKey
+      : groups.length || insights.similar?.at
+        ? 'ticketAgent.similarAgain'
+        : 'ticketAgent.actions.findSimilar';
+    return (
+      <>
+        {groups.length <= 1 ? (
+          <GroupFound
+            {...lastLook(groups[0], insights.similar)}
+            // Alone, its words end where the rows do: the card pulls its actions out by a button's padding.
+            className={cn('self-center', !insights.similar?.on && 'mr-2')}
+          />
+        ) : null}
+        {/* Looked for again on the asker's word, as a summary is written again: tickets have come in since. */}
+        {insights.similar?.on ? (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant='ghost'
+                  size='icon-xs'
+                  // On its way it answers no press and still the pointer (`aria-disabled`, not `disabled`,
+                  // which takes no pointer at all): the turning mark alone does not say what is going on.
+                  className={cn(
+                    'text-muted-foreground',
+                    insights.similar.pending &&
+                      'cursor-default hover:bg-transparent hover:text-muted-foreground dark:hover:bg-transparent active:not-aria-[haspopup]:translate-y-0',
+                  )}
+                  aria-label={t(similarAction)}
+                  aria-disabled={insights.similar.pending || undefined}
+                  onClick={() => {
+                    if (!insights.similar?.pending) void findSimilar();
+                  }}
+                />
+              }
+            >
+              {insights.similar.pending ? <Spinner /> : <RefreshCwIcon />}
+            </TooltipTrigger>
+            <TooltipContent side='left'>{t(similarAction)}</TooltipContent>
+          </Tooltip>
+        ) : null}
+      </>
+    );
+  };
   if (!groups.length && !maybeSame && !insights.similar?.on) return null;
+  const renderEmpty = () => {
+    if (groups.length || maybeSame) return null;
+    return (
+      <p role='status' className='text-sm text-muted-foreground'>
+        {t(
+          insights.similar?.pending
+            ? similarPendingKey
+            : insights.similar?.at
+              ? 'ticketAgent.similarEmpty'
+              : 'ticketAgent.similarNever',
+        )}
+      </p>
+    );
+  };
   return (
     <SideCard
       title={t('ticketAgent.sections.similar')}
@@ -650,59 +716,9 @@ function SimilarTickets({
         ) : undefined
       }
       framed={false}
-      actions={
-        <>
-          {groups.length <= 1 ? (
-            <GroupFound
-              {...lastLook(groups[0], insights.similar)}
-              // Alone, its words end where the rows do: the card pulls its actions out by a button's padding.
-              className={cn('self-center', !insights.similar?.on && 'mr-2')}
-            />
-          ) : null}
-          {/* Looked for again on the asker's word, as a summary is written again: tickets have come in since. */}
-          {insights.similar?.on ? (
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    variant='ghost'
-                    size='icon-xs'
-                    // On its way it answers no press and still the pointer (`aria-disabled`, not `disabled`,
-                    // which takes no pointer at all): the turning mark alone does not say what is going on.
-                    className={cn(
-                      'text-muted-foreground',
-                      insights.similar.pending &&
-                        'cursor-default hover:bg-transparent hover:text-muted-foreground dark:hover:bg-transparent active:not-aria-[haspopup]:translate-y-0',
-                    )}
-                    aria-label={t(similarAction)}
-                    aria-disabled={insights.similar.pending || undefined}
-                    onClick={() => {
-                      if (!insights.similar?.pending) void findSimilar();
-                    }}
-                  />
-                }
-              >
-                {insights.similar.pending ? <Spinner /> : <RefreshCwIcon />}
-              </TooltipTrigger>
-              <TooltipContent side='left'>{t(similarAction)}</TooltipContent>
-            </Tooltip>
-          ) : null}
-        </>
-      }
+      actions={renderSimilarActions()}
     >
-      {/* Nothing found, or not looked for yet: said, or the card would seem empty by mistake. What the look was
-              not sure of speaks for itself. */}
-      {groups.length || maybeSame ? null : (
-        <p role='status' className='text-sm text-muted-foreground'>
-          {t(
-            insights.similar?.pending
-              ? similarPendingKey
-              : insights.similar?.at
-                ? 'ticketAgent.similarEmpty'
-                : 'ticketAgent.similarNever',
-          )}
-        </p>
-      )}
+      {renderEmpty()}
       {groups.map((group) => (
         <GroupCard
           key={group.suggestionId}

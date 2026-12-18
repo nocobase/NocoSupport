@@ -230,62 +230,8 @@ function useComposer({
   replyInstead,
 }: ComposerProps) {
   const { t } = useTranslation();
-  // A ticket whose mail goes from a mailbox turned off takes no reply: it could not reach the customer.
-  const replyMailbox = useMailRecipients()?.data.mailbox;
-  const mailboxOff =
-    ticket.hasMailThread && replyMailbox ? !replyMailbox.enabled : false;
-  // A ticket from a group or chat that was since removed has no thread to answer in: removing a group forgets them.
-  const imSource = IM_SOURCES.has(ticket.source);
-  const imThread = useListData<{
-    data: { group: unknown; closed?: boolean };
-  }>(`tickets/${encodeURIComponent(ticket.id)}/imThread`, {
-    active: imSource,
-  });
-  const groupRemoved =
-    imSource &&
-    imThread.data !== undefined &&
-    imThread.data.data.group === null;
-  // Its thread closed in the chat (a Feishu topic): a reply would be refused there until it is opened again.
-  const threadClosed =
-    imSource && !groupRemoved && imThread.data?.data.closed === true;
-  // Why the chat cannot take a reply, said where Reply is unavailable and where a send is refused.
-  const chatGone = groupRemoved
-    ? t('tickets.composer.groupRemoved', {
-        channel: t(`imChannel.replyMark.channels.${ticket.source}`),
-      })
-    : threadClosed
-      ? t('tickets.composer.topicClosed', {
-          channel: t(`imChannel.replyMark.channels.${ticket.source}`),
-        })
-      : null;
-  // The ticket's channel turned off, with no mail thread to answer instead: a reply could not reach the customer.
-  const channelOff = ticket.replyChannelOff
-    ? ticket.replyChannelOff === 'api'
-      ? t('tickets.composer.apiRevoked')
-      : t('tickets.composer.channelOff', {
-          channel: t(`tickets.source.${ticket.replyChannelOff}`),
-        })
-    : null;
-  // Public replies reach the customer through the portal, email or their system's API. A merged source keeps internal notes only.
-  const canReply =
-    !mailboxOff &&
-    !channelOff &&
-    (ticket.portalVisible ||
-      ticket.hasMailThread ||
-      ticket.source === 'api' ||
-      (imSource && !chatGone && !replyShut)) &&
-    !ticket.mergedIntoId;
-  // Why Reply is unavailable, said on its tab.
-  const replyUnavailable = canReply
-    ? null
-    : mailboxOff
-      ? t('tickets.composer.mailboxDisabled', {
-          name: replyMailbox?.name ?? '',
-        })
-      : (channelOff ??
-        chatGone ??
-        replyShut ??
-        t('tickets.composer.replyUnavailable'));
+  const { replyMailbox, channelOff, canReply, replyUnavailable } =
+    useReplyAvailability(ticket, replyShut);
   const api = useApiClient();
   const toaster = useToaster();
   const languageName = useLanguageName();
@@ -549,6 +495,14 @@ function useComposer({
       setFieldError(contentError(text) ?? t('tickets.form.contentRequired'));
     } else setFailure('failed');
   }
+  function replyTransition(action: ReplyAction): Pick<EntryInput, 'then'> {
+    if (action === 'wait' && pausedDefault)
+      return { then: { transition: 'pause', substatusId: pausedDefault.id } };
+    if (action === 'done') return { then: { transition: 'complete' } };
+    if (action === 'close' && closedStatus)
+      return { then: { transition: 'complete', substatusId: closedStatus.id } };
+    return {};
+  }
   function entryInput(
     replyAction: ReplyAction,
     content: string,
@@ -574,18 +528,7 @@ function useComposer({
             },
           }
         : {}),
-      ...(replyAction === 'wait' && pausedDefault
-        ? { then: { transition: 'pause', substatusId: pausedDefault.id } }
-        : replyAction === 'done'
-          ? { then: { transition: 'complete' } }
-          : replyAction === 'close' && closedStatus
-            ? {
-                then: {
-                  transition: 'complete',
-                  substatusId: closedStatus.id,
-                },
-              }
-            : {}),
+      ...replyTransition(replyAction),
     };
   }
   function sent(
@@ -736,35 +679,13 @@ function useComposer({
   const empty = text.trim() === '' && pending.ids.length === 0;
   const mustStayOpen = outcome.unknown || failure !== undefined;
   const open = opened || mustStayOpen;
-  // The automatic reply's draft waiting in the reply box, or its handover to a person, which shows there too
-  // (`agent-draft.tsx` reads the same, so this asks nothing more): while the box is closed, Reply carries a mark, so
-  // either is seen without opening the box to look.
-  const insights = useTicketInsights(ticket.id);
-  // What that card shows, read while the box is closed, so it opens with the card in place rather than growing.
-  const preparedRunId = preparedRunOf(insights.data);
-  const preparedRun = useListData<PreparedDraft>(
-    `tickets/${encodeURIComponent(ticket.id)}/agentDrafts/${encodeURIComponent(preparedRunId ?? '')}`,
-    { active: Boolean(preparedRunId) && !open },
-  );
-  const draftWaiting = Boolean(
-    insights.data?.data.enabled && insights.data.data.customerReply?.waiting,
-  );
-  const handedOver = Boolean(
-    insights.data?.data.enabled && insights.data.data.customerReply?.handoff,
-  );
-  const waitingMark = draftWaiting
-    ? t('tickets.composer.draftWaiting')
-    : handedOver
-      ? t('tickets.composer.handoffWaiting')
-      : undefined;
+  const { insights, preparedRunId, preparedRun, waitingMark, agentsOn } =
+    usePreparedReply(ticket, open);
   // Something on the page asked for a draft: the draft below the box asks for one as it shows.
   const [draftWanted, setDraftWanted] = useState(false);
   // Whether a draft is being asked for or written, as the draft below the box says.
   const [drafting, setDrafting] = useState(false);
-  // Asking for a draft is offered while the agents and drafting are on; an older server says nothing of drafting.
-  const agentsOn = Boolean(
-    insights.data?.data.enabled && insights.data.data.draft !== false,
-  );
+
   // The assistant's box, in place of the reply and note box while it is open.
   const asked = assistant?.open === true;
   const rowRef = useRef<HTMLDivElement>(null);
@@ -998,9 +919,6 @@ function ComposerSendControls({
     translateReply,
     blockedReason,
     empty,
-    setDraftWanted,
-    drafting,
-    agentsOn,
   } = model;
   return (
     <>
@@ -1018,30 +936,7 @@ function ComposerSendControls({
       ) : null}
       {/* Asking for a draft is the colleague's own tool: an icon in the theme colour beside Translate, named by its
                       tooltip, apart from what the automatic reply prepared above the box. */}
-      {mode === 'reply' && agentsOn ? (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                type='button'
-                variant='ghost'
-                size='icon-sm'
-                aria-label={
-                  drafting ? t('ticketAgent.drafting') : t('ticketAgent.draft')
-                }
-                disabled={drafting || sending}
-                className='text-primary hover:text-primary'
-                onClick={() => setDraftWanted(true)}
-              />
-            }
-          >
-            {drafting ? <Spinner /> : <SparklesIcon />}
-          </TooltipTrigger>
-          <TooltipContent>
-            {drafting ? t('ticketAgent.drafting') : t('ticketAgent.draft')}
-          </TooltipContent>
-        </Tooltip>
-      ) : null}
+      <DraftButton model={model} />
       {mode === 'reply' ? (
         <ReplyLanguageControls
           state={replyLanguage}
@@ -1210,19 +1105,13 @@ function ComposerBox({ model }: { model: ReturnType<typeof useComposer> }) {
     restored,
     mode,
     text,
-
     setDraftRunId,
     beforeDraftRef,
     setReplyThroughId,
     replyThrough,
     throughSource,
-    failure,
-    outcome,
     pending,
-
-    focusBox,
     changeText,
-    check,
     mustStayOpen,
     insights,
     preparedRunId,
@@ -1297,34 +1186,7 @@ function ComposerBox({ model }: { model: ReturnType<typeof useComposer> }) {
           <ReplyRecipients />
         </div>
       ) : null}
-      <UnknownOutcome
-        outcome={outcome}
-        onResend={(input) =>
-          void send(
-            input.then?.transition === 'complete'
-              ? input.then.substatusId
-                ? 'close'
-                : 'done'
-              : input.then
-                ? 'wait'
-                : 'reply',
-            input,
-          )
-        }
-        check={check}
-        onReleased={() => focusBox()}
-      />
-      {failure === 'sessionExpired' ? (
-        <SessionExpiredAlert inline />
-      ) : failure && !(failure === 'failed' && outcome.unknown) ? (
-        <Alert variant='destructive'>
-          <AlertDescription>
-            {failure === 'stateChanged'
-              ? t('tickets.composer.stateChanged')
-              : t('tickets.composer.failed')}
-          </AlertDescription>
-        </Alert>
-      ) : null}
+      <ComposerFeedback model={model} />
       {mode === 'reply' ? (
         <AgentDraft
           ticketId={ticket.id}
@@ -1692,4 +1554,171 @@ function useCrowdedRow(
     return () => observer.disconnect();
   }, [rowRef, enabled, crowded]);
   return enabled && crowded;
+}
+
+function useChatAvailability(ticket: ComposerProps['ticket']) {
+  const { t } = useTranslation();
+  // A ticket from a group or chat that was since removed has no thread to answer in: removing a group forgets them.
+  const imSource = IM_SOURCES.has(ticket.source);
+  const imThread = useListData<{
+    data: { group: unknown; closed?: boolean };
+  }>(`tickets/${encodeURIComponent(ticket.id)}/imThread`, {
+    active: imSource,
+  });
+  const groupRemoved =
+    imSource &&
+    imThread.data !== undefined &&
+    imThread.data.data.group === null;
+  // Its thread closed in the chat (a Feishu topic): a reply would be refused there until it is opened again.
+  const threadClosed =
+    imSource && !groupRemoved && imThread.data?.data.closed === true;
+  // Why the chat cannot take a reply, said where Reply is unavailable and where a send is refused.
+  const chatGone = groupRemoved
+    ? t('tickets.composer.groupRemoved', {
+        channel: t(`imChannel.replyMark.channels.${ticket.source}`),
+      })
+    : threadClosed
+      ? t('tickets.composer.topicClosed', {
+          channel: t(`imChannel.replyMark.channels.${ticket.source}`),
+        })
+      : null;
+  return { imSource, chatGone };
+}
+function useReplyAvailability(
+  ticket: ComposerProps['ticket'],
+  replyShut: ComposerProps['replyShut'],
+) {
+  const { t } = useTranslation();
+  // A ticket whose mail goes from a mailbox turned off takes no reply: it could not reach the customer.
+  const replyMailbox = useMailRecipients()?.data.mailbox;
+  const mailboxOff =
+    ticket.hasMailThread && replyMailbox ? !replyMailbox.enabled : false;
+  const { imSource, chatGone } = useChatAvailability(ticket);
+  // The ticket's channel turned off, with no mail thread to answer instead: a reply could not reach the customer.
+  const channelOff = ticket.replyChannelOff
+    ? ticket.replyChannelOff === 'api'
+      ? t('tickets.composer.apiRevoked')
+      : t('tickets.composer.channelOff', {
+          channel: t(`tickets.source.${ticket.replyChannelOff}`),
+        })
+    : null;
+  // Public replies reach the customer through the portal, email or their system's API. A merged source keeps internal notes only.
+  const canReply =
+    !mailboxOff &&
+    !channelOff &&
+    (ticket.portalVisible ||
+      ticket.hasMailThread ||
+      ticket.source === 'api' ||
+      (imSource && !chatGone && !replyShut)) &&
+    !ticket.mergedIntoId;
+  // Why Reply is unavailable, said on its tab.
+  const replyUnavailable = canReply
+    ? null
+    : mailboxOff
+      ? t('tickets.composer.mailboxDisabled', {
+          name: replyMailbox?.name ?? '',
+        })
+      : (channelOff ??
+        chatGone ??
+        replyShut ??
+        t('tickets.composer.replyUnavailable'));
+  return { replyMailbox, channelOff, canReply, replyUnavailable };
+}
+function usePreparedReply(ticket: ComposerProps['ticket'], open: boolean) {
+  const { t } = useTranslation();
+  // The automatic reply's draft waiting in the reply box, or its handover to a person, which shows there too
+  // (`agent-draft.tsx` reads the same, so this asks nothing more): while the box is closed, Reply carries a mark, so
+  // either is seen without opening the box to look.
+  const insights = useTicketInsights(ticket.id);
+  // What that card shows, read while the box is closed, so it opens with the card in place rather than growing.
+  const preparedRunId = preparedRunOf(insights.data);
+  const preparedRun = useListData<PreparedDraft>(
+    `tickets/${encodeURIComponent(ticket.id)}/agentDrafts/${encodeURIComponent(preparedRunId ?? '')}`,
+    { active: Boolean(preparedRunId) && !open },
+  );
+  const draftWaiting = Boolean(
+    insights.data?.data.enabled && insights.data.data.customerReply?.waiting,
+  );
+  const handedOver = Boolean(
+    insights.data?.data.enabled && insights.data.data.customerReply?.handoff,
+  );
+  const waitingMark = draftWaiting
+    ? t('tickets.composer.draftWaiting')
+    : handedOver
+      ? t('tickets.composer.handoffWaiting')
+      : undefined;
+  // Asking for a draft is offered while the agents and drafting are on; an older server says nothing of drafting.
+  const agentsOn = Boolean(
+    insights.data?.data.enabled && insights.data.data.draft !== false,
+  );
+  return { insights, preparedRunId, preparedRun, waitingMark, agentsOn };
+}
+
+function DraftButton({ model }: { model: ReturnType<typeof useComposer> }) {
+  const { t, mode, sending, setDraftWanted, drafting, agentsOn } = model;
+  if (mode !== 'reply' || !agentsOn) return null;
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon-sm'
+            aria-label={
+              drafting ? t('ticketAgent.drafting') : t('ticketAgent.draft')
+            }
+            disabled={drafting || sending}
+            className='text-primary hover:text-primary'
+            onClick={() => setDraftWanted(true)}
+          />
+        }
+      >
+        {drafting ? <Spinner /> : <SparklesIcon />}
+      </TooltipTrigger>
+      <TooltipContent>
+        {drafting ? t('ticketAgent.drafting') : t('ticketAgent.draft')}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+function ComposerFeedback({
+  model,
+}: {
+  model: ReturnType<typeof useComposer>;
+}) {
+  const { send, t, failure, outcome, focusBox, check } = model;
+  return (
+    <>
+      <UnknownOutcome
+        outcome={outcome}
+        onResend={(input) =>
+          void send(
+            input.then?.transition === 'complete'
+              ? input.then.substatusId
+                ? 'close'
+                : 'done'
+              : input.then
+                ? 'wait'
+                : 'reply',
+            input,
+          )
+        }
+        check={check}
+        onReleased={() => focusBox()}
+      />
+      {failure === 'sessionExpired' ? (
+        <SessionExpiredAlert inline />
+      ) : failure && !(failure === 'failed' && outcome.unknown) ? (
+        <Alert variant='destructive'>
+          <AlertDescription>
+            {failure === 'stateChanged'
+              ? t('tickets.composer.stateChanged')
+              : t('tickets.composer.failed')}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+    </>
+  );
 }
