@@ -11,6 +11,7 @@ import type { Application } from '@nocobase/app-server/application';
 import { secretsServiceToken } from '@nocobase/app-server/secrets';
 import { findUndeclaredApiRoutes } from '@nocobase/app-server/router';
 import { createAppTest } from '@nocobase/app-testing/server';
+import type { Knex } from 'knex';
 import { afterAll, beforeAll, beforeEach, expect } from 'vitest';
 
 import { connectionsInternalToken } from '../../packages/app-plugin-connections/server/providers/connections.js';
@@ -383,7 +384,8 @@ async function world(testApp: TestApp, app: { container: any }) {
     });
     // What the old address took waits in the connection's webhook inbox until the next drain.
     await app.container.resolve(connectionsInternalToken).drain();
-    await service.drain();
+    // Recreating a connection replaces the channel that owns the in-flight delivery.
+    await support.channel().drain();
     return response;
   };
   return {
@@ -1335,6 +1337,7 @@ test('secrets kept from before connections are resealed into the connection at s
 test('formatted phones follow contact edits and ambiguous full and local matches stay unbound', async ({
   app,
   testApp,
+  connection,
 }) => {
   const w = await world(testApp, app);
   const path = '/contacts/' + w.contact.id;
@@ -1355,7 +1358,20 @@ test('formatted phones follow contact edits and ambiguous full and local matches
     phone: '41555501-34',
   });
   expect(other.status).toBe(201);
-  expect(await w.support.chatSubject('14155550134')).toBeNull();
+  const client = await connection.client<Knex>();
+  const queries: string[] = [];
+  const capture = ({ sql }: { sql: string }) => {
+    if (/phone_digits/iu.test(sql)) queries.push(sql.replace(/["`]/gu, ''));
+  };
+  client.on('query', capture);
+  try {
+    expect(await w.support.chatSubject('14155550134')).toBeNull();
+  } finally {
+    client.off('query', capture);
+  }
+  expect(queries).toEqual([
+    expect.stringMatching(/order by (?:contacts\.)?id asc limit/iu),
+  ]);
   const cleared = await send(w.lead, 'PATCH', path, {
     version: edited.body.data.version,
     phone: null,

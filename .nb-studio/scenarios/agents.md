@@ -5,6 +5,17 @@ function: Ticket assistance
 ```json
 [
   {
+    "key": "agents.company-title",
+    "title": "Ask the assistant for other company tickets by title",
+    "expected": "The results include only other visible tickets for the same company whose titles contain the search text regardless of capitalization.",
+    "permission": true
+  },
+  {
+    "key": "agents.reply-language",
+    "title": "Reply to a customer after translating the title and several messages",
+    "expected": "The suggested reply language follows the customer's latest messages even when the title is translated last in a different language."
+  },
+  {
     "key": "agents.triage",
     "title": "Triage a new ticket",
     "expected": "The timeline identifies the tags and priority applied by the agent."

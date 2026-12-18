@@ -5826,6 +5826,21 @@ test('company ticket tools and drawer references apply the same record scope on 
   )) as Body;
   expect(output.tickets.map((row: Body) => row.id)).toContain(visibleId);
   expect(output.tickets.map((row: Body) => row.id)).not.toContain(hiddenId);
+  await database
+    .connection()
+    .query.updateTable('tickets')
+    .set({ title: 'Printer Jam' })
+    .where('id', 'in', [visibleId, hiddenId, ticketId])
+    .execute();
+  const search = async (q: string) =>
+    (await tool.execute!(
+      { q },
+      { context, toolCallId: 'search', messages: [] },
+    )) as Body;
+  expect(
+    (await search('  pRINter  ')).tickets.map((row: Body) => row.id),
+  ).toEqual([visibleId]);
+  expect((await search('scanner')).tickets).toEqual([]);
   const steps = await projectTrace(
     database,
     app.container.resolve(knowledgeToken),

@@ -242,7 +242,13 @@ export function configureAssistant(
                 f.and([
                   f.string('companyId').eq(str(ticket.companyId)),
                   f.string('id').ne(str(ticket.id)),
-                  ...(q?.trim() ? [f.string('title').includes(q.trim())] : []),
+                  ...(q?.trim()
+                    ? [
+                        f
+                          .string('title')
+                          .includes(q.trim(), { mode: 'insensitive' }),
+                      ]
+                    : []),
                 ]),
               sort: (sort) => sort.field('createdAt').desc(),
               limit: MOST_TICKETS,

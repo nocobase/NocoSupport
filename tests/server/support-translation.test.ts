@@ -10,6 +10,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { supportAgentsToken } from '../../server/providers/support-agents.js';
 import {
+  foundCustomerLanguage,
   parseTranslation,
   type TranslationSubject,
 } from '../../server/providers/support-agents/translate.js';
@@ -963,4 +964,47 @@ test('an acknowledgement a person changed is translated into the other languages
   const lost = await send(admin, 'POST', path, body);
   expect(lost.body.data.texts).toEqual({});
   expect(lost.body.data.failed).toHaveLength(11);
+});
+
+test('reply language follows customer turns even when the title is translated last', async ({
+  connection,
+}) => {
+  const ticketId = randomUUID();
+  const add = (
+    id: string,
+    sourceKey: string,
+    language: string,
+    targetLanguage = 'en',
+    requested: string | null = null,
+  ) =>
+    connection.query
+      .insertInto('supportTranslations')
+      .values({
+        id,
+        sourceKey,
+        ticketId,
+        language,
+        targetLanguage,
+        requested,
+        createdAt: new Date(),
+      })
+      .execute();
+  const language = () => foundCustomerLanguage(connection, ticketId);
+  await add('09', 'title', 'de');
+  expect((await language()).customerLanguage).toBe('de');
+  await add('01', 'ticket', 'fr');
+  expect((await language()).customerLanguage).toBe('fr');
+  await add('05', '002', 'ja');
+  await add('02', '001', 'fr');
+  // The older translation of the latest reply may be returned last without an explicit ordering.
+  await add('03', '002', 'es', 'zh-CN');
+  expect(await language()).toEqual({
+    customerLanguage: 'ja',
+    customerLanguageSource: 'detected',
+  });
+  await add('07', '003', 'ja', 'en', 'it');
+  expect(await language()).toEqual({
+    customerLanguage: 'it',
+    customerLanguageSource: 'requested',
+  });
 });
