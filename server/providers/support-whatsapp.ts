@@ -33,7 +33,7 @@ import { reopenWithinDays } from '../support/tickets.js';
 import { lifecycleRuntimeToken } from './lifecycles.js';
 import { replyFiles } from './support-im/files.js';
 import { str, type ImLogger } from './support-im/values.js';
-import { samePhone } from './support-whatsapp/content.js';
+import { matchingContact } from './support-whatsapp/content.js';
 import {
   DEMO_WHATSAPP_ACCESS_TOKEN,
   DEMO_WHATSAPP_APP_SECRET,
@@ -212,21 +212,12 @@ export class SupportWhatsapp extends SupportChannelConnection {
 
   /** A number with exactly one contact is that contact's company; none or several wait for a person to say. */
   async chatSubject(waId: string) {
-    if (waId.length < 8) return null;
-    const candidates = await this.database
-      .connection()
-      .query.selectFrom('contacts')
-      .select(['id', 'companyId', 'phone'])
-      .where('employed', '=', true)
-      .where('phone', 'like', `%${waId.slice(-4)}%`)
-      .limit(50)
-      .execute();
-    const matches = candidates.filter(({ phone }) => samePhone(phone, waId));
-    return matches.length === 1
+    const contact = await matchingContact(this.database.connection(), waId);
+    return contact
       ? {
           // Bound to the contact's company, and the contact made the conversation's (`chatRegistered`).
-          subject: { type: 'company', id: str(matches[0].companyId) },
-          data: { contactId: str(matches[0].id) },
+          subject: { type: 'company', id: str(contact.companyId) },
+          data: { contactId: str(contact.id) },
         }
       : null;
   }

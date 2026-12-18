@@ -127,6 +127,8 @@ const contactFields = [
   'version',
 ] as const;
 const contactEditable = [
+  // Computed by the server on writes and excluded from contact reads.
+  'phoneDigits',
   'name',
   'phone',
   'email',

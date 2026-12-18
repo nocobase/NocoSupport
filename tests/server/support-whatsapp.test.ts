@@ -1331,3 +1331,37 @@ test('secrets kept from before connections are resealed into the connection at s
   expect((await w.deliver(delivery([later]))).status).toBe(200);
   expect((await messageRow(connection, later.id)).state).toBe('handled');
 });
+
+test('formatted phones follow contact edits and ambiguous full and local matches stay unbound', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(testApp, app);
+  const path = '/contacts/' + w.contact.id;
+  const edited = await send(w.lead, 'PATCH', path, {
+    version: w.contact.version,
+    phone: '+141555501-34',
+  });
+  expect(edited.status).toBe(200);
+  expect(edited.body.data.phone).toBe('+141555501-34');
+  expect(edited.body.data).not.toHaveProperty('phoneDigits');
+  expect(await w.support.chatSubject(w.waId)).toBeNull();
+  expect(await w.support.chatSubject('14155550134')).toMatchObject({
+    data: { contactId: w.contact.id },
+  });
+  const other = await send(w.lead, 'POST', '/contacts', {
+    name: 'Local',
+    companyId: w.company.id,
+    phone: '41555501-34',
+  });
+  expect(other.status).toBe(201);
+  expect(await w.support.chatSubject('14155550134')).toBeNull();
+  const cleared = await send(w.lead, 'PATCH', path, {
+    version: edited.body.data.version,
+    phone: null,
+  });
+  expect(cleared.status).toBe(200);
+  expect(await w.support.chatSubject('14155550134')).toMatchObject({
+    data: { contactId: other.body.data.id },
+  });
+});

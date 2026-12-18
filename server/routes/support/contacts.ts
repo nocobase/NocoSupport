@@ -27,7 +27,7 @@ import { IM_CHAT_CONTACTS } from '../../providers/support-im/values.js';
 
 import { companyLogos, type CompanyLogoView } from '../../support/files.js';
 import { aggregateInstant } from '../../support/ticket-rows.js';
-import { normalizePhone } from '../../support/values.js';
+import { contactPhoneFields, normalizePhone } from '../../support/values.js';
 import {
   Contact as ContactSchema,
   ContactDetail,
@@ -745,7 +745,7 @@ export function contactRoutes(
                 id,
                 name: input.name,
                 companyId: input.companyId,
-                phone,
+                ...contactPhoneFields(phone),
                 email,
                 jobTitle: input.jobTitle || null,
                 gender: input.gender ?? 'unknown',
@@ -865,7 +865,11 @@ export function contactRoutes(
         'ownerId',
         'portalAccess',
       ]);
-      if (input.phone !== undefined) values.phone = phoneValue(input.phone);
+      if (input.phone !== undefined)
+        Object.assign(
+          values,
+          contactPhoneFields(phoneValue(input.phone) ?? null),
+        );
       if (input.email !== undefined) values.email = input.email;
       if (input.jobTitle !== undefined)
         values.jobTitle = input.jobTitle || null;

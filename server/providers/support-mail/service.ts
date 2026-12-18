@@ -40,7 +40,7 @@ import {
 } from '../../support/acknowledgements.js';
 import { readMailRecipients } from '../../support/mail-recipients.js';
 import { mailSearchText } from '../../support/mail-search.js';
-import type { Priority } from '../../support/values.js';
+import { contactPhoneFields, type Priority } from '../../support/values.js';
 import { quotingMail, replyMail } from './mail-body.js';
 import {
   mailSubject,
@@ -1729,7 +1729,8 @@ export class SupportMailService {
       throw mailError('MAIL_CONTACT_EMAIL_DIFFERS', 'INVALID_ARGUMENT');
     const values: Record<string, unknown> = {};
     if (!current && sender) values.email = address(sender);
-    if (!str(contact.phone) && input.phone) values.phone = input.phone;
+    if (!str(contact.phone) && input.phone)
+      Object.assign(values, contactPhoneFields(input.phone));
     if (!str(contact.jobTitle) && input.jobTitle)
       values.jobTitle = input.jobTitle;
     if (!Object.keys(values).length) return contact;
@@ -1773,7 +1774,7 @@ export class SupportMailService {
         name: input.name,
         companyId: input.companyId,
         email: address(input.email),
-        phone: input.phone || null,
+        ...contactPhoneFields(input.phone || null),
         jobTitle: input.jobTitle || null,
         employed: true,
         primary: false,

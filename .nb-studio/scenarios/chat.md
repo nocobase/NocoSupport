@@ -68,7 +68,14 @@ function: Chat intake
   {
     "key": "chat.whatsapp",
     "title": "Start a WhatsApp conversation",
-    "expected": "A known number’s ticket belongs to its matching contact."
+    "expected": "A number stored with spaces or hyphens opens a ticket for the one matching current contact, even if many numbers share its last four digits.",
+    "requires": ["device"]
+  },
+  {
+    "key": "chat.ambiguous-number",
+    "title": "Review an incoming WhatsApp message with more than one matching contact",
+    "requires": ["device"],
+    "expected": "The conversation waits for manual assignment when two current contacts match the full or local number."
   },
   {
     "key": "chat.wechat",
