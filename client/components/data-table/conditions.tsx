@@ -127,12 +127,7 @@ function initial(field: DataTableConditionField): DataTableCondition {
   return {
     field: field.id,
     op,
-    value:
-      field.type === 'enum'
-        ? (field.options?.[0]?.value ?? '')
-        : field.type === 'number'
-          ? 0
-          : '',
+    value: field.type === 'enum' ? (field.options?.[0]?.value ?? '') : '',
   };
 }
 
@@ -160,11 +155,11 @@ export function DataTableConditionFilter({
     conditions.fields.find((item) => item.id === current.field) ??
     conditions.fields[0];
   const full = conditions.value.length >= (conditions.max ?? 10);
+  const draftValue = String(current.value).trim();
   const complete =
     noValue(current.op) ||
-    (typeof current.value === 'number'
-      ? Number.isFinite(current.value)
-      : current.value.trim() !== '');
+    (draftValue !== '' &&
+      (field.type !== 'number' || Number.isFinite(Number(draftValue))));
   const title = t('dataTable.filter', { defaultValue: 'Filter' });
   const add = () => {
     if (!complete || full) return;
@@ -174,9 +169,9 @@ export function DataTableConditionFilter({
         ...current,
         value: noValue(current.op)
           ? ''
-          : typeof current.value === 'string'
-            ? current.value.trim()
-            : current.value,
+          : field.type === 'number'
+            ? Number(draftValue)
+            : draftValue,
       },
     ]);
     setDraft(undefined);
@@ -265,10 +260,7 @@ export function DataTableConditionFilter({
                 onChange={(event) =>
                   setDraft({
                     ...current,
-                    value:
-                      field.type === 'number'
-                        ? Number(event.target.value)
-                        : event.target.value,
+                    value: event.target.value,
                   })
                 }
               />

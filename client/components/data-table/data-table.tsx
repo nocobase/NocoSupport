@@ -1,6 +1,10 @@
 import type { ListState } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { ListFeedback, ListFeedbackActions } from '#components/list-feedback';
+import { ListFeedback } from '#components/list-feedback';
+import { DataTableToolbar } from './toolbar.js';
+import { useColumnLayout } from './column-layout.js';
+import type { DataTableConditions } from './conditions.js';
+import type { DataTableSearchProps } from './search.js';
 import { RefreshIndicator } from '#components/loading';
 import {
   type Column,
@@ -22,7 +26,6 @@ import {
 } from '@tanstack/react-table';
 import {
   type HTMLAttributes,
-  type PointerEvent as ReactPointerEvent,
   type ReactElement,
   type ReactNode,
   useEffect,
@@ -33,14 +36,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 
-import {
-  DataTableConditionFilter,
-  type DataTableConditions,
-} from './conditions.js';
-import { DataTableFilterSheet, DataTableInlineFilters } from './filters.js';
-import { DataTableSearch, type DataTableSearchProps } from './search.js';
 import { DataTablePagination } from './pagination.js';
-import { DataTableSortMenu } from './sort-menu.js';
 import { DataTableColumnHeader } from './column-header.js';
 import {
   Table,
@@ -140,7 +136,8 @@ export interface DataTableProps<TData, TValue = unknown> {
   readonly onRowClick?: (row: Row<TData>) => void;
   /**
    * Extra attributes for a body row, such as those that make it draggable (application addition, for a list ordered
-   * by dragging). A `className` here joins the row's own.
+   * by dragging). A `className` here joins the row's own. The supplied click handler runs first and can
+   * prevent the table's `onRowClick` with `event.preventDefault()`.
    */
   readonly getRowProps?: (
     row: Row<TData>,
@@ -237,10 +234,6 @@ export interface DataTableViews {
   };
 }
 
-/** Narrowest and widest a dragged column may be, in pixels. */
-const MIN_WIDTH = 48;
-const MAX_WIDTH = 1200;
-
 export interface DataTableCardParts {
   /** The row's actions cell, or `null` when the table has no visible actions column. */
   readonly actions: ReactNode;
@@ -274,12 +267,6 @@ function limitSorting<TData, TValue>(
       : limited;
   });
 }
-
-const DENSITY_CELL = {
-  compact: 'py-1',
-  standard: '',
-  comfortable: 'py-3',
-} as const;
 
 /** The view's column layout as TanStack state: order (columns the view does not list keep their place) and visibility. */
 function viewLayout<TData, TValue>(
@@ -360,84 +347,22 @@ function columnClass(column: { readonly meta?: unknown }): string | undefined {
   return meta?.className;
 }
 
-/**
- * A table driven by TanStack Table with client-side sorting, filtering, column
- * visibility, row selection and pagination, composed from the shadcn `Table`
- * primitive the way the shadcn Data Table guide describes.
- *
- * Column definitions decide what each feature does: sort through
- * `DataTableColumnHeader`, filter from the `toolbar` with
- * `table.getColumn(id)?.setFilterValue(...)`, and select rows with a display
- * column that renders a `Checkbox`.
- */
-export function DataTable<TData, TValue = unknown>({
+function useTableModel<TData, TValue>({
   columns,
   data,
-  className,
-  variant = 'framed',
-  toolbar,
-  emptyMessage,
-  pagination = true,
-  pageSize = 10,
-  pageSizeOptions,
-  getRowId,
-  onRowClick,
-  getRowProps,
-  manualPagination = false,
-  rowCount,
-  paginationState,
-  onPaginationChange,
-  manualSorting = false,
-  sortingState,
-  onSortingChange,
-  showSelectedCount = true,
-  loading,
-  loadingIdentity,
-  summary,
-  listState,
-  onRetry,
-  onClearFilters,
-  filtered = false,
-  emptyAction,
-  search,
-  searchBox,
-  conditions,
-  filters,
-  filterCount = 0,
-  getColumnLabel,
-  renderCard,
-  actionsColumnId = 'actions',
-  selectionColumnId = 'select',
   sortableColumns,
   views,
-}: DataTableProps<TData, TValue>): ReactElement {
-  const { t } = useTranslation();
-  const phone = useIsPhone(
-    renderCard !== undefined ||
-      filters !== undefined ||
-      views !== undefined ||
-      conditions !== undefined,
-  );
-  // With saved views a phone card is built from the view's columns, never from the host's free-form card.
-  const viewCard = useMemo(
-    () =>
-      views
-        ? (row: Row<TData>, card: DataTableCardParts) => (
-            <TableViewCard
-              row={row}
-              actions={card.actions}
-              skip={[actionsColumnId, selectionColumnId]}
-              labelOf={(column) =>
-                views.labelOf(column.id) ??
-                views.columns.find((spec) => spec.id === column.id)?.label ??
-                column.id
-              }
-            />
-          )
-        : undefined,
-    [views, actionsColumnId, selectionColumnId],
-  );
-  const cards = phone && (viewCard ?? renderCard);
+  manualPagination = false,
+  manualSorting = false,
+  pagination = true,
+  paginationState,
+  rowCount,
+  onPaginationChange,
+  sortingState,
+  onSortingChange,
+  getRowId,
+  pageSize = 10,
+}: DataTableProps<TData, TValue>) {
   const tableData = useMemo(() => [...data], [data]);
   // Compare by content: hosts usually pass a new array literal on every render.
   const sortableKey = sortableColumns?.join('\u0000');
@@ -469,9 +394,7 @@ export function DataTable<TData, TValue = unknown>({
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
 
-  // TanStack Table hands back one mutable instance that the React Compiler
-  // cannot memoize, so it skips compiling this component; the table is still
-  // correct without it.
+  // TanStack Table returns a mutable instance that the React Compiler cannot memoize.
   // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable({
     data: tableData,
@@ -512,161 +435,77 @@ export function DataTable<TData, TValue = unknown>({
       ? { getPaginationRowModel: getPaginationRowModel() }
       : {}),
   });
+  return table;
+}
 
-  const rows = table.getRowModel().rows;
-  const columnLabel =
-    getColumnLabel && views
-      ? (column: Column<TData, unknown>) =>
-          views.labelOf(column.id) ?? getColumnLabel(column)
-      : getColumnLabel;
-  const phoneSort =
-    cards && columnLabel !== undefined ? columnLabel : undefined;
-  const freezeCount = views
-    ? Math.max(0, views.draft.freezeCount ?? (views.draft.freezeFirst ? 1 : 0))
-    : 0;
-  const frozenColumns = table
-    .getVisibleLeafColumns()
-    .slice(0, freezeCount)
-    .map((column) => column.id);
-  const frozenKey = frozenColumns.join('\u0000');
-  // The left offset of each frozen column: the widths of the frozen columns before it, measured from the header.
-  const headerRowRef = useRef<HTMLTableRowElement>(null);
-  const [frozenOffsets, setFrozenOffsets] = useState<Record<string, number>>(
-    {},
+function useCards<TData, TValue>({
+  views,
+  conditions,
+  filters,
+  renderCard,
+  actionsColumnId = 'actions',
+  selectionColumnId = 'select',
+}: DataTableProps<TData, TValue>) {
+  const phone = useIsPhone(
+    renderCard !== undefined ||
+      filters !== undefined ||
+      views !== undefined ||
+      conditions !== undefined,
   );
-  // Widths stored by the extension, and the one being dragged right now.
-  const [dragging, setDragging] = useState<{
-    readonly id: string;
-    readonly width: number;
-  }>();
-  const widthOf = (id: string): number | undefined =>
-    dragging?.id === id
-      ? dragging.width
-      : views?.draft.columns.find((column) => column.id === id)?.width;
-  const widthKey = views
-    ? JSON.stringify(views.draft.columns.map((column) => column.width ?? 0))
-    : '';
-  useEffect(() => {
-    const row = headerRowRef.current;
-    const ids = frozenKey ? frozenKey.split('\u0000') : [];
-    if (!row || !ids.length) {
-      setFrozenOffsets((old) => (Object.keys(old).length ? {} : old));
-      return;
-    }
-    const measure = () => {
-      const next: Record<string, number> = {};
-      let left = 0;
-      for (const id of ids) {
-        next[id] = left;
-        const cell = row.querySelector<HTMLElement>(
-          `th[data-column="${CSS.escape(id)}"]`,
-        );
-        left += cell?.offsetWidth ?? 0;
-      }
-      setFrozenOffsets((old) =>
-        JSON.stringify(old) === JSON.stringify(next) ? old : next,
-      );
-    };
-    measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
-    for (const cell of row.querySelectorAll('th')) observer.observe(cell);
-    return () => observer.disconnect();
-  }, [frozenKey, widthKey, dragging, cards]);
-  const frozenStyle = (id: string) =>
-    frozenColumns.includes(id)
-      ? { position: 'sticky' as const, left: frozenOffsets[id] ?? 0 }
-      : undefined;
-  const sizeStyle = (id: string) => {
-    const width = widthOf(id);
-    return width === undefined
-      ? undefined
-      : { width, minWidth: width, maxWidth: width };
-  };
-  const frozen = 'z-10 bg-background';
-  const lastFrozen = frozenColumns.at(-1);
-  const startResize = (id: string, event: ReactPointerEvent<HTMLElement>) => {
-    const setWidth = views?.setColumnWidth;
-    const cell = event.currentTarget.closest('th');
-    if (!setWidth || !cell) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const startX = event.clientX;
-    const startWidth = cell.offsetWidth;
-    let width = startWidth;
-    const move = (next: PointerEvent) => {
-      width = Math.round(
-        Math.min(
-          MAX_WIDTH,
-          Math.max(MIN_WIDTH, startWidth + next.clientX - startX),
-        ),
-      );
-      setDragging({ id, width });
-    };
-    const end = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', end);
-      window.removeEventListener('pointercancel', end);
-      setDragging(undefined);
-      if (width !== startWidth) setWidth(id, width);
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', end);
-    window.addEventListener('pointercancel', end);
-  };
-  const densityCell = views ? DENSITY_CELL[views.draft.density] : '';
-  const selectionHeader = cards
-    ? table
-        .getHeaderGroups()
-        .at(-1)
-        ?.headers.find(
-          (header) =>
-            header.column.id === selectionColumnId &&
-            header.column.getIsVisible(),
-        )
-    : undefined;
-  const requestedState =
-    (listState === 'ready' && rows.length === 0
-      ? columnFilters.length > 0
-        ? 'no-results'
-        : 'empty'
-      : listState) ??
-    (loading && data.length === 0
-      ? 'loading'
-      : rows.length
-        ? 'ready'
-        : columnFilters.length
-          ? 'no-results'
-          : 'empty');
-  const state =
-    (requestedState === 'empty' || requestedState === 'no-results') &&
-    ((manualPagination && columnFilters.length === 0 && (rowCount ?? 0) > 0) ||
-      (!manualPagination && table.getPrePaginationRowModel().rows.length > 0))
-      ? 'loading'
-      : requestedState;
-  const clearFilters = () => {
-    table.resetColumnFilters();
-    table.setPageIndex(0);
-    onClearFilters?.();
-  };
-  // The host's applied search or filters keep "Clear filters" beside its controls while rows show.
-  const clearsWithResults = filtered && onClearFilters !== undefined;
-  const hasStateActions =
-    (state === 'no-results' &&
-      (columnFilters.length > 0 || onClearFilters !== undefined)) ||
-    (clearsWithResults &&
-      state !== 'forbidden' &&
-      state !== 'unauthenticated') ||
-    ((state === 'failed' || state === 'refresh-failed') &&
-      onRetry !== undefined) ||
-    state === 'unauthenticated';
-  const showRows =
-    rows.length > 0 && (state === 'ready' || state === 'refresh-failed');
-  const showFeedback = !showRows || state === 'refresh-failed';
-  const feedbackColumnCount = Math.max(1, table.getVisibleLeafColumns().length);
-  const showPagination =
-    pagination &&
-    (state === 'ready' || (state === 'refresh-failed' && rows.length > 0));
+  // With saved views a phone card is built from the view's columns, never from the host's free-form card.
+  const viewCard = useMemo(
+    () =>
+      views
+        ? (row: Row<TData>, card: DataTableCardParts) => (
+            <TableViewCard
+              row={row}
+              actions={card.actions}
+              skip={[actionsColumnId, selectionColumnId]}
+              labelOf={(column) =>
+                views.labelOf(column.id) ??
+                views.columns.find((spec) => spec.id === column.id)?.label ??
+                column.id
+              }
+            />
+          )
+        : undefined,
+    [views, actionsColumnId, selectionColumnId],
+  );
+  const cards = phone && (viewCard ?? renderCard);
+  return { phone, cards };
+}
+
+function resolveState<TData, TValue>(
+  table: TableInstance<TData>,
+  {
+    listState,
+    loading,
+    data,
+    manualPagination = false,
+    rowCount,
+  }: DataTableProps<TData, TValue>,
+): ListState {
+  const { columnFilters } = table.getState();
+  const rows = table.getRowModel().rows;
+  const empty = columnFilters.length ? 'no-results' : 'empty';
+  if (listState === undefined && loading && !data.length) return 'loading';
+  const requestedState = listState ?? 'ready';
+  if (requestedState === 'ready' && rows.length) return 'ready';
+  if (!['ready', 'empty', 'no-results'].includes(requestedState))
+    return requestedState;
+  const hasResults = manualPagination
+    ? !columnFilters.length && (rowCount ?? 0) > 0
+    : table.getPrePaginationRowModel().rows.length > 0;
+  if (hasResults) return 'loading';
+  return requestedState === 'ready' ? empty : requestedState;
+}
+
+function useReservedSpace(
+  showRows: boolean,
+  showPagination: boolean,
+  cards: boolean,
+  state: ListState,
+) {
   // A new query hides the previous rows at once; keep their body and footer
   // geometry while it loads so the page below does not jump.
   const bodyRef = useRef<HTMLTableSectionElement>(null);
@@ -696,304 +535,409 @@ export function DataTable<TData, TValue = unknown>({
     return () => observer.disconnect();
   }, [showRows, showPagination, cards]);
   const reserving = state === 'loading' && reserved !== undefined;
-  const extension = views?.renderToolbar({ phone });
-  const searchNode =
-    search ?? (searchBox ? <DataTableSearch {...searchBox} /> : undefined);
+  return {
+    bodyRef,
+    cardListRef,
+    footerRef,
+    reserving,
+    height: reserving && reserved.body > 0 ? reserved.body : undefined,
+  };
+}
 
+type Layout = ReturnType<typeof useColumnLayout>;
+
+function ColumnHeaders<TData>({
+  table,
+  layout,
+  views,
+}: {
+  table: TableInstance<TData>;
+  layout: Layout;
+  views?: DataTableViews;
+}) {
+  const { t } = useTranslation();
+  const {
+    headerRowRef,
+    sizeStyle,
+    frozenStyle,
+    frozenColumns,
+    frozen,
+    lastFrozen,
+    dragging,
+    startResize,
+  } = layout;
   return (
-    <div className={cn('flex flex-col gap-4', className)}>
-      {toolbar ||
-      hasStateActions ||
-      searchNode !== undefined ||
-      filters !== undefined ||
-      conditions !== undefined ||
-      extension?.start != null ||
-      extension?.end != null ||
-      phoneSort ? (
-        // One row on every width (mobile.md M4.1): the search box takes the remaining width, then the filters (or the
-        // phone's Filters button) and the phone's Sort button. Only transient actions such as Clear wrap below.
-        <div
-          data-slot='data-table-toolbar'
-          className='flex flex-wrap items-center gap-2'
-        >
-          {searchNode !== undefined ? (
-            <div className='flex min-w-0 flex-1 basis-40 md:max-w-sm'>
-              {searchNode}
-            </div>
-          ) : null}
-          {conditions ? (
-            <DataTableConditionFilter conditions={conditions} compact={phone} />
-          ) : null}
-          {extension?.start}
-          {filters === undefined ? null : phone ? (
-            <DataTableFilterSheet count={filterCount}>
-              {filters}
-            </DataTableFilterSheet>
-          ) : (
-            <DataTableInlineFilters>{filters}</DataTableInlineFilters>
-          )}
-          {phoneSort ? (
-            <DataTableSortMenu
-              table={table}
-              compact
-              getColumnLabel={phoneSort}
-            />
-          ) : null}
-          {toolbar?.(table)}
-          {extension?.end != null ? (
-            <div
-              data-slot='data-table-extension-actions'
-              // The summary is on the pager's left here (application change), so the actions always end the row.
-              className='ml-auto flex shrink-0 items-center gap-2'
-            >
-              {extension.end}
-            </div>
-          ) : null}
-          <ListFeedbackActions
-            state={state}
-            onClear={
-              columnFilters.length > 0 || onClearFilters
-                ? clearFilters
-                : undefined
-            }
-            filtered={clearsWithResults}
-            onRetry={onRetry}
-            busy={loading}
-          />
-        </div>
-      ) : null}
-      {cards ? (
-        <div className='relative'>
-          <RefreshIndicator
-            pending={Boolean(loading && showRows && state !== 'refresh-failed')}
-            identity={loadingIdentity}
-          />
-          {showFeedback ? (
-            <div
-              className='rounded-lg border'
-              style={
-                reserving && reserved.body > 0
-                  ? { height: reserved.body }
+    <TableHeader>
+      {table.getHeaderGroups().map((headerGroup) => (
+        <TableRow key={headerGroup.id} ref={headerRowRef}>
+          {headerGroup.headers.map((header) => (
+            <TableHead
+              key={header.id}
+              colSpan={header.colSpan}
+              className={columnClass(header.column.columnDef)}
+              // Without views the header cell renders exactly as it did before the extension point.
+              {...(views
+                ? {
+                    'data-column': header.column.id,
+                    style: {
+                      ...sizeStyle(header.column.id),
+                      ...frozenStyle(header.column.id),
+                    },
+                    className: cn(
+                      columnClass(header.column.columnDef),
+                      views.setColumnWidth && 'relative',
+                      frozenColumns.includes(header.column.id) && frozen,
+                      header.column.id === lastFrozen && 'border-r',
+                    ),
+                  }
+                : {})}
+              aria-sort={
+                header.column.getCanSort()
+                  ? header.column.getIsSorted() === 'asc'
+                    ? 'ascending'
+                    : header.column.getIsSorted() === 'desc'
+                      ? 'descending'
+                      : 'none'
                   : undefined
               }
             >
-              {state !== 'loading' || loading !== false ? (
-                <ListFeedback
-                  state={state}
-                  identity={loadingIdentity}
-                  empty={emptyMessage}
-                  emptyAction={emptyAction}
+              {header.isPlaceholder
+                ? null
+                : flexRender(
+                    header.column.columnDef.header,
+                    header.getContext(),
+                  )}
+              {views?.setColumnWidth && !header.isPlaceholder ? (
+                <div
+                  role='separator'
+                  aria-orientation='vertical'
+                  aria-label={t('dataTable.resizeColumn', {
+                    defaultValue:
+                      'Drag to resize; double-click to fit the content',
+                  })}
+                  data-slot='data-table-resize-handle'
+                  className={cn(
+                    'absolute top-0 right-0 z-20 h-full w-2 cursor-col-resize touch-none select-none after:absolute after:inset-y-2 after:right-0 after:w-px after:bg-border hover:after:w-0.5 hover:after:bg-primary',
+                    dragging?.id === header.column.id &&
+                      'after:w-0.5 after:bg-primary',
+                  )}
+                  onPointerDown={(event) =>
+                    startResize(header.column.id, event)
+                  }
+                  onClick={(event) => event.stopPropagation()}
+                  onDoubleClick={(event) => {
+                    event.stopPropagation();
+                    views.setColumnWidth?.(header.column.id, undefined);
+                  }}
                 />
               ) : null}
-            </div>
-          ) : null}
-          {showRows && selectionHeader ? (
-            // Select all on this page stays available without the table header (mobile.md M3.2).
-            <label
-              data-slot='data-table-card-select-all'
-              className='mb-2 flex items-center gap-3 rounded-lg border px-4 py-2 text-sm'
-            >
-              {flexRender(
-                selectionHeader.column.columnDef.header,
-                selectionHeader.getContext(),
-              )}
-              {/* Visible and clickable, but not read out: the header checkbox carries its own name, and a label's text
+            </TableHead>
+          ))}
+        </TableRow>
+      ))}
+    </TableHeader>
+  );
+}
+
+function DataRow<TData, TValue>({
+  row,
+  options,
+  layout,
+}: {
+  row: Row<TData>;
+  options: DataTableProps<TData, TValue>;
+  layout: Layout;
+}) {
+  const { views, getRowProps, onRowClick } = options;
+  const {
+    sizeStyle,
+    frozenStyle,
+    frozenColumns,
+    frozen,
+    lastFrozen,
+    widthOf,
+    densityCell,
+  } = layout;
+  const props = getRowProps?.(row);
+  return (
+    <TableRow
+      data-state={row.getIsSelected() ? 'selected' : undefined}
+      {...props}
+      className={cn(onRowClick && 'cursor-pointer', props?.className)}
+      onClick={
+        onRowClick
+          ? (event) => {
+              props?.onClick?.(event);
+              if (!event.defaultPrevented) onRowClick(row);
+            }
+          : props?.onClick
+      }
+    >
+      {row.getVisibleCells().map((cell) => (
+        <TableCell
+          key={cell.id}
+          style={
+            views
+              ? {
+                  ...sizeStyle(cell.column.id),
+                  ...frozenStyle(cell.column.id),
+                }
+              : undefined
+          }
+          className={
+            views
+              ? cn(
+                  columnClass(cell.column.columnDef),
+                  densityCell,
+                  widthOf(cell.column.id) !== undefined &&
+                    'overflow-hidden text-ellipsis',
+                  frozenColumns.includes(cell.column.id) && frozen,
+                  cell.column.id === lastFrozen && 'border-r',
+                )
+              : columnClass(cell.column.columnDef)
+          }
+        >
+          {flexRender(cell.column.columnDef.cell, cell.getContext())}
+        </TableCell>
+      ))}
+    </TableRow>
+  );
+}
+
+function CardRows<TData, TValue>({
+  table,
+  options,
+  render,
+  cardListRef,
+  showFeedback,
+}: {
+  table: TableInstance<TData>;
+  options: DataTableProps<TData, TValue>;
+  render: NonNullable<DataTableProps<TData, TValue>['renderCard']>;
+  cardListRef: ReturnType<typeof useReservedSpace>['cardListRef'];
+  showFeedback: boolean;
+}) {
+  const { t } = useTranslation();
+  const {
+    actionsColumnId = 'actions',
+    selectionColumnId = 'select',
+    variant = 'framed',
+    loading,
+  } = options;
+  const rows = table.getRowModel().rows;
+  const selectionHeader = table
+    .getHeaderGroups()
+    .at(-1)
+    ?.headers.find(
+      (header) =>
+        header.column.id === selectionColumnId && header.column.getIsVisible(),
+    );
+
+  return (
+    <>
+      {selectionHeader ? (
+        // Select all on this page stays available without the table header (mobile.md M3.2).
+        <label
+          data-slot='data-table-card-select-all'
+          className='mb-2 flex items-center gap-3 rounded-lg border px-4 py-2 text-sm'
+        >
+          {flexRender(
+            selectionHeader.column.columnDef.header,
+            selectionHeader.getContext(),
+          )}
+          {/* Visible and clickable, but not read out: the header checkbox carries its own name, and a label's text
                   would be added to it (Base UI names a checkbox by its enclosing label), reading it twice. */}
-              <span aria-hidden='true'>
-                {t('dataTable.selectPage', {
-                  defaultValue: 'Select all on this page',
-                })}
-              </span>
-            </label>
+          <span aria-hidden='true'>
+            {t('dataTable.selectPage', {
+              defaultValue: 'Select all on this page',
+            })}
+          </span>
+        </label>
+      ) : null}
+      <ul
+        ref={cardListRef}
+        aria-busy={loading}
+        // Ruled, the cards are rows edge to edge with a rule above the first, as the ruled-row lists are on a phone;
+        // framed, they are cards apart (application change).
+        className={cn(
+          'flex flex-col',
+          variant === 'ruled' ? '-mx-4 border-t sm:-mx-6' : 'gap-2',
+          showFeedback && 'mt-2',
+        )}
+      >
+        {rows.map((row) => (
+          <DataTableCard
+            key={row.id}
+            row={row}
+            render={render}
+            actionsColumnId={actionsColumnId}
+          />
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function DesktopTable<TData, TValue>({
+  options,
+  table,
+  bodyRef,
+  showRows,
+  indicator,
+  feedback,
+  height,
+}: {
+  options: DataTableProps<TData, TValue>;
+  table: TableInstance<TData>;
+  bodyRef: ReturnType<typeof useReservedSpace>['bodyRef'];
+  showRows: boolean;
+  indicator: ReactElement;
+  feedback: ReactElement | null | undefined;
+  height: number | undefined;
+}) {
+  const { variant = 'framed', views, loading } = options;
+  const rows = table.getRowModel().rows;
+  const layout = useColumnLayout(table, views);
+  const feedbackColumnCount = Math.max(1, table.getVisibleLeafColumns().length);
+  return (
+    <div
+      // The ruled table's look is in styles.css, beside the shared table rules it overrides, which are unlayered.
+      data-table-variant={variant}
+      className={
+        variant === 'ruled'
+          ? // Drawn up toward what is above it, as the ruled lists' title row is (`RowTitles`).
+            'relative -mx-4 sm:-mx-6 md:-mx-8 md:-mt-4'
+          : 'relative overflow-hidden rounded-lg border'
+      }
+    >
+      {/* A retry after a refresh failure is announced by its own toolbar button. */}
+      {indicator}
+      {/* Only retained rows are busy; a loading body owns its own busy region and status. */}
+      <Table aria-busy={loading && showRows}>
+        <ColumnHeaders table={table} layout={layout} views={views} />
+        {/* Rows on white, whatever the page behind: a list reads as one surface (application change). */}
+        <TableBody
+          ref={bodyRef}
+          className={variant === 'ruled' ? undefined : 'bg-card'}
+        >
+          {feedback !== undefined ? (
+            <TableRow>
+              <TableCell
+                colSpan={feedbackColumnCount}
+                className='p-0'
+                style={{ height }}
+              >
+                {feedback}
+              </TableCell>
+            </TableRow>
           ) : null}
-          {showRows ? (
-            <ul
-              ref={cardListRef}
-              aria-busy={loading}
-              // Ruled, the cards are rows edge to edge with a rule above the first, as the ruled-row lists are on a phone;
-              // framed, they are cards apart (application change).
-              className={cn(
-                'flex flex-col',
-                variant === 'ruled' ? '-mx-4 border-t sm:-mx-6' : 'gap-2',
-                showFeedback && 'mt-2',
-              )}
-            >
-              {rows.map((row) => (
-                <DataTableCard
+          {showRows
+            ? rows.map((row) => (
+                <DataRow
                   key={row.id}
                   row={row}
-                  render={cards}
-                  actionsColumnId={actionsColumnId}
+                  options={options}
+                  layout={layout}
                 />
-              ))}
-            </ul>
+              ))
+            : null}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+/**
+ * A table driven by TanStack Table with client-side sorting, filtering, column
+ * visibility, row selection and pagination, composed from the shadcn `Table`
+ * primitive the way the shadcn Data Table guide describes.
+ *
+ * Column definitions decide what each feature does: sort through
+ * `DataTableColumnHeader`, filter from the `toolbar` with
+ * `table.getColumn(id)?.setFilterValue(...)`, and select rows with a display
+ * column that renders a `Checkbox`.
+ */
+export function DataTable<TData, TValue = unknown>(
+  options: DataTableProps<TData, TValue>,
+): ReactElement {
+  const {
+    className,
+    loading,
+    loadingIdentity,
+    emptyMessage,
+    emptyAction,
+    pagination = true,
+    pageSizeOptions,
+    summary,
+    showSelectedCount = true,
+  } = options;
+  const { phone, cards } = useCards(options);
+  const table = useTableModel(options);
+  const rows = table.getRowModel().rows;
+
+  const state = resolveState(table, options);
+  const showRows =
+    rows.length > 0 && (state === 'ready' || state === 'refresh-failed');
+  const showFeedback = !showRows || state === 'refresh-failed';
+
+  const showPagination =
+    pagination &&
+    (state === 'ready' || (state === 'refresh-failed' && rows.length > 0));
+
+  const { bodyRef, cardListRef, footerRef, reserving, height } =
+    useReservedSpace(showRows, showPagination, Boolean(cards), state);
+  const feedback =
+    state !== 'loading' || loading !== false ? (
+      <ListFeedback
+        state={state}
+        identity={loadingIdentity}
+        empty={emptyMessage}
+        emptyAction={emptyAction}
+      />
+    ) : null;
+  const indicator = (
+    <RefreshIndicator
+      pending={Boolean(loading && showRows && state !== 'refresh-failed')}
+      identity={loadingIdentity}
+    />
+  );
+  return (
+    <div className={cn('flex flex-col gap-4', className)}>
+      <DataTableToolbar
+        options={options}
+        table={table}
+        phone={phone}
+        cards={Boolean(cards)}
+        state={state}
+      />
+      {cards ? (
+        <div className='relative'>
+          {indicator}
+          {showFeedback ? (
+            <div className='rounded-lg border' style={{ height }}>
+              {feedback}
+            </div>
+          ) : null}
+          {showRows ? (
+            <CardRows
+              table={table}
+              options={options}
+              render={cards}
+              cardListRef={cardListRef}
+              showFeedback={showFeedback}
+            />
           ) : null}
         </div>
       ) : (
-        <div
-          // The ruled table's look is in styles.css, beside the shared table rules it overrides, which are unlayered.
-          data-table-variant={variant}
-          className={
-            variant === 'ruled'
-              ? // Drawn up toward what is above it, as the ruled lists' title row is (`RowTitles`).
-                'relative -mx-4 sm:-mx-6 md:-mx-8 md:-mt-4'
-              : 'relative overflow-hidden rounded-lg border'
-          }
-        >
-          {/* A retry after a refresh failure is announced by its own toolbar button. */}
-          <RefreshIndicator
-            pending={Boolean(loading && showRows && state !== 'refresh-failed')}
-            identity={loadingIdentity}
-          />
-          {/* Only retained rows are busy; a loading body owns its own busy region and status. */}
-          <Table aria-busy={loading && showRows}>
-            <TableHeader>
-              {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow key={headerGroup.id} ref={headerRowRef}>
-                  {headerGroup.headers.map((header) => (
-                    <TableHead
-                      key={header.id}
-                      colSpan={header.colSpan}
-                      className={columnClass(header.column.columnDef)}
-                      // Without views the header cell renders exactly as it did before the extension point.
-                      {...(views
-                        ? {
-                            'data-column': header.column.id,
-                            style: {
-                              ...sizeStyle(header.column.id),
-                              ...frozenStyle(header.column.id),
-                            },
-                            className: cn(
-                              columnClass(header.column.columnDef),
-                              views.setColumnWidth && 'relative',
-                              frozenColumns.includes(header.column.id) &&
-                                frozen,
-                              header.column.id === lastFrozen && 'border-r',
-                            ),
-                          }
-                        : {})}
-                      aria-sort={
-                        header.column.getCanSort()
-                          ? header.column.getIsSorted() === 'asc'
-                            ? 'ascending'
-                            : header.column.getIsSorted() === 'desc'
-                              ? 'descending'
-                              : 'none'
-                          : undefined
-                      }
-                    >
-                      {header.isPlaceholder
-                        ? null
-                        : flexRender(
-                            header.column.columnDef.header,
-                            header.getContext(),
-                          )}
-                      {views?.setColumnWidth && !header.isPlaceholder ? (
-                        <div
-                          role='separator'
-                          aria-orientation='vertical'
-                          aria-label={t('dataTable.resizeColumn', {
-                            defaultValue:
-                              'Drag to resize; double-click to fit the content',
-                          })}
-                          data-slot='data-table-resize-handle'
-                          className={cn(
-                            'absolute top-0 right-0 z-20 h-full w-2 cursor-col-resize touch-none select-none after:absolute after:inset-y-2 after:right-0 after:w-px after:bg-border hover:after:w-0.5 hover:after:bg-primary',
-                            dragging?.id === header.column.id &&
-                              'after:w-0.5 after:bg-primary',
-                          )}
-                          onPointerDown={(event) =>
-                            startResize(header.column.id, event)
-                          }
-                          onClick={(event) => event.stopPropagation()}
-                          onDoubleClick={(event) => {
-                            event.stopPropagation();
-                            views.setColumnWidth?.(header.column.id, undefined);
-                          }}
-                        />
-                      ) : null}
-                    </TableHead>
-                  ))}
-                </TableRow>
-              ))}
-            </TableHeader>
-            {/* Rows on white, whatever the page behind: a list reads as one surface (application change). */}
-            <TableBody
-              ref={bodyRef}
-              className={variant === 'ruled' ? undefined : 'bg-card'}
-            >
-              {showFeedback ? (
-                <TableRow>
-                  <TableCell
-                    colSpan={feedbackColumnCount}
-                    className='p-0'
-                    style={
-                      reserving && reserved.body > 0
-                        ? { height: reserved.body }
-                        : undefined
-                    }
-                  >
-                    {/* Readiness may stay unresolved while the parent query is paused. */}
-                    {state !== 'loading' || loading !== false ? (
-                      <ListFeedback
-                        state={state}
-                        identity={loadingIdentity}
-                        empty={emptyMessage}
-                        emptyAction={emptyAction}
-                      />
-                    ) : null}
-                  </TableCell>
-                </TableRow>
-              ) : null}
-              {showRows
-                ? rows.map((row) => (
-                    <TableRow
-                      key={row.id}
-                      data-state={row.getIsSelected() ? 'selected' : undefined}
-                      {...getRowProps?.(row)}
-                      className={cn(
-                        onRowClick && 'cursor-pointer',
-                        getRowProps?.(row).className,
-                      )}
-                      onClick={onRowClick ? () => onRowClick(row) : undefined}
-                    >
-                      {row.getVisibleCells().map((cell) => (
-                        <TableCell
-                          key={cell.id}
-                          style={
-                            views
-                              ? {
-                                  ...sizeStyle(cell.column.id),
-                                  ...frozenStyle(cell.column.id),
-                                }
-                              : undefined
-                          }
-                          className={
-                            views
-                              ? cn(
-                                  columnClass(cell.column.columnDef),
-                                  densityCell,
-                                  widthOf(cell.column.id) !== undefined &&
-                                    'overflow-hidden text-ellipsis',
-                                  frozenColumns.includes(cell.column.id) &&
-                                    frozen,
-                                  cell.column.id === lastFrozen && 'border-r',
-                                )
-                              : columnClass(cell.column.columnDef)
-                          }
-                        >
-                          {flexRender(
-                            cell.column.columnDef.cell,
-                            cell.getContext(),
-                          )}
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                  ))
-                : null}
-            </TableBody>
-          </Table>
-        </div>
+        <DesktopTable
+          options={options}
+          table={table}
+          bodyRef={bodyRef}
+          showRows={showRows}
+          indicator={indicator}
+          feedback={showFeedback ? feedback : undefined}
+          height={height}
+        />
       )}
       {/* The summary stays on the pager's left (application addition), in place of the template's toolbar note. */}
       {showPagination || (pagination && reserving) ? (

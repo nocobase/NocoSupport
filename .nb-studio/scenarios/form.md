@@ -5,6 +5,11 @@ function: Web requests
 ```json
 [
   {
+    "key": "form.open-row",
+    "title": "Review a web request from its queue row",
+    "expected": "Selecting the row opens the corresponding request with its sender and message."
+  },
+  {
     "key": "form.enable",
     "title": "Open the public request form",
     "expected": "A manager can enable the form only with a mailbox configured.",

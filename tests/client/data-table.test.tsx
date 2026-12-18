@@ -263,6 +263,113 @@ describe('DataTable extension points', () => {
     expect(views.setColumnWidth).toHaveBeenLastCalledWith('owner', 200);
   });
 
+  it('detaches an unfinished resize without saving when the table unmounts', async () => {
+    const views = ticketViews();
+    const view = await renderWithApp(
+      <DataTable columns={ticketColumns} data={tickets} views={views} />,
+      { namespace, namespaces },
+    );
+    const handle = screen.getAllByRole('separator')[0]!;
+    const add = vi.spyOn(window, 'addEventListener');
+    const remove = vi.spyOn(window, 'removeEventListener');
+    try {
+      fireEvent.pointerDown(handle, { clientX: 100 });
+      fireEvent(window, new MouseEvent('pointermove', { clientX: 250 }));
+      view.unmount();
+      for (const name of ['pointermove', 'pointerup', 'pointercancel']) {
+        const listener = add.mock.calls.find(([type]) => type === name)?.[1];
+        expect(listener).toBeDefined();
+        expect(remove).toHaveBeenCalledWith(name, listener);
+      }
+      fireEvent(window, new MouseEvent('pointerup'));
+      expect(views.setColumnWidth).not.toHaveBeenCalled();
+    } finally {
+      add.mockRestore();
+      remove.mockRestore();
+    }
+  });
+
+  it('reads row attributes once and composes clicks in order', async () => {
+    const calls: string[] = [];
+    const getRowProps = vi.fn(() => ({
+      className: 'relative',
+      title: 'Custom row',
+      onClick: () => calls.push('custom'),
+    }));
+    await renderWithApp(
+      <DataTable
+        columns={columns}
+        data={rows.slice(0, 1)}
+        getRowProps={getRowProps}
+        onRowClick={(row) => calls.push(row.original.id)}
+      />,
+      { namespace, namespaces },
+    );
+    const row = screen.getByTitle('Custom row');
+    expect(getRowProps).toHaveBeenCalledTimes(1);
+    expect(row).toHaveClass('relative', 'cursor-pointer');
+    fireEvent.click(row);
+    expect(calls).toEqual(['custom', 'row-0']);
+  });
+  it.each([true, false])(
+    'keeps a custom row click with preventDefault (table handler present: %s)',
+    async (present) => {
+      const onRowClick = vi.fn();
+      const clicked = vi.fn();
+      await renderWithApp(
+        <DataTable
+          columns={columns}
+          data={rows.slice(0, 1)}
+          getRowProps={() => ({
+            onClick: (event) => {
+              event.preventDefault();
+              clicked();
+            },
+          })}
+          onRowClick={present ? onRowClick : undefined}
+        />,
+        { namespace, namespaces },
+      );
+      fireEvent.click(screen.getByText('row-0'));
+      expect(clicked).toHaveBeenCalledOnce();
+      expect(onRowClick).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps a cleared numeric draft empty and submits an explicit zero as a number', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    await renderWithApp(
+      <DataTable
+        columns={columns}
+        data={rows}
+        conditions={{
+          fields: [
+            { id: 'amount', label: 'Amount', type: 'number', ops: ['eq'] },
+          ],
+          value: [],
+          onChange,
+        }}
+      />,
+      { namespace, namespaces },
+    );
+    await user.click(screen.getByRole('button', { name: 'Filter' }));
+    const input = await screen.findByRole('spinbutton', { name: 'Value' });
+    const add = screen.getByRole('button', { name: 'Add filter' });
+    await user.type(input, '23');
+    expect(input).toHaveValue(23);
+    await user.clear(input);
+    expect(input).toHaveValue(null);
+    expect(add).toBeDisabled();
+    await user.keyboard('{Enter}');
+    expect(onChange).not.toHaveBeenCalled();
+    await user.type(input, '0');
+    await user.click(add);
+    expect(onChange).toHaveBeenCalledWith([
+      { field: 'amount', op: 'eq', value: 0 },
+    ]);
+  });
+
   it('offers no resize handles when the views cannot store widths', async () => {
     await renderWithApp(
       <DataTable

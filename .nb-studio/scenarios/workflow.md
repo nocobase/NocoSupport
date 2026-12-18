@@ -5,6 +5,11 @@ function: Workflows and routing
 ```json
 [
   {
+    "key": "workflow.sort-tags",
+    "title": "Find the most frequently used ticket tags",
+    "expected": "The tag list shows ticket counts from highest to lowest."
+  },
+  {
     "key": "workflow.create-tag",
     "title": "Add a color-coded ticket tag",
     "expected": "The tag list includes the new name and color.",
