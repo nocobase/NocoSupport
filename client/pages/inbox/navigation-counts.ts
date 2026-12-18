@@ -1,6 +1,7 @@
 import { useApiClient, useRealtimeTopic } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import {
+  type Query,
   type QueryClient,
   useQuery,
   useQueryClient,
@@ -54,58 +55,132 @@ type Request = (options: {
   path: string;
   query: Record<string, string>;
 }) => Promise<CountsAnswer>;
-
-/** Counts waiting to be read again, by query client, with the timer that reads them. */
-const pendingByClient = new WeakMap<
-  QueryClient,
-  { names: Set<string>; timer: ReturnType<typeof setTimeout> }
->();
+type CountsQuery = Query<CountsAnswer>;
 
 /**
- * Reads again only `names` of the counts each sidebar holds, and keeps the others as they were: a task changing reads
- * the tasks' count, not the tickets'. A count the answer leaves out (no longer readable, or failed) is dropped, as a
- * full read would. Their time read stays the full read's, so moving to another page still reads all once it is old.
+ * The reads waiting, by query client: the counts a change touched, and whether all are due again (every minute, or on
+ * moving to another page). One read runs at a time; what arrives meanwhile is read together once it ends, so an answer
+ * never lands after one asked for later and puts back a number already replaced.
  */
-function refreshCounts(
+type Queue = {
+  names: Set<string>;
+  all: boolean;
+  request?: Request;
+  scheduled: boolean;
+  running: boolean;
+};
+const queues = new WeakMap<QueryClient, Queue>();
+
+function enqueue(
   queryClient: QueryClient,
-  request: Request,
-  names: readonly string[],
+  wanted: { names?: readonly string[]; all?: boolean; request?: Request },
 ): void {
-  const pending = pendingByClient.get(queryClient);
-  if (pending) {
-    for (const name of names) pending.names.add(name);
-    return;
+  let queue = queues.get(queryClient);
+  if (!queue) {
+    queue = { names: new Set(), all: false, scheduled: false, running: false };
+    queues.set(queryClient, queue);
   }
-  const batch = {
-    names: new Set(names),
-    timer: setTimeout(() => {
-      pendingByClient.delete(queryClient);
-      void readAgain(queryClient, request, batch.names);
-    }, BATCH_MS),
-  };
-  pendingByClient.set(queryClient, batch);
+  for (const name of wanted.names ?? []) queue.names.add(name);
+  if (wanted.all) queue.all = true;
+  if (wanted.request) queue.request = wanted.request;
+  if (queue.scheduled || queue.running) return;
+  queue.scheduled = true;
+  const waiting = queue;
+  setTimeout(() => {
+    waiting.scheduled = false;
+    void drain(queryClient, waiting);
+  }, BATCH_MS);
 }
 
+async function drain(queryClient: QueryClient, queue: Queue): Promise<void> {
+  queue.running = true;
+  try {
+    while (queue.all || queue.names.size) {
+      const all = queue.all;
+      const names = new Set(queue.names);
+      queue.all = false;
+      queue.names.clear();
+      const readBefore = new Map(
+        countsQueries(queryClient).map((query) => [
+          query,
+          query.state.dataUpdatedAt,
+        ]),
+      );
+      if (all) await readAllDue(queryClient);
+      // A count the full read just answered needs no second read.
+      if (names.size && queue.request)
+        await readAgain(queryClient, queue.request, names, (query) =>
+          readBefore.has(query)
+            ? readBefore.get(query) !== query.state.dataUpdatedAt
+            : false,
+        );
+    }
+  } finally {
+    queue.running = false;
+  }
+}
+
+function countsQueries(queryClient: QueryClient): CountsQuery[] {
+  return queryClient
+    .getQueryCache()
+    .findAll({ queryKey: NAVIGATION_COUNTS_KEY }) as unknown as CountsQuery[];
+}
+
+/** Reads again, whole, every sidebar's counts read more than FRESH_MS ago; a read already under way is joined. */
+function readAllDue(queryClient: QueryClient): Promise<void> {
+  return queryClient.refetchQueries(
+    {
+      queryKey: NAVIGATION_COUNTS_KEY,
+      type: 'active',
+      predicate: (query) => query.isStaleByTime(FRESH_MS),
+    },
+    { cancelRefetch: false },
+  );
+}
+
+/**
+ * Reads again only `changed` of the counts each sidebar holds, and keeps the others as they were: a task changing reads
+ * the tasks' count, not the tickets'. A count the answer leaves out (no longer readable, or failed) is dropped, as a
+ * full read would. Their time read stays the full read's, so moving to another page and the minute's read still read
+ * all once it is old; that time also tells a full read that landed meanwhile, which is newer and is kept.
+ */
 async function readAgain(
   queryClient: QueryClient,
   request: Request,
   changed: ReadonlySet<string>,
+  answered: (query: CountsQuery) => boolean,
 ): Promise<void> {
-  // Each sidebar's query is keyed by the counts it shows; only those it shows are read.
-  const queries = queryClient
-    .getQueryCache()
-    .findAll({ queryKey: NAVIGATION_COUNTS_KEY })
-    .filter((query) => query.state.data !== undefined);
   const shownOf = (key: readonly unknown[]) => {
     const shown = key[NAVIGATION_COUNTS_KEY.length];
     return typeof shown === 'string'
       ? shown.split(',').filter((name) => changed.has(name))
       : [];
   };
+  // Each sidebar's query is keyed by the counts it shows; only those it shows are read.
+  const shownQueries = () =>
+    countsQueries(queryClient).filter(
+      (query) =>
+        query.state.data !== undefined &&
+        !answered(query) &&
+        shownOf(query.queryKey).length > 0,
+    );
+  // A full read under way (the first, or one the library started) is waited for: asked before this read, its answer is
+  // older and must not land after it.
+  await queryClient.refetchQueries(
+    {
+      queryKey: NAVIGATION_COUNTS_KEY,
+      predicate: (query) => query.state.fetchStatus === 'fetching',
+    },
+    { cancelRefetch: false },
+  );
+  const queries = shownQueries();
   const asked = [
     ...new Set(queries.flatMap((query) => shownOf(query.queryKey))),
   ];
   if (!asked.length) return;
+  const readAt = new Map(
+    queries.map((query) => [query, query.state.dataUpdatedAt]),
+  );
   let fresh: Record<string, number>;
   try {
     fresh =
@@ -116,12 +191,16 @@ async function readAgain(
         })
       ).data ?? {};
   } catch {
-    void queryClient.invalidateQueries({ queryKey: NAVIGATION_COUNTS_KEY });
+    await queryClient.invalidateQueries(
+      { queryKey: NAVIGATION_COUNTS_KEY },
+      { cancelRefetch: false },
+    );
     return;
   }
   for (const query of queries) {
+    // Read whole since this was asked: that answer is newer.
+    if (query.state.dataUpdatedAt !== readAt.get(query)) continue;
     const own = shownOf(query.queryKey);
-    if (!own.length) continue;
     queryClient.setQueryData<CountsAnswer>(
       query.queryKey,
       (old) => {
@@ -202,7 +281,9 @@ export function useNavigationCounts(): Readonly<Record<string, number>> {
       }),
     enabled: Boolean(names?.length),
     retry: false,
-    refetchInterval: REFRESH_MS,
+    // Not `refetchInterval`: the library restarts it whenever a count is written, so changes coming more often than
+    // the interval (tasks moving all day) would keep the others from ever being read. useNavigationCountsLive reads
+    // every minute instead.
     staleTime: FRESH_MS,
   });
   return (names?.length && !query.error && query.data?.data) || NONE;
@@ -221,18 +302,17 @@ export function useRefreshNavigationCounts(
   const queryClient = useQueryClient();
   const namesRef = useRef(names);
   return useCallback(() => {
-    refreshCounts(
-      queryClient,
-      (options) => api.request<CountsAnswer>(options),
-      namesRef.current,
-    );
+    enqueue(queryClient, {
+      names: namesRef.current,
+      request: (options) => api.request<CountsAnswer>(options),
+    });
   }, [api, queryClient]);
 }
 
 /**
  * Mounted once above the staff shell: reads the counts again when tickets, tasks, intake, knowledge gaps or the
- * approval queue change, and on moving to another page when they were read more than FRESH_MS ago, so a change made
- * on a page that did not announce it shows on the next one.
+ * approval queue change, on moving to another page when they were read more than FRESH_MS ago, so a change made on a
+ * page that did not announce it shows on the next one, and every minute.
  */
 export function useNavigationCountsLive(): void {
   // Each event reads again only the counts it can move.
@@ -260,9 +340,15 @@ export function useNavigationCountsLive(): void {
     if (shownPathRef.current === pathname) return;
     shownPathRef.current = pathname;
     // Only counts older than FRESH_MS: the live events above still read them again at once.
-    void queryClient.refetchQueries({
-      queryKey: NAVIGATION_COUNTS_KEY,
-      stale: true,
-    });
+    enqueue(queryClient, { all: true });
   }, [pathname, queryClient]);
+  // Every minute on its own clock, whatever the live events read meanwhile; skipped while the page is hidden, as the
+  // library's own interval would be, since returning to it reads them again.
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (document.visibilityState !== 'hidden')
+        enqueue(queryClient, { all: true });
+    }, REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [queryClient]);
 }
