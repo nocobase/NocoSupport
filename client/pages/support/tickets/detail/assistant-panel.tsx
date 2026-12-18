@@ -193,13 +193,13 @@ export function TicketAssistantPanel({
   readonly onAssistantChange?: (on: boolean) => void;
 }): ReactElement | null {
   const { t } = useTranslation();
-  const format = useTicketFormat();
+
   const api = useApiClient();
   const toaster = useToaster();
   const path = `tickets/${encodeURIComponent(ticket.id)}`;
   const { data, error, reload } = useTicketInsights(ticket.id);
   const insights = data?.data;
-  const [grouping, setGrouping] = useState<string>();
+
   // The summary, for a colleague to read in another language: asked for from its heading, as a message's is beside
   // its More button, the translation under it.
   const summaryWords = useAgentWordsTranslation(insights?.summary.text ?? '');
@@ -303,13 +303,7 @@ export function TicketAssistantPanel({
   }, [wanting, askKey, request]);
 
   if (!insights) return null;
-  const groups = insights.groups ?? [];
-  const maybeSame = insights.maybeSame?.tickets.length
-    ? insights.maybeSame
-    : null;
-  // Being written, or about to be: an out-of-date summary is asked for the moment the page reads it, by every page that
-  // has the ticket open, so it shows turning rather than saying it is out of date.
-  const updating = summaryState === 'pending' || summaryState === 'needed';
+
   const investigating = investigation?.state === 'pending';
   const hasSummary =
     Boolean(insights.summary.text) ||
@@ -322,91 +316,6 @@ export function TicketAssistantPanel({
   const showsSummary =
     summaryState !== 'off' &&
     (hasSummary || Boolean(insights.triagePending) || insights.enabled);
-
-  // Said of one of the tickets listed: it leaves the grouping for everyone, and counts against what the agent found.
-  const excludeFromGroup = async (
-    group: Group,
-    other: GroupTicket,
-  ): Promise<void> => {
-    setGrouping(group.suggestionId);
-    try {
-      await api.request({
-        path: `${path}/agentGroups/${encodeURIComponent(group.suggestionId)}/exclude`,
-        method: 'POST',
-        json: { otherTicketId: other.id },
-      });
-    } catch {
-      toaster.show({ type: 'error', title: t('ticketAgent.groupFailed') });
-    } finally {
-      setGrouping(undefined);
-      reload();
-    }
-  };
-  // Said of this ticket, the odd one of several: it leaves and the others stay together.
-  const leaveGroup = async (group: Group): Promise<void> => {
-    setGrouping(group.suggestionId);
-    try {
-      await api.request({
-        path: `${path}/agentGroups/${encodeURIComponent(group.suggestionId)}/leave`,
-        method: 'POST',
-      });
-    } catch {
-      toaster.show({ type: 'error', title: t('ticketAgent.groupFailed') });
-    } finally {
-      setGrouping(undefined);
-      reload();
-    }
-  };
-  // Said of a ticket the look was not sure of: the same problem, which puts the two together for everyone, or not,
-  // which is remembered. Either way the lead is answered and leaves the list.
-  const answerMaybeSame = async (
-    suggestionId: string,
-    answer: 'confirm' | 'dismiss',
-  ): Promise<void> => {
-    setGrouping(suggestionId);
-    try {
-      await api.request({
-        path: `${path}/agentMaybeSame/${encodeURIComponent(suggestionId)}/${answer}`,
-        method: 'POST',
-      });
-    } catch (error) {
-      toaster.show({
-        type: 'error',
-        title: t(
-          answer === 'confirm' && reasonOf(error) === 'GROUP_REFUSED'
-            ? 'ticketAgent.maybeSameRefused'
-            : 'ticketAgent.groupFailed',
-        ),
-      });
-    } finally {
-      setGrouping(undefined);
-      reload();
-    }
-  };
-
-  // Asked from the ticket, for one whose problem became clear only after it came in.
-  const findSimilar = async (): Promise<void> => {
-    try {
-      await api.request({ path: `${path}/agentSimilar`, method: 'POST' });
-    } catch {
-      toaster.show({ type: 'error', title: t('ticketAgent.similarFailed') });
-    } finally {
-      reload();
-    }
-  };
-  // A look on its way says whether it has started: a new ticket's waits for its triage, whose tags it reads, rather
-  // than seeming under way already.
-  const similarPendingKey = !insights.similar?.waiting
-    ? 'ticketAgent.actions.findingSimilar'
-    : insights.triagePending
-      ? 'ticketAgent.similarWaitingTriage'
-      : 'ticketAgent.similarQueued';
-  // Asking for a look reads as what it would be: the first, another, or one already on its way.
-  const similarAction = insights.similar?.pending
-    ? similarPendingKey
-    : groups.length || insights.similar?.at
-      ? 'ticketAgent.similarAgain'
-      : 'ticketAgent.actions.findSimilar';
 
   // A look into the ticket on its way, or the last that did not finish, said at the timeline's foot over the summary,
   // where its note will come: what it found is that note, which offers looking again. Not while it is switched off.
@@ -441,6 +350,64 @@ export function TicketAssistantPanel({
       </div>
     ) : null;
   const summaryCard = showsSummary ? (
+    <SummaryCard
+      merged={merged}
+      insights={insights}
+      summaryTarget={summaryTarget}
+      summaryWords={summaryWords}
+      request={request}
+    />
+  ) : null;
+
+  return (
+    <>
+      {summaryTarget ? (
+        (investigationLine || summaryCard) &&
+        createPortal(
+          <div className='flex flex-col gap-3'>
+            {investigationLine}
+            {summaryCard}
+          </div>,
+          summaryTarget,
+        )
+      ) : (
+        <>
+          {investigationLine}
+          {summaryCard}
+        </>
+      )}
+      {/* Who else reports the problem is a fact about the ticket, as its tasks are, not something the assistant asks:
+        a card of the column in its own right, after the assistant's, read from what the assistant read. It stands
+        while the look is on even with nothing found, as the ticket's tasks do with none linked: that is where to
+        ask for a look, and where it says that one found nothing. */}
+      {!merged ? (
+        <SimilarTickets ticket={ticket} insights={insights} reload={reload} />
+      ) : null}
+    </>
+  );
+}
+function SummaryCard({
+  merged,
+  insights,
+  summaryTarget,
+  summaryWords,
+  request,
+}: {
+  insights: Insights;
+  merged: boolean;
+  summaryTarget?: HTMLElement | null;
+  summaryWords: ReturnType<typeof useAgentWordsTranslation>;
+  request: (again?: boolean) => Promise<void>;
+}) {
+  const { t } = useTranslation();
+  const format = useTicketFormat();
+  const summaryState = insights.summary.state;
+  const updating = summaryState === 'pending' || summaryState === 'needed';
+  const hasSummary =
+    Boolean(insights.summary.text) ||
+    summaryState === 'pending' ||
+    summaryState === 'failed';
+  return (
     // ui-component-exception: The compact summary at the timeline's foot reads at 13px, a step below the messages above it and the size of a PropertyCard's values (client/styles.css); the type scale has 12px and 14px only.
     <section
       aria-label={t('ticketAgent.summary')}
@@ -565,133 +532,208 @@ export function TicketAssistantPanel({
         </div>
       ) : null}
     </section>
-  ) : null;
+  );
+}
+function SimilarTickets({
+  ticket,
+  insights,
+  reload,
+}: {
+  ticket: TicketDetail;
+  insights: Insights;
+  reload: () => void;
+}) {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const path = `tickets/${encodeURIComponent(ticket.id)}`;
+  const [grouping, setGrouping] = useState<string>();
+  const groups = insights.groups ?? [];
+  const maybeSame = insights.maybeSame?.tickets.length
+    ? insights.maybeSame
+    : null;
+  // Said of one of the tickets listed: it leaves the grouping for everyone, and counts against what the agent found.
+  const excludeFromGroup = async (
+    group: Group,
+    other: GroupTicket,
+  ): Promise<void> => {
+    setGrouping(group.suggestionId);
+    try {
+      await api.request({
+        path: `${path}/agentGroups/${encodeURIComponent(group.suggestionId)}/exclude`,
+        method: 'POST',
+        json: { otherTicketId: other.id },
+      });
+    } catch {
+      toaster.show({ type: 'error', title: t('ticketAgent.groupFailed') });
+    } finally {
+      setGrouping(undefined);
+      reload();
+    }
+  };
+  // Said of this ticket, the odd one of several: it leaves and the others stay together.
+  const leaveGroup = async (group: Group): Promise<void> => {
+    setGrouping(group.suggestionId);
+    try {
+      await api.request({
+        path: `${path}/agentGroups/${encodeURIComponent(group.suggestionId)}/leave`,
+        method: 'POST',
+      });
+    } catch {
+      toaster.show({ type: 'error', title: t('ticketAgent.groupFailed') });
+    } finally {
+      setGrouping(undefined);
+      reload();
+    }
+  };
+  // Said of a ticket the look was not sure of: the same problem, which puts the two together for everyone, or not,
+  // which is remembered. Either way the lead is answered and leaves the list.
+  const answerMaybeSame = async (
+    suggestionId: string,
+    answer: 'confirm' | 'dismiss',
+  ): Promise<void> => {
+    setGrouping(suggestionId);
+    try {
+      await api.request({
+        path: `${path}/agentMaybeSame/${encodeURIComponent(suggestionId)}/${answer}`,
+        method: 'POST',
+      });
+    } catch (error) {
+      toaster.show({
+        type: 'error',
+        title: t(
+          answer === 'confirm' && reasonOf(error) === 'GROUP_REFUSED'
+            ? 'ticketAgent.maybeSameRefused'
+            : 'ticketAgent.groupFailed',
+        ),
+      });
+    } finally {
+      setGrouping(undefined);
+      reload();
+    }
+  };
 
+  // Asked from the ticket, for one whose problem became clear only after it came in.
+  const findSimilar = async (): Promise<void> => {
+    try {
+      await api.request({ path: `${path}/agentSimilar`, method: 'POST' });
+    } catch {
+      toaster.show({ type: 'error', title: t('ticketAgent.similarFailed') });
+    } finally {
+      reload();
+    }
+  };
+  // A look on its way says whether it has started: a new ticket's waits for its triage, whose tags it reads, rather
+  // than seeming under way already.
+  const similarPendingKey = !insights.similar?.waiting
+    ? 'ticketAgent.actions.findingSimilar'
+    : insights.triagePending
+      ? 'ticketAgent.similarWaitingTriage'
+      : 'ticketAgent.similarQueued';
+  // Asking for a look reads as what it would be: the first, another, or one already on its way.
+  const similarAction = insights.similar?.pending
+    ? similarPendingKey
+    : groups.length || insights.similar?.at
+      ? 'ticketAgent.similarAgain'
+      : 'ticketAgent.actions.findSimilar';
+
+  if (!groups.length && !maybeSame && !insights.similar?.on) return null;
   return (
-    <>
-      {summaryTarget ? (
-        (investigationLine || summaryCard) &&
-        createPortal(
-          <div className='flex flex-col gap-3'>
-            {investigationLine}
-            {summaryCard}
-          </div>,
-          summaryTarget,
-        )
-      ) : (
+    <SideCard
+      title={t('ticketAgent.sections.similar')}
+      heading={
+        // With one look to tell of, the heading opens its process; several groups each open their own.
+        groups.length <= 1 ? (
+          <ProcessName runId={lastLook(groups[0], insights.similar).runId}>
+            {t('ticketAgent.sections.similar')}
+          </ProcessName>
+        ) : undefined
+      }
+      framed={false}
+      actions={
         <>
-          {investigationLine}
-          {summaryCard}
-        </>
-      )}
-      {/* Who else reports the problem is a fact about the ticket, as its tasks are, not something the assistant asks:
-        a card of the column in its own right, after the assistant's, read from what the assistant read. It stands
-        while the look is on even with nothing found, as the ticket's tasks do with none linked: that is where to
-        ask for a look, and where it says that one found nothing. */}
-      {!merged && (groups.length || maybeSame || insights.similar?.on) ? (
-        <SideCard
-          title={t('ticketAgent.sections.similar')}
-          heading={
-            // With one look to tell of, the heading opens its process; several groups each open their own.
-            groups.length <= 1 ? (
-              <ProcessName runId={lastLook(groups[0], insights.similar).runId}>
-                {t('ticketAgent.sections.similar')}
-              </ProcessName>
-            ) : undefined
-          }
-          framed={false}
-          actions={
-            <>
-              {groups.length <= 1 ? (
-                <GroupFound
-                  {...lastLook(groups[0], insights.similar)}
-                  // Alone, its words end where the rows do: the card pulls its actions out by a button's padding.
-                  className={cn('self-center', !insights.similar?.on && 'mr-2')}
-                />
-              ) : null}
-              {/* Looked for again on the asker's word, as a summary is written again: tickets have come in since. */}
-              {insights.similar?.on ? (
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Button
-                        variant='ghost'
-                        size='icon-xs'
-                        // On its way it answers no press and still the pointer (`aria-disabled`, not `disabled`,
-                        // which takes no pointer at all): the turning mark alone does not say what is going on.
-                        className={cn(
-                          'text-muted-foreground',
-                          insights.similar.pending &&
-                            'cursor-default hover:bg-transparent hover:text-muted-foreground dark:hover:bg-transparent active:not-aria-[haspopup]:translate-y-0',
-                        )}
-                        aria-label={t(similarAction)}
-                        aria-disabled={insights.similar.pending || undefined}
-                        onClick={() => {
-                          if (!insights.similar?.pending) void findSimilar();
-                        }}
-                      />
-                    }
-                  >
-                    {insights.similar.pending ? <Spinner /> : <RefreshCwIcon />}
-                  </TooltipTrigger>
-                  <TooltipContent side='left'>
-                    {t(similarAction)}
-                  </TooltipContent>
-                </Tooltip>
-              ) : null}
-            </>
-          }
-        >
-          {/* Nothing found, or not looked for yet: said, or the card would seem empty by mistake. What the look was
-              not sure of speaks for itself. */}
-          {groups.length || maybeSame ? null : (
-            <p role='status' className='text-sm text-muted-foreground'>
-              {t(
-                insights.similar?.pending
-                  ? similarPendingKey
-                  : insights.similar?.at
-                    ? 'ticketAgent.similarEmpty'
-                    : 'ticketAgent.similarNever',
-              )}
-            </p>
-          )}
-          {groups.map((group) => (
-            <GroupCard
-              key={group.suggestionId}
-              group={group}
-              canDecide={ticket.can.handle}
-              // A look on its way may add to the group or make two into one: nothing is taken out of a list that is
-              // about to change under the pointer.
-              busy={
-                grouping !== undefined || Boolean(insights.similar?.pending)
-              }
-              onExclude={(other) => void excludeFromGroup(group, other)}
-              onLeave={() => void leaveGroup(group)}
-              showSource={groups.length > 1}
+          {groups.length <= 1 ? (
+            <GroupFound
+              {...lastLook(groups[0], insights.similar)}
+              // Alone, its words end where the rows do: the card pulls its actions out by a button's padding.
+              className={cn('self-center', !insights.similar?.on && 'mr-2')}
             />
-          ))}
-          {maybeSame ? (
-            <>
-              {/* Under a group, a line sets the leads apart: what is found above, what still asks to be judged
-                  below. */}
-              {groups.length ? <Separator /> : null}
-              <MaybeSameList
-                maybe={maybeSame}
-                canDecide={ticket.can.handle}
-                busy={
-                  grouping !== undefined || Boolean(insights.similar?.pending)
-                }
-                onConfirm={(one) =>
-                  void answerMaybeSame(one.suggestionId, 'confirm')
-                }
-                onDismiss={(one) =>
-                  void answerMaybeSame(one.suggestionId, 'dismiss')
-                }
-              />
-            </>
           ) : null}
-        </SideCard>
+          {/* Looked for again on the asker's word, as a summary is written again: tickets have come in since. */}
+          {insights.similar?.on ? (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    variant='ghost'
+                    size='icon-xs'
+                    // On its way it answers no press and still the pointer (`aria-disabled`, not `disabled`,
+                    // which takes no pointer at all): the turning mark alone does not say what is going on.
+                    className={cn(
+                      'text-muted-foreground',
+                      insights.similar.pending &&
+                        'cursor-default hover:bg-transparent hover:text-muted-foreground dark:hover:bg-transparent active:not-aria-[haspopup]:translate-y-0',
+                    )}
+                    aria-label={t(similarAction)}
+                    aria-disabled={insights.similar.pending || undefined}
+                    onClick={() => {
+                      if (!insights.similar?.pending) void findSimilar();
+                    }}
+                  />
+                }
+              >
+                {insights.similar.pending ? <Spinner /> : <RefreshCwIcon />}
+              </TooltipTrigger>
+              <TooltipContent side='left'>{t(similarAction)}</TooltipContent>
+            </Tooltip>
+          ) : null}
+        </>
+      }
+    >
+      {/* Nothing found, or not looked for yet: said, or the card would seem empty by mistake. What the look was
+              not sure of speaks for itself. */}
+      {groups.length || maybeSame ? null : (
+        <p role='status' className='text-sm text-muted-foreground'>
+          {t(
+            insights.similar?.pending
+              ? similarPendingKey
+              : insights.similar?.at
+                ? 'ticketAgent.similarEmpty'
+                : 'ticketAgent.similarNever',
+          )}
+        </p>
+      )}
+      {groups.map((group) => (
+        <GroupCard
+          key={group.suggestionId}
+          group={group}
+          canDecide={ticket.can.handle}
+          // A look on its way may add to the group or make two into one: nothing is taken out of a list that is
+          // about to change under the pointer.
+          busy={grouping !== undefined || Boolean(insights.similar?.pending)}
+          onExclude={(other) => void excludeFromGroup(group, other)}
+          onLeave={() => void leaveGroup(group)}
+          showSource={groups.length > 1}
+        />
+      ))}
+      {maybeSame ? (
+        <>
+          {/* Under a group, a line sets the leads apart: what is found above, what still asks to be judged
+                  below. */}
+          {groups.length ? <Separator /> : null}
+          <MaybeSameList
+            maybe={maybeSame}
+            canDecide={ticket.can.handle}
+            busy={grouping !== undefined || Boolean(insights.similar?.pending)}
+            onConfirm={(one) =>
+              void answerMaybeSame(one.suggestionId, 'confirm')
+            }
+            onDismiss={(one) =>
+              void answerMaybeSame(one.suggestionId, 'dismiss')
+            }
+          />
+        </>
       ) : null}
-    </>
+    </SideCard>
   );
 }

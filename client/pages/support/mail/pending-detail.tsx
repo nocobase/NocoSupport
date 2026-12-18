@@ -527,11 +527,8 @@ function usePendingMail({
     retry,
   };
 }
-function PendingBody(props: {
-  item: PendingDetail;
-  onBusy: (v: boolean) => void;
-  onUpdated: (item: PendingDetail) => void;
-}) {
+
+function PendingBody(props: Parameters<typeof usePendingMail>[0]) {
   const model = usePendingMail(props);
   const {
     t,

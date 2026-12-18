@@ -721,13 +721,8 @@ function useTicketPage({
     canMerge,
   };
 }
-function TicketPageContent(props: {
-  readonly ticketId: string;
-  readonly customerDrawers: boolean;
-  readonly ownerRevision: number;
-  /** Beside the list: whether the side column shows, and showing or folding it (`TicketPage`). */
-  readonly side?: { readonly open: boolean; readonly toggle: () => void };
-}) {
+
+function TicketPageContent(props: Parameters<typeof useTicketPage>[0]) {
   const model = useTicketPage(props);
   const {
     ticketId,

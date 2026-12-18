@@ -396,53 +396,31 @@ export function activitySentences(
         }),
       ];
     }
-    case 'tagsChanged': {
-      const tags = change('tagIds');
-      const { added, removed } = sep(tags?.from, tags?.to);
-      const tagName = (id: string) => refs.tags[id]?.name ?? '—';
-      const sentences = [
-        ...(added.length
-          ? [
-              t('tickets.activity.tagsAdded', {
-                actor,
-                names: names(added, tagName),
-              }),
-            ]
-          : []),
-        ...(removed.length
-          ? [
-              t('tickets.activity.tagsRemoved', {
-                actor,
-                names: names(removed, tagName),
-              }),
-            ]
-          : []),
-      ];
-      return sentences.length
-        ? sentences
-        : [t('tickets.activity.fallback', { actor })];
-    }
+    case 'tagsChanged':
     case 'participantsChanged': {
-      const people = change('participantIds');
-      const { added, removed } = sep(people?.from, people?.to);
-      const sentences = [
-        ...(added.length
-          ? [
-              t('tickets.activity.participantsAdded', {
-                actor,
-                names: names(added, user),
-              }),
-            ]
-          : []),
-        ...(removed.length
-          ? [
-              t('tickets.activity.participantsRemoved', {
-                actor,
-                names: names(removed, user),
-              }),
-            ]
-          : []),
-      ];
+      const tags = entry.action === 'tagsChanged';
+      const values = change(tags ? 'tagIds' : 'participantIds');
+      const { added, removed } = sep(values?.from, values?.to);
+      const label = tags ? (id: string) => refs.tags[id]?.name ?? '—' : user;
+      const sentences: string[] = [];
+      if (added.length)
+        sentences.push(
+          t(
+            tags
+              ? 'tickets.activity.tagsAdded'
+              : 'tickets.activity.participantsAdded',
+            { actor, names: names(added, label) },
+          ),
+        );
+      if (removed.length)
+        sentences.push(
+          t(
+            tags
+              ? 'tickets.activity.tagsRemoved'
+              : 'tickets.activity.participantsRemoved',
+            { actor, names: names(removed, label) },
+          ),
+        );
       return sentences.length
         ? sentences
         : [t('tickets.activity.fallback', { actor })];
@@ -521,47 +499,7 @@ export function activitySentences(
     case 'approvalApproved':
     case 'approvalRejected':
     case 'approvalWithdrawn': {
-      const value = (field: string) => change(field)?.to;
-      const number = value('approvalNumber');
-      const key = value('approvalItemKey');
-      const name = value('approvalItemName');
-      const item =
-        typeof name === 'string' && name
-          ? name
-          : typeof key === 'string' && BUILT_IN_ITEM_KEYS.has(key)
-            ? t(`approvals.items.${key}`)
-            : typeof key === 'string'
-              ? key
-              : '—';
-      const amount = value('amount');
-      const detail =
-        amount === null || amount === undefined || amount === ''
-          ? item
-          : t('tickets.activity.approvalDetailAmount', {
-              item,
-              amount: AMOUNT.format(Number(amount)),
-            });
-      const approver = value('approverName');
-      const label =
-        typeof number === 'number' || typeof number === 'string'
-          ? t('approvals.numberLabel', { number })
-          : '—';
-      if (entry.action === 'approvalSubmitted' && typeof approver !== 'string')
-        return [
-          t('tickets.activity.approvalSubmittedNoApprover', {
-            actor,
-            number: label,
-            detail,
-          }),
-        ];
-      return [
-        t(`tickets.activity.${entry.action}`, {
-          actor,
-          number: label,
-          detail,
-          approver,
-        }),
-      ];
+      return approvalActivity(entry, actor, t);
     }
     case 'merged': {
       // The other ticket by number, where it was recorded: the one this went into, or the one that came into this.
@@ -582,4 +520,48 @@ export function activitySentences(
     default:
       return [t('tickets.activity.fallback', { actor })];
   }
+}
+function approvalActivity(entry: Entry, actor: string, t: Translate): string[] {
+  const value = (field: string) =>
+    entry.changes?.find((item) => item.field === field)?.to;
+  const number = value('approvalNumber');
+  const key = value('approvalItemKey');
+  const name = value('approvalItemName');
+  const item =
+    typeof name === 'string' && name
+      ? name
+      : typeof key === 'string' && BUILT_IN_ITEM_KEYS.has(key)
+        ? t(`approvals.items.${key}`)
+        : typeof key === 'string'
+          ? key
+          : '—';
+  const amount = value('amount');
+  const detail =
+    amount === null || amount === undefined || amount === ''
+      ? item
+      : t('tickets.activity.approvalDetailAmount', {
+          item,
+          amount: AMOUNT.format(Number(amount)),
+        });
+  const approver = value('approverName');
+  const label =
+    typeof number === 'number' || typeof number === 'string'
+      ? t('approvals.numberLabel', { number })
+      : '—';
+  if (entry.action === 'approvalSubmitted' && typeof approver !== 'string')
+    return [
+      t('tickets.activity.approvalSubmittedNoApprover', {
+        actor,
+        number: label,
+        detail,
+      }),
+    ];
+  return [
+    t(`tickets.activity.${entry.action}`, {
+      actor,
+      number: label,
+      detail,
+      approver,
+    }),
+  ];
 }
