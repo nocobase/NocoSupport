@@ -3201,10 +3201,11 @@ async function figures(
     .where('status', 'in', ['accepted', 'edited', 'rejected', 'sent'])
     .execute();
   const at = Date.now() - 60_000;
-  for (const [index, status] of statuses.entries())
-    await connection.query
-      .insertInto('supportAgentSuggestions')
-      .values({
+  if (!statuses.length) return;
+  await connection.query
+    .insertInto('supportAgentSuggestions')
+    .values(
+      statuses.map((status, index) => ({
         id: randomUUID(),
         runId: randomUUID(),
         ticketId,
@@ -3215,8 +3216,9 @@ async function figures(
         decidedById: null,
         decidedAt: new Date(at - index * 1000),
         createdAt: new Date(at - index * 1000),
-      })
-      .execute();
+      })),
+    )
+    .execute();
 }
 
 const groundedReply = (reply: string) => [
