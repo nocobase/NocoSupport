@@ -744,13 +744,15 @@ function PendingBody({
           <UnknownOutcome
             outcome={outcome}
             onResend={(input) => void claim(input)}
-            // The mail itself says: gone from pending mail, it became a ticket; still waiting, it did not.
+            // The mail itself says: processed (or gone from pending mail), it became a ticket; still waiting, it did
+            // not. The detail answers processed mail too, so a committed claim reads back as `processed`, not 404.
             check={async () => {
               parent.reload();
               try {
                 const { data } = await api.request<{
                   data: { state: string };
                 }>({ path: `pendingMail/${item.id}` });
+                if (data.state === 'processed') return 'found';
                 return data.state === 'pending' || data.state === 'retry'
                   ? 'notFound'
                   : 'unclear';

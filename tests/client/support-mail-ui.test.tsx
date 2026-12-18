@@ -1823,6 +1823,61 @@ it('settles an unknown claim from the mail itself: gone from pending mail, it be
     ).not.toBeInTheDocument(),
   );
 });
+it('settles an unknown claim the server committed: the mail reads back processed, and the drawer closes', async () => {
+  let claimed = false;
+  await renderSupport(<Pages />, {
+    route: '/pending-mail/pending-1',
+    grants,
+    api: (call) => {
+      // The ticket was made, but the answer was lost.
+      if (call.path.endsWith('/claim')) {
+        claimed = true;
+        return apiError(503);
+      }
+      // As the server answers it: the detail still reads claimed mail, now processed into its ticket.
+      if (call.path === 'pendingMail/pending-1' && claimed) {
+        const detail = answers(call) as { data: Record<string, unknown> };
+        return {
+          data: {
+            ...detail.data,
+            state: 'processed',
+            ticket: { id: 'ticket-1', number: 42, title: pending.subject },
+          },
+        };
+      }
+      return answers(call);
+    },
+  });
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole('button', { name: enUS.mail.newContact }),
+  );
+  await user.click(screen.getByRole('combobox', { name: enUS.mail.company }));
+  await user.click(
+    await screen.findByRole('option', { name: 'Atlas Robotics' }),
+  );
+  await user.type(
+    screen.getByRole('textbox', { name: enUS.mail.contactName }),
+    'Alex Rivera',
+  );
+  await user.click(screen.getByRole('button', { name: enUS.mail.claim }));
+  await user.click(
+    await screen.findByRole('button', {
+      name: enUS.support.unknownOutcome.check,
+    }),
+  );
+  expect(
+    await screen.findByText(enUS.support.unknownOutcome.found),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByText(enUS.support.unknownOutcome.manual),
+  ).not.toBeInTheDocument();
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('dialog', { name: pending.subject }),
+    ).not.toBeInTheDocument(),
+  );
+});
 it('retains the claim form after a rejected mutation', async () => {
   await renderSupport(<Pages />, {
     route: '/pending-mail/pending-1',
