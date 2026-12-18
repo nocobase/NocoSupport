@@ -144,6 +144,7 @@ async function setApprovers(
     },
   );
   expect(saved.status).toBe(200);
+  return saved.body.data.revision as number;
 }
 
 let worlds = 0;
@@ -224,6 +225,7 @@ test('declares every route and asks for a session', async ({
     '/approvalTicketOptions',
     '/approvalItems',
     '/approvalApproverOptions',
+    '/workflows/approvals/parameters/approvers/history',
     '/tickets/x/approvals',
     '/lifecycles/approvals/lifecycle',
     '/lifecycles/approvals/x',
@@ -973,6 +975,44 @@ test('approval items are fixed and approvers are workflow parameters; agents rea
       ).body.data as Body[]
     ).length,
   ).toBe(1);
+});
+
+test('approver history shows who saved each selection, newest first', async ({
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const agent = await person(testApp, admin, 'historyagent', ['support-agent']);
+  const lead = await person(testApp, admin, 'historylead', [
+    'support-supervisor',
+  ]);
+  const path = '/workflows/approvals/parameters/approvers/history';
+  const first = await setApprovers(admin, { refund: [user(lead.user.id)] });
+  const second = await setApprovers(lead, {
+    refund: [role('support-supervisor')],
+  });
+
+  expect((await send(agent, 'GET', path)).status).toBe(403);
+  const history = await send(lead, 'GET', path);
+  expect(history.status).toBe(200);
+  expect(history.body.data.slice(0, 2)).toMatchObject([
+    {
+      revision: second,
+      actor: { id: lead.user.id },
+      values: { refund: [{ group: 1, ...role('support-supervisor') }] },
+    },
+    {
+      revision: first,
+      actor: { id: admin.user.id },
+      values: { refund: [{ group: 1, ...user(lead.user.id) }] },
+    },
+  ]);
+  const unknown = await send(
+    lead,
+    'GET',
+    '/workflows/approvals/parameters/unknown/history',
+  );
+  expect(unknown.status).toBe(404);
+  expect(unknown.body.error.reason).toBe('PARAMETER_GROUP_NOT_FOUND');
 });
 
 test('workflow management lists the approvals lifecycle and its executions', async ({

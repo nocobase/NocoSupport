@@ -11,6 +11,7 @@ import { expect } from 'vitest';
 
 import { supportInboxToken } from '../../server/providers/inbox.js';
 import { lifecycleRuntimeToken } from '../../server/providers/lifecycles.js';
+import { TICKET_SOURCES } from '../../server/support/assignment.js';
 import { createSupportTestServer } from '../helpers/support-test-server.js';
 import { addDays, localDate } from '../../server/support/values.js';
 
@@ -209,6 +210,70 @@ test('declares every route and asks for a session', async ({
       path,
       status: 401,
     });
+});
+
+test('assignment rules accept three or all ticket sources on create and update', async ({
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const lead = await person(testApp, admin, 'sourceslead', [
+    'support-supervisor',
+  ]);
+  const fields = {
+    strategy: 'fixed',
+    assigneeIds: [lead.user.id],
+    enabled: false,
+  };
+  const three = ['manual', 'portal', 'email'];
+  for (const [initial, revised] of [
+    [three, TICKET_SOURCES],
+    [TICKET_SOURCES, three],
+  ]) {
+    const created = await rule(lead, { ...fields, sources: initial });
+    expect(created.status).toBe(201);
+    expect(created.body.data.sources).toEqual(initial);
+    const { id, version } = created.body.data;
+    const updated = await send(lead, 'PATCH', `/assignmentRules/${id}`, {
+      version,
+      sources: revised,
+    });
+    expect(updated.status).toBe(200);
+    expect(updated.body.data.sources).toEqual(revised);
+  }
+});
+
+test('assignment rules reject duplicate and unknown ticket sources on create and update', async ({
+  request,
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const agent = await person(testApp, admin, 'sourcesagent', ['support-agent']);
+  const fields = {
+    strategy: 'fixed',
+    assigneeIds: [agent.user.id],
+    enabled: false,
+  };
+  const created = await rule(admin, fields);
+  expect(created.status).toBe(201);
+  const { id, version } = created.body.data;
+  const path = `/assignmentRules/${id}`;
+  expect((await request('/assignmentRules', { method: 'POST' })).status).toBe(
+    401,
+  );
+  expect((await request(path, { method: 'PATCH' })).status).toBe(401);
+  expect((await rule(agent, fields)).status).toBe(403);
+  expect(
+    (await send(agent, 'PATCH', path, { version, sources: TICKET_SOURCES }))
+      .status,
+  ).toBe(403);
+  for (const sources of [['email', 'email'], ['unknown']]) {
+    expect((await rule(admin, { ...fields, sources })).status).toBe(400);
+    const rejected = await send(admin, 'PATCH', path, {
+      version,
+      sources,
+    });
+    expect(rejected.status).toBe(400);
+  }
 });
 
 test('auto-assignment: the first matching rule chooses among eligible colleagues, or nobody', async ({
