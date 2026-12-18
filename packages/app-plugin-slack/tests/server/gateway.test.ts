@@ -70,6 +70,26 @@ const gateway = () =>
   new SlackGateway({ botToken: 'xoxb', appToken: 'xapp' }, `${base}/api/`);
 
 describe('the Slack gateway', () => {
+  it('cancels the SDK transport while waiting for Slack', async () => {
+    const controller = new AbortController();
+    const transport = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation((_url, init) => {
+        const signal = init?.signal;
+        if (!signal) return Promise.reject(new Error('Missing signal'));
+        controller.abort();
+        return Promise.reject(signal.reason);
+      });
+    await expect(
+      gateway().notify(
+        { channel: 'CSUPPORT', text: 'Hi', blocks: [] },
+        controller.signal,
+      ),
+    ).rejects.toMatchObject({ code: 'UNREACHABLE' });
+    expect(transport).toHaveBeenCalledTimes(1);
+    expect(transport.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+  });
+
   it('tells a server it cannot reach from one that refused', async () => {
     const away = new SlackGateway(
       { botToken: 'xoxb', appToken: 'xapp' },

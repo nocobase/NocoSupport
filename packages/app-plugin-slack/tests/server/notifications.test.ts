@@ -59,7 +59,9 @@ interface Posted {
   readonly color?: string;
 }
 
-function channel(answer: (posted: Posted) => Promise<string>) {
+function channel(
+  answer: (posted: Posted, signal: AbortSignal) => Promise<string>,
+) {
   const posted: Posted[] = [];
   const container = new ServiceContainer();
   container.singleton(
@@ -76,9 +78,9 @@ function channel(answer: (posted: Posted) => Promise<string>) {
       ({
         client: () =>
           Promise.resolve({
-            notify: (input: Posted) => {
+            notify: (input: Posted, signal: AbortSignal) => {
               posted.push(input);
-              return answer(input);
+              return answer(input, signal);
             },
           }),
       }) as unknown as DefaultSlackService,
@@ -94,8 +96,9 @@ function channel(answer: (posted: Posted) => Promise<string>) {
 
 async function send(
   message: SlackNotificationMessage,
-  answer: (posted: Posted) => Promise<string> = () =>
+  answer: (posted: Posted, signal: AbortSignal) => Promise<string> = () =>
     Promise.resolve('1700000000.000100'),
+  signal = new AbortController().signal,
 ) {
   const { instance, posted } = channel(answer);
   const { message: valid, recipients } = instance.validateMessage(message);
@@ -112,7 +115,7 @@ async function send(
     deliveryId: 'd-1',
     attemptId: 'a-1',
     deadline: new Date(Date.now() + 60_000).toISOString(),
-    signal: new AbortController().signal,
+    signal,
   });
   return { result, posted };
 }
@@ -123,6 +126,31 @@ const refused = (code: string) => () =>
 const plain = (text: string) => ({ type: 'plain_text', text, emoji: false });
 
 describe('Slack notification channel', () => {
+  it('skips canceled posts and treats cancellation during a post as unknown', async () => {
+    const message = {
+      connectionId: 'bot',
+      channelId: CHANNEL,
+      title: 'Update',
+    };
+    const controller = new AbortController();
+    const pending = await send(
+      message,
+      (_, signal) => {
+        controller.abort();
+        return Promise.reject(signal.reason);
+      },
+      controller.signal,
+    );
+    expect(pending.posted).toHaveLength(1);
+    const canceled = await send(message, undefined, controller.signal);
+    expect(canceled.posted).toHaveLength(0);
+    for (const { result } of [pending, canceled])
+      expect(result).toMatchObject({
+        status: 'submission_unknown',
+        error: { code: 'ABORTED', category: 'timeout' },
+      });
+  });
+
   it('declares its type and accepts a complete message, one recipient, and nothing else', () => {
     expect(SlackNotificationChannel.type).toBe('slack');
     const { instance } = channel(() => Promise.resolve(''));

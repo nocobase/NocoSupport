@@ -351,19 +351,36 @@ export class SlackGateway {
    * Posts a notification in a channel the bot is a member of: blocks inside an attachment when it has a color, so the
    * bar beside it shows, and `text` for what a notification says. Answers the message's `ts`.
    */
-  async notify(input: {
-    readonly channel: string;
-    readonly text: string;
-    readonly blocks: readonly object[];
-    readonly color?: string;
-  }): Promise<string> {
+  async notify(
+    input: {
+      readonly channel: string;
+      readonly text: string;
+      readonly blocks: readonly object[];
+      readonly color?: string;
+    },
+    signal?: AbortSignal,
+  ): Promise<string> {
+    // The SDK accepts a fetch override per client. Keep cancellation local to this delivery.
+    const client = signal
+      ? new WebClient(this.tokens.botToken, {
+          ...this.clientOptions,
+          logLevel: LogLevel.ERROR,
+          fetch: (url, init) =>
+            fetch(url, {
+              ...init,
+              signal: init?.signal
+                ? AbortSignal.any([signal, init.signal])
+                : signal,
+            }),
+        })
+      : this.client;
     // The notification channel builds Block Kit blocks itself; Slack checks them.
     const blocks = [...input.blocks] as KnownBlock[];
     // With a color the header stays above the bar as the message's own blocks, the rest goes in the bar. A message
     // with only an attachment would show `text` above the bar as well, repeating the title.
     const header = blocks.filter((block) => block.type === 'header');
     const answer = await this.call(() =>
-      this.client.chat.postMessage({
+      client.chat.postMessage({
         channel: input.channel,
         text: input.text,
         unfurl_links: false,
