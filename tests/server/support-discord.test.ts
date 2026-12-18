@@ -894,7 +894,7 @@ test('Discord stores incoming files and sends replies with attachments, counting
       .where('ownerId', '=', message.entryId)
       .execute(),
   ).toEqual([{ filename: 'photo.png' }]);
-  expect(JSON.parse(String(message.refusedFiles))).toEqual([
+  expect(message.refusedFiles).toEqual([
     { name: 'bad.png', reason: 'FILE_NOT_FETCHED' },
     { name: 'large.png', reason: 'FILE_TOO_LARGE' },
   ]);

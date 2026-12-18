@@ -589,7 +589,7 @@ export abstract class MessagingChannel {
           subjectId: outcome.subject.id,
           resultId: outcome.resultId ?? null,
           senderName: name,
-          refusedFiles: refused.length ? JSON.stringify(refused) : null,
+          refusedFiles: refused.length ? refused : null,
         });
       });
     } catch (error) {
@@ -631,10 +631,7 @@ export abstract class MessagingChannel {
           .query.updateTable(OUTBOUND)
           .set({
             content: text,
-            payload:
-              payload === null || payload === undefined
-                ? null
-                : JSON.stringify(payload),
+            payload: payload ?? null,
           })
           .where('id', '=', id)
           .execute();

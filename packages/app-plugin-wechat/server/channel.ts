@@ -505,7 +505,7 @@ export class WechatChannel extends MessagingChannel {
       await this.root()
         .query.updateTable('messagingOutbound')
         .set({
-          payload: JSON.stringify({ ...payload, wechatProgress: state }),
+          payload: { ...payload, wechatProgress: state },
           ...(state.times.length
             ? { sentAt: new Date(state.times.at(-1)!) }
             : {}),

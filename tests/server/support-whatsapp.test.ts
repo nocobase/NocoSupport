@@ -1132,7 +1132,7 @@ test('WhatsApp retries the second attachment without repeating confirmed text or
     attempts: 1,
     lastError: 'meta_131000',
   });
-  expect(JSON.parse(pending.payload as string)).toMatchObject({
+  expect(pending.payload).toMatchObject({
     fileIds: [first, second],
     whatsappProgress: { textDone: true, done: [first], refused: [] },
   });
