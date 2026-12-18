@@ -31,11 +31,8 @@ import { createPortal } from 'react-dom';
 import {
   FullscreenContext,
   RICH_TEXT_TOOL_CLASS,
-  useRichTextFullscreen,
 } from './rich-text-fullscreen.js';
 
-// Kept importable from here, where they were first.
-export { RICH_TEXT_TOOL_CLASS, useRichTextFullscreen };
 import {
   type ReactElement,
   type ReactNode,
