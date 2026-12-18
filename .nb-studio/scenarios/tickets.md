@@ -36,7 +36,7 @@ function: Tickets
   {
     "key": "tickets.participate",
     "title": "Contribute to another agent’s ticket",
-    "expected": "A colleague who adds a note appears as a participant without replacing the owner.",
+    "expected": "A colleague who adds a note or changes the status or substatus appears once as a participant, even after further changes. The owner stays the same.",
     "permission": true
   },
   {

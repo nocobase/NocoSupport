@@ -25,8 +25,15 @@ import {
 } from '@nocobase/db';
 import type { FilterBuilder } from '@nocobase/repository-input';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { cloneRawRequest } from 'hono/request';
 import { z } from 'zod';
 
+import {
+  defaultSupportApiLimits,
+  type SupportApiConfig,
+} from '../config/support-api.js';
+import { pendingUploads, take } from '../support/api-limits.js';
 import {
   attachFiles,
   companyLogos,
@@ -46,11 +53,12 @@ import {
   UPLOAD_POLICY,
 } from '../support/files.js';
 import {
-  portalAdmitted,
+  isCustomerAccount,
+  portalAccess,
   portalContactOf,
   portalSeesTicket,
 } from '../support/portal.js';
-import { portalEnabled } from '../support/settings.js';
+import { pendingUploadsFull, rateLimited } from './support/api-limits.js';
 import { openableApproval } from './support/approval-access.js';
 import { CompanyLogo, SetCompanyLogoInput } from './support/schemas.js';
 import {
@@ -75,9 +83,10 @@ import { reachesTicket } from './support/ticket-access.js';
 type Row = Record<string, unknown>;
 type Principal = { readonly userId: string };
 
-/** The largest multipart body any policy may allow; the policy itself is checked on every request. */
-const BODY_CAP = 101 * 1024 * 1024;
 const MB = 1024 * 1024;
+// Allow one extra MiB for multipart framing, including on requests without Content-Length.
+const SINGLE_BODY_CAP = (UPLOAD_POLICY.maxFileSizeMb + 1) * MB;
+const BATCH_BODY_CAP = 101 * MB;
 
 const FILE_READ_FIELDS = [
   'id',
@@ -121,8 +130,8 @@ export const fileRepositoryRoutes: ReturnType<
         findMany: { maxLimit: 100 },
         findOne: {},
         deleteOne: {},
-        uploadOne: { maxSize: BODY_CAP },
-        uploadMany: { maxSize: BODY_CAP },
+        uploadOne: { maxSize: SINGLE_BODY_CAP },
+        uploadMany: { maxSize: BATCH_BODY_CAP },
       },
     },
   ],
@@ -138,10 +147,58 @@ const uploadError = (reason: string, message: string) =>
     reason,
     domain: SUPPORT_DOMAIN,
     message,
-    ...(reason === 'FILE_TOO_LARGE' ? { httpStatus: 413 } : {}),
+    ...(reason === 'FILE_TOO_LARGE' || reason === 'BODY_TOO_LARGE'
+      ? { httpStatus: 413 }
+      : {}),
     fieldViolations: [{ field: 'file', reason, description: message }],
     metadata: { retryable: false },
   });
+
+/** Check the actual multipart files before the repository writes any of them. */
+async function checkPortalUpload(
+  c: Context<SupportEnv, string>,
+  maxSize: number,
+  remainingFiles: number,
+  remainingBytes: number,
+) {
+  if (remainingFiles <= 0 || remainingBytes <= 0) throw pendingUploadsFull();
+  if (
+    !c.req
+      .header('content-type')
+      ?.toLowerCase()
+      .startsWith('multipart/form-data;')
+  )
+    return; // The repository reports unsupported media types.
+
+  await bodyLimit({
+    maxSize,
+    onError: () => {
+      throw uploadError('BODY_TOO_LARGE', 'Upload request body is too large.');
+    },
+  })(c, async () => {
+    const { file } = await c.req.parseBody({ all: true }).catch(() => {
+      throw uploadError('INVALID_MULTIPART', 'Invalid multipart body.');
+    });
+    const files = Array.isArray(file) ? file : [file];
+    if (files.length > UPLOAD_POLICY.maxFiles)
+      throw uploadError(
+        'TOO_MANY_ATTACHMENTS',
+        `At most ${UPLOAD_POLICY.maxFiles} files can be uploaded at once.`,
+      );
+    let bytes = 0;
+    for (const item of files) {
+      if (!(item instanceof File)) break; // The repository rejects invalid fields.
+      bytes += item.size;
+    }
+    if (files.length > remainingFiles || bytes > remainingBytes)
+      throw pendingUploadsFull();
+
+    // Hono caches the parsed form for the repository. Its body limiter also needs a readable raw stream
+    // when there is no trusted length, so replay the bounded bytes from that same cache.
+    if (!c.req.header('content-length') || c.req.header('transfer-encoding'))
+      c.req.raw = await cloneRawRequest(c.req);
+  });
+}
 
 /** The records an upload answered, from its body. */
 async function uploadedIds(response: Response): Promise<string[]> {
@@ -153,6 +210,14 @@ async function uploadedIds(response: Response): Promise<string[]> {
   return records.map((record) => str(record.id)).filter(Boolean);
 }
 
+/** Staff have no portal contact. A customer whose contact was removed still belongs to the portal. */
+async function fileCaller(connection: DatabaseConnection, userId: string) {
+  const portal = await portalContactOf(connection, userId);
+  if (!portal && !(await isCustomerAccount(connection, userId)))
+    return undefined;
+  return portalAccess(connection, portal);
+}
+
 /** Who may read a file: its uploader while it waits; afterwards whoever may see what it is attached to. */
 export async function mayReadFile(
   connection: DatabaseConnection,
@@ -161,6 +226,8 @@ export async function mayReadFile(
   userId: string,
   file: Row,
 ): Promise<boolean> {
+  const portal = await fileCaller(connection, userId);
+  if (portal instanceof ApiError) return false;
   if (!file.ownerType) return str(file.uploadedById) === userId;
   const ownerType = str(file.ownerType);
   const ownerId = str(file.ownerId);
@@ -196,10 +263,7 @@ export async function mayReadFile(
   };
 
   // A customer: only files on tickets they see in the portal, and never an internal note's.
-  const portal = await portalContactOf(connection, userId);
   if (portal) {
-    if (!portalAdmitted(portal) || !(await portalEnabled(connection)))
-      return false;
     const found = await ticketOf();
     return Boolean(found?.visible && portalSeesTicket(portal, found.ticket));
   }
@@ -298,15 +362,39 @@ export const fileGuardRoutes: AppRouteContribution<Application> =
     const uploadGuard =
       (many: boolean): MiddlewareHandler<SupportEnv> =>
       async (c, next) => {
+        const userId = userIdOf(c);
+        const portal = await fileCaller(root(), userId);
+        if (portal instanceof ApiError) throw portal;
+        const limits = portal
+          ? (app.config.get<SupportApiConfig>('supportApi') ??
+            defaultSupportApiLimits)
+          : undefined;
+        if (limits) {
+          const rate = await take(
+            root(),
+            `portal:${userId}`,
+            'upload',
+            limits.uploadsPerMinute,
+          );
+          if (!rate.allowed) return rateLimited(c, 'upload', rate.retryAfter);
+        }
         const policy = UPLOAD_POLICY;
         const declared = Number(c.req.header('content-length') ?? 0);
-        const allowed =
-          policy.maxFileSizeMb * MB * (many ? policy.maxFiles : 1) + MB;
+        const allowed = many ? BATCH_BODY_CAP : SINGLE_BODY_CAP;
         if (declared > allowed)
           throw uploadError(
             'FILE_TOO_LARGE',
             `A file can be at most ${policy.maxFileSizeMb} MB.`,
           );
+        if (limits) {
+          const pending = await pendingUploads(root(), userId);
+          await checkPortalUpload(
+            c,
+            allowed,
+            limits.pendingUploads - pending.count,
+            limits.pendingUploadMb * MB - pending.bytes,
+          );
+        }
         await next();
         if (c.res.status !== 201) return;
         const ids = await uploadedIds(c.res);
@@ -317,6 +405,17 @@ export const fileGuardRoutes: AppRouteContribution<Application> =
               .where('id', 'in', ids)
               .execute()
           : [];
+        if (limits) {
+          // The repository has committed the whole batch. Count its actual bytes and any concurrent uploads.
+          const pending = await pendingUploads(root(), userId);
+          if (
+            pending.count > limits.pendingUploads ||
+            pending.bytes > limits.pendingUploadMb * MB
+          ) {
+            await deleteFiles(root(), rows);
+            throw pendingUploadsFull();
+          }
+        }
         let refusal: { reason: string; message: string } | null =
           rows.length > policy.maxFiles
             ? {
@@ -370,7 +469,16 @@ export const fileGuardRoutes: AppRouteContribution<Application> =
         uploadGuard(action === 'uploadMany'),
       );
     for (const action of ['findMany', 'findOne', 'deleteOne'] as const)
-      router.post(`/${FILES_EXPOSURE}/${action}`, authenticate, authorization);
+      router.post(
+        `/${FILES_EXPOSURE}/${action}`,
+        authenticate,
+        authorization,
+        async (c, next) => {
+          const caller = await fileCaller(root(), userIdOf(c));
+          if (caller instanceof ApiError) throw caller;
+          return next();
+        },
+      );
 
     // The upload policy, for every uploader: staff and customers.
     const policyView = async () => {

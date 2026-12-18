@@ -34,7 +34,9 @@ import {
   AvatarGroupCount,
   AvatarImage,
 } from '#components/ui/avatar';
+import { Hint } from '#components/hint';
 import { buttonVariants } from '#components/ui/button';
+import { linkHref } from '#lib/link-href';
 import {
   Combobox,
   ComboboxChip,
@@ -1230,15 +1232,8 @@ export function PencilButton({
 
 // A website as its host without "www." (application change): the part that tells sites apart.
 function hostOf(url: string): string {
-  try {
-    return new URL(hrefOf(url)).host.replace(/^www\./iu, '') || url;
-  } catch {
-    return url;
-  }
-}
-
-function hrefOf(url: string): string {
-  return /^[a-z][a-z\d+.-]*:/iu.test(url) ? url : `https://${url}`;
+  const href = linkHref(url);
+  return href ? new URL(href).host.replace(/^www\./iu, '') || url : url;
 }
 
 /**
@@ -1292,9 +1287,23 @@ export function PropertyLink({
           onEdit={() => setEditing(true)}
           className='flex items-center'
         >
-          {value ? (
+          {value && !linkHref(value) ? (
+            // Not a web address (one saved before addresses were checked): its text, never a link. The whole address
+            // in a hint, since a long one is cut off, shown on a tap too.
+            <Hint
+              text={value}
+              render={
+                <span
+                  data-copy={value}
+                  className='-my-0.5 inline-flex min-w-0 items-center rounded-md bg-muted px-1.5 py-0.5 text-foreground'
+                />
+              }
+            >
+              <span className='min-w-0 truncate'>{display(value)}</span>
+            </Hint>
+          ) : value ? (
             <a
-              href={hrefOf(value)}
+              href={linkHref(value)}
               target='_blank'
               rel='noopener noreferrer'
               title={value}
@@ -1343,10 +1352,10 @@ export function PropertyLink({
             if (event.key === 'Escape') draft.cancel();
           }}
         />
-        {!inline && value ? (
+        {!inline && value && linkHref(value) ? (
           // A link drawn as a button: it opens the address, so it is announced as a link.
           <a
-            href={hrefOf(value)}
+            href={linkHref(value)}
             target='_blank'
             rel='noopener noreferrer'
             aria-label={openLabel}

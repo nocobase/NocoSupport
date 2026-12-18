@@ -427,6 +427,38 @@ test("an agent starts an approval on a ticket they handle; the item's approvers 
   ).toBe(403);
 });
 
+test('submitting and deciding approvals each count as work on the ticket once', async ({
+  testApp,
+}) => {
+  const { agent, other, lead, leadTicket, refund } = await world(testApp);
+  const participants = async () =>
+    (
+      await send(lead, 'GET', `/tickets/${leadTicket.id}`)
+    ).body.data.participantIds.sort();
+  const submit = async () => {
+    const request = await send(agent, 'POST', '/approvals', {
+      ticketId: leadTicket.id,
+      itemId: refund.id,
+      description: '退款',
+      approverId: other.user.id,
+      submit: true,
+    });
+    expect(request.status).toBe(201);
+    return request.body.data.id as string;
+  };
+  const first = await submit();
+  expect(await participants()).toEqual([agent.user.id]);
+  expect(
+    (await fire(other, first, 'reject', { comment: '缺少凭证' })).status,
+  ).toBe(200);
+  const both = [agent.user.id, other.user.id].sort();
+  expect(await participants()).toEqual(both);
+
+  const second = await submit();
+  expect((await fire(other, second, 'approve')).status).toBe(200);
+  expect(await participants()).toEqual(both);
+});
+
 test('draft and withdrawn approvals still offer their original approver after the setting changes', async ({
   testApp,
 }) => {

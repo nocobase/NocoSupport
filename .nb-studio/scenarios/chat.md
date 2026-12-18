@@ -46,6 +46,11 @@ function: Chat intake
     "expected": "A repeated mention event creates only one ticket."
   },
   {
+    "key": "chat.slack-attachments",
+    "title": "Send troubleshooting files with a Slack message",
+    "expected": "The ticket shows the files that synced and a note directing staff to Slack for any attachments that could not be downloaded."
+  },
+  {
     "key": "chat.discord",
     "title": "Process a Discord mention after binding",
     "expected": "The waiting mention becomes a ticket with a thread."
@@ -69,6 +74,16 @@ function: Chat intake
     "key": "chat.wechat",
     "title": "Handle a WeChat customer request",
     "expected": "The waiting customer’s message becomes a ticket after binding."
+  },
+  {
+    "key": "chat.wechat-address",
+    "title": "Verify the WeCom callback address",
+    "expected": "The address returns the decrypted challenge only for a correctly signed request with complete callback settings and a timestamp within 300 seconds of the server clock."
+  },
+  {
+    "key": "chat.wechat-reject",
+    "title": "Keep invalid WeCom callbacks out of the inbox",
+    "expected": "No event enters the inbox when callback credentials or signed fields are missing or blank, the timestamp is malformed or more than 300 seconds off, or the encrypted message has invalid padding."
   },
   {
     "key": "chat.resend",

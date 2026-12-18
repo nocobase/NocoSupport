@@ -46,7 +46,12 @@ import {
   substatusesById,
   userNames,
 } from '../../support/tickets.js';
-import { attachFiles, detachFiles } from '../../support/files.js';
+import {
+  attachFiles,
+  deleteFiles,
+  detachFiles,
+  FILES_COLLECTION,
+} from '../../support/files.js';
 import {
   ANY_APPROVAL_ACTION,
   approvalDenied,
@@ -973,7 +978,7 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
     apiValidator('param', ApprovalParams),
     async (c) => {
       const { approvalId } = c.req.valid('param');
-      await database.transaction(async (connection) => {
+      const files = await database.transaction(async (connection) => {
         // Its comments go with it, once it is one that may go: a draft, or withdrawn.
         const row = await connection.query
           .selectFrom('approvals')
@@ -1000,7 +1005,14 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
             ]),
         });
         if (!result.deletedCount) throw notDraft();
+        return connection.query
+          .selectFrom(FILES_COLLECTION)
+          .select(['id', 'key'])
+          .where('ownerType', '=', 'approval')
+          .where('ownerId', '=', approvalId)
+          .execute();
       });
+      await deleteFiles(database.connection(), files);
       return c.body(null, 204);
     },
   );

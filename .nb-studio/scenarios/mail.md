@@ -23,6 +23,18 @@ function: Support mailboxes
     "permission": true
   },
   {
+    "key": "mail.restricted-server",
+    "title": "Save a mail server with a restricted incoming or outgoing address",
+    "expected": "The server is rejected and the saved settings stay unchanged.",
+    "permission": true
+  },
+  {
+    "key": "mail.restricted-connection",
+    "title": "Connect a mailbox after a saved server name starts resolving to a restricted address",
+    "expected": "The connection is refused without revealing a port or TLS diagnostic, and no account is added.",
+    "permission": true
+  },
+  {
     "key": "mail.remove-server",
     "title": "Remove an unused mail server",
     "expected": "The server disappears from the configuration list.",
@@ -111,6 +123,31 @@ function: Support mailboxes
     "key": "mail.deliver",
     "title": "Answer by email with attachments",
     "expected": "The sender receives the public reply with the attached files in the email thread.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail.delivery-backlog",
+    "title": "Send a new reply after a full batch of permanent failures",
+    "expected": "The customer receives the new reply while the 100 older undeliverable messages remain marked as failed.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail.delivery-recovery",
+    "title": "Resume queued replies after a temporary mail outage",
+    "expected": "After increasingly spaced retries, the mail server accepts the due replies in the order they were written, once each.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail.retry-recipient",
+    "title": "Resend a failed ticket reply after restoring the recipient",
+    "expected": "The customer receives the selected reply and the ticket shows it as accepted.",
+    "permission": true,
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail.sent-copy-thread",
+    "title": "Continue a conversation after a sent copy is recovered",
+    "expected": "A customer reply without a ticket number appears on the original ticket when it references the recovered sent message.",
     "requires": ["mail"]
   },
   {

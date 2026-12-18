@@ -2819,6 +2819,47 @@ const zhCN: AppResource = {
       assignmentRules: '分配规则',
       channelNotifications: '工单推送',
     },
+    // What each business action lets a role do, beside it in the role editor.
+    descriptions: {
+      tickets: {
+        view: '查看所选范围内的工单，包括时间线、标签和参与人。',
+        create: '为客户新建工单。',
+        handle: '在所选范围内回复、编辑工单，添加标签并推进工单状态。',
+        assign: '更换工单的负责人。',
+        delete: '删除工单。',
+      },
+      tasks: {
+        view: '查看任务，以及任务关联了哪些工单。打开工单需要工单的「查看」权限。',
+        create: '单独新建任务，或从工单新建任务。',
+        handle: '在所选范围内编辑任务，更换负责人和状态，添加备注和关联。',
+        delete: '删除任务。',
+      },
+      approvals: {
+        view: '查看审批，以及所属工单的编号和标题。打开工单需要工单的「查看」权限。',
+        create:
+          '发起审批，编辑并提交自己的草稿和已撤回的审批，撤回自己待审批的申请。',
+        decide: '在所选范围内通过或驳回审批。',
+        delete: '在所选范围内删除草稿和已撤回的审批。',
+      },
+      companies: {
+        view: '查看公司及其详情。',
+        create: '新建公司。',
+        edit: '修改公司的信息、负责人和标志。',
+        delete: '删除公司。',
+      },
+      contacts: {
+        view: '查看联系人，以及所属公司的名称。打开公司需要公司的「查看」权限。',
+        create: '为在用的公司添加联系人。',
+        edit: '修改联系人的信息、负责人和门户访问权限。',
+        delete: '删除联系人。',
+      },
+      companyServices: {
+        view: '查看每家公司开通的服务及其起止日期。',
+        create: '为公司添加服务。',
+        edit: '修改公司的服务及其起止日期。',
+        delete: '移除公司的服务。',
+      },
+    },
     permissionSets: { agent: '客服', supervisor: '主管' },
   },
 

@@ -6,10 +6,13 @@ import {
 } from '@nocobase/app-plugin-authentication/testing';
 import { findUndeclaredApiRoutes } from '@nocobase/app-server/router';
 import { createAppTest } from '@nocobase/app-testing/server';
+import { databaseManagerToken } from '@nocobase/db';
 import { expect } from 'vitest';
 
 import { createSupportTestServer } from '../helpers/support-test-server.js';
+import { lifecycleRuntimeToken } from '../../server/providers/lifecycles.js';
 import { tasksResource } from '../../server/support/resources.js';
+import { createTask } from '../../server/support/tasks.js';
 
 const test = createAppTest({
   createServer: createSupportTestServer,
@@ -153,6 +156,7 @@ test('declares every route and asks for a session', async ({
   request,
 }) => {
   expect(findUndeclaredApiRoutes(app)).toEqual([]);
+  expect((await request('/tasks', { method: 'POST' })).status).toBe(401);
   for (const path of [
     '/tasks',
     '/tasks/x',
@@ -166,6 +170,36 @@ test('declares every route and asks for a session', async ({
       path,
       status: 401,
     });
+});
+
+test('creating a task refuses a merged ticket even without the route precheck', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, ticket, leadTicket } = await world(testApp);
+  const merge = await send(lead, 'POST', `/tickets/${ticket.id}/merge`, {
+    targetId: leadTicket.id,
+  });
+  expect(merge.status).toBe(200);
+  const database = app.container.resolve(databaseManagerToken);
+  const runtime = app.container.resolve(lifecycleRuntimeToken);
+  const input = {
+    title: 'Follow up on both tickets',
+    description: null,
+    ownerId: lead.user.id,
+    dueAt: null,
+    ticketIds: [leadTicket.id, ticket.id],
+  };
+  await expect(
+    database.transaction((transaction) =>
+      createTask(transaction, runtime, input, lead.user.id),
+    ),
+  ).rejects.toMatchObject({ reason: 'TICKET_MERGED' });
+  expect(
+    await database
+      .repository('tasks')
+      .exists({ filter: { title: input.title } }),
+  ).toBe(false);
 });
 
 test('a task is created from a ticket, and handled by its owner and creator only', async ({
@@ -340,11 +374,11 @@ test('a task is created from a ticket, and handled by its owner and creator only
 });
 
 test('status changes are told to every linked ticket', async ({ testApp }) => {
-  const { agent, ticket } = await world(testApp);
+  const { agent, other, ticket } = await world(testApp);
   const task = (
     await send(agent, 'POST', '/tasks', {
       title: '寄送备件',
-      ownerId: agent.user.id,
+      ownerId: other.user.id,
       ticketIds: [ticket.id],
     })
   ).body.data;
@@ -353,12 +387,18 @@ test('status changes are told to every linked ticket', async ({ testApp }) => {
   expect((await fire(agent, task.id, 'reopen')).body.error.reason).toBe(
     'INVALID_STATE',
   );
-  const done = await fire(agent, task.id, 'complete', task.version);
+  const participants = async () =>
+    (await send(agent, 'GET', `/tickets/${ticket.id}`)).body.data
+      .participantIds;
+  expect(await participants()).toEqual([]);
+  const done = await fire(other, task.id, 'complete', task.version);
   expect(done.body.data).toMatchObject({ state: 'done' });
+  expect(await participants()).toEqual([other.user.id]);
   expect(
     (await send(agent, 'GET', `/tasks/${task.id}`)).body.data.completedAt,
   ).not.toBeNull();
-  await fire(agent, task.id, 'reopen');
+  expect((await fire(other, task.id, 'reopen')).status).toBe(200);
+  expect(await participants()).toEqual([other.user.id]);
 
   const entries = (await send(agent, 'GET', `/tickets/${ticket.id}/entries`))
     .body.data as Body[];

@@ -35,6 +35,12 @@ function: Approvals
     "permission": true
   },
   {
+    "key": "approvals.ticket-participation",
+    "title": "Contribute to another agent’s ticket through an approval",
+    "expected": "Each colleague who submits, approves, or rejects a request appears once as a participant on the ticket. The ticket owner stays off the participant list.",
+    "permission": true
+  },
+  {
     "key": "approvals.queue",
     "title": "Find requests awaiting a decision",
     "expected": "The approval list reflects the chosen status and item.",
@@ -79,7 +85,7 @@ function: Approvals
   {
     "key": "approvals.delete-draft",
     "title": "Discard an approval draft",
-    "expected": "The applicant can delete a draft, another agent cannot, and submitted requests stay on record.",
+    "expected": "Deleting a draft as the applicant removes its attachments from storage. Another agent cannot delete the draft, and submitted requests keep their attachments.",
     "permission": true
   }
 ]

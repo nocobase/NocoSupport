@@ -10,6 +10,9 @@ overrides:
   dompurify@<3.5.0: ^3.5.1
   ws@>=8.0.0 <8.23.0: ^8.23.3
 
+patchedDependencies:
+  '@nocobase/app-plugin-mail@1.0.0-beta.35': 6b0c3b4e054cbc972423a1a1265ee0baac9f36b90d805df7767aa0039e61eb0f
+
 importers:
 
   .:
@@ -94,7 +97,7 @@ importers:
         version: link:packages/app-plugin-linear
       '@nocobase/app-plugin-mail':
         specifier: 1.0.0-beta.35
-        version: 1.0.0-beta.35(bc8744369c58385c5aecad464d9d0b76)
+        version: 1.0.0-beta.35(patch_hash=6b0c3b4e054cbc972423a1a1265ee0baac9f36b90d805df7767aa0039e61eb0f)(bc8744369c58385c5aecad464d9d0b76)
       '@nocobase/app-plugin-message-broker':
         specifier: 0.1.0-beta.2
         version: 0.1.0-beta.2(@nocobase/app-plugin-concurrency@0.1.0-beta.6(@nocobase/app-server@5.0.0-beta.18(9544738d08c405e065ab540f94158de5))(@nocobase/concurrency@0.1.0-beta.1)(@nocobase/service-provider@0.1.0-beta.3))(@nocobase/app-server@5.0.0-beta.18(9544738d08c405e065ab540f94158de5))(@nocobase/db@1.0.0-beta.33(mysql2@3.26.2(@types/node@24.19.2))(pg-query-stream@4.17.1(pg@8.23.1))(pg@8.23.1)(tedious@20.4.1))(@nocobase/message-broker@0.1.0-beta.1(vitest@4.1.12))(@nocobase/service-provider@0.1.0-beta.3)
@@ -11446,7 +11449,7 @@ snapshots:
       - pg-native
       - supports-color
 
-  '@nocobase/app-plugin-mail@1.0.0-beta.35(bc8744369c58385c5aecad464d9d0b76)':
+  '@nocobase/app-plugin-mail@1.0.0-beta.35(patch_hash=6b0c3b4e054cbc972423a1a1265ee0baac9f36b90d805df7767aa0039e61eb0f)(bc8744369c58385c5aecad464d9d0b76)':
     dependencies:
       '@base-ui/react': 1.9.0(@date-fns/tz@1.5.0)(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@nocobase/app-client': 4.0.0-beta.19(@noble/hashes@2.3.0)(@nocobase/i18n@2.0.0-beta.3(hono@4.13.14)(react-i18next@17.1.13(i18next@27.2.11(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(react@19.3.1)(typescript@7.0.2))(@nocobase/repository-input@0.1.0-beta.3)(@nocobase/service-provider@0.1.0-beta.3)(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react-i18next@17.1.13(i18next@27.2.11(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(react-router@7.18.5(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)

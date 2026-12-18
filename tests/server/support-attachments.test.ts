@@ -4,12 +4,18 @@ import {
   DEFAULT_ADMIN_CREDENTIALS,
   signIn,
 } from '@nocobase/app-plugin-authentication/testing';
+import { driveManagerToken } from '@nocobase/app-server/drive';
 import { findUndeclaredApiRoutes } from '@nocobase/app-server/router';
-import { createAppTest } from '@nocobase/app-testing/server';
+import {
+  createAppTest,
+  type AppTestContext,
+} from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 
+import { defaultSupportApiLimits } from '../../server/config/support-api.js';
 import { supportFilesToken } from '../../server/providers/files.js';
+import { FILES_DISK } from '../../server/support/files.js';
 import { createSupportTestServer } from '../helpers/support-test-server.js';
 
 const test = createAppTest({
@@ -17,6 +23,12 @@ const test = createAppTest({
   config: {
     // The example service catalog: tickets need a default service.
     app: { publicOrigin: 'http://localhost', sampleData: true },
+    supportApi: {
+      ...defaultSupportApiLimits,
+      pendingUploads: 3,
+      pendingUploadMb: 1,
+      uploadsPerMinute: 8,
+    },
     auth: { secret: 'test-auth-secret-at-least-32-characters' },
     users: { initialAdmin: DEFAULT_ADMIN_CREDENTIALS },
   },
@@ -172,6 +184,15 @@ test('declares every route and asks for a session', async ({
   testApp,
 }) => {
   expect(findUndeclaredApiRoutes(app)).toEqual([]);
+  for (const action of ['uploadOne', 'uploadMany', 'findOne', 'findMany'])
+    expect(
+      (
+        await request(`/supportFiles/${action}`, {
+          method: 'POST',
+          headers: { origin: 'http://localhost' },
+        })
+      ).status,
+    ).toBe(401);
   for (const path of ['/uploadPolicy', '/companies/x/files'])
     expect({ path, status: (await request(path)).status }).toEqual({
       path,
@@ -185,6 +206,205 @@ test('declares every route and asks for a session', async ({
       )
     ).status,
   ).toBe(401);
+});
+
+async function uploadMany(session: Session, ...sizes: number[]) {
+  const form = new FormData();
+  for (const [i, size] of sizes.entries())
+    form.append('file', new File([new Uint8Array(size)], `item-${i}.bin`));
+  const response = await session.fetch('/supportFiles/uploadMany', {
+    method: 'POST',
+    headers: { origin: 'http://localhost' },
+    body: form,
+  });
+  return { status: response.status, body: (await response.json()) as Body };
+}
+
+test('portal uploads share the live count and byte limits and refuse a whole batch', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const { lead, company } = await world(testApp);
+  const customer = await customerOf(testApp, lead, company, 'Uploader');
+  const other = await customerOf(testApp, lead, company, 'Colleague');
+  const full = {
+    status: 429,
+    body: { error: { reason: 'PENDING_UPLOADS_FULL' } },
+  };
+  const first = await upload(customer, 'first.bin', new Uint8Array(512 * 1024));
+  expect(first.status).toBe(201);
+  const writes = vi.spyOn(
+    app.container.resolve(driveManagerToken).use('local'),
+    'putStream',
+  );
+  try {
+    expect(
+      await uploadMany(customer, 256 * 1024, 256 * 1024 + 1),
+    ).toMatchObject(full);
+    expect(await uploadMany(customer, 1, 1, 1)).toMatchObject(full);
+    expect(writes).not.toHaveBeenCalled();
+  } finally {
+    writes.mockRestore();
+  }
+  const list = await send(customer, 'POST', '/supportFiles/findMany', {});
+  expect(list.body.data).toMatchObject([{ id: first.record.id }]);
+  const batch = await uploadMany(customer, 256 * 1024, 256 * 1024);
+  expect(batch.status).toBe(201);
+  expect(batch.body.data.records).toHaveLength(2);
+  expect(await upload(customer, 'too-many.png')).toMatchObject(full);
+  expect((await upload(other, 'separate.png')).status).toBe(201);
+
+  const ticket = await send(customer, 'POST', '/portal/tickets', {
+    title: 'Attachment quota',
+    description: 'Report',
+    fileIds: [first.record.id],
+  });
+  expect(ticket.status).toBe(201);
+  expect(
+    await upload(customer, 'large.bin', new Uint8Array(512 * 1024 + 1)),
+  ).toMatchObject(full);
+  expect((await upload(customer, 'last.png')).status).toBe(201);
+  await connection.query
+    .updateTable('supportFiles')
+    .set({ createdAt: new Date(Date.now() - 25 * 3600_000) })
+    .where('id', '=', batch.body.data.records[0].id)
+    .execute();
+  expect((await uploadMany(customer, 10)).status).toBe(201);
+});
+
+test('one rate window covers both portal upload actions before body parsing', async ({
+  testApp,
+}) => {
+  const { lead, company } = await world(testApp);
+  const customer = await customerOf(testApp, lead, company, 'Uploader');
+  const other = await customerOf(testApp, lead, company, 'Colleague');
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    vi.setSystemTime(Date.now());
+    for (let n = 0; n < 8; n++) {
+      const action = n % 2 ? 'uploadOne' : 'uploadMany';
+      expect(
+        (await send(customer, 'POST', `/supportFiles/${action}`, {})).status,
+      ).toBe(415);
+    }
+    for (const action of ['uploadOne', 'uploadMany']) {
+      const response = await customer.fetch(`/supportFiles/${action}`, {
+        method: 'POST',
+        headers: { origin: 'http://localhost' },
+      });
+      expect(response.status).toBe(429);
+      const retry = Number(response.headers.get('Retry-After'));
+      expect(retry).toBeGreaterThan(0);
+      expect(retry).toBeLessThanOrEqual(60);
+      expect(await response.json()).toMatchObject({
+        error: {
+          reason: 'RATE_LIMITED',
+          metadata: { limit: 'upload', retryAfterSeconds: retry },
+        },
+      });
+    }
+    expect((await uploadMany(other, 10)).status).toBe(201);
+    vi.setSystemTime(Date.now() + 60_000);
+    expect((await upload(customer, 'next.png')).status).toBe(201);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('portal closure and lost admission block uploads, metadata and even the uploader’s own pending bytes', async ({
+  testApp,
+  connection,
+}) => {
+  const { lead, company, agent } = await world(testApp);
+  const customer = await customerOf(testApp, lead, company, 'Uploader');
+  const file = await upload(customer, 'draft.png');
+  expect(file.status).toBe(201);
+  const { id, contentUrl } = file.record;
+  const read = () => download(testApp, contentUrl, customer);
+  expect((await read()).bytes).toEqual(PNG);
+  expect(
+    (await send(customer, 'POST', '/supportFiles/findOne', { filter: { id } }))
+      .body.data,
+  ).toMatchObject({ id });
+  expect((await download(testApp, contentUrl, agent)).status).toBe(404);
+  const denied = async (reason: string) => {
+    const refusal = { status: 403, body: { error: { reason } } };
+    expect(await upload(customer, 'draft.png')).toMatchObject(refusal);
+    expect(await uploadMany(customer, 5, 6)).toMatchObject(refusal);
+    for (const action of ['findOne', 'findMany', 'deleteOne'])
+      expect(
+        await send(customer, 'POST', `/supportFiles/${action}`, {
+          filter: { id },
+        }),
+      ).toMatchObject(refusal);
+    expect((await read()).status).toBe(404);
+  };
+  const settings = '/supportSettings/portal';
+  const initial = await send(lead, 'GET', settings);
+  const closed = await send(lead, 'PUT', settings, {
+    version: initial.body.data.version,
+    values: { enabled: false },
+  });
+  expect(closed.status).toBe(200);
+  try {
+    await denied('PORTAL_CLOSED');
+    const staff = await upload(agent, 'staff.png');
+    expect(staff.status).toBe(201);
+    expect(
+      (await download(testApp, staff.record.contentUrl, agent)).bytes,
+    ).toEqual(PNG);
+    expect((await uploadMany(agent, 1, 2, 3, 4)).status).toBe(201);
+  } finally {
+    expect(
+      (
+        await send(lead, 'PUT', settings, {
+          version: closed.body.data.version,
+          values: { enabled: true },
+        })
+      ).status,
+    ).toBe(200);
+  }
+  expect((await read()).bytes).toEqual(PNG);
+  // Simulate a still-valid session so authentication alone cannot account for the refusal.
+  for (const change of [
+    { portalAccess: false },
+    { portalAccess: true, employed: false },
+    { userId: null },
+  ]) {
+    await connection.query
+      .updateTable('contacts')
+      .set(change)
+      .where('userId', '=', customer.user.id)
+      .execute();
+    await denied('PORTAL_ACCESS_DENIED');
+  }
+});
+
+test('the multipart reader rejects chunked single uploads over 21 MiB and accepts larger batches', async ({
+  testApp,
+}) => {
+  const { lead, company } = await world(testApp);
+  const customer = await customerOf(testApp, lead, company, 'Uploader');
+  const form = new FormData();
+  form.append(
+    'file',
+    new File([new Uint8Array(21 * 1024 * 1024)], 'large.bin'),
+  );
+  const response = await customer.fetch('/supportFiles/uploadOne', {
+    method: 'POST',
+    headers: { origin: 'http://localhost', 'transfer-encoding': 'chunked' },
+    body: form,
+  });
+  expect(response.status).toBe(413);
+  expect(await response.json()).toMatchObject({
+    error: { reason: 'BODY_TOO_LARGE' },
+  });
+  expect(
+    (await send(customer, 'POST', '/supportFiles/findMany', {})).body.data,
+  ).toEqual([]);
+  const size = 11 * 1024 * 1024;
+  expect((await uploadMany(lead, size, size)).status).toBe(201);
 });
 
 test('ticket files: sent with an entry, downloaded through the ticket, an internal note’s never by a customer', async ({
@@ -680,6 +900,147 @@ test('task notes, approvals and companies keep their own files, read through the
     ).status,
   ).toBe(204);
   expect((await download(testApp, url, lead)).status).toBe(404);
+});
+
+/** Keep the storage key so a missing row cannot hide an orphaned object. */
+async function trackFile(
+  { app, connection }: Pick<AppTestContext, 'app' | 'connection'>,
+  id: string,
+) {
+  const disk = app.container.resolve(driveManagerToken).use(FILES_DISK);
+  const read = () =>
+    connection.query
+      .selectFrom('supportFiles')
+      .select(['key', 'ownerId', 'ownerType'])
+      .where('id', '=', id)
+      .executeTakeFirst();
+  const row = await read();
+  expect(row?.ownerId).toBeTruthy();
+  const key = String(row!.key);
+  expect(await disk.exists(key)).toBe(true);
+  return async (present: boolean) => {
+    expect(await read()).toEqual(present ? row : undefined);
+    expect(await disk.exists(key)).toBe(present);
+  };
+}
+
+async function rollBackDelete(
+  connection: AppTestContext['connection'],
+  session: Session,
+  collection: string,
+  id: string,
+) {
+  const stop = connection.onRepositoryMutation(
+    { id: 'abort-delete', collections: [collection] },
+    {
+      inTransaction() {
+        throw new Error('Abort deletion before commit');
+      },
+    },
+  );
+  try {
+    expect((await send(session, 'DELETE', `/${collection}/${id}`)).status).toBe(
+      500,
+    );
+  } finally {
+    stop();
+  }
+  expect((await send(session, 'GET', `/${collection}/${id}`)).status).toBe(200);
+}
+
+test('deleting a company removes only its logo and documents after commit', async ({
+  app,
+  connection,
+  request,
+  testApp,
+}) => {
+  const { lead, agent, company, elsewhere } = await world(testApp);
+  const path = `/companies/${company.id}`;
+  const logo = (await upload(lead, 'logo.png')).record;
+  expect(
+    (await send(lead, 'PUT', `${path}/logo`, { fileId: logo.id })).status,
+  ).toBe(200);
+  const attach = async (id: string) => {
+    const file = (await upload(lead, 'contract.png')).record;
+    expect(
+      (
+        await send(lead, 'POST', `/companies/${id}/files`, {
+          fileIds: [file.id],
+        })
+      ).status,
+    ).toBe(201);
+    return trackFile({ app, connection }, file.id);
+  };
+  const checkLogo = await trackFile({ app, connection }, logo.id);
+  const checkDocument = await attach(company.id);
+  const checkOther = await attach(elsewhere.id);
+
+  expect((await request(path, { method: 'DELETE' })).status).toBe(401);
+  expect((await send(agent, 'DELETE', path)).status).toBe(403);
+  await rollBackDelete(connection, lead, 'companies', company.id);
+  await checkLogo(true);
+  await checkDocument(true);
+
+  expect((await send(lead, 'DELETE', path)).status).toBe(204);
+  await checkLogo(false);
+  await checkDocument(false);
+  await checkOther(true);
+});
+
+test('deleting a draft removes only its attachments after commit', async ({
+  app,
+  connection,
+  request,
+  testApp,
+}) => {
+  const { agent, lead, other, company } = await world(testApp);
+  const contact = (
+    await send(lead, 'POST', '/contacts', {
+      name: 'Applicant',
+      companyId: company.id,
+    })
+  ).body.data;
+  const ticket = (
+    await send(agent, 'POST', '/tickets', {
+      title: 'Refund',
+      companyId: company.id,
+      contactId: contact.id,
+      ownerId: agent.user.id,
+    })
+  ).body.data;
+  const items = (await send(lead, 'GET', '/approvalItems')).body.data as Body[];
+  const refund = items.find((item) => item.key === 'refund')!;
+  const create = async (submit: boolean) => {
+    const file = (await upload(agent, 'receipt.png')).record;
+    const approval = (
+      await send(agent, 'POST', '/approvals', {
+        ticketId: ticket.id,
+        itemId: refund.id,
+        description: 'Refund request',
+        approverId: lead.user.id,
+        fileIds: [file.id],
+        submit,
+      })
+    ).body.data;
+    return {
+      id: approval.id,
+      check: await trackFile({ app, connection }, file.id),
+    };
+  };
+  const draft = await create(false);
+  const pending = await create(true);
+  const path = `/approvals/${draft.id}`;
+  expect((await request(path, { method: 'DELETE' })).status).toBe(401);
+  expect((await send(other, 'DELETE', path)).status).toBe(403);
+  expect((await send(agent, 'DELETE', `/approvals/${pending.id}`)).status).toBe(
+    409,
+  );
+  await rollBackDelete(connection, agent, 'approvals', draft.id);
+  await draft.check(true);
+
+  expect((await send(agent, 'DELETE', path)).status).toBe(204);
+  await draft.check(false);
+  await pending.check(true);
 });
 
 test('the cleanup deletes what nobody attached, and attached files stay', async ({

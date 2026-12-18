@@ -1,8 +1,7 @@
 // The five evaluations that keep their own request and judgment per case (customer reply, grouping, group brief,
 // weekly insight and translation), run alike from their command and from the Evaluations page. Each asks the model
 // with the system its run is given (`agentRequestSystem`), in the evaluations' languages (`EVAL_LANGUAGES`, English)
-// unless a case names another. They score any failed call, whatever its cause, as a failed attempt; what they share
-// with the others is the report and its record.
+// unless a case names another. An unavailable model stops the evaluation. Other errors fail only that attempt.
 
 import type { Agents } from '@nocobase/app-plugin-agents/server/tokens';
 import type { DatabaseConnection } from '@nocobase/db';
@@ -29,14 +28,18 @@ import {
   type TranslationExpectation,
 } from './eval.js';
 import { addAttempt, startCase } from './eval-record.js';
-import { evalHash, type EvalRunContext } from './eval-runner.js';
+import {
+  evalHash,
+  selectEvalCases,
+  type EvalRunContext,
+} from './eval-runner.js';
 import {
   groupDescriptionRequest,
   parseGroupDescription,
 } from './group-brief.js';
 import { parseSimilar, similarRequest } from './grouping.js';
 import { insightRequest, parseThemes } from './insight.js';
-import { EVAL_LANGUAGES } from './eval-context.js';
+import { EVAL_LANGUAGES, throwIfEvalModelUnavailable } from './eval-context.js';
 import { agentRequestSystem } from './request-system.js';
 import {
   evaluatedVersion,
@@ -99,7 +102,7 @@ export async function loadCaseEvaluation(
   };
 }
 
-/** Every case, `runs` times, into `context.record`; the report the command prints. */
+/** Run each selected case `runs` times and record the results for the report. */
 export async function runCaseEvaluation(
   context: EvalRunContext,
   definition: CaseEvalDefinition,
@@ -113,10 +116,11 @@ export async function runCaseEvaluation(
       context.agents,
       context.connection,
     ));
+  const cases = selectEvalCases(set.cases, context.caseIds);
   const record = context.record ?? { outcomes: [] };
   record.metadata = metadata;
-  record.caseIds = set.cases.map((item) => item.id);
-  for (const item of set.cases) {
+  record.caseIds = cases.map((item) => item.id);
+  for (const item of cases) {
     const outcome = startCase(record, item.id, context.runs);
     for (let attempt = 0; attempt < context.runs; attempt += 1) {
       await context.progress?.(item.id, attempt + 1);
@@ -132,6 +136,7 @@ export async function runCaseEvaluation(
           set,
         );
       } catch (error) {
+        throwIfEvalModelUnavailable(error);
         found = [error instanceof Error ? error.name : 'failed'];
       }
       addAttempt(outcome, found);

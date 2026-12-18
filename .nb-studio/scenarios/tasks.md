@@ -11,6 +11,11 @@ function: Tasks
     "permission": true
   },
   {
+    "key": "tasks.merged-ticket",
+    "title": "Create a task for a ticket that was merged into another ticket",
+    "expected": "The agent is told to use the destination ticket. No task is created or linked to any selected ticket."
+  },
+  {
     "key": "tasks.standalone",
     "title": "Add an independent task to the work queue",
     "expected": "The new task appears in the list, ready for follow-up."
@@ -30,6 +35,12 @@ function: Tasks
     "key": "tasks.handle-own",
     "title": "Complete an assigned task",
     "expected": "The owner can mark the task done. An unrelated agent cannot change its status.",
+    "permission": true
+  },
+  {
+    "key": "tasks.ticket-participation",
+    "title": "Work on a task linked to another agent’s ticket",
+    "expected": "The colleague who completes or reopens the task appears once as a participant on each linked ticket they do not own.",
     "permission": true
   },
   {

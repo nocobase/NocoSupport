@@ -32,7 +32,7 @@ import {
   FILES_COLLECTION,
   type CompanyLogoView,
 } from '../../support/files.js';
-import { linkedinPath } from '../../support/linkedin.js';
+import { linkedinPath, linkedinUrl } from '../../support/linkedin.js';
 import { closeCompanyPortal } from '../../support/portal.js';
 import { isSubdivision } from '../../support/geography.js';
 import { isCountryCode } from '../../support/values.js';
@@ -426,7 +426,8 @@ export function companyRoutes(
             city: input.city || null,
             address: input.address || null,
             website: input.website ?? null,
-            linkedin: input.linkedin || null,
+            // Kept as the page's own address, however it was typed.
+            linkedin: input.linkedin ? linkedinUrl(input.linkedin) : null,
             employees: input.employees ?? null,
             // No amount, no currency to keep.
             annualRevenue: input.annualRevenue ?? null,
@@ -518,6 +519,9 @@ export function companyRoutes(
       ]);
       for (const key of ['state', 'city', 'address', 'linkedin'] as const)
         if (values[key] === '') values[key] = null;
+      // Kept as the page's own address, however it was typed.
+      if (typeof values.linkedin === 'string')
+        values.linkedin = linkedinUrl(values.linkedin);
       // No amount, no currency to keep.
       if (values.annualRevenue === null) values.currency = null;
       try {
@@ -584,7 +588,7 @@ export function companyRoutes(
     async (c) => {
       const { companyId } = c.req.valid('param');
       const policy = policyOf(c, 'companies');
-      const logos = await database.transaction(async (connection) => {
+      const files = await database.transaction(async (connection) => {
         const companies = connection.repository('companies').withPolicy(policy);
         if (!(await companies.exists({ filter: { id: companyId } })))
           throw companyNotFound(companyId);
@@ -656,12 +660,11 @@ export function companyRoutes(
         return connection.query
           .selectFrom(FILES_COLLECTION)
           .select(['id', 'key'])
-          .where('ownerType', '=', 'companyLogo')
+          .where('ownerType', 'in', ['companyLogo', 'company'])
           .where('ownerId', '=', companyId)
           .execute();
       });
-      // The logo goes with the company, once the deletion has committed.
-      await deleteFiles(database.connection(), logos);
+      await deleteFiles(database.connection(), files);
       return c.body(null, 204);
     },
   );
@@ -748,7 +751,14 @@ function checkCompanyFields(input: {
       "Not one of the country's subdivisions.",
     );
   // A company's LinkedIn is its company (or school, or showcase) page, not a person's profile.
-  if (input.linkedin && !linkedinPath(input.linkedin).startsWith('company/'))
+  // Checked as it is kept: the page's own address, which must fit its column once encoded.
+  if (
+    input.linkedin &&
+    !(
+      linkedinPath(input.linkedin).startsWith('company/') &&
+      linkedinUrl(input.linkedin)
+    )
+  )
     throw fieldError(
       'linkedin',
       'LINKEDIN_INVALID',

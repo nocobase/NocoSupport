@@ -103,6 +103,7 @@ export const supportMailServerRoutes: AppApiRouteContribution<Application> =
       apiValidator('json', MailServerSchema),
       async (c) => {
         const input = c.req.valid('json');
+        await servers().validateTargets(input);
         const result = await executeIdempotentMutation({
           connection: root(),
           key: c.req.valid('header')['idempotency-key'],
@@ -148,6 +149,7 @@ export const supportMailServerRoutes: AppApiRouteContribution<Application> =
       apiValidator('json', MailServerSchema),
       async (c) => {
         const input = c.req.valid('json');
+        await servers().validateTargets(input);
         const { id } = c.req.valid('param');
         const result = await executeIdempotentMutation({
           connection: root(),

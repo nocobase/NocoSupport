@@ -1678,6 +1678,59 @@ test('a synced sent copy maps the provider Message-ID for header-only replies', 
   expect(w.sent).toHaveLength(1);
 });
 
+test('retrying a sent copy links the reply entry and routes a header-only response to its ticket', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  w.message();
+  await w.poll();
+  const [original] = await w.rows('supportMailMessages', {
+    mailboxId: w.mailbox.id,
+  });
+  const ticketId = String(original!.ticketId);
+  const reply = await send(w.admin, 'POST', `/tickets/${ticketId}/entries`, {
+    type: 'reply',
+    content: 'Please try again.',
+  });
+  expect(reply.status).toBe(201);
+  const delivery = await vi.waitFor(async () => {
+    const [row] = await w.rows('supportMailDeliveries', { ticketId });
+    expect(row?.providerMessageId).toBeTruthy();
+    return row!;
+  });
+  expect(delivery.entryId).toBeTruthy();
+  const sentId = '<retried-copy@example.test>';
+  const copy = w.message({
+    from: { address: w.mailboxAddress },
+    providerMessageId: String(delivery.providerMessageId),
+    internetMessageId: sentId,
+  });
+  vi.mocked(w.mock.getMessage).mockRejectedValueOnce(
+    new Error('Detail unavailable'),
+  );
+  await w.poll();
+  const [failed] = await w.rows('supportMailMessages', {
+    messageId: copy.message.id,
+  });
+  expect(failed).toMatchObject({
+    state: 'retry',
+    ticketId: null,
+    entryId: null,
+  });
+  await w.service.retryIncoming(String(failed!.id));
+  expect(
+    await w.rows('supportMailMessages', { messageId: copy.message.id }),
+  ).toMatchObject([
+    { id: failed!.id, state: 'processed', ticketId, entryId: delivery.entryId },
+  ]);
+  w.message({ subject: 'It worked', inReplyTo: sentId });
+  await w.poll();
+  expect(
+    await w.rows('ticketEntries', { ticketId, type: 'customerMessage' }),
+  ).toHaveLength(2);
+  expect(w.sent).toHaveLength(1);
+});
+
 test('public sender and subject fields filter automatic mail, bounces and self mail', async ({
   testApp,
 }) => {
@@ -2352,6 +2405,119 @@ test('native message and attachment reads complete outside the business transact
   expect(
     (await w.rows('supportMailMessages', { id: String(row!.id) }))[0]!.state,
   ).toBe('processed');
+});
+
+async function queueDeliveries(
+  w: Awaited<ReturnType<typeof world>>,
+  count: number,
+) {
+  w.message();
+  await w.poll();
+  const [original] = await w.rows('supportMailMessages', {
+    mailboxId: w.mailbox.id,
+  });
+  const ticketId = String(original!.ticketId);
+  const now = Date.now();
+  const rows = Array.from({ length: count }, (_, i) => ({
+    id: randomUUID(),
+    mailboxId: w.mailbox.id,
+    ticketId,
+    operationKey: key(),
+    text: `Reply ${i}`,
+    status: 'unsubmitted',
+    createdAt: new Date(now - (count - i) * 1000),
+  }));
+  // Insertion order must not decide which messages a limited batch takes.
+  await w.database
+    .connection()
+    .query.insertInto('supportMailDeliveries')
+    .values([...rows].reverse())
+    .execute();
+  return { ticketId, rows };
+}
+
+test('a full batch of permanent failures leaves room for new mail and can be retried manually', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  const { ticketId, rows } = await queueDeliveries(w, 101);
+  const contacts = w.database.connection().repository('contacts');
+  await contacts.updateOne({
+    filter: { id: w.contact.id },
+    values: { employed: false },
+  });
+  await w.poll();
+  const failed = await w.rows('supportMailDeliveries', {
+    ticketId,
+    status: 'failed',
+  });
+  expect(failed).toHaveLength(100);
+  expect(
+    failed.every(
+      (row) =>
+        row.error === 'MAIL_RECIPIENT_UNAVAILABLE' &&
+        row.attempts === 1 &&
+        row.nextAttemptAt === null,
+    ),
+  ).toBe(true);
+  await contacts.updateOne({
+    filter: { id: w.contact.id },
+    values: { employed: true },
+  });
+  await w.poll();
+  await w.service.submitTicket(ticketId);
+  expect(w.sent.map((mail) => mail.idempotencyKey)).toEqual([
+    rows[100]!.operationKey,
+  ]);
+  const retry = await send(
+    w.admin,
+    'POST',
+    `/tickets/${ticketId}/mail/${rows[0]!.id}/retry`,
+    {},
+  );
+  expect(retry.body.data).toMatchObject({ status: 'accepted', error: null });
+  expect(w.sent.map((mail) => mail.idempotencyKey)).toEqual([
+    rows[100]!.operationKey,
+    rows[0]!.operationKey,
+  ]);
+});
+
+test('transient send failures back off exponentially and resume in creation order', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  const { ticketId, rows } = await queueDeliveries(w, 2);
+  const start = Date.now();
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    vi.setSystemTime(start);
+    w.setFailSend(true);
+    await w.poll();
+    expect(w.sent.map((mail) => mail.idempotencyKey)).toEqual(
+      rows.map((row) => row.operationKey),
+    );
+    const first = [...w.sent];
+    vi.setSystemTime(start + 29_999);
+    await w.poll();
+    await w.service.submitTicket(ticketId);
+    expect(w.sent).toEqual(first);
+    vi.setSystemTime(start + 30_000);
+    await w.poll();
+    expect(w.sent).toEqual([...first, ...first]);
+    w.setFailSend(false);
+    vi.setSystemTime(start + 89_999);
+    await w.poll();
+    expect(w.sent).toHaveLength(4);
+    vi.setSystemTime(start + 90_000);
+    await w.poll();
+    expect(w.sent).toEqual([...first, ...first, ...first]);
+    expect(await w.rows('supportMailDeliveries', { ticketId })).toMatchObject([
+      { status: 'accepted', attempts: 2, nextAttemptAt: null, error: null },
+      { status: 'accepted', attempts: 2, nextAttemptAt: null, error: null },
+    ]);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test('a lost send response retains the same compose key and files; unknown and partial outcomes use Mail eligibility', async ({

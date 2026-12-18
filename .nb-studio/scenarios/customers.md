@@ -15,6 +15,16 @@ function: Companies and contacts
     "expected": "The latest saved details survive a conflicting edit."
   },
   {
+    "key": "customers.linkedin",
+    "title": "Set a company’s LinkedIn page",
+    "expected": "The page is saved as https://www.linkedin.com/company/<name> and opens from the card; an address with another scheme, a user name before the host, or one too long once saved is refused with an invalid LinkedIn message."
+  },
+  {
+    "key": "customers.linkedin-legacy",
+    "title": "View a company whose LinkedIn was saved with another scheme",
+    "expected": "The card shows the saved address as plain text, exactly as written, with nothing to click in the card or while editing it."
+  },
+  {
     "key": "customers.logo",
     "title": "Replace a company logo",
     "expected": "The company returns the replacement image."
@@ -39,7 +49,7 @@ function: Companies and contacts
   {
     "key": "customers.company-delete",
     "title": "Delete an unused company",
-    "expected": "A supervisor can remove an unused company. An in-use company remains listed and an agent has no delete action.",
+    "expected": "Deleting an unused company as a supervisor removes its logo and documents from storage. An in-use company keeps its files, and an agent has no delete action.",
     "permission": true
   },
   {

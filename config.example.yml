@@ -288,6 +288,9 @@ snowflake:
 # (logRetentionDays, 0 keeps them).
 # See .agents/skills/nocobase-app-plugin-mail/references/configuration-and-accounts.md.
 mail:
+  # Enable only for trusted private IMAP/SMTP relays (SUPPORT_MAIL_ALLOW_PRIVATE_RELAYS).
+  # Loopback, link-local and metadata addresses stay blocked.
+  allowPrivateRelays: false
   providers: {}
 
 # File logging is independent of terminal formatting.
@@ -309,6 +312,7 @@ logging:
     pretty: false
 
 # API channel defaults. All limits take positive integers. Use the same values on every server process.
+# The upload rate and pending file limits also apply separately to each portal customer.
 # supportApi:
 #   writesPerMinute: 60     # SUPPORT_API_WRITES_PER_MINUTE
 #   readsPerMinute: 300     # SUPPORT_API_READS_PER_MINUTE

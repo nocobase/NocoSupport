@@ -23,6 +23,24 @@ const appPackage = JSON.parse(
 
 const scripts = appPackage.scripts ?? {};
 
+it.each(['teams', 'wechat', 'whatsapp'])(
+  'compiles %s migrations before generating their checksums',
+  (plugin) => {
+    const root = path.join(appRoot, 'packages', `app-plugin-${plugin}`);
+    const config = JSON.parse(
+      readFileSync(path.join(root, 'tsconfig.json'), 'utf8'),
+    ) as { include: string[] };
+    const pkg = JSON.parse(
+      readFileSync(path.join(root, 'package.json'), 'utf8'),
+    ) as AppPackageJson;
+
+    expect(config.include).toContain('database/**/*.ts');
+    expect(pkg.scripts?.build).toBe(
+      'tsc -p tsconfig.json && nocobase-db-manifests',
+    );
+  },
+);
+
 /**
  * The scripts an application keeps. Every other command is `pnpm nocobase <topic> <command>`, which pnpm resolves to
  * the `nocobase` bin without a script, so a script alias would only be a second name to keep in step.

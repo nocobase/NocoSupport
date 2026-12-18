@@ -66,12 +66,13 @@ const all: Grants = {
 };
 
 let patchAnswer: (call: ApiCall) => unknown;
+let shownCompany: typeof company = company;
 let servicesAnswer: () => unknown;
 let optionsAnswer: () => unknown;
 const reloadList = vi.fn();
 const api = vi.fn((call: ApiCall) => {
   if (call.method === 'GET' && call.path === 'companies/c-1')
-    return { data: company };
+    return { data: shownCompany };
   if (call.method === 'PATCH' && call.path === 'companies/c-1')
     return patchAnswer(call);
   if (call.method === 'GET' && call.path === 'contacts')
@@ -120,6 +121,7 @@ beforeEach(() => {
   api.mockClear();
   reloadList.mockClear();
   patchAnswer = () => apiError(500);
+  shownCompany = company;
   servicesAnswer = () => ({ data: [] });
   optionsAnswer = () => ({ data: [{ id: 's-1', name: 'Standard support' }] });
 });
@@ -299,6 +301,58 @@ describe('company page', () => {
     expect(count.compareDocumentPosition(shared)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
+  });
+
+  it.each([
+    // Saved before addresses were checked: its scheme is not a web one and its host hides behind a user name.
+    'ms-word:ofe|u|https://acme.test/x@linkedin.com/company/acme',
+    // Digits after the scheme look like a port, but the scheme is still there.
+    'vscode:123@linkedin.com/company/acme',
+  ])(
+    'shows the LinkedIn value %s, saved before addresses were checked, as plain text in the card and its editor',
+    async (saved) => {
+      shownCompany = { ...company, linkedin: saved };
+      await render('/companies/c-1/contacts');
+
+      const card = await screen.findByRole('region', {
+        name: enUS.companies.detail.card,
+      });
+      await within(card).findByText(saved);
+      expect(
+        within(card).queryByRole('link', {
+          name: new RegExp(`^${enUS.companies.fields.linkedin}`, 'u'),
+        }),
+      ).toBeNull();
+      expect(card.querySelector('a[href*="linkedin"]')).toBeNull();
+
+      // Edited in place, it reads as written, with nothing that opens it.
+      await userEvent.click(
+        within(card).getByRole('button', {
+          name: `Edit ${enUS.companies.fields.linkedin}`,
+        }),
+      );
+      expect(
+        await within(card).findByRole('textbox', {
+          name: enUS.companies.fields.linkedin,
+        }),
+      ).toHaveValue(saved);
+      expect(card.querySelector('a[href*="linkedin"]')).toBeNull();
+    },
+  );
+
+  it('shows the whole address of a LinkedIn value on another site', async () => {
+    const saved = 'https://acme.test/company/acme';
+    shownCompany = { ...company, linkedin: saved };
+    await render('/companies/c-1/contacts');
+
+    const card = await screen.findByRole('region', {
+      name: enUS.companies.detail.card,
+    });
+    const linkedin = await within(card).findByRole('link', {
+      name: new RegExp(`^${enUS.companies.fields.linkedin}`, 'u'),
+    });
+    expect(linkedin).toHaveTextContent(saved);
+    expect(linkedin).toHaveAttribute('href', saved);
   });
 
   it('shows the LinkedIn page by its name, and saves the revenue with its currency', async () => {

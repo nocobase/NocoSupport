@@ -62,8 +62,8 @@ const signedQuery = (url: string): WechatSignedQuery & { echostr?: string } => {
 };
 
 const secretsOf = (connection: OpenConnection) => ({
-  callbackToken: connection.secrets.callbackToken ?? '',
-  encodingAesKey: connection.secrets.encodingAesKey ?? '',
+  callbackToken: connection.secrets.callbackToken,
+  encodingAesKey: connection.secrets.encodingAesKey,
   corpId: str(connection.settings.corpId),
 });
 

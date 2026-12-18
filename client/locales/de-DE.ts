@@ -3049,6 +3049,50 @@ const deDE: AppResource = {
       assignmentRules: 'Zuweisungsregeln',
       channelNotifications: 'Ticket-Push',
     },
+    // What each business action lets a role do, beside it in the role editor.
+    descriptions: {
+      tickets: {
+        view: 'Tickets im gewählten Bereich mit Verlauf, Tags und Beteiligten öffnen.',
+        create: 'Neue Tickets für Kunden anlegen.',
+        handle:
+          'Tickets im gewählten Bereich beantworten, bearbeiten, taggen und weiterführen.',
+        assign: 'Den Verantwortlichen eines Tickets ändern.',
+        delete: 'Tickets löschen.',
+      },
+      tasks: {
+        view: 'Aufgaben öffnen und sehen, mit welchen Tickets sie verknüpft sind. Zum Öffnen eines Tickets braucht es Anzeigen bei Tickets.',
+        create: 'Aufgaben einzeln oder aus einem Ticket erstellen.',
+        handle:
+          'Aufgaben im gewählten Bereich bearbeiten, Verantwortlichen und Status ändern sowie Notizen und Verknüpfungen hinzufügen.',
+        delete: 'Aufgaben löschen.',
+      },
+      approvals: {
+        view: 'Genehmigungen öffnen und Nummer und Titel des jeweiligen Tickets sehen. Zum Öffnen des Tickets braucht es Anzeigen bei Tickets.',
+        create:
+          'Genehmigungen anfordern, eigene Entwürfe und zurückgezogene Genehmigungen bearbeiten und einreichen sowie eigene Genehmigungen zurückziehen, die auf eine Entscheidung warten.',
+        decide: 'Genehmigungen im gewählten Bereich genehmigen oder ablehnen.',
+        delete:
+          'Entwürfe und zurückgezogene Genehmigungen im gewählten Bereich löschen.',
+      },
+      companies: {
+        view: 'Unternehmen und ihre Angaben öffnen.',
+        create: 'Neue Unternehmen hinzufügen.',
+        edit: 'Angaben, Verantwortlichen und Logo eines Unternehmens ändern.',
+        delete: 'Unternehmen löschen.',
+      },
+      contacts: {
+        view: 'Kontakte öffnen und den Namen des jeweiligen Unternehmens sehen. Zum Öffnen des Unternehmens braucht es Anzeigen bei Unternehmen.',
+        create: 'Aktiven Unternehmen Kontakte hinzufügen.',
+        edit: 'Angaben, Verantwortlichen und Portalzugang eines Kontakts ändern.',
+        delete: 'Kontakte löschen.',
+      },
+      companyServices: {
+        view: 'Sehen, welche Leistungen jedes Unternehmen hat und in welchem Zeitraum.',
+        create: 'Einem Unternehmen eine Leistung hinzufügen.',
+        edit: 'Die Leistung eines Unternehmens sowie Start- und Enddatum ändern.',
+        delete: 'Eine Leistung von einem Unternehmen entfernen.',
+      },
+    },
     permissionSets: { agent: 'Supportmitarbeiter', supervisor: 'Supervisor' },
   },
   support: {

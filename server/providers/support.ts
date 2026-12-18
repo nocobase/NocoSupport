@@ -15,6 +15,7 @@ import {
 import type { DatabaseConnection } from '@nocobase/db';
 import { scopedApiKeysToken } from '@nocobase/app-plugin-api-keys/server';
 
+import { isCustomerAccount } from '../support/portal.js';
 import { customerAccountCheck } from '../support/portal-guard.js';
 
 import {
@@ -185,19 +186,6 @@ async function assertNothingRestsOn(
         'SERVICE_ACCOUNT_IN_USE',
         'This account is how a connected integration acts: remove the integration instead.',
       );
-}
-
-async function isCustomerAccount(
-  connection: DatabaseConnection,
-  userId: string,
-): Promise<boolean> {
-  return Boolean(
-    await connection.query
-      .selectFrom('supportCustomerAccounts')
-      .select('userId')
-      .where('userId', '=', userId)
-      .executeTakeFirst(),
-  );
 }
 
 /**

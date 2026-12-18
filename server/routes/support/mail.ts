@@ -25,6 +25,11 @@ import {
   supportMailServersToken,
   supportMailToken,
 } from '../../providers/support-mail.js';
+import { handleMailApiError } from '@nocobase/app-plugin-mail/server/route-kit';
+import {
+  isBlockedMailTarget,
+  MAIL_TARGET_BLOCKED,
+} from '../../providers/support-mail/target.js';
 import { MailServerSchema } from './mail-servers.js';
 import {
   detectMailServer,
@@ -681,6 +686,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
           c.req.valid('json');
         const actorId = await service().serviceActor(serviceUserId);
         const servers = app.container.resolve(supportMailServersToken);
+        if (server) await servers.validateTargets(server);
         const intent = await executeIdempotentMutation({
           connection: root(),
           key: c.req.valid('header')['idempotency-key'],
@@ -717,16 +723,22 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
           )
         )
           throw mailError('MAIL_ADDRESS_TAKEN');
-        const account =
-          existing ??
-          (await mail.connectAccount(
+        if (existing) return c.json({ data: existing });
+        try {
+          const account = await mail.connectAccount(
             { actorId },
             {
               ...input,
               initialSyncReceivedAfter: intent.data.initialSyncReceivedAfter,
             },
-          ));
-        return c.json({ data: account });
+          );
+          return c.json({ data: account });
+        } catch (error) {
+          if (isBlockedMailTarget(error))
+            throw mailError(MAIL_TARGET_BLOCKED, 'INVALID_ARGUMENT');
+          if (error instanceof Error) return handleMailApiError(error, c);
+          throw error;
+        }
       },
     );
     routes.post(

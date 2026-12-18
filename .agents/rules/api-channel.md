@@ -42,7 +42,7 @@ A source with something to set up also gets a card in the Ticket channels group 
 
 ## Webhooks
 
-`emitTicketWebhooks` in `server/support/webhook-events.ts` writes the owed notices in the transaction of the change. It is called from the two places a ticket's timeline is written: `appendEntry` and the lifecycle provider's `timeline.activity`. A new way of writing a ticket's timeline must call it too. `SupportWebhookService` drains them on a five-second schedule; claims are conditional updates, so several processes can run it.
+Write ticket timeline entries through `appendEntry`, including lifecycle activity. It calls `emitTicketWebhooks` in `server/support/webhook-events.ts` to queue each subscribed event once in the transaction of the change. Calling it again from a lifecycle would duplicate deliveries. `SupportWebhookService` drains them on a five-second schedule. Conditional updates let several processes claim deliveries safely.
 
 Notices carry references and the customer's status words, never content: keep it that way, so a revoked key stops the content too and the log holds no customer text. A new event belongs in `WEBHOOK_EVENTS` on the server and in `client/pages/support/api-clients/types.ts`, with its name in `EVENT_NAMES` in `webhook.tsx`.
 

@@ -47,6 +47,22 @@ function: Reports and evaluations
     "permission": true
   },
   {
+    "key": "insights.selected-cases",
+    "title": "Evaluate a subset of cases",
+    "expected": "The evaluation report lists only the requested cases and scores only their attempts."
+  },
+  {
+    "key": "insights.unavailable-model",
+    "title": "Review an evaluation stopped by a model configuration, authentication, or quota error",
+    "expected": "The evaluation history shows an unverified result with no score and marks unfinished attempts as not run.",
+    "permission": true
+  },
+  {
+    "key": "insights.invalid-model",
+    "title": "Run an evaluation with a malformed model name on the command line",
+    "expected": "The command reports INVALID_MODEL and asks for a service/model value before starting the evaluation."
+  },
+  {
     "key": "insights.cancel",
     "title": "Cancel a running evaluation",
     "expected": "The evaluation stops before its next model call.",

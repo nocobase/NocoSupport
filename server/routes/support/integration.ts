@@ -5,7 +5,6 @@ import type { AuthEnv } from '@nocobase/app-plugin-authentication';
 import type { ServerFileRepositoryManager } from '@nocobase/app-plugin-file/server';
 import {
   ApiError,
-  apiErrorHandler,
   apiErrorResponse,
   apiErrorResponses,
   apiValidator,
@@ -28,8 +27,8 @@ import {
   pendingUploads,
   refusedUntil,
   take,
-  type ApiLimitKind,
 } from '../../support/api-limits.js';
+import { pendingUploadsFull, rateLimited } from './api-limits.js';
 import { recordCustomerMessage } from '../../support/customer-message.js';
 import {
   CUSTOMER_STATUSES,
@@ -93,30 +92,6 @@ const rateLimitResponse = {
     },
   },
 };
-
-function rateLimited(c: Context, kind: ApiLimitKind, retryAfter: number) {
-  const response = apiErrorHandler(
-    new ApiError({
-      status: 'RESOURCE_EXHAUSTED',
-      reason: 'RATE_LIMITED',
-      domain: SUPPORT_DOMAIN,
-      message: 'Too many requests. Retry after the time in Retry-After.',
-      metadata: { retryAfterSeconds: retryAfter, limit: kind },
-    }),
-    c,
-  );
-  response.headers.set('Retry-After', String(retryAfter));
-  return response;
-}
-
-const pendingUploadsFull = () =>
-  new ApiError({
-    status: 'RESOURCE_EXHAUSTED',
-    reason: 'PENDING_UPLOADS_FULL',
-    domain: SUPPORT_DOMAIN,
-    message:
-      'The unattached upload quota is full or this file would exceed it. Attach waiting files or let them expire.',
-  });
 
 const rateField = {
   read: 'readsPerMinute',

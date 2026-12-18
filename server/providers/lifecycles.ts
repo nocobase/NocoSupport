@@ -29,10 +29,9 @@ import {
   approvalLifecycle,
   type ApprovalLifecycleServices,
 } from '../lifecycles/approvals.js';
-import { emitTicketWebhooks } from '../support/webhook-events.js';
 import { configuredApprovers, decidesApprovals } from '../support/approvals.js';
 import { recordEndedNextResponse } from '../support/next-responses.js';
-import { activeUsers, userNames } from '../support/tickets.js';
+import { activeUsers, appendEntry, userNames } from '../support/tickets.js';
 import { inboxRuntime, noticeSafely } from '../support/inbox.js';
 import { presetParameters, returnTicketsForTask } from '../support/presets.js';
 import { approvalNotices } from '../support/inbox-senders.js';
@@ -43,6 +42,7 @@ import {
 import {
   ticketLifecycle,
   type SubstatusRef,
+  type TicketActivity,
   type TicketLifecycleServices,
 } from '../lifecycles/tickets.js';
 import { sortableId } from '../support/ticket-rows.js';
@@ -79,6 +79,28 @@ function substatusRef(row: Record<string, unknown>): SubstatusRef {
   };
 }
 
+/** A lifecycle change counts as work on the ticket and moves it up the list. */
+async function appendTicketActivity(
+  connection: DatabaseConnection,
+  { ticketId, at, actor, action, changes }: TicketActivity,
+  customer = false,
+): Promise<void> {
+  await appendEntry(connection, {
+    ticketId,
+    at,
+    type: 'activity',
+    actorType: actor.system ? 'system' : customer ? 'customer' : 'person',
+    actorId: actor.system ? null : actor.id,
+    action,
+    changes,
+  });
+  await connection.query
+    .updateTable('tickets')
+    .set({ updatedAt: at })
+    .where('id', '=', ticketId)
+    .execute();
+}
+
 /** The tickets lifecycle's reads and writes, through the transaction a transition runs in. */
 export function ticketLifecycleServices(
   connection: DatabaseConnection,
@@ -110,47 +132,18 @@ export function ticketLifecycleServices(
         recordEndedNextResponse(connection, previous, now),
     },
     timeline: {
-      activity: async ({ ticketId, at, actor, action, changes }) => {
+      activity: async (activity) => {
         // A transition a customer caused through the portal is theirs: their account is linked to a contact.
         const customer =
-          !actor.system &&
+          !activity.actor.system &&
           Boolean(
             await connection.query
               .selectFrom('contacts')
               .select('id')
-              .where('userId', '=', actor.id)
+              .where('userId', '=', activity.actor.id)
               .executeTakeFirst(),
           );
-        await connection.repository('ticketEntries').createOne({
-          values: {
-            id: sortableId(),
-            ticketId,
-            at,
-            type: 'activity',
-            actorType: actor.system
-              ? 'system'
-              : customer
-                ? 'customer'
-                : 'person',
-            actorId: actor.system ? null : actor.id,
-            content: null,
-            action,
-            changes: changes.map((change) => ({ ...change })),
-            customerVisible: false,
-          },
-        });
-        await connection.query
-          .updateTable('tickets')
-          .set({ updatedAt: at })
-          .where('id', '=', ticketId)
-          .execute();
-        await emitTicketWebhooks(connection, {
-          ticketId,
-          at,
-          type: 'activity',
-          action,
-          changes,
-        });
+        await appendTicketActivity(connection, activity, customer);
       },
     },
   };
@@ -160,10 +153,6 @@ export function ticketLifecycleServices(
 export function taskLifecycleServices(
   connection: DatabaseConnection,
 ): TaskLifecycleServices {
-  const entry = (actorSystem: boolean | undefined, actorId: string) => ({
-    actorType: actorSystem ? 'system' : 'person',
-    actorId: actorSystem ? null : actorId,
-  });
   return {
     timeline: {
       task: async (taskId, { at, actor, action, changes }) => {
@@ -173,7 +162,8 @@ export function taskLifecycleServices(
             taskId,
             at,
             type: 'activity',
-            ...entry(actor.system, actor.id),
+            actorType: actor.system ? 'system' : 'person',
+            actorId: actor.system ? null : actor.id,
             content: null,
             action,
             changes: changes.map((change) => ({ ...change })),
@@ -189,26 +179,8 @@ export function taskLifecycleServices(
           .execute();
         return rows.map((row) => String(row.ticketId));
       },
-      ticket: async (ticketId, { at, actor, action, changes }) => {
-        await connection.repository('ticketEntries').createOne({
-          values: {
-            id: sortableId(),
-            ticketId,
-            at,
-            type: 'activity',
-            ...entry(actor.system, actor.id),
-            content: null,
-            action,
-            changes: changes.map((change) => ({ ...change })),
-            customerVisible: false,
-          },
-        });
-        await connection.query
-          .updateTable('tickets')
-          .set({ updatedAt: at })
-          .where('id', '=', ticketId)
-          .execute();
-      },
+      ticket: (ticketId, activity) =>
+        appendTicketActivity(connection, { ...activity, ticketId }),
     },
     tickets: {
       taskCompleted: async ({ taskId, title, actorId, entryId }) => {
@@ -263,27 +235,8 @@ export function approvalLifecycleServices(
       configuredApprovers: (input) => configuredApprovers(connection, input),
     },
     timeline: {
-      ticket: async (ticketId, { at, actor, action, changes }) => {
-        await connection.repository('ticketEntries').createOne({
-          values: {
-            id: sortableId(),
-            ticketId,
-            at,
-            type: 'activity',
-            actorType: actor.system ? 'system' : 'person',
-            actorId: actor.system ? null : actor.id,
-            content: null,
-            action,
-            changes: changes.map((change) => ({ ...change })),
-            customerVisible: false,
-          },
-        });
-        await connection.query
-          .updateTable('tickets')
-          .set({ updatedAt: at })
-          .where('id', '=', ticketId)
-          .execute();
-      },
+      ticket: (ticketId, activity) =>
+        appendTicketActivity(connection, { ...activity, ticketId }),
     },
     inbox: {
       approval: async (record, fact, actorId) => {

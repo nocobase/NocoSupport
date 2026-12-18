@@ -11,6 +11,8 @@ import {
 import { ApiError } from '@nocobase/app-server/router';
 import type { DatabaseConnection } from '@nocobase/db';
 
+import { portalEnabled } from './settings.js';
+
 type Row = Record<string, unknown>;
 
 export const SUPPORT_DOMAIN = 'support';
@@ -216,11 +218,29 @@ export async function closeCompanyPortal(
   return contacts.length;
 }
 
+export async function isCustomerAccount(
+  connection: DatabaseConnection,
+  userId: string,
+): Promise<boolean> {
+  return Boolean(
+    await connection.query
+      .selectFrom('supportCustomerAccounts')
+      .select('userId')
+      .where('userId', '=', userId)
+      .executeTakeFirst(),
+  );
+}
+
+export interface PortalCaller {
+  contact: Row;
+  company: Row;
+}
+
 /** The contact whose portal account `userId` is, with its company, or undefined for anyone else. */
 export async function portalContactOf(
   connection: DatabaseConnection,
   userId: string,
-): Promise<{ contact: Row; company: Row } | undefined> {
+): Promise<PortalCaller | undefined> {
   const contact = await connection.query
     .selectFrom('contacts')
     .selectAll()
@@ -236,15 +256,39 @@ export async function portalContactOf(
 }
 
 /** Whether a portal contact may use the portal now: access on, still employed, the company active. */
-export function portalAdmitted(caller: {
-  contact: Row;
-  company: Row;
-}): boolean {
+export function portalAdmitted(
+  caller: PortalCaller | undefined,
+): caller is PortalCaller {
   return Boolean(
-    caller.contact.portalAccess &&
+    caller?.contact.portalAccess &&
     caller.contact.employed &&
     caller.company.status === 'active',
   );
+}
+
+const accessDenied = () =>
+  new ApiError({
+    status: 'PERMISSION_DENIED',
+    reason: 'PORTAL_ACCESS_DENIED',
+    domain: SUPPORT_DOMAIN,
+    message: 'The customer portal is for customers who may sign in to it.',
+  });
+/** The portal as a whole is off: told apart from `accessDenied`, which is about this person. */
+const portalClosed = () =>
+  new ApiError({
+    status: 'PERMISSION_DENIED',
+    reason: 'PORTAL_CLOSED',
+    domain: SUPPORT_DOMAIN,
+    message: 'The customer portal is closed for now.',
+  });
+
+export async function portalAccess(
+  connection: DatabaseConnection,
+  caller: PortalCaller | undefined,
+) {
+  if (!portalAdmitted(caller)) return accessDenied();
+  if (!(await portalEnabled(connection))) return portalClosed();
+  return caller;
 }
 
 /**
