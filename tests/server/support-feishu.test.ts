@@ -1278,6 +1278,12 @@ test('files cross both ways: what the thread posts is kept, a reply’s follow i
     mimeType: 'application/octet-stream',
     bytes: new TextEncoder().encode('paper jam at 10:02'),
   });
+  // A web page: kept as bytes to download whatever it claims, never as a page to render.
+  resources.set('file_claims_html', {
+    type: 'file',
+    mimeType: 'text/html',
+    bytes: new TextEncoder().encode('<script>alert(1)</script>'),
+  });
   resources.set('file_exe', {
     type: 'file',
     mimeType: 'application/octet-stream',
@@ -1294,6 +1300,14 @@ test('files cross both ways: what the thread posts is kept, a reply’s follow i
     rootId: root,
     messageType: 'file',
     content: JSON.stringify({ file_key: 'file_ok', file_name: 'printer.log' }),
+  });
+  const claimed = await w.say('', {
+    rootId: root,
+    messageType: 'file',
+    content: JSON.stringify({
+      file_key: 'file_claims_html',
+      file_name: 'page.html',
+    }),
   });
   const program = await w.say('', {
     rootId: root,
@@ -1344,6 +1358,9 @@ test('files cross both ways: what the thread posts is kept, a reply’s follow i
   expect(await contentOf(file)).toBe('');
   expect(await filesOf(file)).toEqual([
     { filename: 'printer.log', mimeType: 'text/plain' },
+  ]);
+  expect(await filesOf(claimed)).toEqual([
+    { filename: 'page.html', mimeType: 'application/octet-stream' },
   ]);
   expect(await contentOf(post)).toMatch(/截图$/u);
   expect(await filesOf(post)).toEqual([]);

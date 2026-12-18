@@ -816,6 +816,32 @@ test('files go both ways with the key, and only those of its own conversation', 
     mimeType: 'image/png',
     size: PNG.length,
   });
+  // The type kept is the server's, from the extension, never what the caller claimed.
+  const storedType = async (fileId: string) =>
+    (
+      await testApp.application.container
+        .resolve(databaseManagerToken)
+        .connection()
+        .query.selectFrom('supportFiles')
+        .select('mimeType')
+        .where('id', '=', fileId)
+        .executeTakeFirstOrThrow()
+    ).mimeType;
+  for (const [name, expected] of [
+    ['notes.txt', 'text/plain'],
+    ['page.rtf', 'application/octet-stream'],
+    ['page.html', 'application/octet-stream'],
+  ] as const) {
+    const claimed = await upload(
+      secret,
+      name,
+      '<script>1</script>',
+      'text/html',
+    );
+    expect(claimed.status).toBe(201);
+    expect(claimed.body.data.mimeType).toBe(expected);
+    expect(await storedType(claimed.body.data.id as string)).toBe(expected);
+  }
   const created = await w.call(secret, 'POST', '/integration/tickets', {
     title: '带附件',
     description: '见截图。',

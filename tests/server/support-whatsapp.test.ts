@@ -712,6 +712,25 @@ test('a customer’s file is stored from Meta, as it may not be there later', as
     .execute();
   expect(files).toEqual([{ ownerType: 'ticketEntry' }]);
 
+  // The type kept is the server's, from the name, never the one the message claims: a web page is kept as bytes to
+  // download, not a page to render.
+  const claimed = {
+    id: `wamid.in.${++messages}`,
+    from: w.waId,
+    timestamp: '1',
+    type: 'document',
+    document: { id: 'media-1', mime_type: 'text/html', filename: 'page.html' },
+  };
+  await w.deliver(delivery([claimed]));
+  const claimedRow = await messageRow(connection, claimed.id);
+  expect(
+    await connection.query
+      .selectFrom('supportFiles')
+      .select(['filename', 'mimeType'])
+      .where('ownerId', '=', claimedRow.entryId as string)
+      .execute(),
+  ).toEqual([{ filename: 'page.html', mimeType: 'application/octet-stream' }]);
+
   // A file that does not match its checksum is not kept as if it did; the message is tried again.
   const corrupt = {
     id: `wamid.in.${++messages}`,
