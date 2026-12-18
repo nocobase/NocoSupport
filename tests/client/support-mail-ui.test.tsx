@@ -1779,6 +1779,11 @@ it('keeps the drawer open on a retry that leaves the mail waiting, showing why i
     screen.getByRole('dialog', { name: pending.subject }),
   ).toBeInTheDocument();
 });
+/**
+ * A person checks an unknown claim later, not in the same instant: by then the claim form's save has ended (it ends
+ * a task after `submitting` drops), so a close that still saw changed values would ask to discard them.
+ */
+const afterTheSave = () => new Promise((resolve) => setTimeout(resolve, 0));
 it('settles an unknown claim from the mail itself: gone from pending mail, it became a ticket', async () => {
   let claimed = false;
   await renderSupport(<Pages />, {
@@ -1808,11 +1813,11 @@ it('settles an unknown claim from the mail itself: gone from pending mail, it be
     'Alex Rivera',
   );
   await user.click(screen.getByRole('button', { name: enUS.mail.claim }));
-  await user.click(
-    await screen.findByRole('button', {
-      name: enUS.support.unknownOutcome.check,
-    }),
-  );
+  const check = await screen.findByRole('button', {
+    name: enUS.support.unknownOutcome.check,
+  });
+  await afterTheSave();
+  await user.click(check);
   // No asking: it is settled, and the mail closes.
   expect(
     await screen.findByText(enUS.support.unknownOutcome.found),
@@ -1822,6 +1827,7 @@ it('settles an unknown claim from the mail itself: gone from pending mail, it be
       screen.queryByRole('dialog', { name: pending.subject }),
     ).not.toBeInTheDocument(),
   );
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
 });
 it('settles an unknown claim the server committed: the mail reads back processed, and the drawer closes', async () => {
   let claimed = false;
@@ -1861,11 +1867,11 @@ it('settles an unknown claim the server committed: the mail reads back processed
     'Alex Rivera',
   );
   await user.click(screen.getByRole('button', { name: enUS.mail.claim }));
-  await user.click(
-    await screen.findByRole('button', {
-      name: enUS.support.unknownOutcome.check,
-    }),
-  );
+  const check = await screen.findByRole('button', {
+    name: enUS.support.unknownOutcome.check,
+  });
+  await afterTheSave();
+  await user.click(check);
   expect(
     await screen.findByText(enUS.support.unknownOutcome.found),
   ).toBeInTheDocument();
@@ -1877,6 +1883,8 @@ it('settles an unknown claim the server committed: the mail reads back processed
       screen.queryByRole('dialog', { name: pending.subject }),
     ).not.toBeInTheDocument(),
   );
+  // The changed claim form became the ticket: closing does not ask to discard it.
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
 });
 it('retains the claim form after a rejected mutation', async () => {
   await renderSupport(<Pages />, {
