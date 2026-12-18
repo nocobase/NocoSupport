@@ -16,8 +16,15 @@ import {
   type NoticeFact,
   type NoticeJson,
 } from './inbox.js';
+import {
+  myTicketPath,
+  allTicketsPath,
+  taskPath,
+  myApprovalPath,
+  approverApprovalPath,
+} from './paths.js';
 import { slaView } from './sla.js';
-import { activeUsers } from './tickets.js';
+import { activeUsers } from './records.js';
 import {
   parseJson,
   slaPolicyOfRow,
@@ -63,17 +70,6 @@ function ruleOf(changes: readonly Change[] | null | undefined): NoticeJson {
     ? { id, name: typeof name === 'string' ? name : '' }
     : null;
 }
-
-// Where each item opens: the object's page as the recipient reaches it.
-export const myTicketPath = (ticketId: string): string =>
-  `/my-tickets/${ticketId}`;
-export const allTicketsPath = (ticketId: string): string =>
-  `/tickets/everything/${ticketId}`;
-export const taskPath = (taskId: string): string => `/tasks/mine/${taskId}`;
-export const myApprovalPath = (approvalId: string): string =>
-  `/approvals/mine/${approvalId}`;
-export const approverApprovalPath = (approvalId: string): string =>
-  `/approvals/approver/${approvalId}`;
 
 // Tickets.
 

@@ -14,7 +14,7 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseConnection } from '@nocobase/db';
 
 import { parseJson, toDate } from './ticket-rows.js';
-import { activeUsers, userNames, type Named } from './tickets.js';
+import { activeUsers, userNames, type Named } from './records.js';
 
 type Row = Record<string, unknown>;
 /** The contributor id the inbox block knows the support feature's items by. */

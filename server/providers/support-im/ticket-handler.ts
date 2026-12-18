@@ -30,7 +30,7 @@ import {
   recordNotices,
   ticketLabel,
 } from '../../support/inbox.js';
-import { myTicketPath } from '../../support/inbox-senders.js';
+import { myTicketPath } from '../../support/paths.js';
 import { IM_GROUPS_SETTINGS } from '../../support/resources.js';
 import { readSetting } from '../../support/settings.js';
 import { writeTicketEntry } from '../../support/ticket-reply.js';

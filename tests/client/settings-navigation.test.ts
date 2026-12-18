@@ -113,6 +113,9 @@ describe('System settings navigation', () => {
     expect(menu[0].children).toEqual([]);
     expect(menu[0].route.navigation?.title).toBe('settings.title');
     const entry = routeKey(menu[0].route);
+    expect(menu[0].activeRouteKeys).toContain(
+      routeKey(find(routes, 'settingsRoles')),
+    );
     for (const path of [
       '/settings',
       '/settings/users',

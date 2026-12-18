@@ -6,15 +6,9 @@
 
 import type { DatabaseConnection } from '@nocobase/db';
 
-import { inboxRuntime } from './inbox.js';
 import { readSetting } from './settings.js';
 import { parseJson } from './ticket-rows.js';
-import {
-  activeUsers,
-  allocateNumber,
-  appendEntry,
-  updateTicketIf,
-} from './tickets.js';
+import { activeUsers, allocateNumber } from './records.js';
 
 type Row = Record<string, unknown>;
 
@@ -248,60 +242,4 @@ export async function chooseOwner(
     );
   } else ownerId = people.find((id) => eligible.has(id));
   return ownerId ? { ownerId, ruleId: rule.id, ruleName: rule.name } : null;
-}
-
-/**
- * Gives a ticket just created without an owner the owner the rules choose, as the system: the owner is written with
- * the version moved on, and an `assigned` activity names the rule, which also tells the new owner in the inbox. Runs
- * in a savepoint: a failure is logged and the ticket is created unassigned.
- */
-export async function autoAssign(
-  connection: DatabaseConnection,
-  ticketId: string,
-  ticket: TicketFacts,
-): Promise<Assignment | null> {
-  try {
-    return await connection.transaction(async (savepoint) => {
-      const choice = await chooseOwner(savepoint, ticket);
-      if (!choice) return null;
-      const row = await savepoint.query
-        .selectFrom('tickets')
-        .select(['lifecycleVersion', 'ownerId'])
-        .where('id', '=', ticketId)
-        .executeTakeFirst();
-      if (!row || row.ownerId) return null;
-      if (
-        !(await updateTicketIf(
-          savepoint,
-          ticketId,
-          Number(row.lifecycleVersion),
-          {
-            ownerId: choice.ownerId,
-            updatedAt: ticket.at,
-          },
-        ))
-      )
-        return null;
-      await appendEntry(savepoint, {
-        ticketId,
-        at: ticket.at,
-        type: 'activity',
-        actorType: 'system',
-        actorId: null,
-        action: 'assigned',
-        changes: [
-          { field: 'ownerId', from: null, to: choice.ownerId },
-          { field: 'assignmentRuleId', from: null, to: choice.ruleId },
-          { field: 'assignmentRuleName', from: null, to: choice.ruleName },
-        ],
-      });
-      return choice;
-    });
-  } catch (error) {
-    inboxRuntime.current?.warn('Auto-assigning a ticket failed.', {
-      ticketId,
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return null;
-  }
 }

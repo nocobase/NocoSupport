@@ -10,10 +10,29 @@ import {
   reconsiderAfterCustomerMessage,
   sameDraftWords,
 } from './agent-runs.js';
-import { noticeSafely } from './inbox.js';
+import { inboxRuntime, noticeSafely } from './inbox.js';
 import { readSetting, serviceExpiringDays } from './settings.js';
 import { replyChannelOff } from './reply-channel.js';
-import { autoAssign } from './assignment.js';
+import {
+  chooseOwner,
+  type Assignment,
+  type TicketFacts,
+} from './assignment.js';
+import {
+  allocateNumber,
+  byIds,
+  userNames,
+  str,
+  unique,
+  type Named,
+} from './records.js';
+export {
+  activeUsers,
+  allocateNumber,
+  byIds,
+  userNames,
+  type Named,
+} from './records.js';
 import { announceTicketCreated } from './channel-notifications.js';
 import {
   attachFiles,
@@ -68,29 +87,10 @@ type Row = Record<string, unknown>;
 
 export const SUPPORT_DOMAIN = 'support';
 const TICKET_NUMBER_COUNTER = 'ticketNumber';
-const FIRST_TICKET_NUMBER = 1;
-
-const str = (value: unknown): string =>
-  typeof value === 'string'
-    ? value
-    : typeof value === 'number' || typeof value === 'boolean'
-      ? String(value)
-      : '';
 const text = (value: unknown): string | null =>
   value === null || value === undefined ? null : str(value);
 const iso = (value: unknown): string | null =>
   toDate(value)?.toISOString() ?? null;
-const unique = (values: readonly unknown[]): string[] => [
-  ...new Set(
-    values.filter((v): v is string => typeof v === 'string' && v !== ''),
-  ),
-];
-
-export interface Named {
-  id: string;
-  name: string;
-}
-
 /** A company as a ticket row shows it: its short name, when it has one, where space is tight. */
 export interface CompanyRef extends Named {
   shortName: string | null;
@@ -109,61 +109,6 @@ const companyRef = (
         logo: logos.get(str(row.id)) ?? null,
       }
     : null;
-
-// Lookups read once for a whole list.
-
-export async function byIds(
-  connection: DatabaseConnection,
-  table: string,
-  columns: readonly string[],
-  ids: readonly unknown[],
-): Promise<Map<string, Row>> {
-  const wanted = unique(ids);
-  if (!wanted.length) return new Map();
-  const rows = await connection.query
-    .selectFrom(table)
-    .select([...columns])
-    .where('id', 'in', wanted)
-    .execute();
-  return new Map(rows.map((row) => [str(row.id), row]));
-}
-
-export async function userNames(
-  connection: DatabaseConnection,
-  ids: readonly unknown[],
-): Promise<Map<string, Named>> {
-  const rows = await byIds(connection, 'user', ['id', 'name'], ids);
-  return new Map(
-    [...rows].map(([id, row]) => [id, { id, name: str(row.name) }]),
-  );
-}
-
-/** The users that exist, are enabled people and are not customers: who may own or take part in a ticket or task. */
-export async function activeUsers(
-  connection: DatabaseConnection,
-  ids: readonly string[],
-): Promise<Set<string>> {
-  if (!ids.length) return new Set();
-  const rows = await connection.query
-    .selectFrom('user')
-    .select('id')
-    .where('id', 'in', [...ids])
-    .where('kind', '=', 'person')
-    .where('disabledAt', 'is', null)
-    .where('deletedAt', 'is', null)
-    .where((eb) =>
-      eb(
-        'id',
-        'not in',
-        eb
-          .selectFrom('contacts')
-          .select('userId')
-          .where('userId', 'is not', null),
-      ),
-    )
-    .execute();
-  return new Set(rows.map((row) => str(row.id)));
-}
 
 export interface SubstatusView {
   id: string;
@@ -496,45 +441,59 @@ async function serviceOfTicket(
 // Creating a ticket.
 
 /**
- * The next number of a counter (`supportCounters`), taken inside the creating transaction so a rollback gives it back.
- * A conditional increment: a concurrent taker makes this one read again.
+ * Gives a ticket just created without an owner the owner the rules choose, as the system: the owner is written with
+ * the version moved on, and an `assigned` activity names the rule, which also tells the new owner in the inbox. Runs
+ * in a savepoint: a failure is logged and the ticket is created unassigned.
  */
-export async function allocateNumber(
+async function autoAssign(
   connection: DatabaseConnection,
-  key: string,
-  first: number = FIRST_TICKET_NUMBER,
-): Promise<number> {
-  for (let attempt = 0; attempt < 10; attempt++) {
-    const row = await connection.query
-      .selectFrom('supportCounters')
-      .select('value')
-      .where('key', '=', key)
-      .executeTakeFirst();
-    if (!row) {
-      // Seeded on install; recreated here if it went missing. A savepoint keeps a concurrent insert from
-      // aborting the surrounding transaction.
-      try {
-        await connection.transaction(async (nested) => {
-          await nested.query
-            .insertInto('supportCounters')
-            .values({ key, value: first - 1 })
-            .execute();
-        });
-      } catch {
-        // Another request created it; read it again.
-      }
-      continue;
-    }
-    const current = Number(row.value);
-    const result = await connection.query
-      .updateTable('supportCounters')
-      .set({ value: current + 1 })
-      .where('key', '=', key)
-      .where('value', '=', current)
-      .execute();
-    if (Number(result.updatedCount ?? 0) > 0) return current + 1;
+  ticketId: string,
+  ticket: TicketFacts,
+): Promise<Assignment | null> {
+  try {
+    return await connection.transaction(async (savepoint) => {
+      const choice = await chooseOwner(savepoint, ticket);
+      if (!choice) return null;
+      const row = await savepoint.query
+        .selectFrom('tickets')
+        .select(['lifecycleVersion', 'ownerId'])
+        .where('id', '=', ticketId)
+        .executeTakeFirst();
+      if (!row || row.ownerId) return null;
+      if (
+        !(await updateTicketIf(
+          savepoint,
+          ticketId,
+          Number(row.lifecycleVersion),
+          {
+            ownerId: choice.ownerId,
+            updatedAt: ticket.at,
+          },
+        ))
+      )
+        return null;
+      await appendEntry(savepoint, {
+        ticketId,
+        at: ticket.at,
+        type: 'activity',
+        actorType: 'system',
+        actorId: null,
+        action: 'assigned',
+        changes: [
+          { field: 'ownerId', from: null, to: choice.ownerId },
+          { field: 'assignmentRuleId', from: null, to: choice.ruleId },
+          { field: 'assignmentRuleName', from: null, to: choice.ruleName },
+        ],
+      });
+      return choice;
+    });
+  } catch (error) {
+    inboxRuntime.current?.warn('Auto-assigning a ticket failed.', {
+      ticketId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return null;
   }
-  throw new Error(`Could not allocate a number from ${key}.`);
 }
 
 /** The numbered records and the counters their numbers come from. */
