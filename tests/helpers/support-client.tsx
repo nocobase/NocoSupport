@@ -53,6 +53,7 @@ export async function renderSupport(
     onRequest,
     services: extraServices,
     files,
+    plugins,
   }: {
     readonly route: string;
     readonly grants: Grants;
@@ -64,6 +65,12 @@ export async function renderSupport(
       readonly method: string;
       readonly headers: Headers;
     }) => void;
+    /** Client plugins whose views the page renders, for their translations and services. */
+    readonly plugins?: Parameters<typeof renderWithApp>[1] extends infer O
+      ? O extends { plugins?: infer P }
+        ? P
+        : never
+      : never;
     /** The File Repository uploads go through; by default every upload succeeds. */
     readonly files?: ReturnType<typeof fakeFileRepositories>;
     /** Further services, such as a realtime client that opens no connection. */
@@ -87,6 +94,7 @@ export async function renderSupport(
     {
       route,
       locale,
+      plugins,
       namespace: packageMetadata.name,
       namespaces: {
         [packageMetadata.name]: {
