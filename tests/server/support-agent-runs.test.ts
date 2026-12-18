@@ -121,8 +121,12 @@ async function person(
 async function world(testApp: TestApp) {
   const n = ++worlds;
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
-  const lead = await person(testApp, admin, `lead${n}`, ['support-supervisor']);
-  const agent = await person(testApp, admin, `agent${n}`, ['support-agent']);
+  // Each account has its own role and session. Allow the independent password
+  // work to overlap while the database serializes writes when necessary.
+  const [lead, agent] = await Promise.all([
+    person(testApp, admin, `lead${n}`, ['support-supervisor']),
+    person(testApp, admin, `agent${n}`, ['support-agent']),
+  ]);
   const company = (
     await send(lead, 'POST', '/companies', {
       name: `远山科技${n}`,

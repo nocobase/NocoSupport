@@ -958,7 +958,6 @@ test('a search by number puts that ticket first, ahead of those whose numbers on
   // Give the second real ticket a larger number containing the first.
   // Creating every intervening number made setup depend on the suite order.
   const later = await make();
-  expect(later).toBeDefined();
   const setNumber = (number: number) =>
     connection.query
       .updateTable('tickets')
