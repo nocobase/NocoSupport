@@ -584,7 +584,7 @@ export function companyRoutes(
     async (c) => {
       const { companyId } = c.req.valid('param');
       const policy = policyOf(c, 'companies');
-      const logos = await database.transaction(async (connection) => {
+      const files = await database.transaction(async (connection) => {
         const companies = connection.repository('companies').withPolicy(policy);
         if (!(await companies.exists({ filter: { id: companyId } })))
           throw companyNotFound(companyId);
@@ -656,12 +656,11 @@ export function companyRoutes(
         return connection.query
           .selectFrom(FILES_COLLECTION)
           .select(['id', 'key'])
-          .where('ownerType', '=', 'companyLogo')
+          .where('ownerType', 'in', ['companyLogo', 'company'])
           .where('ownerId', '=', companyId)
           .execute();
       });
-      // The logo goes with the company, once the deletion has committed.
-      await deleteFiles(database.connection(), logos);
+      await deleteFiles(database.connection(), files);
       return c.body(null, 204);
     },
   );

@@ -39,7 +39,7 @@ function: Companies and contacts
   {
     "key": "customers.company-delete",
     "title": "Delete an unused company",
-    "expected": "A supervisor can remove an unused company. An in-use company remains listed and an agent has no delete action.",
+    "expected": "Deleting an unused company as a supervisor removes its logo and documents from storage. An in-use company keeps its files, and an agent has no delete action.",
     "permission": true
   },
   {

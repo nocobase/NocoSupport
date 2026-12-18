@@ -4,12 +4,17 @@ import {
   DEFAULT_ADMIN_CREDENTIALS,
   signIn,
 } from '@nocobase/app-plugin-authentication/testing';
+import { driveManagerToken } from '@nocobase/app-server/drive';
 import { findUndeclaredApiRoutes } from '@nocobase/app-server/router';
-import { createAppTest } from '@nocobase/app-testing/server';
+import {
+  createAppTest,
+  type AppTestContext,
+} from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
 import { expect } from 'vitest';
 
 import { supportFilesToken } from '../../server/providers/files.js';
+import { FILES_DISK } from '../../server/support/files.js';
 import { createSupportTestServer } from '../helpers/support-test-server.js';
 
 const test = createAppTest({
@@ -680,6 +685,147 @@ test('task notes, approvals and companies keep their own files, read through the
     ).status,
   ).toBe(204);
   expect((await download(testApp, url, lead)).status).toBe(404);
+});
+
+/** Keep the storage key so a missing row cannot hide an orphaned object. */
+async function trackFile(
+  { app, connection }: Pick<AppTestContext, 'app' | 'connection'>,
+  id: string,
+) {
+  const disk = app.container.resolve(driveManagerToken).use(FILES_DISK);
+  const read = () =>
+    connection.query
+      .selectFrom('supportFiles')
+      .select(['key', 'ownerId', 'ownerType'])
+      .where('id', '=', id)
+      .executeTakeFirst();
+  const row = await read();
+  expect(row?.ownerId).toBeTruthy();
+  const key = String(row!.key);
+  expect(await disk.exists(key)).toBe(true);
+  return async (present: boolean) => {
+    expect(await read()).toEqual(present ? row : undefined);
+    expect(await disk.exists(key)).toBe(present);
+  };
+}
+
+async function rollBackDelete(
+  connection: AppTestContext['connection'],
+  session: Session,
+  collection: string,
+  id: string,
+) {
+  const stop = connection.onRepositoryMutation(
+    { id: 'abort-delete', collections: [collection] },
+    {
+      inTransaction() {
+        throw new Error('Abort deletion before commit');
+      },
+    },
+  );
+  try {
+    expect((await send(session, 'DELETE', `/${collection}/${id}`)).status).toBe(
+      500,
+    );
+  } finally {
+    stop();
+  }
+  expect((await send(session, 'GET', `/${collection}/${id}`)).status).toBe(200);
+}
+
+test('deleting a company removes only its logo and documents after commit', async ({
+  app,
+  connection,
+  request,
+  testApp,
+}) => {
+  const { lead, agent, company, elsewhere } = await world(testApp);
+  const path = `/companies/${company.id}`;
+  const logo = (await upload(lead, 'logo.png')).record;
+  expect(
+    (await send(lead, 'PUT', `${path}/logo`, { fileId: logo.id })).status,
+  ).toBe(200);
+  const attach = async (id: string) => {
+    const file = (await upload(lead, 'contract.png')).record;
+    expect(
+      (
+        await send(lead, 'POST', `/companies/${id}/files`, {
+          fileIds: [file.id],
+        })
+      ).status,
+    ).toBe(201);
+    return trackFile({ app, connection }, file.id);
+  };
+  const checkLogo = await trackFile({ app, connection }, logo.id);
+  const checkDocument = await attach(company.id);
+  const checkOther = await attach(elsewhere.id);
+
+  expect((await request(path, { method: 'DELETE' })).status).toBe(401);
+  expect((await send(agent, 'DELETE', path)).status).toBe(403);
+  await rollBackDelete(connection, lead, 'companies', company.id);
+  await checkLogo(true);
+  await checkDocument(true);
+
+  expect((await send(lead, 'DELETE', path)).status).toBe(204);
+  await checkLogo(false);
+  await checkDocument(false);
+  await checkOther(true);
+});
+
+test('deleting a draft removes only its attachments after commit', async ({
+  app,
+  connection,
+  request,
+  testApp,
+}) => {
+  const { agent, lead, other, company } = await world(testApp);
+  const contact = (
+    await send(lead, 'POST', '/contacts', {
+      name: 'Applicant',
+      companyId: company.id,
+    })
+  ).body.data;
+  const ticket = (
+    await send(agent, 'POST', '/tickets', {
+      title: 'Refund',
+      companyId: company.id,
+      contactId: contact.id,
+      ownerId: agent.user.id,
+    })
+  ).body.data;
+  const items = (await send(lead, 'GET', '/approvalItems')).body.data as Body[];
+  const refund = items.find((item) => item.key === 'refund')!;
+  const create = async (submit: boolean) => {
+    const file = (await upload(agent, 'receipt.png')).record;
+    const approval = (
+      await send(agent, 'POST', '/approvals', {
+        ticketId: ticket.id,
+        itemId: refund.id,
+        description: 'Refund request',
+        approverId: lead.user.id,
+        fileIds: [file.id],
+        submit,
+      })
+    ).body.data;
+    return {
+      id: approval.id,
+      check: await trackFile({ app, connection }, file.id),
+    };
+  };
+  const draft = await create(false);
+  const pending = await create(true);
+  const path = `/approvals/${draft.id}`;
+  expect((await request(path, { method: 'DELETE' })).status).toBe(401);
+  expect((await send(other, 'DELETE', path)).status).toBe(403);
+  expect((await send(agent, 'DELETE', `/approvals/${pending.id}`)).status).toBe(
+    409,
+  );
+  await rollBackDelete(connection, agent, 'approvals', draft.id);
+  await draft.check(true);
+
+  expect((await send(agent, 'DELETE', path)).status).toBe(204);
+  await draft.check(false);
+  await pending.check(true);
 });
 
 test('the cleanup deletes what nobody attached, and attached files stay', async ({
