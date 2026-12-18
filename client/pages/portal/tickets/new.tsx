@@ -1,13 +1,9 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import {
-  type ReactElement,
-  type ReactNode,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import { type ReactElement, type ReactNode, useRef, useState } from 'react';
+import { NewTicketDialog } from '../../support/tickets/new-ticket-dialog.js';
+import { useNewTicketFiles } from '../../support/tickets/use-ticket-files.js';
 import { DescriptionEditor } from '../../support/attachments/lazy-description-editor.js';
 import { NameCounter } from '../../support/name-input.js';
 import {
@@ -25,10 +21,8 @@ import {
 } from 'react-router';
 
 import { FeedbackForm } from '#components/feedback-form';
-import { RouteDialog } from '#components/route-dialog';
 import { SessionExpiredAlert } from '#components/session-expired-alert';
 import { Alert, AlertDescription } from '#components/ui/alert';
-import { Button } from '#components/ui/button';
 import {
   Field,
   FieldDescription,
@@ -45,20 +39,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '#components/ui/select';
-import { Spinner } from '#components/ui/spinner';
-import { useRouteOverlay } from '#components/use-route-overlay';
 
 import { isAccessDenied, usePortal } from '../../../layouts/portal-me.js';
 import { AttachFilesField } from '../../support/attachments/attach-files-field.js';
 import { sendBlockedReason } from '../../support/attachments/drop.js';
-import { inlineFileIds } from '../../support/attachments/inline-files.js';
-import { usePendingFiles } from '../../support/attachments/use-pending-files.js';
-import {
-  reasonOf,
-  statusOf,
-  unattachableFiles,
-  violatedFields,
-} from '../../support/errors.js';
+import { reasonOf, statusOf, violatedFields } from '../../support/errors.js';
 import { RequiredMark } from '../../support/required-mark.js';
 import { TICKET_IMPACTS } from '../../support/values.js';
 import { useTicketFormat } from '../../support/tickets/format.js';
@@ -93,47 +78,10 @@ interface NewTicketInput {
  * happened. Success opens the new ticket over the list, with its title focused.
  */
 export default function PortalNewTicketPage(): ReactElement {
-  const { t } = useTranslation();
-  const [submitting, setSubmitting] = useState(false);
   return (
-    // The default width: the form now holds a list of files (I1; attachments design §3.4). Full width on a phone.
-    // Leaving with anything entered asks first, by every way out: the dialog's own question, from the form's values.
-    <RouteDialog
-      title={t('portal.new.title')}
-      footer={<Footer submitting={submitting} />}
-    >
-      <NewTicketForm onSubmittingChange={setSubmitting} />
-    </RouteDialog>
-  );
-}
-
-function Footer({
-  submitting,
-}: {
-  readonly submitting: boolean;
-}): ReactElement {
-  const { t } = useTranslation();
-  const { close } = useRouteOverlay();
-  return (
-    <>
-      <Button
-        type='button'
-        variant='outline'
-        disabled={submitting}
-        onClick={() => void close()}
-      >
-        {t('actions.cancel')}
-      </Button>
-      <Button
-        type='submit'
-        form={FORM_ID}
-        disabled={submitting}
-        focusableWhenDisabled
-      >
-        {submitting ? <Spinner data-icon='inline-start' /> : null}
-        {submitting ? t('portal.new.creating') : t('portal.new.create')}
-      </Button>
-    </>
+    <NewTicketDialog portal formId={FORM_ID}>
+      {(setSubmitting) => <NewTicketForm onSubmittingChange={setSubmitting} />}
+    </NewTicketDialog>
   );
 }
 
@@ -180,26 +128,14 @@ function NewTicketForm({
   const entryRef = useRef(false);
   // The ticket a check found: opened as a created one once the operation is released.
   const foundRef = useRef<PortalTicketSummary | undefined>(undefined);
-  const pending = usePendingFiles({
-    kind: 'portal',
-    onSessionExpired: () => setFailure('sessionExpired'),
-  });
-  const { setLocked } = pending;
-  useEffect(() => {
-    setLocked(outcome.unknown);
-  }, [outcome.unknown, setLocked]);
-  // Closed without submitting: the uploads go (best effort; the server's cleanup collects the rest).
-  const createdRef = useRef(false);
-  const discardRef = useRef(pending.discard);
-  useEffect(() => {
-    discardRef.current = pending.discard;
-  });
-  useEffect(
-    () => () => {
-      if (!createdRef.current) discardRef.current();
-    },
-    [],
-  );
+  const { pending, createdRef, descriptionFiles, handleFileError } =
+    useNewTicketFiles(
+      {
+        kind: 'portal',
+        onSessionExpired: () => setFailure('sessionExpired'),
+      },
+      outcome.unknown,
+    );
   const [filesError, setFilesError] = useState<string>();
 
   // What leaving would lose; once the ticket is created, nothing (its page opens in place of this dialog).
@@ -255,13 +191,10 @@ function NewTicketForm({
       return;
     }
     setFilesError(undefined);
-    // The files the text holds: one taken out of it does not go with the ticket.
-    const inline = inlineFileIds(description);
-    const fileIds = pending.ids.filter((id) => inline.has(id));
     const json: NewTicketInput = again ?? {
       title: title.trim(),
       description,
-      ...(fileIds.length > 0 ? { fileIds } : {}),
+      ...descriptionFiles(description),
       ...(impact === IMPACT_NONE ? {} : { impact }),
     };
     entryRef.current = true;
@@ -282,14 +215,7 @@ function NewTicketForm({
     } catch (error: unknown) {
       const fields = violatedFields(error);
       if (isAccessDenied(error)) accessEnded();
-      else if (reasonOf(error) === 'FILE_NOT_ATTACHABLE')
-        pending.markNotAttachable(unattachableFiles(error));
-      else if (reasonOf(error) === 'TOO_MANY_ATTACHMENTS')
-        setFilesError(
-          t('attachments.tooManyOnSend', {
-            max: pending.policy?.maxFiles ?? pending.items.length,
-          }),
-        );
+      else if (handleFileError(error, setFilesError)) return;
       else if (
         (fields.includes('title') && titleError(title)) ||
         (fields.includes('description') && descriptionError(description))

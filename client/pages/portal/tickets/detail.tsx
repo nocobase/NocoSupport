@@ -54,18 +54,17 @@ import {
   usePortal,
 } from '../../../layouts/portal-me.js';
 import { PortalStatusBadge } from '../../support/badges.js';
-import { AttachFilesField } from '../../support/attachments/attach-files-field.js';
+import { ReplyFiles } from '../../support/tickets/reply-files.js';
 import {
   DescriptionEditor,
   type DescriptionEditorHandle,
 } from '../../support/attachments/lazy-description-editor.js';
 import { sendBlockedReason } from '../../support/attachments/drop.js';
-import { withoutFiles } from '../../support/attachments/inline-files.js';
 import {
-  freshFiles,
-  usePendingFiles,
-} from '../../support/attachments/use-pending-files.js';
-import { reasonOf, statusOf, unattachableFiles } from '../../support/errors.js';
+  useReplyDraft,
+  matchesReply,
+} from '../../support/tickets/use-ticket-files.js';
+import { statusOf } from '../../support/errors.js';
 import { useOlderEntries } from '../../support/tickets/detail/older-entries.js';
 import {
   ASIDE,
@@ -92,12 +91,6 @@ import {
   useEntryTimeline,
 } from '../../support/tickets/detail/timeline-data.js';
 import {
-  readDraft,
-  readDraftExtras,
-  writeDraft,
-  writeDraftExtras,
-} from '../../support/tickets/drafts.js';
-import {
   sendModifierKey,
   useTicketFormat,
 } from '../../support/tickets/format.js';
@@ -111,8 +104,6 @@ import type {
 
 const DETAIL_REFRESH_MS = 60_000;
 const MAX = 30000;
-/** The server keeps an unsent upload this long; a restored draft drops older files. */
-const RETENTION_HOURS = 24;
 
 interface ReplyInput {
   readonly content: string;
@@ -825,13 +816,10 @@ function PortalComposer({
   const api = useApiClient();
   const { session } = useAuthentication();
   const userId = session?.user.id;
-  const draftKey = `portal:${ticket.id}`;
   const [sending, setSending] = useState(false);
   const [fieldError, setFieldError] = useState<string>();
   const [checking, setChecking] = useState(false);
-  const [failure, setFailure] = useState<
-    'failed' | 'closed' | 'sessionExpired'
-  >();
+  const [failure, setFailure] = useState<SendFailure>();
   const editorRef = useRef<DescriptionEditorHandle>(null);
   // Back in the box for the next words, once the send has ended: it is read-only until then.
   const focusAfterSendRef = useRef(false);
@@ -849,25 +837,10 @@ function PortalComposer({
   const outcome = usePendingOutcome<ReplyInput>(
     `${userId}:portal:message:${ticket.id}`,
   );
-  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
-  const [restored] = useState(() =>
-    freshFiles(readDraftExtras(userId, draftKey).files ?? [], RETENTION_HOURS),
-  );
-  // A reply's files are listed under its words, as the conversation shows them, never written into them; a draft's
-  // come back there too, taken out of its text should it still name them.
-  const [text, setText] = useState(() =>
-    withoutFiles(readDraft(userId, draftKey), restored.kept).trim(),
-  );
-  const pending = usePendingFiles({
-    kind: 'portal',
-    initial: restored.kept,
-    onSessionExpired: () => setFailure('sessionExpired'),
-    onChange: (files) => writeDraftExtras(userId, draftKey, { files }),
-  });
-  const { setLocked } = pending;
-  useEffect(() => {
-    setLocked(outcome.unknown);
-  }, [outcome.unknown, setLocked]);
+  const { restored, text, setText, pending, handleFileError, clearSent } =
+    useReplyDraft('portal', userId, ticket.id, outcome.unknown, () =>
+      setFailure('sessionExpired'),
+    );
   const blockedReason = sendBlockedReason(pending, t);
   // "Write something or attach a file" goes once a file is added (the files are the message then).
   const shownError =
@@ -875,10 +848,6 @@ function PortalComposer({
       ? undefined
       : fieldError;
   const editorId = useId();
-
-  useEffect(() => {
-    writeDraft(userId, draftKey, text);
-  }, [userId, draftKey, text]);
 
   function contentError(
     value: string,
@@ -890,6 +859,26 @@ function PortalComposer({
     return undefined;
   }
 
+  function sendFailure(error: unknown, content: string) {
+    if (handleFileError(error, setFieldError)) return;
+    const status = statusOf(error);
+    if (status === 400) {
+      // The text as it is here explains the refusal, or the plain failure does (not "enter a reply" under text).
+      const local = contentError(text);
+      if (local) {
+        setChecking(true);
+        setFieldError(local);
+      } else setFailure('failed');
+    } else if (status === 404) onNotFound();
+    else if (status === 409) {
+      // Closed meanwhile: the text stays in the draft; the page then shows the closed note.
+      setFailure('closed');
+      onClosedMeanwhile(content);
+      onStale();
+    } else if (isAccessDenied(error)) onAccessEnded();
+    else if (status === 401) setFailure('sessionExpired');
+    else setFailure('failed');
+  }
   /** `again` repeats a reply whose result is unknown, exactly as it was sent (same operation key). */
   async function send(again?: ReplyInput): Promise<void> {
     if (sending) return;
@@ -923,42 +912,12 @@ function PortalComposer({
       );
       if (!result) return;
       setChecking(false);
-      // Sent again after an unknown result: text edited meanwhile stays for its own send.
-      if (!again || text.trim() === json.content) {
-        setText('');
-        writeDraft(userId, draftKey, '');
-      }
-      pending.clear();
-      writeDraftExtras(userId, draftKey, { files: [] });
+      clearSent(!again || text.trim() === json.content);
       // The appended message is the result; no toast (design §12).
       onPosted(result.data.message, result.data.ticket);
       focusAfterSendRef.current = true;
     } catch (error: unknown) {
-      const status = statusOf(error);
-      if (reasonOf(error) === 'FILE_NOT_ATTACHABLE')
-        pending.markNotAttachable(unattachableFiles(error));
-      else if (reasonOf(error) === 'TOO_MANY_ATTACHMENTS')
-        setFieldError(
-          t('attachments.tooManyOnSend', {
-            max: pending.policy?.maxFiles ?? pending.items.length,
-          }),
-        );
-      else if (status === 400) {
-        // The text as it is here explains the refusal, or the plain failure does (not "enter a reply" under text).
-        const local = contentError(text);
-        if (local) {
-          setChecking(true);
-          setFieldError(local);
-        } else setFailure('failed');
-      } else if (status === 404) onNotFound();
-      else if (status === 409) {
-        // Closed meanwhile: the text stays in the draft; the page then shows the closed note.
-        setFailure('closed');
-        onClosedMeanwhile(json.content);
-        onStale();
-      } else if (isAccessDenied(error)) onAccessEnded();
-      else if (status === 401) setFailure('sessionExpired');
-      else setFailure('failed');
+      sendFailure(error, json.content);
     } finally {
       setSending(false);
     }
@@ -974,24 +933,14 @@ function PortalComposer({
       path: `portal/tickets/${encodeURIComponent(ticket.id)}/messages`,
       query: { limit: '50' },
     });
-    const sent = original.input.fileIds ?? [];
     const found = data.some(
       (message) =>
         message.kind === 'customer' &&
         message.fromMe &&
         recordedSince(message.at, original) &&
-        (sent.length > 0
-          ? sent.every((id) => message.files?.some((file) => file.id === id))
-          : message.content === original.input.content),
+        matchesReply(original.input, message),
     );
-    if (found && text.trim() === original.input.content) {
-      setText('');
-      writeDraft(userId, draftKey, '');
-    }
-    if (found) {
-      pending.clear();
-      writeDraftExtras(userId, draftKey, { files: [] });
-    }
+    if (found) clearSent(text.trim() === original.input.content);
     return found ? 'found' : 'notFound';
   }
 
@@ -1007,17 +956,7 @@ function PortalComposer({
         check={check}
         onReleased={() => editorRef.current?.focus()}
       />
-      {failure === 'sessionExpired' ? (
-        <SessionExpiredAlert inline />
-      ) : failure && !(failure === 'failed' && outcome.unknown) ? (
-        <Alert variant='destructive'>
-          <AlertDescription>
-            {failure === 'closed'
-              ? t('portal.composer.closedMeanwhile')
-              : t('portal.composer.failed')}
-          </AlertDescription>
-        </Alert>
-      ) : null}
+      <ReplyFailure failure={failure} unknown={outcome.unknown} />
       <Field data-invalid={shownError ? true : undefined}>
         <DescriptionEditor
           ref={editorRef}
@@ -1042,13 +981,7 @@ function PortalComposer({
         />
         {shownError ? <FieldError>{shownError}</FieldError> : null}
       </Field>
-      {restored.expired > 0 ? (
-        <p className='text-sm text-muted-foreground'>
-          {t('attachments.expiredDropped', { count: restored.expired })}
-        </p>
-      ) : null}
-      {/* The files the reply sends, each removable. */}
-      <AttachFilesField pending={pending} hideButton />
+      <ReplyFiles pending={pending} expired={restored.expired} />
       <div className='flex flex-wrap items-center justify-end gap-2'>
         {blockedReason ? (
           <span className='text-sm text-muted-foreground'>{blockedReason}</span>
@@ -1070,5 +1003,27 @@ function PortalComposer({
         </Button>
       </div>
     </section>
+  );
+}
+
+type SendFailure = 'failed' | 'closed' | 'sessionExpired';
+function ReplyFailure({
+  failure,
+  unknown,
+}: {
+  failure: SendFailure | undefined;
+  unknown: boolean;
+}) {
+  const { t } = useTranslation();
+  if (failure === 'sessionExpired') return <SessionExpiredAlert inline />;
+  if (!failure || (failure === 'failed' && unknown)) return null;
+  return (
+    <Alert variant='destructive'>
+      <AlertDescription>
+        {failure === 'closed'
+          ? t('portal.composer.closedMeanwhile')
+          : t('portal.composer.failed')}
+      </AlertDescription>
+    </Alert>
   );
 }

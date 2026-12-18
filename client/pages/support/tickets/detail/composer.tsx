@@ -64,7 +64,7 @@ import {
   writtenLanguage,
 } from './reply-language-data.js';
 import { useComposerRequests } from './composer-requests.js';
-import { AttachFilesField } from '../../attachments/attach-files-field.js';
+import { ReplyFiles } from '../reply-files.js';
 import type { PendingFile } from '../../attachments/use-pending-files.js';
 import { sendBlockedReason } from '../../attachments/drop.js';
 import {
@@ -72,12 +72,8 @@ import {
   type DescriptionEditorHandle,
 } from '../../attachments/lazy-description-editor.js';
 import { preloadDescriptionEditor } from '../../attachments/description-editor-loader.js';
-import { withoutFiles } from '../../attachments/inline-files.js';
-import {
-  freshFiles,
-  usePendingFiles,
-} from '../../attachments/use-pending-files.js';
-import { reasonOf, statusOf, unattachableFiles } from '../../errors.js';
+import { useReplyDraft, matchesReply } from '../use-ticket-files.js';
+import { reasonOf, statusOf } from '../../errors.js';
 import { useMailRecipients } from '../../mail/recipients.js';
 import { IM_SOURCES } from '../../im-channel/use-im-acknowledgements.js';
 import { ReplyRecipients } from '../../mail/recipients-view.js';
@@ -87,12 +83,7 @@ import {
   recordedSince,
   usePendingOutcome,
 } from '../../use-pending-outcome.js';
-import {
-  readDraft,
-  readDraftExtras,
-  writeDraft,
-  writeDraftExtras,
-} from '../drafts.js';
+import { writeDraftExtras } from '../drafts.js';
 import { sendModifierKey, useTicketFormat } from '../format.js';
 import type { Entry, OptionSubstatus, TicketDetail } from '../types.js';
 import { Hint } from '#components/hint';
@@ -110,8 +101,6 @@ const MODE_COLORS: Readonly<Record<Mode, string>> = {
 };
 const MAX = 30000;
 const COUNT_FROM = 29000;
-/** The server keeps an unsent upload this long (`unattachedRetentionHours`); a restored draft drops older files. */
-const RETENTION_HOURS = 24;
 
 /** What a reply does besides replying. The one last chosen is the send button's, on this browser. */
 type ReplyAction = 'reply' | 'wait' | 'done' | 'close';
@@ -238,26 +227,20 @@ function useComposer({
   const format = useTicketFormat();
   const { session } = useAuthentication();
   const userId = session?.user.id;
-  // A draft comes back on the tab it was written in, with its files (attachments design §3.2): an internal note's
-  // draft never reopens as a reply. Files past the server's retention are gone and dropped here.
-  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
-  const [restored] = useState(() => {
-    const extras = readDraftExtras(userId, ticket.id);
-    const fresh = freshFiles(extras.files ?? [], RETENTION_HOURS);
-    return {
-      mode: MODES.find((item) => item === extras.mode) ?? 'reply',
-      files: fresh.kept,
-      expired: fresh.expired,
-    };
-  });
-  const [chosenMode, setChosenMode] = useState<Mode>(restored.mode);
-  const mode: Mode = canReply ? chosenMode : 'note';
-  // A reply's or note's files are listed under the text, never written into it, as every channel shows them: under a
-  // message in the timeline, the portal and mail, as files or messages of their own in a chat. A draft's files come
-  // back there too, taken out of its text should it still name them.
-  const [text, setText] = useState(() =>
-    withoutFiles(readDraft(userId, ticket.id), restored.files).trim(),
+  const [failure, setFailure] = useState<
+    'failed' | 'stateChanged' | 'sessionExpired'
+  >();
+  const outcome = usePendingOutcome<EntryInput>(
+    `${userId}:support:ticket-entry:${ticket.id}`,
   );
+  const { restored, text, setText, pending, handleFileError, clearSent } =
+    useReplyDraft('staff', userId, ticket.id, outcome.unknown, () =>
+      setFailure('sessionExpired'),
+    );
+  const [chosenMode, setChosenMode] = useState<Mode>(
+    () => MODES.find((item) => item === restored.mode) ?? 'reply',
+  );
+  const mode: Mode = canReply ? chosenMode : 'note';
   const [sending, setSending] = useState<boolean>(false);
   const [draftRunId, setDraftRunId] = useState<string>();
   // What the box held before a draft was put in it, which closing the box goes back to: a draft taken but not sent is
@@ -301,9 +284,6 @@ function useComposer({
   const [fieldError, setFieldError] = useState<string>();
   // Set by a failed send and cleared by a successful one; while set the text is checked as it changes (T3.3).
   const [checking, setChecking] = useState(false);
-  const [failure, setFailure] = useState<
-    'failed' | 'stateChanged' | 'sessionExpired'
-  >();
   // A draft from an earlier visit opens as it was left.
   const [opened, setOpened] = useState(
     () => text.trim() !== '' || restored.files.length > 0,
@@ -311,26 +291,7 @@ function useComposer({
   const focusOnOpenRef = useRef(false);
   const restingRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<DescriptionEditorHandle>(null);
-  const outcome = usePendingOutcome<EntryInput>(
-    `${userId}:support:ticket-entry:${ticket.id}`,
-  );
   const addId = useId();
-  const pending = usePendingFiles({
-    kind: 'staff',
-    initial: restored.files,
-    onSessionExpired: () => setFailure('sessionExpired'),
-    onChange: (files) => writeDraftExtras(userId, ticket.id, { files }),
-  });
-  const { setLocked } = pending;
-  // While a send's outcome is unknown its files stay as they were sent (design I-9).
-  useEffect(() => {
-    setLocked(outcome.unknown);
-  }, [outcome.unknown, setLocked]);
-
-  // A draft survives leaving the page; reloading the browser asks first (design §3.4).
-  useEffect(() => {
-    writeDraft(userId, ticket.id, text);
-  }, [userId, ticket.id, text]);
   // The tab goes with the draft (attachments design §3.2): written whenever there is a draft to keep it with, so a
   // tab chosen before anything was typed or attached is kept once something is. A draft of files alone exists only
   // once an upload is done, so the tab is written again whenever the uploaded files change.
@@ -446,16 +407,8 @@ function useComposer({
     else if (status === 404 && reasonOf(error) === 'TICKET_NOT_FOUND')
       onNotFound();
     // File refusals first: on Reply & … they are 400s too, and they are about the files, not the ticket (B2).
-    else if (reasonOf(error) === 'FILE_NOT_ATTACHABLE') {
-      // Files that can no longer go with it (expired, not the caller's): marked, the rest kept (design §5).
-      pending.markNotAttachable(unattachableFiles(error));
-    } else if (reasonOf(error) === 'TOO_MANY_ATTACHMENTS') {
-      setFieldError(
-        t('attachments.tooManyOnSend', {
-          max: pending.policy?.maxFiles ?? pending.items.length,
-        }),
-      );
-    } else if (
+    else if (handleFileError(error, setFieldError)) return;
+    else if (
       reasonOf(error) === 'IM_GROUP_REMOVED' ||
       reasonOf(error) === 'IM_THREAD_CLOSED'
     ) {
@@ -547,14 +500,7 @@ function useComposer({
       setOriginal(null);
       // The next reply starts from the customer's language again.
       replyLanguage.reset();
-      // The files went with it.
-      pending.clear();
-      writeDraftExtras(userId, ticket.id, { files: [] });
-    }
-    // Sent again after an unknown result: text edited meanwhile stays for its own send.
-    if (boxSent) {
-      setText('');
-      writeDraft(userId, ticket.id, '');
+      clearSent(boxSent);
     }
     onPosted(result.data.entries, result.data.ticket);
     direct?.onSent();
@@ -653,24 +599,14 @@ function useComposer({
       query: { limit: '50' },
     });
     // With files, the entry is the one carrying those files (their ids are unique); without, the same words.
-    const sent = original.input.fileIds ?? [];
     const found = data.some(
       (entry) =>
         entry.type === original.input.type &&
         entry.actorId === userId &&
         recordedSince(entry.at, original) &&
-        (sent.length > 0
-          ? sent.every((id) => entry.files?.some((file) => file.id === id))
-          : entry.content === original.input.content),
+        matchesReply(original.input, entry),
     );
-    if (found && text.trim() === original.input.content) {
-      setText('');
-      writeDraft(userId, ticket.id, '');
-    }
-    if (found) {
-      pending.clear();
-      writeDraftExtras(userId, ticket.id, { files: [] });
-    }
+    if (found) clearSent(text.trim() === original.input.content);
     return found ? 'found' : 'notFound';
   }
 
@@ -1211,13 +1147,7 @@ function ComposerBox({ model }: { model: ReturnType<typeof useComposer> }) {
         />
       ) : null}
       <ComposerEditor model={model} />
-      {restored.expired > 0 ? (
-        <p className='text-sm text-muted-foreground'>
-          {t('attachments.expiredDropped', { count: restored.expired })}
-        </p>
-      ) : null}
-      {/* The files the reply or note sends, each removable; switching between the two keeps them. */}
-      <AttachFilesField pending={pending} hideButton />
+      <ReplyFiles pending={pending} expired={restored.expired} />
       {/* Said before sending, rather than told the customer afterwards: what a chat does not take stays here, and the
               customer sees the words and a count of what did not come. */}
       {mode === 'reply' && pending.items.length > 0 ? (

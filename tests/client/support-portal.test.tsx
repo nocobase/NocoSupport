@@ -18,6 +18,7 @@ import {
 } from '../../client/layouts/portal-me.js';
 import { PortalLayout } from '../../client/layouts/portal-layout.js';
 import { AppThemeProvider } from '../../client/theme/index.js';
+import { retryWithAttachment } from '../helpers/retry-with-attachment.js';
 import enUS from '../../client/locales/en-US.js';
 import PortalIndexPage from '../../client/pages/portal/index.js';
 import PortalTicketPage from '../../client/pages/portal/tickets/detail.js';
@@ -1632,6 +1633,22 @@ describe('portal reply files', () => {
     await userEvent.clear(found);
     return found;
   }
+
+  it('retries the same attachment and clears only this ticket’s draft', async () => {
+    postMessage = () => apiError(400, 'TOO_MANY_ATTACHMENTS');
+    await render('/portal/tickets/mine/t-1');
+    const text = await box();
+    await retryWithAttachment({
+      text,
+      current: 'portal:t-1',
+      other: 't-1',
+      sendLabel: enUS.portal.composer.send,
+      allowRetry: () => {
+        postMessage = answer;
+      },
+      requests: posted,
+    });
+  });
 
   it('lists the files under the words, removes one, and sends the rest without words', async () => {
     postMessage = answer;

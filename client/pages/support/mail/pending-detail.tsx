@@ -56,14 +56,14 @@ import { EntryFiles } from '../attachments/entry-files.js';
 import { EntryMarkdown } from '../attachments/entry-markdown.js';
 import { LoadError } from '../load-error.js';
 import { FormSkeleton } from '../skeletons.js';
-import { companyMark, personMark } from '../option-marks.js';
+import { personMark } from '../option-marks.js';
 import { RemotePicker } from '../remote-picker.js';
 import { RequiredMark } from '../required-mark.js';
 import { SELECT_CONTENT } from '../tickets/filter-select.js';
 import type { CompanyLogo, Named } from '../types.js';
 import { usePendingOutcome } from '../use-pending-outcome.js';
 import { UnknownOutcome } from '../unknown-outcome.js';
-import { ContactDetail, ReadOnlyField } from '../contact-fields.js';
+import { ContactClaimFields, type ContactChoice } from '../contact-fields.js';
 import { MailFailure } from './shared.js';
 import type { PendingDetail, RetryResult } from './types.js';
 import { mailText, mailTitle } from './body.js';
@@ -139,12 +139,6 @@ function TicketReference({
     </RecordLink>
   );
 }
-/** A contact as the picker lists it, with what the claim may add to it. */
-type ContactChoice = Named & {
-  email: string | null;
-  phone: string | null;
-  jobTitle?: string | null;
-};
 
 export default function PendingMailDetail() {
   const { id = '' } = useParams();
@@ -938,122 +932,6 @@ function ClaimTicketFields({
   );
 }
 
-function ClaimContactFields({
-  model,
-}: {
-  model: ReturnType<typeof usePendingMail>;
-}) {
-  const {
-    t,
-    known,
-    company,
-    setCompany,
-    contact,
-    setContact,
-    create,
-    setCreate,
-    name,
-    setName,
-    phone,
-    setPhone,
-    jobTitle,
-    setJobTitle,
-    sender,
-    otherAddress,
-    busy,
-    outcome,
-  } = model;
-  return (
-    <>
-      <FieldLabel htmlFor='mail-company'>
-        {t('mail.company')}
-        <RequiredMark />
-      </FieldLabel>
-      {/* One grid cell: the picker also renders a hidden input, which would take a cell of its own. */}
-      <div className='min-w-0'>
-        <RemotePicker
-          id='mail-company'
-          path='companyOptions'
-          mark={companyMark}
-          value={company}
-          onChange={(v) => {
-            setCompany(v);
-            setContact(null);
-          }}
-          placeholder={t('mail.chooseCompany')}
-          disabled={busy || outcome.unknown}
-        />
-      </div>
-      <span className='flex items-center gap-2 text-sm font-medium'>
-        {t('mail.contact')}
-        <RequiredMark />
-      </span>
-      {/* A sender a contact already has is that contact: a new one would take the same address, and another would
-                not have it, so there is no choice to make. */}
-      {known ? null : (
-        <ToggleGroup
-          value={[create ? 'new' : 'existing']}
-          aria-label={t('mail.contact')}
-          disabled={busy || outcome.unknown}
-          onValueChange={(value: string[]) => {
-            if (value[0] === 'new' || value[0] === 'existing')
-              setCreate(value[0] === 'new');
-          }}
-          className='justify-self-start'
-        >
-          <ToggleGroupItem value='existing'>
-            {t('mail.existingContact')}
-          </ToggleGroupItem>
-          <ToggleGroupItem value='new'>{t('mail.newContact')}</ToggleGroupItem>
-        </ToggleGroup>
-      )}
-      {create ? (
-        <>
-          <FieldLabel htmlFor='mail-contact-name'>
-            {t('mail.contactName')}
-            <RequiredMark />
-          </FieldLabel>
-          <Input
-            id='mail-contact-name'
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            aria-required='true'
-            disabled={busy || outcome.unknown}
-          />
-          <ReadOnlyField
-            id='mail-contact-email'
-            label={t('mail.email')}
-            value={sender}
-          />
-        </>
-      ) : (
-        <ExistingContactFields model={model} />
-      )}
-      {create || (contact && !otherAddress) ? (
-        <>
-          <ContactDetail
-            id='mail-contact-phone'
-            label={t('mail.phone')}
-            known={create ? null : contact!.phone}
-            value={phone}
-            onChange={setPhone}
-            disabled={busy || outcome.unknown}
-            type='tel'
-          />
-          <ContactDetail
-            id='mail-contact-job'
-            label={t('mail.jobTitle')}
-            known={create ? null : (contact!.jobTitle ?? null)}
-            value={jobTitle}
-            onChange={setJobTitle}
-            disabled={busy || outcome.unknown}
-          />
-        </>
-      ) : null}
-    </>
-  );
-}
-
 function MailClaimForm({
   model,
 }: {
@@ -1127,7 +1005,12 @@ function MailClaimForm({
       {/* The same two columns as the facts above: labels on the left, every control in the second column. */}
       <div className={`${GRID} ${FORM_ROWS}`}>
         <ClaimTicketFields model={model} />
-        <ClaimContactFields model={model} />
+        <ContactClaimFields
+          {...model}
+          source='mail'
+          known={Boolean(model.known)}
+          busy={busy || outcome.unknown}
+        />
         {/* Only when there is one: an empty cell would still take a row. */}
         {error ? (
           <div className='sm:col-span-2'>
@@ -1318,65 +1201,4 @@ function MailText({ model }: { model: ReturnType<typeof usePendingMail> }) {
       </EntryMarkdown>
     );
   return <p className='text-muted-foreground'>{t('mail.bodyNotDownloaded')}</p>;
-}
-
-function ExistingContactFields({
-  model,
-}: {
-  model: ReturnType<typeof usePendingMail>;
-}) {
-  const {
-    t,
-    company,
-    contact,
-    setContact,
-    setPhone,
-    setJobTitle,
-    sender,
-    otherAddress,
-    busy,
-    outcome,
-  } = model;
-  return (
-    <>
-      {/* One grid cell under the choice: the picker also renders a hidden input, which would take one too. */}
-      <div className='min-w-0 sm:col-start-2'>
-        <RemotePicker
-          id='mail-contact'
-          aria-label={t('mail.contact')}
-          path='ticketOptions/contacts'
-          query={{ companyId: company?.id ?? '' }}
-          mark={personMark}
-          value={contact}
-          onChange={(v) => {
-            setContact(v as ContactChoice | null);
-            setPhone('');
-            setJobTitle('');
-          }}
-          placeholder={t('mail.chooseContact')}
-          disabled={!company || busy || outcome.unknown}
-        />
-      </div>
-      {contact ? (
-        <>
-          <ReadOnlyField
-            id='mail-contact-email'
-            label={t('mail.email')}
-            value={contact.email || sender}
-          >
-            {/* Under the address it is about: what claiming adds, or why it cannot. */}
-            {otherAddress ? (
-              <p className='text-sm text-destructive'>
-                {t('mail.otherAddress', { sender })}
-              </p>
-            ) : contact.email ? null : (
-              <p className='text-sm text-muted-foreground'>
-                {t('mail.addedOnClaim')}
-              </p>
-            )}
-          </ReadOnlyField>
-        </>
-      ) : null}
-    </>
-  );
 }

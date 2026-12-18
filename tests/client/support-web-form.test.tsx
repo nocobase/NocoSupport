@@ -294,6 +294,22 @@ const posted = (api: ReturnType<typeof vi.fn>, path: string) =>
       (call as ApiCall).method === 'POST' && (call as ApiCall).path === path,
   )?.[0].json;
 
+it('keeps the form sender and the new contact name when switching contact modes', async () => {
+  const user = userEvent.setup();
+  await queue(decider, detail);
+  const name = await screen.findByLabelText(
+    new RegExp(enUS.formRequests.contactName),
+  );
+  expect(name).toHaveAttribute('maxlength', '64');
+  await user.clear(name);
+  await user.type(name, 'Casey');
+  await user.click(screen.getByText(enUS.mail.existingContact));
+  expect(name).not.toBeInTheDocument();
+  await user.click(screen.getByText(enUS.mail.newContact));
+  expect(screen.getByDisplayValue('Casey')).toBeVisible();
+  expect(screen.getByDisplayValue(detail.email)).toBeDisabled();
+});
+
 it('offers the matching contact but says it is unproved, and sends that contact', async () => {
   const user = userEvent.setup();
   const api = await queue(

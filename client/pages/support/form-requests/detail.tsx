@@ -24,33 +24,22 @@ import {
   AlertDialogTitle,
 } from '#components/ui/alert-dialog';
 import { Button } from '#components/ui/button';
-import { FieldError, FieldLabel } from '#components/ui/field';
-import { Input } from '#components/ui/input';
+import { FieldError } from '#components/ui/field';
 import { Spinner } from '#components/ui/spinner';
-import { ToggleGroup, ToggleGroupItem } from '#components/ui/toggle-group';
 import { useListData } from '#hooks/use-list-data';
 import { cn } from 'cn';
 
 import { reasonOf, statusOf } from '../errors.js';
 import { LoadError } from '../load-error.js';
-import { companyMark, personMark } from '../option-marks.js';
-import { RemotePicker } from '../remote-picker.js';
-import { RequiredMark } from '../required-mark.js';
 import { FormSkeleton } from '../skeletons.js';
 import { useTicketFormat } from '../tickets/format.js';
-import { ContactDetail, ReadOnlyField } from '../contact-fields.js';
+import { ContactClaimFields, type ContactChoice } from '../contact-fields.js';
 import type { Named } from '../types.js';
 import type { FormRequestDetail } from './types.js';
 
 /** Route `/form-requests/:id`: reading one request and deciding what becomes of it. */
 
 const CONVERT_FORM_ID = 'form-request-convert-form';
-/** A contact as the picker lists it, with what making the ticket may add to it. */
-type ContactChoice = Named & {
-  email: string | null;
-  phone: string | null;
-  jobTitle?: string | null;
-};
 // Labels beside their values, the pending mail drawer's columns, for the facts and the form alike; one column on a
 // phone. The form's rows are at least as tall as a field, their labels centred on it.
 const GRID =
@@ -344,124 +333,24 @@ function Body({
           </h2>
           {/* The same two columns as the facts above: labels on the left, every control in the second column. */}
           <div className={`${GRID} ${FORM_ROWS}`}>
-            <FieldLabel htmlFor='form-request-company'>
-              {t('formRequests.chooseCompany')}
-              <RequiredMark />
-            </FieldLabel>
-            {/* One grid cell: the picker also renders a hidden input. */}
-            <div className='min-w-0'>
-              <RemotePicker
-                id='form-request-company'
-                path='companyOptions'
-                mark={companyMark}
-                value={company}
-                onChange={(value) => {
-                  setCompany(value);
-                  setContact(null);
-                }}
-                placeholder={t('formRequests.chooseCompanyPlaceholder')}
-                disabled={busy}
-              />
-            </div>
-            <span className='flex items-center gap-2 text-sm font-medium'>
-              {t('formRequests.contact')}
-              <RequiredMark />
-            </span>
-            <ToggleGroup
-              value={[create ? 'new' : 'existing']}
-              aria-label={t('formRequests.contact')}
-              disabled={busy}
-              onValueChange={(value: string[]) => {
-                if (value[0] === 'new' || value[0] === 'existing')
-                  setCreate(value[0] === 'new');
-              }}
-              className='justify-self-start'
-            >
-              <ToggleGroupItem value='existing'>
-                {t('mail.existingContact')}
-              </ToggleGroupItem>
-              <ToggleGroupItem value='new'>
-                {t('mail.newContact')}
-              </ToggleGroupItem>
-            </ToggleGroup>
-            {create ? (
-              <>
-                <FieldLabel htmlFor='form-request-name'>
-                  {t('formRequests.contactName')}
-                  <RequiredMark />
-                </FieldLabel>
-                <Input
-                  id='form-request-name'
-                  maxLength={64}
-                  value={name}
-                  disabled={busy}
-                  onChange={(event) => setName(event.target.value)}
-                />
-              </>
-            ) : (
-              // Under the choice: the picker also renders a hidden input, which would take a cell of its own.
-              <div className='min-w-0 sm:col-start-2'>
-                <RemotePicker
-                  id='form-request-contact'
-                  aria-label={t('formRequests.contact')}
-                  path='ticketOptions/contacts'
-                  mark={personMark}
-                  query={{ companyId: company?.id ?? '' }}
-                  value={contact}
-                  onChange={(value) => {
-                    setContact(value as ContactChoice | null);
-                    setPhone('');
-                    setJobTitle('');
-                  }}
-                  placeholder={t('formRequests.chooseContact')}
-                  disabled={!company || busy}
-                />
-              </div>
-            )}
-            {/* The contact's address, phone and job title, as claiming mail shows them: what a chosen contact has, and a
-                box for what it or a new one lacks. */}
-            {create || contact ? (
-              <ReadOnlyField
-                id='form-request-email'
-                label={t('mail.email')}
-                value={(!create && contact?.email) || item.email}
-              >
-                {otherAddress ? (
-                  <p className='text-sm text-destructive'>
-                    {t('mail.otherAddress', { sender: item.email })}
-                  </p>
-                ) : !create && contact && !contact.email ? (
-                  <p className='text-sm text-muted-foreground'>
-                    {t('mail.addedOnClaim')}
-                  </p>
-                ) : (
-                  <p className='text-sm text-muted-foreground'>
-                    {t('formRequests.decideHint', { email: item.email })}
-                  </p>
-                )}
-              </ReadOnlyField>
-            ) : null}
-            {create || (contact && !otherAddress) ? (
-              <>
-                <ContactDetail
-                  id='form-request-phone'
-                  label={t('mail.phone')}
-                  known={create ? null : (contact?.phone ?? null)}
-                  value={phone}
-                  onChange={setPhone}
-                  disabled={busy}
-                  type='tel'
-                />
-                <ContactDetail
-                  id='form-request-job'
-                  label={t('mail.jobTitle')}
-                  known={create ? null : (contact?.jobTitle ?? null)}
-                  value={jobTitle}
-                  onChange={setJobTitle}
-                  disabled={busy}
-                />
-              </>
-            ) : null}
+            <ContactClaimFields
+              source='form'
+              sender={item.email}
+              busy={busy}
+              company={company}
+              setCompany={setCompany}
+              contact={contact}
+              setContact={setContact}
+              create={create}
+              setCreate={setCreate}
+              name={name}
+              setName={setName}
+              phone={phone}
+              setPhone={setPhone}
+              jobTitle={jobTitle}
+              setJobTitle={setJobTitle}
+              otherAddress={otherAddress}
+            />
             {/* Only when there is one: an empty cell would still take a row. */}
             {error ? (
               <div className='sm:col-span-2'>

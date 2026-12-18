@@ -3,16 +3,17 @@ import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactElement, useEffect, useMemo, useRef } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { Link, useLocation, useNavigate, useOutletContext } from 'react-router';
 import { z } from 'zod';
 
 import { FeedbackForm } from '#components/feedback-form';
 import { PropertyMultiSelect } from '#components/property-fields';
-import { RouteDialog } from '#components/route-dialog';
 import { SessionExpiredAlert } from '#components/session-expired-alert';
 import { Button } from '#components/ui/button';
+import { NewTicketDialog } from './new-ticket-dialog.js';
+import { useNewTicketFiles } from './use-ticket-files.js';
 import { DescriptionEditor } from '../attachments/lazy-description-editor.js';
 import {
   Field,
@@ -30,21 +31,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '#components/ui/select';
-import { Spinner } from '#components/ui/spinner';
-import { useRouteOverlay } from '#components/use-route-overlay';
 import { FIELD_GRID } from '#components/form-grid';
 import { SentenceGap } from '#components/sentence-gap';
 
 import { AttachFilesField } from '../attachments/attach-files-field.js';
 import { sendBlockedReason } from '../attachments/drop.js';
-import { inlineFileIds } from '../attachments/inline-files.js';
-import { usePendingFiles } from '../attachments/use-pending-files.js';
-import {
-  reasonOf,
-  statusOf,
-  unattachableFiles,
-  violatedFields,
-} from '../errors.js';
+import { reasonOf, statusOf, violatedFields } from '../errors.js';
 import { PriorityMark, TagBadge } from '../badges.js';
 import { companyMark, personMark } from '../option-marks.js';
 import { RemotePicker } from '../remote-picker.js';
@@ -95,41 +87,10 @@ interface NewTicketInput {
  * customer. Success opens the new ticket over the same view.
  */
 export default function NewTicketPage(): ReactElement {
-  const { t } = useTranslation();
-  const [submitting, setSubmitting] = useState(false);
   return (
-    // Leaving with anything entered asks first, by every way out: the dialog's own question, from the form's values.
-    <RouteDialog
-      title={t('tickets.create.title')}
-      footer={<Footer submitting={submitting} />}
-    >
-      <NewTicketForm onSubmittingChange={setSubmitting} />
-    </RouteDialog>
-  );
-}
-
-function Footer({
-  submitting,
-}: {
-  readonly submitting: boolean;
-}): ReactElement {
-  const { t } = useTranslation();
-  const { close } = useRouteOverlay();
-  return (
-    <>
-      <Button
-        type='button'
-        variant='outline'
-        disabled={submitting}
-        onClick={() => void close()}
-      >
-        {t('actions.cancel')}
-      </Button>
-      <Button type='submit' form={FORM_ID} disabled={submitting}>
-        {submitting ? <Spinner data-icon='inline-start' /> : null}
-        {submitting ? t('actions.saving') : t('actions.create')}
-      </Button>
-    </>
+    <NewTicketDialog formId={FORM_ID}>
+      {(setSubmitting) => <NewTicketForm onSubmittingChange={setSubmitting} />}
+    </NewTicketDialog>
   );
 }
 
@@ -166,24 +127,15 @@ function NewTicketForm({
     undefined,
   );
   const entryRef = useRef(false);
-  const pending = usePendingFiles({
-    kind: 'staff',
-    onSessionExpired: () => form.setError('root', { type: 'sessionExpired' }),
-  });
-  const { setLocked } = pending;
-  useEffect(() => {
-    setLocked(outcome.unknown);
-  }, [outcome.unknown, setLocked]);
-  // A dialog closed without creating drops its uploads (best effort; the server's cleanup collects the rest).
-  const createdRef = useRef(false);
-  const discardRef = useRef(pending.discard);
-  discardRef.current = pending.discard;
-  useEffect(
-    () => () => {
-      if (!createdRef.current) discardRef.current();
-    },
-    [],
-  );
+  const { pending, createdRef, descriptionFiles, handleFileError } =
+    useNewTicketFiles(
+      {
+        kind: 'staff',
+        onSessionExpired: () =>
+          form.setError('root', { type: 'sessionExpired' }),
+      },
+      outcome.unknown,
+    );
   const me = useMemo<{ id: string; name: string } | null>(
     () =>
       session ? { id: session.user.id, name: session.user.name ?? '' } : null,
@@ -261,9 +213,6 @@ function NewTicketForm({
   };
 
   const validatedSubmit = form.handleSubmit(async (values) => {
-    // The files the text holds: one taken out of it does not go with the ticket.
-    const inline = inlineFileIds(values.description);
-    const fileIds = pending.ids.filter((id) => inline.has(id));
     await send({
       title: values.title,
       description: values.description.trim() ? values.description : null,
@@ -272,7 +221,7 @@ function NewTicketForm({
       priority: values.priority,
       tagIds: values.tagIds,
       ownerId: values.owner?.id ?? null,
-      ...(fileIds.length > 0 ? { fileIds } : {}),
+      ...descriptionFiles(values.description),
     });
   });
 
@@ -292,16 +241,13 @@ function NewTicketForm({
     } catch (error: unknown) {
       const reason = reasonOf(error);
       const fields = violatedFields(error);
-      if (reason === 'FILE_NOT_ATTACHABLE') {
-        pending.markNotAttachable(unattachableFiles(error));
-      } else if (reason === 'TOO_MANY_ATTACHMENTS') {
-        form.setError('root', {
-          type: 'files',
-          message: t('attachments.tooManyOnSend', {
-            max: pending.policy?.maxFiles ?? pending.items.length,
-          }),
-        });
-      } else if (reason === 'DEFAULT_SERVICE_REQUIRED') {
+      if (
+        handleFileError(error, (message) =>
+          form.setError('root', { type: 'files', message }),
+        )
+      )
+        return;
+      if (reason === 'DEFAULT_SERVICE_REQUIRED') {
         // The catalog is empty: retrying cannot help, so the message says what to set up (and where, below).
         form.setError('root', { type: 'noService' });
       } else if (reason === 'COMPANY_INACTIVE') {
