@@ -2,8 +2,16 @@
 // only once a form or a reply box is opened: it loads then, not with the page. Kept apart from the component that
 // shows it, so that file exports components only.
 
+type EditorModule = typeof import('./description-editor.js');
+
+let loaded: EditorModule | undefined;
+
 /** Loads the editor's module, once. */
-export const loadDescriptionEditor = () => import('./description-editor.js');
+export const loadDescriptionEditor = (): Promise<EditorModule> =>
+  import('./description-editor.js').then((module) => (loaded = module));
+
+/** The editor's module when it has loaded, so a box opened later shows the editor at once. */
+export const loadedDescriptionEditor = (): EditorModule | undefined => loaded;
 
 /** Starts loading the editor before it is shown, as when the person is about to open what holds it. */
 export const preloadDescriptionEditor = (): void => {
