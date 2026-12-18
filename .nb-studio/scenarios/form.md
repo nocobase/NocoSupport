@@ -46,7 +46,7 @@ function: Web requests
   {
     "key": "form.frameProtected",
     "title": "Protected pages refuse to show inside another site",
-    "expected": "Inside another site's page the sign-in page and the customer portal do not show, while the web form still does, even for a signed-in customer."
+    "expected": "Inside another site's page the sign-in page, the customer portal and the web form opened through an encoded address such as /support%2Drequest do not show, while the web form at its standard address still does, even for a signed-in customer."
   }
 ]
 ```

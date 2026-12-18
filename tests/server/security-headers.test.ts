@@ -90,6 +90,43 @@ describe('security headers', () => {
     });
   });
 
+  // The browser keeps an address's percent-encoding, so the client does not take `/support%2Drequest` for the form
+  // and would show a signed-in customer the portal inside another site's page. Only the standard spellings are
+  // frameable.
+  it.each([
+    '/support%2Drequest',
+    '/support%2drequest',
+    '/%73upport-request',
+    '/support-request%2F',
+    '/support-request%2f',
+    '/support%2Drequest/',
+  ])(
+    'keeps the encoded spelling %s of the web form from another site',
+    async (path) => {
+      const router = await routerWith();
+      expect(frameHeaders(await router.request(path))).toEqual({
+        nosniff: 'nosniff',
+        frameOptions: 'SAMEORIGIN',
+        policy: "frame-ancestors 'self'",
+      });
+      const below = await routerWith('/main');
+      expect(frameHeaders(await below.request(`/main${path}`))).toMatchObject({
+        frameOptions: 'SAMEORIGIN',
+        policy: "frame-ancestors 'self'",
+      });
+    },
+  );
+
+  it('finds the standard web form below an encoded spelling of the base path only by its exact path', async () => {
+    const router = await routerWith('/main');
+    expect(
+      frameHeaders(await router.request('/main/support-request/')),
+    ).toMatchObject({ frameOptions: null, policy: null });
+    expect(
+      frameHeaders(await router.request('/%6Dain/support-request')),
+    ).toMatchObject({ frameOptions: 'SAMEORIGIN' });
+  });
+
   it("adds the frame rule to a sandboxed file's own policy and keeps one that names its own", async () => {
     const router = await routerWith();
     expect(frameHeaders(await router.request('/file'))).toEqual({
@@ -119,5 +156,6 @@ describe('security headers', () => {
     expect(isFrameablePath('/support-request')).toBe(true);
     expect(isFrameablePath('/support-requests')).toBe(false);
     expect(isFrameablePath('/api/support-request')).toBe(false);
+    expect(isFrameablePath('/support%2Drequest')).toBe(false);
   });
 });
