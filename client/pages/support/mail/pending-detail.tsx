@@ -293,6 +293,8 @@ function PendingBody({
   });
   // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [unclaimed] = useState(claimValues);
+  // Settled as made into a ticket after an unknown result: nothing is unsaved any more, so the close does not ask.
+  const claimedRef = useRef(false);
   async function claim(again?: ClaimInput, join = false) {
     setBusy(true);
     onBusy(true);
@@ -734,7 +736,7 @@ function PendingBody({
         <FeedbackForm
           className='mt-3 flex flex-col gap-3 border-t pt-6'
           submitting={busy}
-          values={claimValues}
+          values={() => (claimedRef.current ? unclaimed : claimValues())}
           savedValues={unclaimed}
           onSubmit={async (e) => {
             e.preventDefault();
@@ -744,13 +746,15 @@ function PendingBody({
           <UnknownOutcome
             outcome={outcome}
             onResend={(input) => void claim(input)}
-            // The mail itself says: gone from pending mail, it became a ticket; still waiting, it did not.
+            // The mail itself says: processed (or gone from pending mail), it became a ticket; still waiting, it did
+            // not. The detail answers processed mail too, so a committed claim reads back as `processed`, not 404.
             check={async () => {
               parent.reload();
               try {
                 const { data } = await api.request<{
                   data: { state: string };
                 }>({ path: `pendingMail/${item.id}` });
+                if (data.state === 'processed') return 'found';
                 return data.state === 'pending' || data.state === 'retry'
                   ? 'notFound'
                   : 'unclear';
@@ -761,7 +765,9 @@ function PendingBody({
               }
             }}
             onReleased={(result) => {
-              if (result === 'committed') void close();
+              if (result !== 'committed') return;
+              claimedRef.current = true;
+              void close();
             }}
           />
           <h2 className='flex items-center gap-2 font-semibold'>
