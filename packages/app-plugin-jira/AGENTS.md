@@ -165,7 +165,7 @@ Jira Cloud as an issue tracker. It depends on `@nocobase/app-plugin-connections`
 - Capability `issues` (following work items and opening new ones), on for a new connection; no `checkCapabilities`.
 - Every request goes through the connections plugin's `connectionFetch` (a private address refused, no redirect followed); an answer that is not JSON is `JIRA_UNREACHABLE`, its text kept out of the error.
 - `test`: asks Jira who the credentials are (`GET /rest/api/3/myself`) and keeps `{ login }` (the account's email, else its display name) as the connection's identity.
-- `webhook.verify` checks `X-Hub-Signature` (`sha256=` and the HMAC of the body) against `webhookSecret` and answers `X-Atlassian-Webhook-Identifier` as the `externalId`. Events other than `jira:issue_*` are answered and not stored, and so are those while `issues` is off. `webhook.handle` passes the issue's id to `issueTrackingToken.received` to be read again, or that it was deleted (`JIRA_NOT_FOUND`).
+- `webhook.verify` checks `X-Hub-Signature` (`sha256=` and the HMAC of the body) against `webhookSecret` and answers the SHA-256 digest of the signed body as the `externalId`, rather than the unsigned `X-Atlassian-Webhook-Identifier`. Events other than `jira:issue_*` are answered and not stored, and so are those while `issues` is off. `webhook.handle` passes the issue's id to `issueTrackingToken.received` to be read again, or that it was deleted (`JIRA_NOT_FOUND`).
 - No configuration section: the site is each connection's own.
 
 ### Issue tracker

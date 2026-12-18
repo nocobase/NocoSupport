@@ -1,5 +1,6 @@
 // The Cloud API layer, taken from NocoCRM (nocobase/NocoCRM, server/providers/crm/whatsapp/channel.ts, Apache-2.0, at
-// 649978e) by way of NocoSupport, with nothing changed but this note. Keep it free of anything particular to one business.
+// 649978e) by way of NocoSupport. Changed since: the media download's host allowlist, refused redirects and streamed
+// size limit (`media`). Keep it free of anything particular to one business.
 
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 
@@ -129,8 +130,70 @@ export class ChannelError extends Error {
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
-// A file larger than this is not stored (Meta's limit for a document).
-export const MEDIA_LIMIT: number = 100 * 1024 * 1024;
+// A file larger than this is not downloaded: read as it streams in and
+// abandoned past it, so a large or endless answer never fills the memory.
+export const MEDIA_LIMIT: number = 20 * 1024 * 1024;
+
+// The hosts Meta serves media from (its CDN, such as lookaside.fbsbx.com),
+// each with its subdomains. The access token goes with the download, so a
+// media address anywhere else is refused rather than fetched; so is one on
+// the API's own origin only when `base` is not Meta's (a proxy, a test).
+export const MEDIA_HOSTS: readonly string[] = [
+  'fbsbx.com',
+  'fbcdn.net',
+  'facebook.com',
+  'whatsapp.net',
+];
+
+/** Whether a media address may be fetched with the access token. */
+export function isMediaUrl(value: string, base: string = GRAPH_BASE): boolean {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  if (url.username || url.password) return false;
+  if (url.origin === new URL(base).origin) return true;
+  if (url.protocol !== 'https:') return false;
+  const host = url.hostname.toLowerCase().replace(/\.$/u, '');
+  return MEDIA_HOSTS.some(
+    (allowed) => host === allowed || host.endsWith(`.${allowed}`),
+  );
+}
+
+// The body, read chunk by chunk and given up past `limit` bytes.
+async function readLimited(
+  response: Response,
+  limit: number,
+): Promise<Uint8Array> {
+  if (!response.body) return new Uint8Array(0);
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > limit) {
+        await reader.cancel().catch(() => undefined);
+        throw new ChannelError('size', false);
+      }
+      chunks.push(value);
+    }
+  } catch (error) {
+    if (error instanceof ChannelError) throw error;
+    throw new ChannelError('network', true);
+  }
+  const data = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    data.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return data;
+}
 
 export function cloudApiChannel(options: {
   readonly appSecret: string;
@@ -140,10 +203,14 @@ export function cloudApiChannel(options: {
 }): WhatsAppChannel {
   const base = options.base ?? GRAPH_BASE;
   const fetcher: Fetch = options.fetch ?? fetch;
-  const authorized = async (url: string): Promise<Response> => {
+  const authorized = async (
+    url: string,
+    init: Pick<RequestInit, 'redirect'> = {},
+  ): Promise<Response> => {
     let response: Response;
     try {
       response = await fetcher(url, {
+        ...init,
         headers: { authorization: `Bearer ${options.accessToken}` },
         signal: AbortSignal.timeout(60_000),
       });
@@ -254,11 +321,16 @@ export function cloudApiChannel(options: {
         url = described.url;
         mimeType ??= described.mime_type;
       }
-      const response = await authorized(url);
+      // Only Meta's media hosts get the token, and a redirect elsewhere is
+      // not followed: it would take the token along.
+      if (!isMediaUrl(url, base)) throw new ChannelError('media_host', false);
+      const response = await authorized(url, { redirect: 'error' });
       const size = Number(response.headers.get('content-length') ?? 0);
-      if (size > MEDIA_LIMIT) throw new ChannelError('size', false);
-      const data = new Uint8Array(await response.arrayBuffer());
-      if (data.byteLength > MEDIA_LIMIT) throw new ChannelError('size', false);
+      if (size > MEDIA_LIMIT) {
+        await response.body?.cancel().catch(() => undefined);
+        throw new ChannelError('size', false);
+      }
+      const data = await readLimited(response, MEDIA_LIMIT);
       if (media.sha256 && !sameDigest(data, media.sha256))
         throw new ChannelError('checksum', true);
       return {

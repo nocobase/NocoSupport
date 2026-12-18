@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 
 import type {
   ConnectionsService,
@@ -206,10 +206,22 @@ describe('GitHub as an issue tracker', () => {
       'x-github-delivery': 'd-1',
       'x-hub-signature-256': sign('shh', body),
     };
+    // Deliveries are told apart by the signed body, not the unsigned delivery header.
+    const digest = `sha256:${createHash('sha256').update(body).digest('hex')}`;
     await expect(
       webhook.verify({ headers, body, url: '/' }, open),
-    ).resolves.toEqual({ externalId: 'd-1' });
+    ).resolves.toEqual({ externalId: digest });
     expect(deliveries).toEqual(['c1']);
+    await expect(
+      webhook.verify(
+        {
+          headers: { ...headers, 'x-github-delivery': 'd-replayed' },
+          body,
+          url: '/',
+        },
+        open,
+      ),
+    ).resolves.toEqual({ externalId: digest });
     await expect(
       webhook.verify(
         {
@@ -311,6 +323,54 @@ describe('GitHub as an issue tracker', () => {
       key: 'noco/app#9',
       deletedComments: ['7'],
     });
+    // A comment's deletion sent under the unsigned header of an issue's is refused, not read as the issue deleted.
+    const commentDeleted = JSON.stringify({
+      action: 'deleted',
+      repository: { full_name: 'noco/app' },
+      issue,
+      comment,
+    });
+    await expect(
+      webhook.verify(
+        {
+          headers: {
+            'x-github-event': 'issues',
+            'x-hub-signature-256': sign('shh', commentDeleted),
+          },
+          body: commentDeleted,
+          url: '/',
+        },
+        open,
+      ),
+    ).rejects.toThrow(/GITHUB_EVENT_MISMATCH/u);
+    // An issue's body under a comment's header, too; and a stored one never becomes a change.
+    await expect(
+      webhook.verify(
+        {
+          headers: {
+            'x-github-event': 'issue_comment',
+            'x-hub-signature-256': sign('shh', deleted),
+          },
+          body: deleted,
+          url: '/',
+        },
+        open,
+      ),
+    ).rejects.toThrow(/GITHUB_EVENT_MISMATCH/u);
+    const before = received.length;
+    await webhook.handle(
+      {
+        id: 'e-mismatch',
+        connectionId: 'c1',
+        externalId: 'd-mismatch',
+        headers: { 'x-github-event': 'issues' },
+        body: commentDeleted,
+        attempts: 1,
+        receivedAt: new Date(),
+      },
+      open,
+    );
+    expect(received).toHaveLength(before);
   });
 
   it('checks what each switched-on capability needs on a private repository the token reaches', async () => {
@@ -367,7 +427,10 @@ describe('GitHub as an issue tracker', () => {
     // An issue delivery is answered and dropped; a pull request's is kept.
     const webhook = subject.platform().webhook!;
     const deliver = (event: string) => {
-      const body = JSON.stringify({ action: 'edited' });
+      const body = JSON.stringify({
+        action: 'edited',
+        [event === 'issues' ? 'issue' : 'pull_request']: {},
+      });
       return webhook.verify(
         {
           headers: {
@@ -383,13 +446,14 @@ describe('GitHub as an issue tracker', () => {
     };
     await expect(deliver('issues')).resolves.toEqual({ skip: true });
     await expect(deliver('pull_request')).resolves.toEqual({
-      externalId: 'd-pull_request',
+      externalId: expect.stringMatching(/^sha256:[0-9a-f]{64}$/u),
     });
     // A comment goes with what it is on: an issue's is dropped, a pull request's kept.
     const comment = (pull: boolean) => {
       const body = JSON.stringify({
         action: 'created',
         issue: pull ? { pull_request: {} } : {},
+        comment: { id: 1 },
       });
       return webhook.verify(
         {
@@ -406,7 +470,7 @@ describe('GitHub as an issue tracker', () => {
     };
     await expect(comment(false)).resolves.toEqual({ skip: true });
     await expect(comment(true)).resolves.toEqual({
-      externalId: 'd-comment-true',
+      externalId: expect.stringMatching(/^sha256:[0-9a-f]{64}$/u),
     });
     // The read client refuses code without asking GitHub, and still reads issues and pull requests.
     const client = await subject.client('c1');

@@ -25,6 +25,7 @@ import {
   FILES_COLLECTION,
   FILES_DISK,
   filesRuntime,
+  servedMimeType,
   uploadRefusal,
   UPLOAD_POLICY,
 } from '../../support/files.js';
@@ -1296,12 +1297,14 @@ export class SupportMailService {
         });
         continue;
       }
+      // The type is the server's, from the extension, not what the mail said.
       await connection.repository(FILES_COLLECTION).updateOne({
         filter: { id: record.id },
         values: {
           ownerType: 'ticketEntry',
           ownerId: entryId,
           attachedAt: new Date(),
+          mimeType: servedMimeType(str((record as unknown as Row).ext)),
         },
       });
     }

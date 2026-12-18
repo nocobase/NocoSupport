@@ -257,6 +257,8 @@ export function whatsappRoutes(deps: WhatsappRouteDeps): Hono<SupportEnv> {
     }),
     async (c) => {
       const verifyToken = (await whatsapp().open())?.secrets.verifyToken;
+      // The answer holds the secret in plain text: never kept by a browser or a shared cache.
+      c.header('Cache-Control', 'private, no-store');
       return c.json({
         data: verifyToken
           ? {

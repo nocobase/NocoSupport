@@ -231,7 +231,7 @@ async function send(
   method: string,
   path: string,
   body?: unknown,
-): Promise<{ status: number; body: Body }> {
+): Promise<{ status: number; body: Body; headers: Headers }> {
   const response = await session.fetch(path, {
     method,
     headers: {
@@ -245,6 +245,7 @@ async function send(
   return {
     status: response.status,
     body: (text ? JSON.parse(text) : undefined) as Body,
+    headers: response.headers,
   };
 }
 
@@ -364,6 +365,10 @@ test('settings check the site, the email and the token, and only supervisors rea
     demo: false,
   });
   expect(JSON.stringify(saved.body)).not.toContain(TOKEN);
+  // The webhook's secret is answered in plain text, so no browser or shared cache keeps it.
+  const setup = await send(lead, 'GET', '/supportJira/webhookSetup');
+  expect(setup.body.data.secret).toEqual(expect.any(String));
+  expect(setup.headers.get('cache-control')).toBe('private, no-store');
   // Saving again without the token keeps it.
   expect((await send(lead, 'PUT', '/supportJira', {})).body.data).toMatchObject(
     { configured: true, login: EMAIL },

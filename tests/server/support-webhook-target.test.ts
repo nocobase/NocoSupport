@@ -43,17 +43,26 @@ describe('where a webhook may go', () => {
     '::ffff:127.0.0.1',
     '::ffff:169.254.169.254',
     '64:ff9b::a00:1',
+    // Every IPv4-mapped address, a public one included, and the other prefixes that lead back to IPv4 or a site.
+    '::ffff:8.8.8.8',
+    '64:ff9b:1::a00:1',
+    '100::1',
+    '2002:7f00:1::1',
+    'fec0::1',
     'not-an-address',
   ])('refuses %s', (address) => {
     expect(isBlockedAddress(address)).toBe(true);
   });
 
-  it.each(['8.8.8.8', '93.184.216.34', '2606:4700:4700::1111'])(
-    'accepts %s',
-    (address) => {
-      expect(isBlockedAddress(address)).toBe(false);
-    },
-  );
+  it.each([
+    '8.8.8.8',
+    '93.184.216.34',
+    '1.1.1.1',
+    '2606:4700:4700::1111',
+    '2001:4860:4860::8888',
+  ])('accepts %s', (address) => {
+    expect(isBlockedAddress(address)).toBe(false);
+  });
 
   it('asks for HTTPS and a public host unless private targets are allowed', () => {
     expect(targetProblem('https://hooks.example.com/a', false)).toBeNull();
@@ -65,6 +74,12 @@ describe('where a webhook may go', () => {
     expect(targetProblem('https://2130706433/a', false)).toBe(TARGET_BLOCKED);
     expect(targetProblem('https://localhost/a', false)).toBe(TARGET_BLOCKED);
     expect(targetProblem('https://a.localhost/a', false)).toBe(TARGET_BLOCKED);
+    expect(targetProblem('https://localhost./a', false)).toBe(TARGET_BLOCKED);
+    expect(targetProblem('https://a.localhost./a', false)).toBe(TARGET_BLOCKED);
+    expect(targetProblem('https://[::ffff:8.8.8.8]/a', false)).toBe(
+      TARGET_BLOCKED,
+    );
+    expect(targetProblem('https://localhost.example.com/a', false)).toBeNull();
     expect(targetProblem('ftp://hooks.example.com', false)).toBe('INVALID_URL');
     expect(targetProblem('https://a:b@hooks.example.com', false)).toBe(
       'INVALID_URL',

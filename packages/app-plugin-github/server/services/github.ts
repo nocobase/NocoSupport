@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 
 import {
   type ConnectionCapabilityCheck,
@@ -142,11 +142,46 @@ type Payload = Record<string, unknown>;
 const text = (value: unknown): string =>
   typeof value === 'string' ? value : '';
 
+const isObject = (value: unknown): boolean =>
+  typeof value === 'object' && value !== null;
+
+/**
+ * Whether a signed body has the shape of the event its unsigned `X-GitHub-Event` header names, for the events read
+ * here: a comment's carries the comment and its issue, an issue's carries the issue and no comment, a pull request's
+ * the pull request and no comment. A header naming another of them is refused, so a comment's deletion cannot be passed
+ * off as its issue's. Other events are dropped unread either way.
+ */
+export function bodyFitsEvent(event: string, payload: Payload): boolean {
+  switch (event) {
+    case 'issue_comment':
+      return isObject(payload.comment) && isObject(payload.issue);
+    case 'issues':
+      return isObject(payload.issue) && !('comment' in payload);
+    case 'pull_request':
+      return (
+        isObject(payload.pull_request) &&
+        !('comment' in payload) &&
+        !('review' in payload)
+      );
+    default:
+      return true;
+  }
+}
+
+/**
+ * What tells deliveries apart: the digest of the signed body, not the unsigned `X-GitHub-Delivery` header, so a
+ * delivery sent again under another id is still the one already kept. GitHub's own redelivery sends the same body.
+ */
+export function deliveryIdOf(body: string): string {
+  return `sha256:${createHash('sha256').update(body).digest('hex')}`;
+}
+
 /** The issue or pull request a delivery is about, as a change for the links that follow it. */
 export function receivedOf(
   event: string,
   payload: Payload,
 ): IssueReceived | null {
+  if (!bodyFitsEvent(event, payload)) return null;
   if (event === 'issue_comment') return commentReceivedOf(payload);
   if (event !== 'issues' && event !== 'pull_request') return null;
   const repo = text((payload.repository as Payload | undefined)?.full_name);
@@ -417,7 +452,17 @@ export class DefaultGithubService implements GithubService {
           const capability = capabilityOfDelivery(event, request.body);
           if (!capability || !hasCapability(connection, capability))
             return { skip: true };
-          return { externalId: request.headers['x-github-delivery'] ?? null };
+          let payload: Payload;
+          try {
+            payload = JSON.parse(request.body) as Payload;
+          } catch {
+            throw new Error('GITHUB_INVALID_BODY: The body is not JSON.');
+          }
+          if (!bodyFitsEvent(event, payload))
+            throw new Error(
+              'GITHUB_EVENT_MISMATCH: The X-GitHub-Event header does not match the signed body.',
+            );
+          return { externalId: deliveryIdOf(request.body) };
         },
         handle: async (
           event: StoredWebhookEvent,

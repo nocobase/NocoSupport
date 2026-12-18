@@ -1122,12 +1122,19 @@ export function integrationRoutes(
           .catch(() => undefined);
         throw uploadError(refusal.reason, refusal.message);
       }
+      // The type is the server's, from the extension, not what the caller said.
+      const mimeType = servedMimeType(str(stored.ext));
+      await root()
+        .query.updateTable(FILES_COLLECTION)
+        .set({ mimeType })
+        .where('id', '=', str(stored.id))
+        .execute();
       return c.json(
         {
           data: apiFile({
             id: str(stored.id),
             filename: str(stored.filename),
-            mimeType: str(stored.mimeType),
+            mimeType,
             size: Number(stored.size),
           }),
         },

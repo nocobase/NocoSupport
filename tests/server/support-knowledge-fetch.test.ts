@@ -121,3 +121,23 @@ it('ends a trickling response at the 20-second deadline', async () => {
   await expect(result).rejects.toMatchObject({ code: 'FETCH_FAILED' });
   await closed;
 });
+
+it('opens a fresh connection for every request rather than reusing a pooled socket', async () => {
+  const headers = Promise.withResolvers<IncomingMessage['headers']>();
+  const site = createServer((request, response) => {
+    headers.resolve(request.headers);
+    response.writeHead(200, { 'content-type': 'text/plain' });
+    response.end('ok');
+  });
+  await new Promise<void>((resolve) => site.listen(0, '127.0.0.1', resolve));
+  onTestFinished(() => {
+    site.close();
+    site.closeAllConnections();
+  });
+  const url = `http://127.0.0.1:${(site.address() as AddressInfo).port}/`;
+  expect((await createFetcher({ allowPrivate: true }).text(url)).body).toBe(
+    'ok',
+  );
+  // Node sends `Connection: close` only for a request made without an agent.
+  expect((await headers.promise).connection).toBe('close');
+});

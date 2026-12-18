@@ -206,7 +206,7 @@ async function send(
   method: string,
   path: string,
   body?: unknown,
-): Promise<{ status: number; body: Body }> {
+): Promise<{ status: number; body: Body; headers: Headers }> {
   const response = await session.fetch(path, {
     method,
     headers: {
@@ -220,6 +220,7 @@ async function send(
   return {
     status: response.status,
     body: (text ? JSON.parse(text) : undefined) as Body,
+    headers: response.headers,
   };
 }
 
@@ -273,8 +274,13 @@ async function world(testApp: TestApp, app: { container: any }) {
     enabled: true,
   });
   expect(saved.status).toBe(200);
-  const setup = (await send(lead, 'GET', '/supportWechat/callbackSetup')).body
-    .data as { path: string; token: string; encodingAesKey: string };
+  const answered = await send(lead, 'GET', '/supportWechat/callbackSetup');
+  expect(answered.headers.get('cache-control')).toBe('private, no-store');
+  const setup = answered.body.data as {
+    path: string;
+    token: string;
+    encodingAesKey: string;
+  };
   const service = app.container.resolve(supportWechatToken).channel();
   const routes = await wechatWebhookRoutes.createRouter(
     app as unknown as Application,

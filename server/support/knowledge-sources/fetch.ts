@@ -10,6 +10,7 @@ import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
 import {
   guardedLookup,
   isBlockedAddress,
+  isLocalhostName,
   TARGET_BLOCKED,
 } from '../../providers/support-webhooks/target.js';
 
@@ -59,8 +60,7 @@ export function parsePublicUrl(value: string): URL {
 /** Refuses a host written as this network's own address or name; names are checked again as they are resolved. */
 function checkLiteral(url: URL): void {
   const host = url.hostname.replace(/^\[|\]$/gu, '');
-  if (host === 'localhost' || host.endsWith('.localhost'))
-    throw new FetchRefused('URL_PRIVATE');
+  if (isLocalhostName(host)) throw new FetchRefused('URL_PRIVATE');
   if (isIP(host) && isBlockedAddress(host))
     throw new FetchRefused('URL_PRIVATE');
 }
@@ -99,6 +99,9 @@ function hop(url: URL, allowPrivate: boolean): Promise<Hop> {
             'text/html,application/xhtml+xml,application/xml,text/xml,text/plain;q=0.8',
           'accept-encoding': 'gzip, deflate, br',
         },
+        // A fresh connection for every request: a pooled socket opened to an address checked earlier would skip the
+        // lookup guard for this one.
+        agent: false,
         ...(allowPrivate ? {} : { lookup: guardedLookup }),
       },
       (response) => {

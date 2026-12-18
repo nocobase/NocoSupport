@@ -246,7 +246,7 @@ async function send(
   method: string,
   path: string,
   body?: unknown,
-): Promise<{ status: number; body: Body }> {
+): Promise<{ status: number; body: Body; headers: Headers }> {
   const response = await session.fetch(path, {
     method,
     headers: {
@@ -260,6 +260,7 @@ async function send(
   return {
     status: response.status,
     body: (text ? JSON.parse(text) : undefined) as Body,
+    headers: response.headers,
   };
 }
 
@@ -442,6 +443,7 @@ test('only who may manage it connects WhatsApp; Meta checks the token, and the t
 
   // Meta's check passes only with the token made here, and a delivery only with the app secret's signature.
   const setup = await send(w.lead, 'GET', '/supportWhatsapp/webhookSetup');
+  expect(setup.headers.get('cache-control')).toBe('private, no-store');
   expect(setup.body.data.path).toContain('/webhooks/whatsapp');
   const check = (token: string) =>
     w.routes.request(

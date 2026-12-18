@@ -27,6 +27,7 @@ import { spaRootRoutes } from '@nocobase/app-server/spa';
 import { demoEffectsGuard } from '@nocobase/app-plugin-demo-mode/server';
 import { hideCustomerDemoAccounts } from './support/demo-mode-accounts.js';
 import { portalAccountRoutesGuard } from './support/portal-routes-guard.js';
+import { securityHeaders } from './support/security-headers.js';
 
 export function createApp(runtime: AppRuntimeContext): Application {
   const app = createAppFromRuntime(runtime);
@@ -48,6 +49,9 @@ export function createApp(runtime: AppRuntimeContext): Application {
   app.addServiceProvider(MessageBrokerServiceProvider);
   // Compiles front-end code plugins hold as data, such as approval node pages, against this application's build.
   app.addServiceProvider(RuntimeModulesProvider);
+  // Application change: nosniff and clickjacking headers on every response, the embeddable web form excepted
+  // (`server/support/security-headers.ts`). First, so it also decorates what the later middleware answer.
+  app.addHttpMiddleware(securityHeaders());
   app.addHttpMiddleware(requestLoggingMiddleware);
   app.addHttpMiddleware(sessionHttpMiddleware);
   app.addHttpMiddleware(i18nHttpMiddleware);
