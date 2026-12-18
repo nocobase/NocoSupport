@@ -49,6 +49,7 @@ import {
 import { InitialAvatar } from '../../initial-avatar.js';
 import { DeleteDialog } from '../../delete-dialog.js';
 import { RelativeTime } from '../../relative-time.js';
+import { textLink } from '../../text-link.js';
 import type { AttachedFile } from '../../attachments/types.js';
 import { LoadError } from '../../load-error.js';
 import { useTicketFormat, type TicketFormat } from '../format.js';
@@ -986,7 +987,10 @@ function IssueCommentEntry({
             href={source.url}
             target='_blank'
             rel='noreferrer'
-            className='inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-4 hover:underline [&_svg]:size-3.5'
+            className={cn(
+              'inline-flex items-center gap-1 text-xs [&_svg]:size-3.5',
+              textLink,
+            )}
           >
             <PlatformMark platform={source.platform} />
             {copy.openOn}

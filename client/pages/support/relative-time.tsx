@@ -5,6 +5,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 import { cn } from 'cn';
 
 import { relativeTime } from './list-row-styles.js';
+import { textLink } from './text-link.js';
 
 /**
  * "25 minutes ago", with the actual time in a tooltip under the pointer, on keyboard focus and on a tap (the
@@ -34,7 +35,7 @@ export function RelativeTime({
               href={href}
               target='_blank'
               rel='noreferrer noopener'
-              className={cn('hover:underline', className)}
+              className={cn(className, textLink)}
             />
           }
         >
