@@ -1920,13 +1920,14 @@ test('what the knowledge base cannot answer becomes a gap for a person to fill',
     'GET',
     '/supportKnowledgeGaps?status=resolved&pageSize=50',
   );
-  expect(done.body.data.find((item: Body) => item.id === row.id)).toMatchObject(
-    {
-      status: 'resolved',
-      resolvedBy: { id: lead.user.id },
-      resolvedAt: expect.any(String),
-    },
-  );
+  const filled = done.body.data.find((item: Body) => item.id === row.id);
+  expect(filled).toMatchObject({
+    status: 'resolved',
+    resolvedBy: { id: lead.user.id, name: lead.user.name },
+    resolvedAt: expect.any(String),
+  });
+  const detail = await send(agent, 'GET', `/supportKnowledgeGaps/${row.id}`);
+  expect(detail.body.data.resolvedBy).toEqual(filled.resolvedBy);
   expect(done.body.meta.counts).toEqual({
     open: open.body.meta.total,
     resolved: done.body.meta.total,
@@ -2169,6 +2170,7 @@ test('a person who keeps the knowledge base asks where a gap belongs and what to
   ];
   const advised = await send(lead, 'POST', path);
   expect(advised.status).toBe(200);
+  expect(advised.body.data.resolvedBy).toBeNull();
   expect(advised.body.data.advice).toMatchObject({
     placement: 'existing',
     target: { docId: doc.id, scope: 'help' },
@@ -2184,9 +2186,11 @@ test('a person who keeps the knowledge base asks where a gap belongs and what to
   expect(again.body.data.advisedAt).not.toBeNull();
 
   // A source the answer names that was never found is no place: a new article is suggested instead.
+  const { promise: hold, resolve: release } = Promise.withResolvers<void>();
   model.script = [
     { text: JSON.stringify({ queries: ['导入'] }) },
     {
+      hold,
       text: JSON.stringify({
         placement: 'existing',
         source: 9,
@@ -2200,7 +2204,19 @@ test('a person who keeps the knowledge base asks where a gap belongs and what to
       }),
     },
   ];
-  const invented = await send(lead, 'POST', path);
+  // The gap can be filled while the model is still preparing its advice.
+  const pending = send(lead, 'POST', path);
+  try {
+    await vi.waitFor(() => expect(model.script).toHaveLength(0));
+    await send(lead, 'POST', `/supportKnowledgeGaps/${gap.id}/resolve`);
+  } finally {
+    release();
+  }
+  const invented = await pending;
+  expect(invented.body.data.resolvedBy).toEqual({
+    id: lead.user.id,
+    name: lead.user.name,
+  });
   expect(invented.body.data.advice).toMatchObject({
     placement: 'new',
     target: null,
@@ -2210,7 +2226,6 @@ test('a person who keeps the knowledge base asks where a gap belongs and what to
   });
 
   // Filled, it is asked about no more.
-  await send(lead, 'POST', `/supportKnowledgeGaps/${gap.id}/resolve`);
   const filled = await send(lead, 'POST', path);
   expect(filled.status).toBe(400);
   expect(filled.body.error.reason).toBe('KNOWLEDGE_GAP_RESOLVED');
@@ -2759,7 +2774,13 @@ test('when a customer writes, a reply is prepared from what any customer may rea
   expect(sources).toContain('点击忘记密码');
   expect(sources).not.toContain('内部操作');
   const { customerReply } = await insightsOf(agent, ticketId);
-  expect(customerReply).toMatchObject({ waiting: true, handoff: null });
+  expect(customerReply).toMatchObject({
+    runId: prepared!.id,
+    trigger: 'customerMessage',
+    authorizedBy: { id: lead.user.id, name: lead.user.name },
+    waiting: true,
+    handoff: null,
+  });
   const draft = (
     await send(
       agent,
@@ -2825,9 +2846,23 @@ test('when a customer writes, a reply is prepared from what any customer may rea
   const replyRuns = async () =>
     (await runsOf(app, ticketId)).filter((row) => row.capability === 'reply');
   await customerWrites(app, ticketId, '收到邮件了，但链接打不开。');
-  expect(await replyRuns()).toHaveLength(2);
-  // A colleague's reply in their own words takes it up: nothing more is prepared unasked.
   await app.container.resolve(supportAgentsToken).drain(later(2));
+  const replies = await replyRuns();
+  expect(replies).toHaveLength(2);
+  // A newer run without an authorizer still supplies its own trigger.
+  await app.container
+    .resolve(databaseManagerToken)
+    .connection()
+    .query.updateTable('supportAgentRuns')
+    .set({ authorizedById: null })
+    .where('id', '=', replies[1]!.id)
+    .execute();
+  expect((await insightsOf(agent, ticketId)).customerReply).toMatchObject({
+    runId: replies[1]!.id,
+    trigger: 'customerMessage',
+    authorizedBy: null,
+  });
+  // A colleague's reply in their own words takes it up: nothing more is prepared unasked.
   await send(agent, 'POST', `/tickets/${ticketId}/entries`, {
     type: 'reply',
     content: '我来帮您看一下。',
