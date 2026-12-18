@@ -1,11 +1,10 @@
 import type { DatabaseManager } from '@nocobase/db';
-
 import type { Knex } from 'knex';
-import { str } from '../support/records.js';
 import { IN_GROUP } from '../support/agent-runs.js';
-import { byIds, userNames } from '../support/records.js';
+import { byIds, str, userNames } from '../support/records.js';
 import { aggregateInstant, toDate } from '../support/ticket-rows.js';
 import { derived } from './support-query.js';
+
 type Root = () => ReturnType<DatabaseManager['connection']>;
 
 // The latest of creation, a placement, its decision and a requested rewrite orders each group.

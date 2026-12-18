@@ -5,8 +5,7 @@ import {
   listResponse,
 } from '@nocobase/app-server/router';
 import { z } from 'zod';
-import { AGENT_TRIGGERS } from '../../support/ai-values.js';
-
+import { runHistory } from '../../providers/agent-history.js';
 import { NEXT_STEP_KINDS } from '../../providers/support-agents/next-step.js';
 import {
   AGENT_CAPABILITIES,
@@ -15,6 +14,7 @@ import {
   HELD_REASONS,
   SUGGESTION_STATUSES,
 } from '../../support/agent-runs.js';
+import { AGENT_TRIGGERS } from '../../support/ai-values.js';
 import { AGENT_SETTINGS } from '../../support/resources.js';
 import { PRIORITIES } from '../../support/values.js';
 import {
@@ -25,6 +25,7 @@ import {
   TagView,
 } from './agent-context.js';
 import { Page, PageSize } from './shared.js';
+
 const AgentRun = z
   .object({
     id: z.string(),
@@ -218,7 +219,6 @@ const AgentRun = z
   })
   .meta({ ref: 'SupportAgentRun' });
 
-import { runHistory } from '../../providers/agent-history.js';
 export function registerHistory({
   routes,
   root,

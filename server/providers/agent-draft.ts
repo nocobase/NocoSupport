@@ -1,16 +1,15 @@
 import type { DatabaseManager } from '@nocobase/db';
 import { z } from 'zod';
-
 import type { Citation } from '../routes/support/agent-context.js';
-import { str } from '../support/records.js';
-import { ticketNotFound } from '../routes/support/ticket-access.js';
 import {
   AGENT_RUN_STATUSES,
   HELD_REASONS,
   heldByItsWords,
 } from '../support/agent-runs.js';
+import { str } from '../support/records.js';
 import { toDate } from '../support/ticket-rows.js';
 import { agentRunResult } from './support-agents/service.js';
+
 export const draftView = async (
   root: () => ReturnType<DatabaseManager['connection']>,
   ticketId: string,
@@ -19,13 +18,23 @@ export const draftView = async (
   const run = await root()
     .query.selectFrom('supportAgentRuns')
     .leftJoin('user', 'user.id', 'supportAgentRuns.authorizedById')
-    .selectAll('supportAgentRuns')
+    .select([
+      'supportAgentRuns.id as id',
+      'supportAgentRuns.result as result',
+      'supportAgentRuns.status as status',
+      'supportAgentRuns.failureCode as failureCode',
+      'supportAgentRuns.finishedAt as finishedAt',
+      'supportAgentRuns.sourceEntryId as sourceEntryId',
+      'supportAgentRuns.trigger as trigger',
+      'supportAgentRuns.authorizedById as authorizedById',
+      'supportAgentRuns.capability as capability',
+    ])
     .select('user.name as authorizedByName')
     .where('supportAgentRuns.id', '=', runId)
     .where('ticketId', '=', ticketId)
     .where('capability', 'in', ['draft', 'reply'])
     .executeTakeFirst();
-  if (!run) throw ticketNotFound(ticketId);
+  if (!run) return null;
   const result = agentRunResult(run.result);
   const task =
     run.capability === 'draft' && typeof result?.taskId === 'string'

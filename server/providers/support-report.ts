@@ -1,16 +1,18 @@
+import type { DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
-import { derived } from './support-query.js';
-
 import { IN_GROUP } from '../support/agent-runs.js';
 import { companyLogos } from '../support/files.js';
 import { byIds, str, userNames } from '../support/records.js';
 import {
   buildReport,
+  MOST_BREACHED,
   REPORT_DIMENSIONS,
   reportSince,
+  type ReportGranularity,
 } from '../support/report.js';
 import { taskExternals, type TaskExternalView } from '../support/tasks.js';
 import { aggregateInstant, parseJson, toDate } from '../support/ticket-rows.js';
+import { derived } from './support-query.js';
 
 /** The issue a task follows, as the insights name it. */
 const externalOf = (external: TaskExternalView | undefined) =>
@@ -32,8 +34,6 @@ const timeZoneOf = (value: string): string | null => {
   }
 };
 
-import type { DatabaseConnection } from '@nocobase/db';
-import { MOST_BREACHED, type ReportGranularity } from '../support/report.js';
 export async function supportReport(
   root: () => DatabaseConnection,
   days: number,

@@ -32,7 +32,11 @@ import {
   viewTickets,
 } from './agent-context.js';
 import { SUPPORT_DOMAIN, userIdOf } from './shared.js';
-import { handleDenied, reachesTicket } from './ticket-access.js';
+import {
+  handleDenied,
+  reachesTicket,
+  ticketNotFound,
+} from './ticket-access.js';
 export function registerDrafts({
   routes,
   root,
@@ -41,6 +45,11 @@ export function registerDrafts({
   authorization,
   service,
 }: AgentContext) {
+  const readDraft = async (ticketId: string, runId: string) => {
+    const draft = await draftView(root, ticketId, runId);
+    if (!draft) throw ticketNotFound(ticketId);
+    return draft;
+  };
   const DraftView = z
     .object({
       id: z.string(),
@@ -172,7 +181,7 @@ export function registerDrafts({
         })
         .execute();
       service().kick();
-      return c.json({ data: await draftView(root, ticketId, id) });
+      return c.json({ data: await readDraft(ticketId, id) });
     },
   );
 
@@ -198,7 +207,7 @@ export function registerDrafts({
     async (c) => {
       const { ticketId, runId } = c.req.valid('param');
       await viewable(root, c, ticketId);
-      return c.json({ data: await draftView(root, ticketId, runId) });
+      return c.json({ data: await readDraft(ticketId, runId) });
     },
   );
 

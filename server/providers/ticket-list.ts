@@ -1,10 +1,9 @@
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import type { RepositorySort } from '@nocobase/repository-input';
-import { z } from 'zod';
-
 import type { Knex } from 'knex';
+import { z } from 'zod';
 import { allOf, str, type Condition } from '../routes/support/shared.js';
-import { ListTicketsQuery } from '../routes/support/ticket-schemas.js';
+import type { ListTicketsQuery } from '../routes/support/ticket-schemas.js';
 import { startOfLocalDay } from '../support/sla.js';
 import { ticketSummaries } from '../support/tickets.js';
 import { addDays, PRIORITIES, TICKET_STATES } from '../support/values.js';
@@ -243,24 +242,20 @@ export async function ticketList(
             .where('connectionId', '=', str(group.connectionId))
             .where('chatId', '=', str(group.chatId))
             .execute();
-          return [...new Set(threads.map((row) => str(row.subjectId)))];
+          return threads.map((row) => str(row.subjectId));
         })()
       : undefined;
     // The tickets whose mail goes through one support mailbox, each once.
     const mailboxTickets = query.mailboxId
-      ? [
-          ...new Set(
-            (
-              await database
-                .connection()
-                .query.selectFrom('supportMailThreads')
-                .select('ticketId')
-                .distinct()
-                .where('mailboxId', '=', query.mailboxId)
-                .execute()
-            ).map((row) => str(row.ticketId)),
-          ),
-        ]
+      ? (
+          await database
+            .connection()
+            .query.selectFrom('supportMailThreads')
+            .select('ticketId')
+            .distinct()
+            .where('mailboxId', '=', query.mailboxId)
+            .execute()
+        ).map((row) => str(row.ticketId))
       : undefined;
     return { groupName, groupProvider, groupTickets, mailboxTickets };
   };

@@ -1,10 +1,7 @@
 import type { DatabaseManager } from '@nocobase/db';
-import { z } from 'zod';
-import { firstSection } from '../support/ai-state.js';
-
 import type { Knex } from 'knex';
+import { z } from 'zod';
 import type { Citation } from '../routes/support/agent-context.js';
-import { str } from '../support/records.js';
 import {
   AGENT_ACTIONS,
   AGENT_CAPABILITIES,
@@ -16,12 +13,14 @@ import {
   SUGGESTION_STATUSES,
   type SuggestionStatus,
 } from '../support/agent-runs.js';
-import { byIds, userNames } from '../support/records.js';
+import { firstSection } from '../support/ai-state.js';
+import { byIds, str, userNames } from '../support/records.js';
 import { toDate } from '../support/ticket-rows.js';
 import { PRIORITIES } from '../support/values.js';
 import { type NextStepKind } from './support-agents/next-step.js';
 import { agentRunResult } from './support-agents/service.js';
 import { derived } from './support-query.js';
+
 type Root = () => ReturnType<DatabaseManager['connection']>;
 /**
  * What a run sets by itself, so that what a person takes back of it is a suggestion `rejected`: the tags and the
@@ -45,6 +44,21 @@ interface RunQuery {
   nothing?: 'true';
   mode?: 'suggest' | 'auto';
 }
+const historyFields = [
+  'id',
+  'ticketId',
+  'result',
+  'capability',
+  'status',
+  'authorizedById',
+  'model',
+  'trigger',
+  'skillVersion',
+  'attempts',
+  'failureCode',
+  'createdAt',
+  'finishedAt',
+];
 async function runPage(
   root: Root,
   {
@@ -90,7 +104,7 @@ async function runPage(
       .select((eb) => [eb.fn.countAll().as('total')])
       .executeTakeFirst();
     const rows = await runs
-      .selectAll()
+      .select(historyFields)
       .orderBy('createdAt', 'desc')
       .orderBy('id', 'desc')
       .limit(pageSize)
@@ -105,6 +119,7 @@ async function runPage(
     runs.select(['id', 'createdAt as created', 'result as payload']),
     'replies',
   );
+  // Results are JSON objects or a JSON string containing an object on older writes.
   const field =
     db.dialect === 'postgres'
       ? "cast(payload #>> '{}' as jsonb) ->> 'mode'"
@@ -114,8 +129,10 @@ async function runPage(
   const matches = client
     .from(source)
     .whereRaw(
-      mode === 'auto' ? field + ' = ?' : field + ' in (?, ?)',
-      mode === 'auto' ? ['auto'] : ['suggest', 'test'],
+      mode === 'auto' ? '? = ?' : '? in (?, ?)',
+      mode === 'auto'
+        ? [client.raw(field), 'auto']
+        : [client.raw(field), 'suggest', 'test'],
     );
   const count = (await matches.clone().count({ total: '*' }).first()) as {
     total: string | number;
@@ -129,7 +146,7 @@ async function runPage(
   const rows = ids.length
     ? await db.query
         .selectFrom('supportAgentRuns')
-        .selectAll()
+        .select(historyFields)
         .where('id', 'in', ids)
         .orderBy('createdAt', 'desc')
         .orderBy('id', 'desc')

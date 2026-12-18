@@ -6770,18 +6770,16 @@ test('numeric search and agent reports keep page totals on a large history', asy
     await connection.query
       .insertInto('supportAgentSuggestions')
       .values(
-        runs
-          .slice(i, i + 50)
-          .map((run, j) => ({
-            id: randomUUID(),
-            ticketId: tickets[i + j]!.id,
-            runId: run.id,
-            action: 'linkTask',
-            status: 'pending',
-            value: groupId,
-            reason: 'test',
-            createdAt: now,
-          })),
+        runs.slice(i, i + 50).map((run, j) => ({
+          id: randomUUID(),
+          ticketId: tickets[i + j]!.id,
+          runId: run.id,
+          action: 'linkTask',
+          status: 'pending',
+          value: groupId,
+          reason: 'test',
+          createdAt: now,
+        })),
       )
       .execute();
 
@@ -6801,6 +6799,11 @@ test('numeric search and agent reports keep page totals on a large history', asy
     .reverse()
     .slice(5, 10);
   expect(history.body.data.map((r: Body) => r.id)).toEqual(expected);
+  const detail = await insightsOf(agent, tickets[0]!.id);
+  expect(detail.groups[0].others).toBe(1199);
+  expect(detail.groups[0].tickets).toHaveLength(50);
+  expect(detail.groups[0].tickets[0].number).toBe(70001);
+  expect(detail.groups[0].tickets[49].number).toBe(70050);
   const top = await send(lead, 'GET', '/supportTopIssues');
   expect(top.status).toBe(200);
   const issue = top.body.data.find((r: Body) => r.id === groupId);

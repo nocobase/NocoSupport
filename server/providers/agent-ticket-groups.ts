@@ -1,15 +1,22 @@
-import type { DatabaseManager } from '@nocobase/db';
-import { type Context } from 'hono';
-import { groupingConfidence } from '../support/ai-values.js';
-
-import type { SupportEnv } from '../routes/support/shared.js';
-import { str } from '../support/records.js';
-import { ticketPolicy } from '../routes/support/ticket-access.js';
+import type {
+  DatabaseConnection,
+  DatabaseManager,
+  RepositoryPolicy,
+} from '@nocobase/db';
+import type { Knex } from 'knex';
 import { IN_GROUP } from '../support/agent-runs.js';
+import { groupingConfidence } from '../support/ai-values.js';
 import { companyLogos } from '../support/files.js';
-import { byIds, userNames } from '../support/records.js';
+import { byIds, str, userNames } from '../support/records.js';
 import { toDate } from '../support/ticket-rows.js';
 import { substatusesById } from '../support/tickets.js';
+import { derived } from './support-query.js';
+
+type Access = () => Promise<{
+  policy: RepositoryPolicy | undefined;
+  all: boolean;
+}>;
+
 function rowState(
   row: Record<string, unknown>,
   companies: ReadonlyMap<string, Record<string, unknown>>,
@@ -37,10 +44,7 @@ export function ticketGroups(
    * problem; the rest are only counted. Which task covers the problem is never judged here: a task is shown because a
    * ticket of the group is linked to it, which is a fact, and linking this ticket to it is its owner's call.
    */
-  const groupsOf = async (
-    c: Context<SupportEnv>,
-    ticket: Record<string, unknown>,
-  ) => {
+  const groupsOf = async (access: Access, ticket: Record<string, unknown>) => {
     const ticketId = str(ticket.id);
     const places = await root()
       .query.selectFrom('supportAgentSuggestions')
@@ -74,9 +78,19 @@ export function ticketGroups(
       .orderBy('supportAgentSuggestions.id')
       .execute();
     if (!places.length) return [];
+    const { policy, all } = await access();
+    const groupIds = places.map((row) => str(row.groupId));
+    const { counts, othersOf, seen } = await groupTickets(
+      root(),
+      policy,
+      all,
+      ticketId,
+      groupIds,
+    );
     const members = await root()
       .query.selectFrom('supportAgentSuggestions')
-      .select(['value', 'ticketId', 'decidedById', 'decidedAt', 'createdAt'])
+      .select(['value', 'decidedById', 'decidedAt', 'createdAt'])
+      .where('decidedById', 'is not', null)
       .where('action', '=', 'linkTask')
       .where('status', 'in', [...IN_GROUP])
       .where(
@@ -122,30 +136,6 @@ export function ticketGroups(
           .execute()
       ).map((row) => str(row.sourceEntryId)),
     );
-    const othersOf = (groupId: unknown) => {
-      const others = new Set(
-        members
-          .filter((member) => member.value === groupId)
-          .map((member) => str(member.ticketId)),
-      );
-      others.delete(ticketId);
-      return others;
-    };
-    // Only what this person may open is named: a ticket's existence is no more theirs to learn here than anywhere.
-    const otherIds = [
-      ...new Set(places.flatMap((row) => [...othersOf(row.groupId)])),
-    ];
-    const policy = otherIds.length
-      ? await ticketPolicy(c.get('authz'), 'view')
-      : null;
-    const seen = policy
-      ? ((await root()
-          .repository('tickets')
-          .withPolicy(policy)
-          .findMany({
-            filter: (f) => f.or(otherIds.map((id) => f.string('id').eq(id))),
-          })) as readonly Record<string, unknown>[])
-      : [];
     const visible = new Map(seen.map((one) => [str(one.id), one]));
     const [companies, links] = await Promise.all([
       byIds(
@@ -187,7 +177,9 @@ export function ticketGroups(
     const tasksOf = (id: string) =>
       links.filter((row) => row.ticketId === id).map(taskOf);
     // A group every other ticket has left says nothing: one ticket alone shares a problem with nobody.
-    const standing = places.filter((row) => othersOf(row.groupId).size > 0);
+    const standing = places.filter(
+      (row) => (counts.get(str(row.groupId)) ?? 0) > 0,
+    );
     return standing.map((row) => {
       const others = othersOf(row.groupId);
       const named = [...others]
@@ -212,7 +204,7 @@ export function ticketGroups(
         }),
         confidence: groupingConfidence(row.confidence),
         at: toDate(row.createdAt)?.toISOString() ?? null,
-        others: others.size,
+        others: counts.get(str(row.groupId)),
         own: {
           id: ticketId,
           number: Number(ticket.number),
@@ -247,7 +239,7 @@ export function ticketGroups(
    * given only to someone who may see them all. One standing in this ticket's group by now is no longer in doubt.
    */
   const maybeSameOf = async (
-    c: Context<SupportEnv>,
+    access: Access,
     ticket: Record<string, unknown>,
   ) => {
     const ticketId = str(ticket.id);
@@ -275,7 +267,7 @@ export function ticketGroups(
       (row) => !(own && groupOf.get(str(row.value)) === own),
     );
     if (!doubted.length) return null;
-    const policy = await ticketPolicy(c.get('authz'), 'view');
+    const { policy } = await access();
     if (!policy) return null;
     const seen = (
       (await root()
@@ -330,4 +322,57 @@ export function ticketGroups(
   };
 
   return { groupsOf, maybeSameOf };
+}
+
+// Count every distinct placement, but hydrate only the 50 names shown by each card.
+// A restricted reader may only see late matches, so apply the cap after the policy there.
+async function groupTickets(
+  db: DatabaseConnection,
+  policy: RepositoryPolicy | undefined,
+  all: boolean,
+  ticketId: string,
+  groups: string[],
+) {
+  const client = await db.client<Knex>();
+  const pairs = db.query
+    .selectFrom('supportAgentSuggestions as s')
+    .leftJoin('tickets as t', 't.id', 's.ticketId')
+    .select(['s.value as gid', 's.ticketId as tid', 't.number as num'])
+    .where('s.action', '=', 'linkTask')
+    .where('s.status', 'in', [...IN_GROUP])
+    .where('s.value', 'in', groups)
+    .where('s.ticketId', '!=', ticketId)
+    .distinct();
+  const ranked = client
+    .from(derived(client, pairs, 'pairs'))
+    .select(
+      'gid',
+      'tid',
+      client.raw('count(*) over (partition by gid) as total'),
+      client.raw(
+        'row_number() over (partition by gid order by case when num is null then 1 else 0 end, num) as position_in_group',
+      ),
+    );
+  const query = client.from(ranked.as('ranked')).select('gid', 'tid', 'total');
+  if (all) query.where('position_in_group', '<=', MOST_GROUP_TICKETS);
+  const members: { gid: string; tid: string; total: number | string }[] =
+    await query;
+  const counts = new Map(members.map((row) => [row.gid, Number(row.total)]));
+  const othersOf = (groupId: unknown) =>
+    members.filter((row) => row.gid === groupId).map((row) => row.tid);
+  const ids = [...new Set(members.map((row) => row.tid))];
+  const seen: Record<string, unknown>[] = [];
+  // Repository filters expand to one OR per id. Stay below the SQLite expression depth.
+  if (policy) {
+    const tickets = db.repository('tickets').withPolicy(policy);
+    for (let i = 0; i < ids.length; i += 500) {
+      const batch = ids.slice(i, i + 500);
+      seen.push(
+        ...(await tickets.findMany({
+          filter: (f) => f.or(batch.map((id) => f.string('id').eq(id))),
+        })),
+      );
+    }
+  }
+  return { counts, othersOf, seen };
 }

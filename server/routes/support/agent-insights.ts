@@ -5,17 +5,11 @@ import {
   describeRoute,
 } from '@nocobase/app-server/router';
 import { z } from 'zod';
+import { ticketGroups } from '../../providers/agent-ticket-groups.js';
 import {
   INVESTIGATION_SOURCES,
   SKIP_REASONS,
 } from '../../providers/support-agents/investigation.js';
-import {
-  investigationOf,
-  nextStepOf,
-  summaryOf,
-} from '../../support/ai-state.js';
-import { GROUPING_CONFIDENCES } from '../../support/ai-values.js';
-
 import { NEXT_STEP_KINDS } from '../../providers/support-agents/next-step.js';
 import { agentRunResult } from '../../providers/support-agents/service.js';
 import {
@@ -24,6 +18,12 @@ import {
   HANDOFF_REASONS,
   PREPARED_DRAFT_TRIGGERS,
 } from '../../support/agent-runs.js';
+import {
+  investigationOf,
+  nextStepOf,
+  summaryOf,
+} from '../../support/ai-state.js';
+import { GROUPING_CONFIDENCES } from '../../support/ai-values.js';
 import { agentWorking, readSetting } from '../../support/settings.js';
 import { toDate } from '../../support/ticket-rows.js';
 import {
@@ -35,8 +35,10 @@ import {
   viewTickets,
 } from './agent-context.js';
 import { CompanyLogo } from './schemas.js';
-import { str } from './shared.js';
+import { readsEverything, str } from './shared.js';
+import { ticketPolicy } from './ticket-access.js';
 import { SubstatusRef } from './ticket-schemas.js';
+
 /** What a row of the card of tickets reporting one problem shows of a ticket, as the page's other ticket rows do. */
 const GroupRowState = {
   companyShortName: z.string().nullable().meta({
@@ -333,7 +335,6 @@ const Insights = z
   })
   .meta({ ref: 'SupportTicketAgentInsights' });
 
-import { ticketGroups } from '../../providers/agent-ticket-groups.js';
 export function registerInsights({
   routes,
   root,
@@ -480,8 +481,12 @@ export function registerInsights({
             .orderBy('supportAgentSuggestions.id', 'desc')
             .executeTakeFirst()
         : undefined;
-      const groups = await groupsOf(c, ticket);
-      const maybeSame = await maybeSameOf(c, ticket);
+      const access = async () => {
+        const policy = await ticketPolicy(c.get('authz'), 'view');
+        return { policy, all: !!policy && readsEverything(policy) };
+      };
+      const groups = await groupsOf(access, ticket);
+      const maybeSame = await maybeSameOf(access, ticket);
       // The look for the same problem: whether one is on its way, and what the last one found.
       const looks = await root()
         .query.selectFrom('supportAgentRuns')
