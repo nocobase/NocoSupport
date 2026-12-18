@@ -104,8 +104,9 @@ it('opens a drafted task in New task with its words, says the assistant wrote th
   expect(
     within(dialog).getByRole('textbox', { name: enUS.tasks.fields.title }),
   ).toHaveValue(taskDraft.title);
+  // The description's editor loads when the dialog opens.
   expect(
-    within(dialog).getByRole('textbox', {
+    await within(dialog).findByRole('textbox', {
       name: enUS.tasks.fields.description,
     }),
   ).toHaveTextContent(taskDraft.description);
@@ -132,8 +133,9 @@ it('opens a drafted GitHub issue in New GitHub issue, its repository left to cho
   expect(
     within(dialog).getByRole('textbox', { name: enUS.tasks.fields.title }),
   ).toHaveValue(issueDraft.title);
+  // The description's editor loads when the dialog opens.
   expect(
-    within(dialog).getByRole('textbox', {
+    await within(dialog).findByRole('textbox', {
       name: enUS.tasks.fields.description,
     }),
   ).toHaveTextContent('Support ticket: #63');

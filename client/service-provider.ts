@@ -7,9 +7,6 @@ import {
 import { ServiceProvider } from '@nocobase/service-provider';
 import { lazy } from 'react';
 
-import { ConnectionAgentReposTab } from './components/connection-agent-repos-tab.js';
-import { ConnectionAutoRepliesTab } from './components/connection-auto-replies-tab.js';
-import { ConnectionNotificationsTab } from './components/connection-notifications-tab.js';
 import { createToaster } from './lib/toaster.js';
 
 /** One of Support's cards on the Connections page, loaded with the page. */
@@ -22,6 +19,23 @@ const card = (
       default: module[name],
     })),
   );
+
+// Support's sections on a connection's page, loaded with that page rather than with the application.
+const ConnectionNotificationsTab = lazy(() =>
+  import('./components/connection-notifications-tab.js').then((module) => ({
+    default: module.ConnectionNotificationsTab,
+  })),
+);
+const ConnectionAutoRepliesTab = lazy(() =>
+  import('./components/connection-auto-replies-tab.js').then((module) => ({
+    default: module.ConnectionAutoRepliesTab,
+  })),
+);
+const ConnectionAgentReposTab = lazy(() =>
+  import('./components/connection-agent-repos-tab.js').then((module) => ({
+    default: module.ConnectionAgentReposTab,
+  })),
+);
 
 /**
  * System settings › Connections, the Connections plugin's page, grouped by what a connection is for: where tickets come

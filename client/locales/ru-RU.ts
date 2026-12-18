@@ -5554,6 +5554,8 @@ const ruRU: AppResource = {
     editor: {
       toolbar: 'Форматирование',
       mentionList: 'Коллеги для упоминания',
+      loadFailed: 'Не удалось загрузить редактор.',
+      loadAgain: 'Повторить',
       uploading: 'Загрузка…',
       bold: 'Жирный',
       italic: 'Курсив',

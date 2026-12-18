@@ -13,7 +13,7 @@ import { PropertyMultiSelect } from '#components/property-fields';
 import { RouteDialog } from '#components/route-dialog';
 import { SessionExpiredAlert } from '#components/session-expired-alert';
 import { Button } from '#components/ui/button';
-import { DescriptionEditor } from '../attachments/description-editor.js';
+import { DescriptionEditor } from '../attachments/lazy-description-editor.js';
 import {
   Field,
   FieldDescription,

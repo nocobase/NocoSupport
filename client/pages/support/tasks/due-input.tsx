@@ -25,7 +25,7 @@ import {
 } from '#components/ui/popover';
 
 import { type DueErrors, type DueValue, dueMoment } from './due.js';
-import { dateLocaleOf } from '#hooks/use-date-locale';
+import { useDateLocale } from '#hooks/use-date-locale';
 
 /**
  * A due time's date and, optionally, its time, side by side from `sm` (design §3.11): a date without a time is due by
@@ -55,7 +55,7 @@ export function DueInput({
 }): ReactElement {
   const { t } = useTranslation();
   const { locale } = useLocale();
-  const dateLocale = dateLocaleOf(locale);
+  const dateLocale = useDateLocale(locale);
   const moment = dueMoment(value);
   const past = !done && moment !== null && moment.getTime() < now;
   const empty = !value.date && !value.time;
@@ -181,7 +181,7 @@ export function DuePicker({
   const { t } = useTranslation();
   const { locale } = useLocale();
   const [open, setOpen] = useState(false);
-  const dateLocale = dateLocaleOf(locale);
+  const dateLocale = useDateLocale(locale);
   const empty = !value.date && !value.time;
   const moment = dueMoment(value);
   const error = errors.date ?? errors.time;

@@ -1,9 +1,9 @@
+import { lazy } from 'react';
 import type { ClientApplication } from '@nocobase/app-client';
 import type { ClientServiceProviderConstructor } from '@nocobase/app-client/plugins';
 import { connectionFormsToken } from '@nocobase/app-plugin-connections/client';
 import { ServiceProvider } from '@nocobase/service-provider';
 
-import { WhatsappConnectionForm } from '../components/connection-form.js';
 import { WhatsappMark } from '../components/mark.js';
 import { WHATSAPP_NS, WHATSAPP_PLATFORM } from '../constants.js';
 import { describeWhatsappIdentity } from '../identity.js';
@@ -17,7 +17,12 @@ export class WhatsappFormProvider extends ServiceProvider<ClientApplication> {
       id: WHATSAPP_PLATFORM,
       title: { key: 'connection.title', ns: WHATSAPP_NS },
       description: { key: 'connection.description', ns: WHATSAPP_NS },
-      Form: WhatsappConnectionForm,
+      // Loaded when the Connections page first shows it: no other page needs it.
+      Form: lazy(() =>
+        import('../components/connection-form.js').then((module) => ({
+          default: module.WhatsappConnectionForm,
+        })),
+      ),
       // Its webhook's secrets sit with the webhook's address, in the section the form places.
       webhookInForm: true,
       icon: WhatsappMark,

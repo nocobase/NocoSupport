@@ -9,7 +9,7 @@ import { Spinner } from '#components/ui/spinner';
 import {
   DescriptionEditor,
   type DescriptionEditorHandle,
-} from '../../attachments/description-editor.js';
+} from '../../attachments/lazy-description-editor.js';
 import { EntryMarkdown } from '../../attachments/entry-markdown.js';
 import { useInlineSave } from '../../use-inline-save.js';
 import type { ApprovalDetail } from '../types.js';

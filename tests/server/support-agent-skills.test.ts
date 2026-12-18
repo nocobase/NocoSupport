@@ -8,13 +8,14 @@ import {
 } from '@nocobase/app-plugin-authentication/testing';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
-import { afterAll, beforeAll, expect } from 'vitest';
+import { afterAll, beforeAll, expect, vi } from 'vitest';
 
 import { supportAgentsToken } from '../../server/providers/support-agents.js';
 import {
   provisionSkills,
   evaluatedVersion,
   readSkill,
+  readSkills,
   shippedVersion,
   SHIPPED_SKILLS,
 } from '../../server/providers/support-agents/skills.js';
@@ -501,4 +502,95 @@ test('the Agent settings are told where each skill is in the library, and only w
   }[];
   expect(after.map(({ slug }) => slug)).not.toContain(gone.slug);
   expect(after.length).toBe(places.length - 1);
+});
+
+test('skills read together read as each would alone, through edits and deletion', async ({
+  app,
+}) => {
+  const library = app.container.resolve(agentsToken).skills;
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  const from = { library, connection };
+  const names = [...SHIPPED_SKILLS];
+  const alike = async () => {
+    const together = await readSkills(names, from);
+    for (const name of names)
+      expect(together.get(name)).toEqual(await readSkill(name, from));
+  };
+  await alike();
+
+  // An edit of a skill read before, and of the rules a customer-facing one is read with, shows at once.
+  for (const slug of ['ticket-triage', 'customer-voice']) {
+    const row = (await rowOf(app, slug))!;
+    const current = await library.get(row.skillId);
+    await library.save(row.skillId, null, {
+      content: rewritten(current.content, `Edited ${slug}.`),
+      files: [],
+      expectedRevision: current.version,
+    });
+  }
+  await alike();
+  expect(
+    (await readSkills(['reply-draft'], from)).get('reply-draft')?.text,
+  ).toMatch(/Edited customer-voice\.$/u);
+
+  // However many are asked for, read before or not: one query, and none through the library's reads one at a time.
+  let queries = 0;
+  const counted = {
+    library: {
+      ...library,
+      get: vi.fn(library.get),
+      list: vi.fn(library.list),
+    },
+    connection: new Proxy(connection, {
+      get: (target, key) =>
+        key === 'query'
+          ? new Proxy(target.query, {
+              get: (query, name) =>
+                name === 'selectFrom'
+                  ? (...args: unknown[]) => {
+                      queries++;
+                      return (query.selectFrom as (...a: unknown[]) => unknown)(
+                        ...args,
+                      );
+                    }
+                  : Reflect.get(query, name),
+            })
+          : Reflect.get(target, key),
+    }),
+  } as typeof from;
+  expect(await readSkills(names, counted)).toEqual(
+    await readSkills(names, from),
+  );
+  expect(queries).toBe(1);
+  expect(counted.library!.get).not.toHaveBeenCalled();
+  expect(counted.library!.list).not.toHaveBeenCalled();
+
+  // Should the skill tables not be read together, each is read through the library, alike.
+  const unjoined = {
+    library,
+    connection: new Proxy(connection, {
+      get: (target, key) =>
+        key === 'query'
+          ? new Proxy(target.query, {
+              get: (query, name) =>
+                name === 'selectFrom'
+                  ? (table: string) => {
+                      if (table.includes(' as ')) throw new Error('No join');
+                      return query.selectFrom(table as never);
+                    }
+                  : Reflect.get(query, name),
+            })
+          : Reflect.get(target, key),
+    }),
+  } as typeof from;
+  expect(await readSkills(names, unjoined)).toEqual(
+    await readSkills(names, from),
+  );
+
+  // Deleted from the library, it is read as shipped.
+  await library.remove((await rowOf(app, 'ticket-triage'))!.skillId);
+  await alike();
+  expect(
+    (await readSkills(['ticket-triage'], from)).get('ticket-triage')?.text,
+  ).not.toContain('Edited ticket-triage.');
 });

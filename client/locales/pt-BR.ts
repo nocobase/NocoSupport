@@ -5462,6 +5462,8 @@ const ptBR: AppResource = {
     editor: {
       toolbar: 'Formatação',
       mentionList: 'Colegas para mencionar',
+      loadFailed: 'Não foi possível carregar o editor.',
+      loadAgain: 'Tentar novamente',
       uploading: 'Enviando…',
       bold: 'Negrito',
       italic: 'Itálico',

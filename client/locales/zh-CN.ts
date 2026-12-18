@@ -5113,6 +5113,8 @@ const zhCN: AppResource = {
     editor: {
       toolbar: '格式',
       mentionList: '可以提到的同事',
+      loadFailed: '编辑器未能加载。',
+      loadAgain: '重试',
       uploading: '正在上传…',
       bold: '加粗',
       italic: '斜体',

@@ -5427,6 +5427,8 @@ const idID: AppResource = {
     editor: {
       toolbar: 'Format',
       mentionList: 'Rekan kerja yang dapat disebut',
+      loadFailed: 'Editor gagal dimuat.',
+      loadAgain: 'Coba lagi',
       uploading: 'Mengunggah…',
       bold: 'Tebal',
       italic: 'Miring',

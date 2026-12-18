@@ -78,6 +78,8 @@ export async function loadEvaluation<T extends EvalSet>(
   definition: EvalDefinition<T>,
   agents: Agents,
   connection: DatabaseConnection,
+  /** The skill as `readSkill` reads it, when already read. */
+  preread?: Skill,
 ) {
   const contents = await readFile(
     join(rootDir, 'ai/evals', definition.file),
@@ -92,10 +94,12 @@ export async function loadEvaluation<T extends EvalSet>(
     throw new CommandError('Eval cases must be nonempty and have unique ids.', {
       code: 'INVALID_EVAL_SET',
     });
-  const skill = await readSkill(definition.skill, {
-    library: agents.skills,
-    connection,
-  });
+  const skill =
+    preread ??
+    (await readSkill(definition.skill, {
+      library: agents.skills,
+      connection,
+    }));
   return {
     set,
     skill,

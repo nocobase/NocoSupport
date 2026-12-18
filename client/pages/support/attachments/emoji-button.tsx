@@ -2,7 +2,7 @@ import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { SmileIcon } from 'lucide-react';
 import { type ReactElement, useEffect, useMemo, useState } from 'react';
 
-import { RICH_TEXT_TOOL_CLASS } from '#components/rich-text-editor';
+import { RICH_TEXT_TOOL_CLASS } from '#components/rich-text-fullscreen';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import {

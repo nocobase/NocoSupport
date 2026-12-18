@@ -536,6 +536,16 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
 
       const within = (extra: readonly (Condition | undefined)[]) =>
         and([...base, ...extra]);
+      // Only the total: every order's buckets split the same tickets, so one count of them all is it.
+      if (query.countOnly === 'true')
+        return c.json({
+          data: [],
+          meta: {
+            page: query.page,
+            pageSize: query.pageSize,
+            total: await repository.count({ filter: within([]) }),
+          },
+        });
       const recent: Sort = (s) => [
         s.field('updatedAt').desc(),
         s.field('id').asc(),

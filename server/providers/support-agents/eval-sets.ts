@@ -34,7 +34,7 @@ import {
   type EvalModel,
   type EvalRunContext,
 } from './eval-runner.js';
-import type { ShippedSkill } from './skills.js';
+import type { ShippedSkill, Skill } from './skills.js';
 
 /** Where `ai/evals/` is, in a checkout and in the built application alike (`scripts/copy-ai.mjs`). */
 export const EVAL_ROOT_DIR = join(
@@ -80,10 +80,12 @@ export interface EvalSetEntry<R extends EvalSetReport = EvalSetReport> {
   readonly name: string;
   readonly file: string;
   readonly skill: ShippedSkill;
+  /** `skill`, when given, is the skill as `readSkill` reads it now, read beforehand with others (`readSkills`). */
   load(
     rootDir: string,
     agents: Agents,
     connection: DatabaseConnection,
+    skill?: Skill,
   ): Promise<LoadedEvalSet>;
   run(context: EvalRunContext): Promise<R>;
 }
@@ -95,8 +97,12 @@ function ticketSet<
     name: evalSetOf(definition.file),
     file: definition.file,
     skill: definition.skill,
-    load: (rootDir: string, agents: Agents, connection: DatabaseConnection) =>
-      loadEvaluation(rootDir, definition, agents, connection),
+    load: (
+      rootDir: string,
+      agents: Agents,
+      connection: DatabaseConnection,
+      skill?: Skill,
+    ) => loadEvaluation(rootDir, definition, agents, connection, skill),
     run: (context: EvalRunContext) => runEvaluation(context, definition),
   };
 }
@@ -106,8 +112,12 @@ function caseSet(definition: CaseEvalDefinition) {
     name: evalSetOf(definition.file),
     file: definition.file,
     skill: definition.skill,
-    load: (rootDir: string, agents: Agents, connection: DatabaseConnection) =>
-      loadCaseEvaluation(rootDir, definition, agents, connection),
+    load: (
+      rootDir: string,
+      agents: Agents,
+      connection: DatabaseConnection,
+      skill?: Skill,
+    ) => loadCaseEvaluation(rootDir, definition, agents, connection, skill),
     run: (context: EvalRunContext) => runCaseEvaluation(context, definition),
   };
 }

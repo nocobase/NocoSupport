@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import {
   buildReport,
   median,
+  reportSince,
   type ReportTicket,
 } from '../../server/support/report.js';
 
@@ -168,4 +169,49 @@ test('a resolution leaves out the time spent paused, and a reopen is counted on 
   expect(report.breakdowns.service.map((row) => row.key)).toEqual([
     'enterprise',
   ]);
+});
+
+test('the rows the route reads reach back to the first moment of the period wherever the reader is', () => {
+  // A reader far ahead of UTC and one far behind it, at either end of their day.
+  for (const timeZone of ['Pacific/Kiritimati', 'Etc/GMT+12', 'UTC'])
+    for (const now of [
+      at('2026-11-25T00:00:01Z'),
+      at('2026-11-25T11:59:59Z'),
+      at('2026-11-25T23:59:59Z'),
+    ])
+      for (const days of [7, 30, 90]) {
+        const since = reportSince(now, days);
+        const report = buildReport({
+          now,
+          days,
+          granularity: 'day',
+          timeZone,
+          tickets: [
+            // A second before the bound, it is never counted as having come in over the period.
+            ticket({ createdAt: new Date(since.getTime() - 1000) }),
+          ],
+        });
+        expect(report.overall.tickets).toBe(0);
+        expect(report.open).toBe(1);
+      }
+});
+
+test('reports read one after another in different time zones each count in their own', () => {
+  const tickets = [ticket({ createdAt: at('2026-11-24T23:30:00Z') })];
+  const input = {
+    now: at('2026-11-25T08:00:00Z'),
+    days: 7,
+    granularity: 'day' as const,
+    tickets,
+  };
+  const shanghai = buildReport({ ...input, timeZone: 'Asia/Shanghai' });
+  const utc = buildReport({ ...input, timeZone: 'UTC' });
+  const again = buildReport({ ...input, timeZone: 'Asia/Shanghai' });
+  expect(shanghai.series.at(-1)?.created).toBe(1);
+  expect(utc.series.at(-2)?.created).toBe(1);
+  expect(utc.series.at(-1)?.created).toBe(0);
+  expect(again).toEqual(shanghai);
+  // Tuesday 23:00 in UTC, Wednesday 07:00 in Shanghai.
+  expect(utc.hours[1][23]).toBe(1);
+  expect(shanghai.hours[2][7]).toBe(1);
 });

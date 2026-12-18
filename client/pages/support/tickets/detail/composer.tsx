@@ -70,7 +70,8 @@ import { sendBlockedReason } from '../../attachments/drop.js';
 import {
   DescriptionEditor,
   type DescriptionEditorHandle,
-} from '../../attachments/description-editor.js';
+} from '../../attachments/lazy-description-editor.js';
+import { preloadDescriptionEditor } from '../../attachments/description-editor-loader.js';
 import { withoutFiles } from '../../attachments/inline-files.js';
 import {
   freshFiles,
@@ -1167,6 +1168,9 @@ export function Composer({
       {/* Reply, Note and the assistant in one row: they are the three things to do here. */}
       <div
         ref={rowRef}
+        // About to open the box: the editor starts loading now rather than on the click.
+        onPointerEnter={preloadDescriptionEditor}
+        onFocus={preloadDescriptionEditor}
         className={cn(
           'flex items-center justify-center gap-2',
           actionsPending && 'invisible',

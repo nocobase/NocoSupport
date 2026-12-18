@@ -76,6 +76,7 @@ import { CompanyLogo } from './schemas.js';
 import { SubstatusRef } from './ticket-schemas.js';
 import { PRIORITIES } from '../../support/values.js';
 import {
+  CountOnly,
   Page,
   PageSize,
   requireAction,
@@ -1628,20 +1629,32 @@ export function agentRunRoutes(
       },
     }),
     async (c) => {
-      const repository = root().repository('supportAgentSuggestions');
-      const data = await Promise.all(
-        AGENT_ACTIONS.map(async (action) => ({
-          action,
-          ...(Object.fromEntries(
-            await Promise.all(
-              SUGGESTION_STATUSES.map(async (status) => [
-                status,
-                await repository.count({ filter: { action, status } }),
-              ]),
-            ),
-          ) as Record<SuggestionStatus, number>),
-        })),
+      // Every action's count at every status in one query, each pair not found counted as none.
+      const counted = new Map(
+        (
+          await root()
+            .query.selectFrom('supportAgentSuggestions')
+            .select((eb) => [
+              'action',
+              'status',
+              eb.fn.countAll<number | string>().as('count'),
+            ])
+            .groupBy(['action', 'status'])
+            .execute()
+        ).map((row) => [
+          `${str(row.action)}:${str(row.status)}`,
+          Number(row.count),
+        ]),
       );
+      const data = AGENT_ACTIONS.map((action) => ({
+        action,
+        ...(Object.fromEntries(
+          SUGGESTION_STATUSES.map((status) => [
+            status,
+            counted.get(`${action}:${status}`) ?? 0,
+          ]),
+        ) as Record<SuggestionStatus, number>),
+      }));
       // What the look for the same problem judged is each ticket it put with others: the first ticket of a group was
       // put with nothing, so a group of n tickets is n - 1 judgements, and two tickets taken apart is one of them
       // turned down rather than one of two. Nobody accepts one by a click, and none waits to be accepted: as with
@@ -4415,11 +4428,12 @@ export function agentRunRoutes(
       z.object({
         page: Page,
         pageSize: PageSize,
+        countOnly: CountOnly,
         status: z.enum(['open', 'resolved']).default('open'),
       }),
     ),
     async (c) => {
-      const { page, pageSize, status } = c.req.valid('query');
+      const { page, pageSize, countOnly, status } = c.req.valid('query');
       const repository = root().repository('supportKnowledgeGaps');
       const filter = { status };
       const [total, open, resolved] = await Promise.all([
@@ -4427,6 +4441,11 @@ export function agentRunRoutes(
         repository.count({ filter: { status: 'open' } }),
         repository.count({ filter: { status: 'resolved' } }),
       ]);
+      if (countOnly === 'true')
+        return c.json({
+          data: [],
+          meta: { total, page, pageSize, counts: { open, resolved } },
+        });
       const rows = await repository.findMany({
         filter,
         sort: (s) =>

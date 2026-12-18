@@ -328,6 +328,11 @@ export const Page = z.coerce.number().int().min(1).default(1);
 export const PageSize = z.coerce.number().int().min(1).max(100).default(20);
 export const Order = z.enum(['asc', 'desc']).default('desc');
 export const Search = z.string().trim().max(255).optional();
+/** On a list: `true` answers only its totals, reading no rows, for a count of it such as the staff sidebar shows. */
+export const CountOnly = z.enum(['true', 'false']).optional().meta({
+  description:
+    '`true`: answer only `meta.total` (and the list’s other totals) with an empty `data`, reading no rows; a count of the list under the same permissions and filters.',
+});
 
 /**
  * A name held to `max` characters as one sees them (`nameWidth`), in every language. Its raw length is capped too,

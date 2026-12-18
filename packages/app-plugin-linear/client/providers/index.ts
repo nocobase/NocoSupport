@@ -1,9 +1,9 @@
+import { lazy } from 'react';
 import type { ClientApplication } from '@nocobase/app-client';
 import type { ClientServiceProviderConstructor } from '@nocobase/app-client/plugins';
 import { connectionFormsToken } from '@nocobase/app-plugin-connections/client';
 import { ServiceProvider } from '@nocobase/service-provider';
 
-import { LinearConnectionForm } from '../components/connection-form.js';
 import { LinearMark } from '../components/mark.js';
 import { LINEAR_NS, LINEAR_PLATFORM } from '../constants.js';
 import { describeLinearIdentity } from '../identity.js';
@@ -17,7 +17,12 @@ export class LinearFormProvider extends ServiceProvider<ClientApplication> {
       id: LINEAR_PLATFORM,
       title: { key: 'connection.title', ns: LINEAR_NS },
       description: { key: 'connection.description', ns: LINEAR_NS },
-      Form: LinearConnectionForm,
+      // Loaded when the Connections page first shows it: no other page needs it.
+      Form: lazy(() =>
+        import('../components/connection-form.js').then((module) => ({
+          default: module.LinearConnectionForm,
+        })),
+      ),
       // Its webhook's secrets sit with the webhook's address, in the section the form places.
       webhookInForm: true,
       icon: LinearMark,

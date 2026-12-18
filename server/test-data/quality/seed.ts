@@ -961,6 +961,12 @@ const DECLARATIONS: QualityManifest['declarations'] = [
     action: 'support.approvals/decide',
   },
   {
+    on: ['GET /api/supportNavigationCounts'],
+    access: 'signed-in',
+    reason:
+      'The staff sidebar’s counts: any signed-in person may ask, and each count is read through its own list’s route with that list’s permission, one the caller may not read being left out.',
+  },
+  {
     on: ['/api/portal/*'],
     access: 'own',
     reason:

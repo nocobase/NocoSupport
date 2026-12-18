@@ -1517,11 +1517,14 @@ function ConnectionBody({
         {tabs.map((tab) => (
           <TabsContent key={tab.id} value={tab.id} keepMounted>
             <DetailCard>
-              <tab.Component
-                connection={connection}
-                editable={editable}
-                onAlerts={reportAlerts(tab.id)}
-              />
+              {/* A section may be lazy, to load with the page rather than with the application. */}
+              <Suspense fallback={null}>
+                <tab.Component
+                  connection={connection}
+                  editable={editable}
+                  onAlerts={reportAlerts(tab.id)}
+                />
+              </Suspense>
             </DetailCard>
           </TabsContent>
         ))}
@@ -1846,18 +1849,26 @@ function ConnectionEditor({
           setup steps across both. */}
       <FieldGroup className='md:*:data-[slot=field-group]:grid md:*:data-[slot=field-group]:grid-cols-2 md:*:data-[slot=field-group]:gap-x-6 [&>[data-slot=field-group]>details]:col-span-full'>
         {PlatformForm ? (
-          <PlatformForm
-            mode={mode}
-            connection={connection}
-            settings={settings}
-            onSettingsChange={setSettings}
-            secrets={secrets}
-            onSecretsChange={setSecrets}
-            secretsSet={connection?.secretsSet ?? []}
-            capabilities={capabilities}
-            errors={errors}
-            disabled={busy}
-          />
+          // A platform may register its form to load when first shown (`React.lazy`), so the forms stay out of the
+          // pages that never show one.
+          <Suspense
+            fallback={
+              <Loader2Icon className='size-4 animate-spin text-muted-foreground' />
+            }
+          >
+            <PlatformForm
+              mode={mode}
+              connection={connection}
+              settings={settings}
+              onSettingsChange={setSettings}
+              secrets={secrets}
+              onSecretsChange={setSecrets}
+              secretsSet={connection?.secretsSet ?? []}
+              capabilities={capabilities}
+              errors={errors}
+              disabled={busy}
+            />
+          </Suspense>
         ) : mode === 'edit' ? (
           <p className='text-sm text-muted-foreground'>{t('form.noForm')}</p>
         ) : null}

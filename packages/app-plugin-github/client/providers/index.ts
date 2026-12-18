@@ -1,9 +1,9 @@
+import { lazy } from 'react';
 import type { ClientApplication } from '@nocobase/app-client';
 import type { ClientServiceProviderConstructor } from '@nocobase/app-client/plugins';
 import { connectionFormsToken } from '@nocobase/app-plugin-connections/client';
 import { ServiceProvider } from '@nocobase/service-provider';
 
-import { GithubConnectionForm } from '../components/connection-form.js';
 import { GithubMark } from '../components/mark.js';
 import { GITHUB_NS, GITHUB_PLATFORM } from '../constants.js';
 import { describeGithubIdentity } from '../identity.js';
@@ -17,7 +17,12 @@ export class GithubFormProvider extends ServiceProvider<ClientApplication> {
       id: GITHUB_PLATFORM,
       title: { key: 'connection.title', ns: GITHUB_NS },
       description: { key: 'connection.description', ns: GITHUB_NS },
-      Form: GithubConnectionForm,
+      // Loaded when the Connections page first shows it: no other page needs it.
+      Form: lazy(() =>
+        import('../components/connection-form.js').then((module) => ({
+          default: module.GithubConnectionForm,
+        })),
+      ),
       // Its webhook's secrets sit with the webhook's address, in the section the form places.
       webhookInForm: true,
       icon: GithubMark,

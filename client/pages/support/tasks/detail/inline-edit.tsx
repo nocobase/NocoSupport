@@ -9,7 +9,7 @@ import { Spinner } from '#components/ui/spinner';
 import {
   DescriptionEditor,
   type DescriptionEditorHandle,
-} from '../../attachments/description-editor.js';
+} from '../../attachments/lazy-description-editor.js';
 import { EntryFiles } from '../../attachments/entry-files.js';
 import { EntryMarkdown } from '../../attachments/entry-markdown.js';
 import { filesOutsideText } from '../../attachments/inline-files.js';

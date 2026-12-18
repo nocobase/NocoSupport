@@ -5572,6 +5572,8 @@ const deDE: AppResource = {
     editor: {
       toolbar: 'Formatierung',
       mentionList: 'Kollegen zum Erwähnen',
+      loadFailed: 'Der Editor konnte nicht geladen werden.',
+      loadAgain: 'Erneut versuchen',
       uploading: 'Wird hochgeladen…',
       bold: 'Fett',
       italic: 'Kursiv',

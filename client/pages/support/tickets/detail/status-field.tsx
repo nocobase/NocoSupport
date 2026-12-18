@@ -47,7 +47,7 @@ import type {
   TicketOptions,
   TicketState,
 } from '../types.js';
-import { dateLocaleOf } from '#hooks/use-date-locale';
+import { useDateLocale } from '#hooks/use-date-locale';
 
 type FireResult =
   | { readonly ok: true }
@@ -379,7 +379,7 @@ function PauseUntilDialog({
   const [error, setError] = useState<string>();
   const [failure, setFailure] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
-  const dateLocale = dateLocaleOf(locale);
+  const dateLocale = useDateLocale(locale);
 
   async function submit(): Promise<void> {
     if (!date || !/^\d{2}:\d{2}$/u.test(time)) {

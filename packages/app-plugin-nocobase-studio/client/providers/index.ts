@@ -1,9 +1,9 @@
+import { lazy } from 'react';
 import type { ClientApplication } from '@nocobase/app-client';
 import type { ClientServiceProviderConstructor } from '@nocobase/app-client/plugins';
 import { connectionFormsToken } from '@nocobase/app-plugin-connections/client';
 import { ServiceProvider } from '@nocobase/service-provider';
 
-import { StudioConnectionForm } from '../components/connection-form.js';
 import { StudioMark } from '../components/mark.js';
 import { STUDIO_NS, STUDIO_PLATFORM } from '../constants.js';
 import { describeStudioIdentity } from '../identity.js';
@@ -17,7 +17,12 @@ export class StudioFormProvider extends ServiceProvider<ClientApplication> {
       id: STUDIO_PLATFORM,
       title: { key: 'connection.title', ns: STUDIO_NS },
       description: { key: 'connection.description', ns: STUDIO_NS },
-      Form: StudioConnectionForm,
+      // Loaded when the Connections page first shows it: no other page needs it.
+      Form: lazy(() =>
+        import('../components/connection-form.js').then((module) => ({
+          default: module.StudioConnectionForm,
+        })),
+      ),
       icon: StudioMark,
       // What an application does with this connection: following issues, through issue tracking.
       purposes: ['issues'],

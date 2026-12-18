@@ -5524,6 +5524,8 @@ const frFR: AppResource = {
     editor: {
       toolbar: 'Mise en forme',
       mentionList: 'Collègues à mentionner',
+      loadFailed: 'L’éditeur n’a pas pu se charger.',
+      loadAgain: 'Réessayer',
       uploading: 'Téléversement…',
       bold: 'Gras',
       italic: 'Italique',

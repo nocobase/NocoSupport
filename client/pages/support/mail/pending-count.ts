@@ -1,54 +1,21 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useMemo } from 'react';
+import { useCallback } from 'react';
 
-import { useIntakeChanged } from '../live.js';
+import {
+  useNavigationCounts,
+  useRefreshNavigationCounts,
+} from '../../inbox/navigation-counts.js';
 
-const PENDING_MAIL_COUNT_KEY = ['support', 'pendingMail', 'count'] as const;
 const MAILBOXES_ON_KEY = ['support', 'pendingMail', 'mailboxesOn'] as const;
 
-// Mail arrives on the mailbox's own schedule, checked every minute, so the count follows at the same pace.
-const REFRESH_MS = 60_000;
-
 /**
- * The sidebar's count beside Pending mail: what the list shows, mail waiting for a person or a retry. Nothing for
- * people who may not read the list, while the grants load, or when the count failed.
+ * Mail waiting for a person or a retry, the sidebar's count beside Pending mail (`useNavigationCounts`); unknown for
+ * people who may not read the list, while it loads, or on failure.
  */
-export function usePendingMailBadge(): Readonly<Record<string, number>> {
-  const total = usePendingMailTotal() ?? 0;
-  return useMemo(() => ({ pendingMail: total }), [total]);
-}
-
-/** Mail waiting for a person or a retry; unknown for people who may not read the list, while it loads, or on failure. */
 export function usePendingMailTotal(): number | undefined {
-  const api = useApiClient();
-  const access = useCan({
-    resource: { type: 'settings', id: 'support.pendingMail' },
-    action: 'read',
-  });
-  const query = useQuery({
-    queryKey: PENDING_MAIL_COUNT_KEY,
-    queryFn: () =>
-      api.request<{ meta: { total: number } }>({
-        path: 'pendingMail',
-        query: { page: 1, pageSize: 1 },
-      }),
-    enabled: access.can,
-    retry: false,
-    refetchInterval: REFRESH_MS,
-    staleTime: 30_000,
-  });
-  // Read again at once when mail comes in or is dealt with, besides the minute.
-  const queryClient = useQueryClient();
-  useIntakeChanged(
-    'mail',
-    () => {
-      void queryClient.invalidateQueries({ queryKey: PENDING_MAIL_COUNT_KEY });
-    },
-    access.can,
-  );
-  return access.can && !query.error ? query.data?.meta.total : undefined;
+  return useNavigationCounts().pendingMail;
 }
 
 /**
@@ -90,8 +57,5 @@ export function useRefreshMailChannelOn(): () => void {
 
 /** Reads the count again, as when mail on the list was claimed, ignored or retried. */
 export function useRefreshPendingMailCount(): () => void {
-  const queryClient = useQueryClient();
-  return useCallback(() => {
-    void queryClient.invalidateQueries({ queryKey: PENDING_MAIL_COUNT_KEY });
-  }, [queryClient]);
+  return useRefreshNavigationCounts(['pendingMail']);
 }

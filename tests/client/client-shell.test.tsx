@@ -36,6 +36,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BackButton } from '#components/back-button';
 import { AppRouter } from '../../client/routing/app-router.tsx';
+import {
+  NAVIGATION_COUNTS,
+  type NavigationCountName,
+} from '../../server/support/navigation-counts.ts';
 import { AppThemeProvider } from '../../client/theme/index.ts';
 
 vi.mock('../../package.json', () => ({
@@ -49,7 +53,10 @@ vi.mock('../../package.json', () => ({
   },
 }));
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 /** The sidebar's entries; the header's breadcrumb names the current page as well. */
 const sidebar = (): HTMLElement =>
@@ -262,6 +269,76 @@ describe('application shell', () => {
     expect(
       await screen.findByRole('link', { name: 'My tickets · 7' }),
     ).toBeVisible();
+  });
+
+  it('reads the counts again on moving to another page only once they are no longer fresh', async () => {
+    const request = renderApplication('/', true, [
+      createRoute(
+        'myTickets',
+        '/my-tickets',
+        'required',
+        HomePage,
+        'application',
+        'My tickets',
+      ),
+    ]);
+    const countReads = () =>
+      request.mock.calls.filter(
+        ([options]) =>
+          (options as { path: string }).path === 'supportNavigationCounts',
+      ).length;
+    const user = userEvent.setup();
+    const myTickets = await screen.findByRole('link', {
+      name: 'My tickets · 7',
+    });
+    expect(countReads()).toBe(1);
+    // Moving straight on, as a redirect does, reads nothing: the counts were just read.
+    await user.click(myTickets);
+    await screen.findByRole('heading', { name: 'App client is ready' });
+    expect(countReads()).toBe(1);
+    // Later, the next page reads them again.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + 11_000);
+    await user.click(screen.getByRole('link', { name: 'Home' }));
+    await waitFor(() => expect(countReads()).toBe(2));
+  });
+
+  it('reads again only the counts a change touches: a task changing reads no ticket count', async () => {
+    const request = renderApplication('/', true, [
+      createRoute(
+        'myTickets',
+        '/my-tickets',
+        'required',
+        HomePage,
+        'application',
+        'My tickets',
+      ),
+    ]);
+    const countReads = () =>
+      request.mock.calls
+        .map(([options]) => options as { path: string; query?: any })
+        .filter((options) => options.path === 'supportNavigationCounts')
+        .map((options) => String(options.query?.names));
+    await screen.findByRole('link', { name: 'My tickets · 7' });
+    expect(countReads()).toHaveLength(1);
+
+    await request.announce('support:tasks', { ids: ['task-1'] });
+    await waitFor(() => expect(countReads()).toHaveLength(2));
+    expect(countReads()[1]).toBe('tasks');
+    // The tickets' counts stay as they were read.
+    expect(screen.getByRole('link', { name: 'My tickets · 7' })).toBeVisible();
+
+    await request.announce('support:tickets', { ids: ['ticket-1'] });
+    await waitFor(() => expect(countReads()).toHaveLength(3));
+    expect(countReads()[2]!.split(',').sort()).toEqual(
+      [
+        'myTickets',
+        'tickets-awaitingReply',
+        'tickets-breached',
+        'tickets-unassigned',
+        'tickets-warning',
+      ].sort(),
+    );
   });
 
   it('counts the open knowledge gaps beside their own entry', async () => {
@@ -594,7 +671,7 @@ function renderApplication(
     /** Answers by path, ahead of the ones below. */
     readonly answers?: Readonly<Record<string, unknown>>;
   } = {},
-): void {
+): ReturnType<typeof vi.fn> {
   const clientRoutes = [
     createRoute('home', '/', 'required', HomePage, 'application'),
     ...routes,
@@ -606,6 +683,44 @@ function renderApplication(
   vi.spyOn(authorizationClient, 'can').mockImplementation(
     (request) => options.authorization?.can(request) ?? Promise.resolve(true),
   );
+  const answer = (
+    path: string,
+    query?: Readonly<Record<string, unknown>>,
+  ): unknown =>
+    options.answers && path in options.answers
+      ? options.answers[path]
+      : path === 'approvals'
+        ? { data: [], meta: { total: 0 } }
+        : // Pending mail's count, beside its entry in the sidebar.
+          path === 'pendingMail'
+          ? { data: [], meta: { total: 3 } }
+          : // The tickets' counts: my unfinished tickets, and All tickets' views of work.
+            path === 'tickets'
+            ? {
+                data: [],
+                meta: { total: query?.view === 'mine' ? 7 : 0 },
+              }
+            : // Tasks' count: my tasks still to do.
+              path === 'tasks'
+              ? { data: [], meta: { total: 0 } }
+              : // The group channels in use, each entry's count beside it: none here.
+                path === 'supportImGroups/channels'
+                ? { data: [] }
+                : // Web form requests waiting, beside its entry: none.
+                  path === 'formRequests'
+                  ? { data: [], meta: { total: 0 } }
+                  : path === 'portal/session'
+                    ? { data: { portal: options.customer ?? false } }
+                    : // What the knowledge base could not answer and nobody has settled, beside its entry.
+                      path === 'supportKnowledgeGaps'
+                      ? { data: [], meta: { total: 2 } }
+                      : {
+                          data: {
+                            fallback: false,
+                            locale: 'en-US',
+                            requestedLocale: 'en-US',
+                          },
+                        };
   const apiClient = {
     // Everything asked of the API here is the locale sync.
     request: vi
@@ -619,46 +734,45 @@ function renderApplication(
           query?: Readonly<Record<string, unknown>>;
         }) =>
           Promise.resolve(
-            options.answers && path in options.answers
-              ? options.answers[path]
-              : path === 'approvals'
-                ? { data: [], meta: { total: 0 } }
-                : // Pending mail's count, beside its entry in the sidebar.
-                  path === 'pendingMail'
-                  ? { data: [], meta: { total: 3 } }
-                  : // The tickets' counts: my unfinished tickets, and All tickets' views of work.
-                    path === 'tickets'
-                    ? {
-                        data: [],
-                        meta: { total: query?.view === 'mine' ? 7 : 0 },
-                      }
-                    : // Tasks' count: my tasks still to do.
-                      path === 'tasks'
-                      ? { data: [], meta: { total: 0 } }
-                      : // The group channels in use, each entry's count beside it: none here.
-                        path === 'supportImGroups/channels'
-                        ? { data: [] }
-                        : // Web form requests waiting, beside its entry: none.
-                          path === 'formRequests'
-                          ? { data: [], meta: { total: 0 } }
-                          : path === 'portal/session'
-                            ? { data: { portal: options.customer ?? false } }
-                            : // What the knowledge base could not answer and nobody has settled, beside its entry.
-                              path === 'supportKnowledgeGaps'
-                              ? { data: [], meta: { total: 2 } }
-                              : {
-                                  data: {
-                                    fallback: false,
-                                    locale: 'en-US',
-                                    requestedLocale: 'en-US',
-                                  },
-                                },
+            // The sidebar's counts, each answered as its own list, as the server reads them.
+            path === 'supportNavigationCounts' &&
+              !(options.answers && path in options.answers)
+              ? {
+                  data: Object.fromEntries(
+                    String(query?.names ?? '')
+                      .split(',')
+                      .filter(Boolean)
+                      .flatMap((name) => {
+                        const source =
+                          NAVIGATION_COUNTS[name as NavigationCountName];
+                        const total = (
+                          answer(source.path, source.query) as {
+                            meta?: { total?: unknown };
+                          }
+                        )?.meta?.total;
+                        return typeof total === 'number' ? [[name, total]] : [];
+                      }),
+                  ),
+                }
+              : answer(path, query),
           ),
       ),
   };
   // The inbox count's refresh subscribes to realtime; no connection in this shell test.
+  const watchers = new Map<
+    string,
+    { onEvent: (event: { payload: unknown }) => void }
+  >();
   const realtimeClient = {
-    watch: vi.fn(() => ({ close: vi.fn() })),
+    watch: vi.fn(
+      (
+        topic: string,
+        watcher: { onEvent: (event: { payload: unknown }) => void },
+      ) => {
+        watchers.set(topic, watcher);
+        return { close: vi.fn() };
+      },
+    ),
     subscribe: vi.fn(() => vi.fn()),
     onOpen: vi.fn(() => vi.fn()),
   };
@@ -702,6 +816,11 @@ function renderApplication(
       </QueryClientProvider>
     </ClientApplicationContext.Provider>,
   );
+  // The API's requests, and a way to announce a change on a realtime topic as the server does.
+  return Object.assign(apiClient.request, {
+    announce: (topic: string, payload: unknown) =>
+      act(() => watchers.get(topic)?.onEvent({ payload })),
+  });
 }
 
 function createTestAuthClient(authenticated: boolean) {

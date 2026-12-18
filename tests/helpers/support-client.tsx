@@ -19,6 +19,10 @@ import type { ReactElement } from 'react';
 import { beforeEach } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
+import {
+  NAVIGATION_COUNTS,
+  type NavigationCountName,
+} from '../../server/support/navigation-counts.js';
 import zhCN from '../../client/locales/zh-CN.js';
 import packageMetadata from '../../package.json' with { type: 'json' };
 import { LocationProbe } from './location-probe.js';
@@ -41,6 +45,32 @@ function snapshot(grants: Grants): AuthorizationSnapshot {
       return { resource: { type, id: id.join(':') }, actions: [...actions] };
     }),
   };
+}
+
+/**
+ * The sidebar's counts (`GET /supportNavigationCounts`) as the server reads them: each asked for is its own list's
+ * request, answered by the test, and one that failed is left out.
+ */
+async function navigationCountsOf(
+  call: ApiCall,
+  api: (call: ApiCall) => unknown,
+): Promise<{ data: Record<string, number> }> {
+  const names = String(call.query?.names ?? '')
+    .split(',')
+    .filter(Boolean);
+  const totals = await Promise.all(
+    names.map(async (name) => {
+      const source = NAVIGATION_COUNTS[name as NavigationCountName];
+      const answer = (await api({
+        ...call,
+        path: source.path,
+        query: { ...source.query, page: '1', pageSize: '1' },
+      })) as { meta?: { total?: unknown } } | undefined;
+      const total = answer?.meta?.total;
+      return typeof total === 'number' ? [[name, total] as const] : [];
+    }),
+  );
+  return { data: Object.fromEntries(totals.flat()) };
 }
 
 export async function renderSupport(
@@ -84,6 +114,8 @@ export async function renderSupport(
   const answer = answerApi((call) => {
     if (call.method === 'GET' && call.path === 'authorization/permissions')
       return { data: snapshot(grants) };
+    if (call.method === 'GET' && call.path === 'supportNavigationCounts')
+      return navigationCountsOf(call, api);
     return api(call);
   });
   return renderWithApp(

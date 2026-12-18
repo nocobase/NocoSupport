@@ -27,7 +27,7 @@ import { useTicketFormat } from '../tickets/format.js';
 import type { FormRequest, FormRequestState } from './types.js';
 import { useIntakeChanged } from '../live.js';
 import {
-  useFormRequestsBadge,
+  useFormRequestsTotal,
   useRefreshFormRequestsCount,
 } from './pending-count.js';
 import { RelativeTime } from '../relative-time.js';
@@ -80,7 +80,7 @@ export default function FormRequestsPage(): ReactElement {
   );
   // How many each view holds, beside its name: waiting requests as the sidebar counts them, the others read for their
   // total.
-  const waitingCount = useFormRequestsBadge().formRequests;
+  const waitingCount = useFormRequestsTotal() ?? 0;
   const convertedCount = useListData<{ meta: { total: number } }>(
     'formRequests?view=converted&page=1&pageSize=1',
   );

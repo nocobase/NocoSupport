@@ -201,6 +201,91 @@ async function readOne(
   return { text: bodyOf(file.content), version: file.hash.slice(0, 12) };
 }
 
+/** The text of each library skill's version last read in full: a version never changes once written. */
+const libraryTexts = new Map<string, { version: number; text: string }>();
+
+/**
+ * A library version's text as `library.get` gives it, from the stored `content`: the library delivers it with its front
+ * matter set (`deliveredMarkdown`), and only the body after that is read, so the body of what is stored is the same.
+ */
+const storedBodyOf = (content: string): string =>
+  content.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/u, '').trim();
+
+/**
+ * Several skills at once, each as `readSkill` reads it, in one query however many are asked for and whether or not
+ * read before: each name's library skill with its current version's text, joined from the Agents plugin's skill
+ * tables (`agSkills`, `agSkillVersions`), which `SkillLibrary` reads only one skill at a time. Should that query fail,
+ * as it would if the plugin stored its skills otherwise, each is read through the library as before. For lists that
+ * name many skills, such as the eval sets'.
+ */
+export async function readSkills(
+  names: readonly string[],
+  from?: {
+    readonly library: SkillLibrary | undefined;
+    readonly connection: DatabaseConnection;
+  },
+): Promise<Map<string, Skill>> {
+  const wanted = [
+    ...new Set(
+      names.flatMap((name) =>
+        CUSTOMER_FACING_SKILLS.has(name) ? [name, CUSTOMER_VOICE] : [name],
+      ),
+    ),
+  ];
+  const library = from?.library;
+  const read = new Map<string, Skill>();
+  if (library && wanted.length) {
+    const joined = await (async () =>
+      from.connection.query
+        .selectFrom('supportAgentSkills as a')
+        .innerJoin('agSkills as s', 's.id', 'a.skillId')
+        .leftJoin('agSkillVersions as v', (join) =>
+          join
+            .onRef('v.skillId', '=', 's.id')
+            .onRef('v.version', '=', 's.currentVersion'),
+        )
+        .select(['a.slug', 's.id', 's.currentVersion', 'v.content'])
+        .where('a.slug', 'in', wanted)
+        .execute())().catch(() => undefined);
+    if (joined)
+      for (const row of joined) {
+        // A skill without its current version is read as `readSkill` reads one the library cannot give: what shipped.
+        if (typeof row.content !== 'string') continue;
+        const version = Number(row.currentVersion);
+        const text = storedBodyOf(row.content);
+        libraryTexts.set(String(row.id), { version, text });
+        read.set(String(row.slug), { text, version: `v${version}` });
+      }
+    else await readThroughLibrary(library, from.connection, wanted, read);
+  }
+  await Promise.all(
+    wanted
+      .filter((name) => !read.has(name))
+      .map(async (name) => {
+        const file = await shippedSkill(name);
+        read.set(name, {
+          text: bodyOf(file.content),
+          version: file.hash.slice(0, 12),
+        });
+      }),
+  );
+  return new Map(
+    names.map((name) => {
+      const skill = read.get(name)!;
+      if (!CUSTOMER_FACING_SKILLS.has(name)) return [name, skill];
+      const voice = read.get(CUSTOMER_VOICE)!;
+      return [
+        name,
+        {
+          text: `${skill.text}\n\n${voice.text}`,
+          version: skill.version,
+          withVersions: [voice.version],
+        },
+      ];
+    }),
+  );
+}
+
 /**
  * The version an installation runs of a shipped skill when what it runs is what shipped, as a run's `skillVersion`
  * names it; null when somebody has edited it. For what was recorded from a run of the shipped skill elsewhere (the demo's
@@ -387,4 +472,45 @@ export async function provisionSkills(
         error: error instanceof Error ? error.message : String(error),
       });
     }
+}
+
+/** `readSkills` through the library's own reads: ids and versions in one query each, the text of a version not read before. */
+async function readThroughLibrary(
+  library: SkillLibrary,
+  connection: DatabaseConnection,
+  wanted: readonly string[],
+  read: Map<string, Skill>,
+): Promise<void> {
+  const rows = await connection.query
+    .selectFrom('supportAgentSkills')
+    .select(['slug', 'skillId'])
+    .where('slug', 'in', wanted)
+    .execute()
+    .catch(() => []);
+  const idOf = new Map(
+    rows.map((row) => [String(row.slug), String(row.skillId)]),
+  );
+  const current = new Map(
+    (await library.list([...idOf.values()]).catch(() => [])).map((skill) => [
+      skill.id,
+      skill.version,
+    ]),
+  );
+  await Promise.all(
+    [...idOf].map(async ([name, id]) => {
+      const version = current.get(id);
+      // Deleted from the library: what shipped.
+      if (version === undefined) return;
+      let known = libraryTexts.get(id);
+      if (known?.version !== version)
+        try {
+          const detail = await library.get(id);
+          known = { version: detail.version, text: bodyOf(detail.content) };
+          libraryTexts.set(id, known);
+        } catch {
+          return;
+        }
+      read.set(name, { text: known.text, version: `v${known.version}` });
+    }),
+  );
 }

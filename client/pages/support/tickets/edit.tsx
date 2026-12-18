@@ -19,7 +19,7 @@ import { Spinner } from '#components/ui/spinner';
 import { useRouteOverlay } from '#components/use-route-overlay';
 import { useListData } from '#hooks/use-list-data';
 
-import { DescriptionEditor } from '../attachments/description-editor.js';
+import { DescriptionEditor } from '../attachments/lazy-description-editor.js';
 import { changedRecord, statusOf, violatedFields } from '../errors.js';
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';

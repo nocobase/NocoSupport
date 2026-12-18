@@ -137,13 +137,12 @@ function figuresOf(tickets: readonly ReportTicket[]): ReportFigures {
   };
 }
 
-/** The calendar day, weekday (0 Monday) and hour a moment falls on in a time zone. */
-function localOf(
-  at: Date,
-  timeZone: string,
-): { day: string; weekday: number; hour: number } {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat('en-US', {
+/** One formatter per time zone: building an `Intl.DateTimeFormat` costs far more than formatting with it. */
+const formatters = new Map<string, Intl.DateTimeFormat>();
+const formatterOf = (timeZone: string): Intl.DateTimeFormat => {
+  let formatter = formatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-US', {
       timeZone,
       year: 'numeric',
       month: '2-digit',
@@ -151,18 +150,36 @@ function localOf(
       weekday: 'short',
       hour: '2-digit',
       hourCycle: 'h23',
-    })
-      .formatToParts(at)
-      .map((part) => [part.type, part.value]),
-  );
+    });
+    formatters.set(timeZone, formatter);
+  }
+  return formatter;
+};
+
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/** The calendar day, weekday (0 Monday) and hour a moment falls on in a time zone. */
+function localOf(
+  at: Date,
+  timeZone: string,
+): { day: string; weekday: number; hour: number } {
+  const parts: Record<string, string> = {};
+  for (const part of formatterOf(timeZone).formatToParts(at))
+    parts[part.type] = part.value;
   return {
     day: `${parts.year}-${parts.month}-${parts.day}`,
-    weekday: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(
-      parts.weekday,
-    ),
+    weekday: WEEKDAYS.indexOf(parts.weekday),
     hour: Number(parts.hour),
   };
 }
+
+/**
+ * The earliest moment the report over `days` days ending `now` can count, wherever the reader is: a day more than
+ * the period, as no time zone is a day or more away from UTC. The route reads no older rows than this, save the
+ * open tickets, which count whenever they came in.
+ */
+export const reportSince = (now: Date, days: number): Date =>
+  new Date(now.getTime() - (days + 1) * DAY);
 
 /** The day `count` days after a `YYYY-MM-DD` day. */
 const dayAfter = (day: string, count: number): string =>
@@ -178,7 +195,8 @@ const mondayOf = (day: string): string => {
 
 /**
  * The report over the `days` days that end with today, in `timeZone`. `tickets` holds every ticket not merged into
- * another; those that came in before the period still count for what is open and what was finished in it.
+ * another that is not finished or came in or was finished since `reportSince`; those that came in before the period
+ * still count for what is open and what was finished in it.
  */
 export function buildReport(input: {
   readonly tickets: readonly ReportTicket[];
@@ -190,11 +208,21 @@ export function buildReport(input: {
   readonly reopens?: readonly Date[];
 }): Report {
   const { tickets, now, days, granularity, timeZone } = input;
-  const today = localOf(now, timeZone).day;
+  // Each moment is placed in the reader's day once, however many buckets ask about it.
+  const placed = new Map<number, ReturnType<typeof localOf>>();
+  const local = (at: Date) => {
+    let found = placed.get(at.getTime());
+    if (!found) {
+      found = localOf(at, timeZone);
+      placed.set(at.getTime(), found);
+    }
+    return found;
+  };
+  const today = local(now).day;
   const first = dayAfter(today, 1 - days);
   const inPeriod = (at: Date | null): boolean => {
     if (!at) return false;
-    const day = localOf(at, timeZone).day;
+    const day = local(at).day;
     return day >= first && day <= today;
   };
   const came = tickets.filter((ticket) => inPeriod(ticket.createdAt));
@@ -210,8 +238,7 @@ export function buildReport(input: {
   for (let day = first; day <= today; day = dayAfter(day, 1))
     if (!starts.includes(bucketOf(day))) starts.push(bucketOf(day));
   const series = starts.map((start) => {
-    const of = (at: Date | null) =>
-      at && bucketOf(localOf(at, timeZone).day) === start;
+    const of = (at: Date | null) => at && bucketOf(local(at).day) === start;
     const cameHere = came.filter((ticket) => of(ticket.createdAt));
     const figures = figuresOf(cameHere);
     return {
@@ -226,7 +253,7 @@ export function buildReport(input: {
 
   const hours = Array.from({ length: 7 }, () => Array<number>(24).fill(0));
   for (const ticket of came) {
-    const { weekday, hour } = localOf(ticket.createdAt, timeZone);
+    const { weekday, hour } = local(ticket.createdAt);
     hours[weekday][hour] += 1;
   }
 
@@ -242,8 +269,11 @@ export function buildReport(input: {
     REPORT_DIMENSIONS.map((dimension) => {
       const groups = new Map<string, ReportTicket[]>();
       for (const ticket of came)
-        for (const key of keysOf[dimension](ticket))
-          groups.set(key, [...(groups.get(key) ?? []), ticket]);
+        for (const key of keysOf[dimension](ticket)) {
+          const members = groups.get(key);
+          if (members) members.push(ticket);
+          else groups.set(key, [ticket]);
+        }
       return [
         dimension,
         [...groups.entries()]

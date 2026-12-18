@@ -19,7 +19,7 @@ import { QuickCreateFrame, QuickCreateRow } from '../quick-create-row.js';
 import type { CompanyService, Named } from '../types.js';
 import { usePendingOutcome } from '../use-pending-outcome.js';
 import { toDateOnly } from '../values.js';
-import { dateLocaleOf } from '#hooks/use-date-locale';
+import { useDateLocale } from '#hooks/use-date-locale';
 
 const FORM_ID = 'company-service-quick-create';
 
@@ -76,7 +76,7 @@ function QuickCreateServiceForm({
 }): ReactElement {
   const { t } = useTranslation();
   const { locale } = useLocale();
-  const dateLocale = dateLocaleOf(locale);
+  const dateLocale = useDateLocale(locale);
   const api = useApiClient();
   const toaster = useToaster();
   const { session } = useAuthentication();

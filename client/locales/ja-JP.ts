@@ -5397,6 +5397,8 @@ const jaJP: AppResource = {
     editor: {
       toolbar: '書式',
       mentionList: 'メンションする同僚',
+      loadFailed: 'エディターを読み込めませんでした。',
+      loadAgain: '再試行',
       uploading: 'アップロード中…',
       bold: '太字',
       italic: '斜体',

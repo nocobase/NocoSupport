@@ -68,6 +68,7 @@ import {
   userIdOf,
   userNames,
   type SupportEnv,
+  CountOnly,
   Page,
   PageSize,
   type Condition,
@@ -1100,6 +1101,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
         z.object({
           page: Page,
           pageSize: PageSize,
+          countOnly: CountOnly,
           // What waits for a person, what was ignored, by a person or the automatic filter, or what became part of a
           // ticket.
           view: z.enum(['pending', 'ignored', 'processed']).default('pending'),
@@ -1115,8 +1117,16 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
         }),
       ),
       async (c) => {
-        const { page, pageSize, view, mailboxId, reason, handled, q } =
-          c.req.valid('query');
+        const {
+          page,
+          pageSize,
+          countOnly,
+          view,
+          mailboxId,
+          reason,
+          handled,
+          q,
+        } = c.req.valid('query');
         const repository = root().repository('supportMailMessages');
         // A support mailbox's own sent copies are listed nowhere: they did not come in.
         const notSent = (f: Parameters<Condition>[0]) =>
@@ -1169,6 +1179,8 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
               : []),
           ]);
         const total = await repository.count({ filter });
+        if (countOnly === 'true')
+          return c.json({ data: [], meta: { page, pageSize, total } });
         const rows = await repository.findMany({
           filter,
           // Ignored mail by when it was ignored, the latest first; waiting mail by when it came.

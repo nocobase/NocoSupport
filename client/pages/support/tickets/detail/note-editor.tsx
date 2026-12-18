@@ -11,7 +11,7 @@ import { Spinner } from '#components/ui/spinner';
 import {
   DescriptionEditor,
   type DescriptionEditorHandle,
-} from '../../attachments/description-editor.js';
+} from '../../attachments/lazy-description-editor.js';
 import { reasonOf, statusOf } from '../../errors.js';
 import { UnknownOutcome } from '../../unknown-outcome.js';
 import { usePendingOutcome } from '../../use-pending-outcome.js';
