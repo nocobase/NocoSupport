@@ -444,9 +444,37 @@ export function RuleForm({
       <UnknownOutcome
         outcome={outcome}
         onResend={(input) => void submit(input)}
-        check={async () => {
+        check={async (original) => {
+          if (!original) {
+            reload();
+            return 'unclear';
+          }
+          const { data } = await api.request<{
+            data: ChannelNotificationRule[];
+          }>({
+            path: RULES_PATH,
+            method: 'GET',
+          });
           reload();
-          return 'unclear';
+          const { input, at } = original;
+          const sentEvent = input.event ?? rule?.event;
+          const sentDelay =
+            sentEvent === 'ticketUnassigned'
+              ? (input.delayMinutes ?? rule?.delayMinutes)
+              : null;
+          const match = data.find(
+            (row) =>
+              (!rule || row.id === rule.id) &&
+              row.event === sentEvent &&
+              row.delayMinutes === sentDelay &&
+              row.connectionId === input.connectionId &&
+              row.channelId === input.channelId,
+          );
+          if (!match) return 'notFound';
+          // A pre-existing destination can look just like a lost create.
+          return rule || Date.parse(match.createdAt) >= at
+            ? 'found'
+            : 'unclear';
         }}
         onReleased={(result) => {
           if (result !== 'committed') return;

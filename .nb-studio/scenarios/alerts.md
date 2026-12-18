@@ -37,6 +37,11 @@ function: Team channel notifications
     "key": "alerts.breach",
     "title": "Report a missed service target",
     "expected": "The breach generates only one notice per timer, deadline and rule."
+  },
+  {
+    "key": "alerts.recover",
+    "title": "Check whether a notification rule was saved after a lost response",
+    "expected": "The dialog closes when the saved rule matches the submitted event, delay, and destination."
   }
 ]
 ```

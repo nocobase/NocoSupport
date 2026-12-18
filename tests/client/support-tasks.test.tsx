@@ -2710,3 +2710,45 @@ describe('an unknown result (5xx) on a task write', () => {
     expect(creates[1]?.key).toBe(creates[0]?.key);
   });
 });
+
+it.each([false, true])(
+  'explains invalid input for quick tasks (following: %s)',
+  async (following) => {
+    externalPlatforms = [{ platform: 'github' }];
+    createTask = () => apiError(400, 'INVALID_INPUT');
+    await render('/tasks/mine');
+    if (following) {
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: enUS.tickets.tasks.fromIntegration,
+        }),
+      );
+      await userEvent.click(
+        await screen.findByRole('menuitem', { name: /GitHub/u }),
+      );
+      await userEvent.click(
+        await screen.findByRole('menuitem', {
+          name: enUS.tickets.tasks.githubFollow,
+        }),
+      );
+    } else
+      await userEvent.click(
+        await screen.findByRole('button', { name: enUS.tasks.new }),
+      );
+    await userEvent.type(
+      await screen.findByRole('textbox', {
+        name: following
+          ? enUS.tasks.external.linkLabel
+          : enUS.tasks.fields.title,
+      }),
+      'Test{Enter}',
+    );
+    expect(
+      await screen.findByText(
+        following
+          ? enUS.tasks.external.errors.INVALID_INPUT
+          : enUS.tasks.form.createFailed,
+      ),
+    ).toBeTruthy();
+  },
+);

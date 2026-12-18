@@ -87,6 +87,11 @@ function: Approvals
     "title": "Discard an approval draft",
     "expected": "Deleting a draft as the applicant removes its attachments from storage. Another agent cannot delete the draft, and submitted requests keep their attachments.",
     "permission": true
+  },
+  {
+    "key": "approvals.reload",
+    "title": "Continue editing a draft after another person updates its attachments",
+    "expected": "Loading the latest draft shows the current attachments. Saving a description change preserves those files."
   }
 ]
 ```

@@ -438,3 +438,33 @@ it('opens the form’s address in a new tab', async () => {
   expect(open.getAttribute('target')).toBe('_blank');
   expect(open.getAttribute('rel')).toBe('noreferrer');
 });
+
+it('locks simultaneous sends and waits for explicit recovery after a lost response', async () => {
+  let writes = 0;
+  await publicPage(true, (call) =>
+    call.method === 'POST'
+      ? ++writes === 1
+        ? apiError(500)
+        : { data: { received: true } }
+      : undefined,
+  );
+  const send = await screen.findByRole('button', { name: 'Send' });
+  for (const [label, value] of [
+    [/Your name/, 'Sam'],
+    [/^Email/, 'sam@acme.test'],
+    [/^Company/, 'Acme'],
+    [/Subject/, 'Printer'],
+    [/How can we help/, 'It jams'],
+  ] as const)
+    await userEvent.type(screen.getByLabelText(label), value);
+  const form = send.closest('form')!;
+  form.requestSubmit();
+  form.requestSubmit();
+  const discard = await screen.findByText(enUS.support.unknownOutcome.discard);
+  expect(send).toBeDisabled();
+  expect(writes).toBe(1);
+  await userEvent.click(discard);
+  await userEvent.click(send);
+  expect(await screen.findByText('Thanks, we have your request')).toBeTruthy();
+  expect(writes).toBe(2);
+});

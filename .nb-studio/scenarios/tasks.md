@@ -75,6 +75,16 @@ function: Tasks
     "key": "tasks.multi",
     "title": "Attach existing tasks to a ticket",
     "expected": "The selection retains rejected tasks with an explanation while accepted tasks are linked."
+  },
+  {
+    "key": "tasks.quick-invalid",
+    "title": "Correct an invalid task in the quick entry form",
+    "expected": "A regular task shows a task creation error without asking for an issue link."
+  },
+  {
+    "key": "tasks.follow-invalid",
+    "title": "Correct an invalid issue link in the quick entry form",
+    "expected": "The message asks for a valid issue link."
   }
 ]
 ```

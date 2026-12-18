@@ -295,7 +295,9 @@ function QuickCreateForm({
       const reason = reasonOf(error);
       const status = statusOf(error);
       const follower =
-        reason === 'EXTERNAL_ALREADY_LINKED' ? followingTask(error) : undefined;
+        (following || opening) && reason === 'EXTERNAL_ALREADY_LINKED'
+          ? followingTask(error)
+          : undefined;
       if (follower) {
         showError(
           t('tasks.form.alreadyFollowed', {
@@ -304,6 +306,7 @@ function QuickCreateForm({
         );
       } else if (
         reason !== undefined &&
+        (following || opening) &&
         (EXTERNAL_REASONS.has(reason) || reason === 'INVALID_INPUT')
       ) {
         // A new issue's repository GitHub does not show is said as one.

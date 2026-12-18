@@ -1340,3 +1340,48 @@ describe('ticket timeline', () => {
     expect(sentence).toContain('1,200.00');
   });
 });
+
+it('loads the latest draft attachments after a conflict and leaves them intact on save', async () => {
+  const latest = {
+    ...draft,
+    version: 2,
+    files: [
+      {
+        id: 'receipt',
+        filename: 'Receipt.pdf',
+        mimeType: 'application/pdf',
+        ext: 'pdf',
+        size: 123,
+        inline: false,
+        contentUrl: '/receipt',
+        createdAt: draft.createdAt,
+        updatedAt: draft.updatedAt,
+      },
+    ],
+  };
+  const writes: unknown[] = [];
+  patchAnswer = (call) => {
+    writes.push(call.json);
+    return writes.length === 1
+      ? apiError(409, 'RECORD_CHANGED', { metadata: { record: latest } })
+      : { data: { ...latest, version: 3 } };
+  };
+  await render('/approvals/mine/a-1/edit');
+  const dialog = within(await screen.findByRole('dialog'));
+  const text = await dialog.findByDisplayValue(draft.description);
+  await userEvent.type(text, ' More');
+  const save = dialog.getByRole('button', {
+    name: enUS.approvals.actions.saveDraft,
+  });
+  await userEvent.click(save);
+  await userEvent.click(await dialog.findByText(enUS.supportEdit.loadLatest));
+  expect(await dialog.findByText('Receipt.pdf')).toBeTruthy();
+  await userEvent.type(text, ' Revised');
+  await userEvent.click(save);
+  await waitFor(() => expect(writes).toHaveLength(2));
+  expect(writes[1]).toMatchObject({
+    version: 2,
+    description: draft.description + ' Revised',
+  });
+  expect(writes[1]).not.toHaveProperty('fileIds');
+});

@@ -873,6 +873,7 @@ function ApprovalForm({
                   onClick={() => {
                     setBase(changed);
                     setValues(valuesOf(changed));
+                    resetFiles(changed.files ?? [], true);
                     setChanged(undefined);
                     setErrors({});
                   }}
@@ -1199,6 +1200,14 @@ function valuesOf(approval: ApprovalDetail): Values {
 /** Whether the approval as the server has it carries what an edit sent: our write went through. */
 function matches(latest: ApprovalDetail, input: UpdateInput): boolean {
   if (latest.version <= input.version) return false;
+  if (input.fileIds) {
+    const files = latest.files ?? [];
+    if (
+      files.length !== input.fileIds.length ||
+      files.some((file) => !input.fileIds?.includes(file.id))
+    )
+      return false;
+  }
   if (input.submit) return latest.status === 'pending';
   if (input.itemId !== undefined && latest.item?.id !== input.itemId)
     return false;
