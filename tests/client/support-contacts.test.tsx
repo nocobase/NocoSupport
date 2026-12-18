@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { checkNameEdit } from '../helpers/record-detail.js';
 import enUS from '../../client/locales/en-US.js';
 import CompanyContactsTab from '../../client/pages/support/companies/detail/contacts.js';
 import ContactCompanyDrawerPage from '../../client/pages/support/contacts/company-drawer.js';
@@ -499,6 +500,14 @@ describe('contact page', () => {
       // On the company's first tab the viewer may see.
       '/contacts/p-1/tickets/companies/c-1/tickets',
     );
+  });
+
+  it('discards an inline name on Escape and keeps the detail editable after saving', async () => {
+    patchAnswer = vi.fn(() => ({
+      data: { id: detail.id, name: 'New name', version: detail.version + 1 },
+    }));
+    await render('/contacts/p-1');
+    await checkNameEdit(enUS.contacts, detail.name, patchAnswer);
   });
 
   it('copies the phone with a click, and edits it only from its pencil', async () => {
