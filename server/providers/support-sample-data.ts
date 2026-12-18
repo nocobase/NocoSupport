@@ -58,7 +58,7 @@ async function buildSampleData(app: Application): Promise<void> {
  * The administrator the installation made (`users.initialAdmin`), else the earliest enabled account holding the root
  * Permission Set: the story gives them tickets and tasks and makes them a supervisor.
  */
-async function initialAdministrator(
+export async function initialAdministrator(
   app: Application,
 ): Promise<string | undefined> {
   const rootSet =

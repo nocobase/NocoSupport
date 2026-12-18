@@ -5,13 +5,7 @@ import { loggingToken } from '@nocobase/app-server/logging';
 import { isDemoMode } from '@nocobase/app-plugin-demo-mode/server';
 import { ServiceProvider } from '@nocobase/service-provider';
 
-/**
- * The quality test dataset, built at startup when an isolated test instance sets `APP_TEST_DATA=quality`
- * (`app.testData`), as a NocoBase Studio quality test does before testing permissions, performance and the interface.
- * An ordinary start leaves the setting unset and this does nothing. Before writing anything it checks that the instance
- * is isolated, failing startup when it is not; the generator then refuses a database with business data of its own
- * (quality/seed.ts). Support has no performance dataset yet.
- */
+/** Both datasets are opt-in and share the same isolation requirements. */
 export default class TestDataProvider extends ServiceProvider<Application> {
   name = 'support-test-data';
 
@@ -19,9 +13,6 @@ export default class TestDataProvider extends ServiceProvider<Application> {
     const { config } = this.app;
     const kind = config.get<'quality' | 'perf'>('app.testData');
     if (kind === undefined) return;
-    if (kind === 'perf')
-      throw new Error('This application has no performance test data yet.');
-
     const origin = URL.parse(config.get<string>('app.publicOrigin') ?? '');
     if (
       origin?.protocol !== 'http:' ||
@@ -39,6 +30,33 @@ export default class TestDataProvider extends ServiceProvider<Application> {
       throw new Error('Test data requires Demo Mode to be off.');
     if (config.get<string>('drive.disks.local.driver') !== 'fs')
       throw new Error('Test data requires drive.disks.local.driver=fs.');
+    if (kind === 'perf') {
+      const start = Date.now();
+      const { seedPerformanceData } = await import('./perf/seed.js');
+      const { manifest, params, reused } = await seedPerformanceData(this.app);
+      const manifestFile = this.app.paths.storage('performance/manifest.json');
+      const paramsFile = this.app.paths.storage('performance/params.json');
+      await mkdir(path.dirname(manifestFile), { recursive: true });
+      await writeFile(manifestFile, JSON.stringify(manifest), { mode: 0o600 });
+      await writeFile(paramsFile, JSON.stringify(params, null, 2), {
+        mode: 0o600,
+      });
+      this.app.container
+        .resolve(loggingToken)
+        .getLogger('app')
+        .info(
+          {
+            elapsedMs: Date.now() - start,
+            reused,
+            counts: manifest.counts,
+            manifestFile,
+            paramsFile,
+          },
+          'Loaded performance test data',
+        );
+      return;
+    }
+
     const password = config.get<string>('app.testDataPassword');
     if (!password || password.length < 12 || password.length > 128)
       throw new Error(

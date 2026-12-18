@@ -11,7 +11,7 @@ import {
   resolveAppNameFromBasePath,
 } from '@nocobase/app-server/support';
 
-// Application change (Support, 2026-12-17): the quality test dataset's switch and password (server/test-data/), which
+// Application change (Support, 2026-12-17): the test datasets’ switch and password (server/test-data/), which
 // the template does not have.
 interface SupportAppConfig extends AppIdentityConfig {
   testData?: 'quality' | 'perf';
@@ -31,7 +31,7 @@ const app: AppConfigFactory<SupportAppConfig> = defineAppConfig({
     }),
     APP_TEST_DATA: envString('testData', {
       description:
-        'Build the quality test dataset at startup in an isolated test instance.',
+        'Build the quality or performance dataset at startup in an isolated test instance.',
       required: false,
     }),
     QUALITY_SEED_PASSWORD: envString('testDataPassword', {
