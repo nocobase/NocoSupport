@@ -11,8 +11,41 @@ export const SCALE = {
 };
 
 // Independent of generation order. Keep the namespace and sequence when extending a table.
-const id = (table: number, n = 1) =>
-  `0000${SEED}-0000-4000-${8000 + table}-${String(n).padStart(12, '0')}`;
+const namespace = {
+  user: 1,
+  service: 2,
+  company: 3,
+  term: 4,
+  contact: 5,
+  tag: 6,
+  ticket: 7,
+  ticketEntry: 8,
+  ticketTag: 9,
+  participant: 10,
+  task: 11,
+  link: 12,
+  taskEntry: 13,
+  approval: 14,
+  rule: 15,
+  run: 16,
+  request: 17,
+  space: 18,
+  article: 19,
+  connection: 20,
+  group: 21,
+  apiClient: 22,
+  articleVersion: 23,
+  source: 24,
+  gap: 25,
+  account: 26,
+  identity: 27,
+  mailbox: 28,
+  message: 29,
+  server: 30,
+  apiKey: 31,
+};
+const id = (table: keyof typeof namespace, n = 1) =>
+  `0000${SEED}-0000-4000-${8000 + namespace[table]}-${String(n).padStart(12, '0')}`;
 const rows = <T>(count: number, make: (n: number) => T) =>
   Array.from({ length: count }, (_, index) => make(index + 1));
 const time = (n: number, minutes = 0) =>
@@ -36,7 +69,7 @@ export function records(admin: string, channels: Map<string, string>) {
   };
   // No sign-in credentials or permission grants for the synthetic staff or service identities.
   const user = rows(23, (n) => ({
-    id: id(1, n),
+    id: id('user', n),
     name: `Performance user ${n}`,
     email: `user-${n}@performance.example.test`,
     kind: n <= 20 ? 'person' : 'service',
@@ -44,7 +77,7 @@ export function records(admin: string, channels: Map<string, string>) {
   }));
   const target = { firstResponse: 60, nextResponse: 240, resolution: 1440 };
   const services = rows(4, (n) => ({
-    id: id(2, n),
+    id: id('service', n),
     name: `Support plan ${n}`,
     sort: n,
     isDefault: n === 1,
@@ -52,30 +85,30 @@ export function records(admin: string, channels: Map<string, string>) {
     ...timestamps,
   }));
   const companies = rows(SCALE.companies, (n) => ({
-    id: id(3, n),
+    id: id('company', n),
     name: `Performance company ${n}`,
     ownerId: admin,
     ...timestamps,
   }));
   const companyServices = rows(SCALE.companies, (n) => ({
-    id: id(4, n),
-    companyId: id(3, n),
-    serviceId: id(2, 1 + ((n - 1) % 4)),
+    id: id('term', n),
+    companyId: id('company', n),
+    serviceId: id('service', 1 + ((n - 1) % 4)),
     startDate: '2025-01-01',
     endDate: '2030-12-31',
     ...timestamps,
   }));
   const contacts = rows(SCALE.contacts, (n) => ({
-    id: id(5, n),
+    id: id('contact', n),
     name: `Contact ${n}`,
     email: `contact-${n}@performance.example.test`,
-    companyId: id(3, Math.ceil(n / 4)),
+    companyId: id('company', Math.ceil(n / 4)),
     primary: n % 4 === 1,
     ownerId: admin,
     ...timestamps,
   }));
   const tags = rows(20, (n) => ({
-    id: id(6, n),
+    id: id('tag', n),
     name: `Topic ${n}`,
     sort: n,
     ...timestamps,
@@ -84,16 +117,17 @@ export function records(admin: string, channels: Map<string, string>) {
     const contact = n === 1 ? 1 : 1 + pick(SCALE.contacts);
     const term = companyServices[Math.floor((contact - 1) / 4)];
     return {
-      id: id(7, n),
+      id: id('ticket', n),
       number: n,
       title: `Support request #${n}`,
       description: `Account synchronization issue ${n}`,
       companyId: term.companyId,
-      contactId: id(5, contact),
+      contactId: id('contact', contact),
       serviceId: term.serviceId,
       priority: ['low', 'normal', 'high', 'urgent'][pick(4)],
       source: ['portal', 'manual', 'api'][pick(3)],
-      ownerId: n % 5 === 0 ? null : n % 2 === 1 ? admin : id(1, 1 + pick(20)),
+      ownerId:
+        n % 5 === 0 ? null : n % 2 === 1 ? admin : id('user', 1 + pick(20)),
       createdById: admin,
       substatusId: 'substatus-open',
       createdAt: time(n),
@@ -102,16 +136,29 @@ export function records(admin: string, channels: Map<string, string>) {
       firstRespondedAt: time(n, 4),
     };
   });
+  const ticketParticipants = tickets.map(
+    ({ id: ticketId, number: n, ownerId }) => ({
+      id: id('participant', n),
+      ticketId,
+      userId: ownerId === admin ? id('user', 1 + pick(20)) : admin,
+      createdAt: time(n, 2),
+    }),
+  );
   const ticketEntries = tickets.flatMap(
     ({ id: ticketId, number: n, contactId }) =>
       ['activity', 'customerMessage', 'note', 'note', 'reply'].map(
         (type, i) => ({
-          id: id(8, (n - 1) * 5 + i + 1),
+          id: id('ticketEntry', (n - 1) * 5 + i + 1),
           ticketId,
           at: time(n, i),
           type,
           actorType: i === 1 ? 'customer' : 'person',
-          actorId: i === 1 ? contactId : admin,
+          actorId:
+            i === 1
+              ? contactId
+              : i === 2
+                ? ticketParticipants[n - 1].userId
+                : admin,
           content: i === 0 ? null : `Request ${n}, update ${i}`,
           action: i === 0 ? 'created' : null,
           customerVisible: i === 1 || i === 4,
@@ -119,39 +166,31 @@ export function records(admin: string, channels: Map<string, string>) {
       ),
   );
   const ticketTags = tickets.map(({ id: ticketId, number: n }) => ({
-    id: id(9, n),
+    id: id('ticketTag', n),
     ticketId,
-    tagId: id(6, 1 + pick(tags.length)),
+    tagId: id('tag', 1 + pick(tags.length)),
     createdAt: time(n),
   }));
-  const ticketParticipants = tickets.map(
-    ({ id: ticketId, number: n, ownerId }) => ({
-      id: id(10, n),
-      ticketId,
-      userId: ownerId === admin ? id(1, 1 + pick(20)) : admin,
-      createdAt: time(n, 2),
-    }),
-  );
   const tasks = rows(SCALE.tasks, (n) => ({
-    id: id(11, n),
+    id: id('task', n),
     number: n,
     title: `Investigate request ${n}`,
-    ownerId: n % 2 ? admin : id(1, 1 + pick(20)),
+    ownerId: n % 2 ? admin : id('user', 1 + pick(20)),
     createdById: admin,
     createdAt: time(n, 5),
     updatedAt: time(n, 6),
     dueAt: time(n, 1440),
   }));
   const ticketTaskLinks = rows(SCALE.tasks, (n) => ({
-    id: id(12, n),
-    ticketId: id(7, n),
-    taskId: id(11, n),
+    id: id('link', n),
+    ticketId: id('ticket', n),
+    taskId: id('task', n),
     createdById: admin,
     createdAt: time(n, 5),
   }));
   const taskEntries = tasks.flatMap(({ id: taskId, number: n }) =>
     ['activity', 'note'].map((type, i) => ({
-      id: id(13, n * 2 - 1 + i),
+      id: id('taskEntry', n * 2 - 1 + i),
       taskId,
       type,
       actorType: 'person',
@@ -162,10 +201,10 @@ export function records(admin: string, channels: Map<string, string>) {
     })),
   );
   const approvals = rows(SCALE.approvals, (n) => ({
-    id: id(14, n),
+    id: id('approval', n),
     number: n,
     itemId: 'approval-item-other',
-    ticketId: id(7, n),
+    ticketId: id('ticket', n),
     applicantId: admin,
     createdById: admin,
     description: `Review request ${n}`,
@@ -193,18 +232,18 @@ export function records(admin: string, channels: Map<string, string>) {
 
 function pageRecords(admin: string, channels: Map<string, string>) {
   // The flat params file binds the same name on multiple pages. Reuse an id across the corresponding tables.
-  const ruleId = id(15),
-    runId = id(16),
-    requestId = id(17);
-  const companyId = id(3),
-    ticketId = id(7),
-    spaceId = id(18),
-    docId = id(19);
+  const ruleId = id('rule'),
+    runId = id('run'),
+    requestId = id('request');
+  const companyId = id('company'),
+    ticketId = id('ticket'),
+    spaceId = id('space'),
+    docId = id('article');
   const title = 'Account synchronization',
     content = 'Check the account settings and retry synchronization.';
   const contentHash = createHash('sha256').update(content).digest('hex');
   const connections = ['github', ...platforms].map((platform) => ({
-    id: platform === 'github' ? id(20) : channels.get(platform)!,
+    id: platform === 'github' ? id('connection') : channels.get(platform)!,
     platform,
     name: `Performance ${platform}`,
     enabled: false,
@@ -212,7 +251,7 @@ function pageRecords(admin: string, channels: Map<string, string>) {
     ...timestamps,
   }));
   const messagingChats = platforms.map((platform, i) => ({
-    id: id(21, i + 1),
+    id: id('group', i + 1),
     platform,
     connectionId: channels.get(platform)!,
     chatId: `group-${i + 1}`,
@@ -242,18 +281,20 @@ function pageRecords(admin: string, channels: Map<string, string>) {
     connections,
     messagingChats,
     // Disabled metadata only. These invalid digests cannot authenticate or disclose a working key.
-    apikey: [admin, id(1, 23), id(1, 21)].map((referenceId, index) => ({
-      id: id(31, index + 1),
-      referenceId,
-      name: `Performance key ${index + 1}`,
-      key: `!disabled-${index}`,
-      enabled: false,
-      ...timestamps,
-    })),
+    apikey: [admin, id('user', 23), id('user', 21)].map(
+      (referenceId, index) => ({
+        id: id('apiKey', index + 1),
+        referenceId,
+        name: `Performance key ${index + 1}`,
+        key: `!disabled-${index}`,
+        enabled: false,
+        ...timestamps,
+      }),
+    ),
     apiKeySystemKeys: [
       {
-        identityId: id(1, 23),
-        keyId: id(31, 2),
+        identityId: id('user', 23),
+        keyId: id('apiKey', 2),
         ownerId: admin,
         createdById: admin,
         ...timestamps,
@@ -261,7 +302,7 @@ function pageRecords(admin: string, channels: Map<string, string>) {
     ],
     supportImChatContacts: messagingChats.map(({ id: chatId }) => ({
       id: chatId,
-      contactId: id(5),
+      contactId: id('contact'),
       updatedAt: time(0),
     })),
     channelNotificationRules: [
@@ -276,12 +317,12 @@ function pageRecords(admin: string, channels: Map<string, string>) {
     ],
     supportApiClients: [
       {
-        id: id(22),
+        id: id('apiClient'),
         name: 'Performance API',
         createdById: admin,
         companyId,
-        serviceUserId: id(1, 21),
-        keyId: id(31, 3),
+        serviceUserId: id('user', 21),
+        keyId: id('apiKey', 3),
         webhookEnabled: false,
         ...timestamps,
       },
@@ -302,7 +343,7 @@ function pageRecords(admin: string, channels: Map<string, string>) {
     ],
     kbDocVersions: [
       {
-        id: id(23),
+        id: id('articleVersion'),
         docId,
         version: 1,
         title,
@@ -315,7 +356,7 @@ function pageRecords(admin: string, channels: Map<string, string>) {
     ],
     supportKnowledgeSources: [
       {
-        id: id(24),
+        id: id('source'),
         title,
         url: 'https://docs.example.test/performance',
         kind: 'page',
@@ -327,9 +368,9 @@ function pageRecords(admin: string, channels: Map<string, string>) {
       },
     ],
     supportAgentRuns: rows(500, (n) => ({
-      id: id(16, n),
+      id: id('run', n),
       capability: 'triage',
-      ticketId: id(7, n),
+      ticketId: id('ticket', n),
       status: 'succeeded',
       settingVersion: 1,
       authorizedById: admin,
@@ -342,7 +383,7 @@ function pageRecords(admin: string, channels: Map<string, string>) {
     })),
     supportKnowledgeGaps: [
       {
-        id: id(25),
+        id: id('gap'),
         ticketId,
         runId,
         question: 'How do I synchronize accounts?',
@@ -392,15 +433,15 @@ function pageRecords(admin: string, channels: Map<string, string>) {
 }
 
 function mail(requestId: string) {
-  const accountId = id(26),
-    identityId = id(27),
-    mailboxId = id(28),
-    serviceUserId = id(1, 22);
+  const accountId = id('account'),
+    identityId = id('identity'),
+    mailboxId = id('mailbox'),
+    serviceUserId = id('user', 22);
   const address = 'support@example.test',
     displayName = 'Performance mailbox',
     providerName = 'performance';
   const message = {
-    id: id(29),
+    id: id('message'),
     accountId,
     subject: 'Account synchronization',
     from: { address: 'sender@example.test' },
@@ -417,7 +458,7 @@ function mail(requestId: string) {
   return {
     supportMailServers: [
       {
-        id: id(30),
+        id: id('server'),
         key: providerName,
         name: 'Performance mail',
         imapHost: 'imap.example.test',

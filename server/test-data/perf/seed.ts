@@ -25,7 +25,7 @@ function bindings(tables: Tables): Entities {
       ),
     );
   }
-  for (const key of entities.apiKeySystemKeys) key.id = key.identityId!;
+  for (const key of entities.apiKeySystemKeys) key.id = key.identityId;
   return entities;
 }
 
@@ -46,7 +46,25 @@ async function checkDatabase(
     .select('key')
     .where('key', '=', MARKER)
     .executeTakeFirst();
+  if (
+    await db.query
+      .selectFrom('supportSettings')
+      .select('key')
+      .where('key', '!=', MARKER)
+      .limit(1)
+      .executeTakeFirst()
+  )
+    refuse('supportSettings');
   if (!marker) {
+    if (
+      await db.query
+        .selectFrom('supportCounters')
+        .select('key')
+        .where('value', '!=', 0)
+        .limit(1)
+        .executeTakeFirst()
+    )
+      refuse('supportCounters');
     for (const table of [
       'lifecycleTransitions',
       'lifecycleParameterSnapshots',
@@ -69,13 +87,25 @@ async function checkDatabase(
     'supportFiles',
     'supportCustomerAccounts',
     'supportMailDeliveries',
+    'supportMailThreads',
+    'supportMailFollowers',
+    'supportAgentGroups',
+    'supportImPeople',
+    'supportKnowledgePages',
+    'supportTranslations',
+    'supportTextTranslations',
+    'supportNotices',
+    'ticketNextResponses',
+    'portalTicketReads',
     'supportAgentSuggestions',
     'supportEvalJobs',
     'supportInsights',
     'issueLinks',
+    'messagingThreads',
     'messagingInbound',
     'messagingOutbound',
     'supportWebhookDeliveries',
+    'approvalActivities',
     'approvalComments',
     'supportAssistantSessions',
   ]) {
@@ -130,6 +160,12 @@ export async function seedPerformanceData(app: Application) {
     );
   const tables: Tables = records(admin, channels);
   const entities = bindings(tables);
+  const skill = await database
+    .query()
+    .selectFrom('supportAgentSkills')
+    .select('skillId')
+    .where('slug', '=', 'ticket-triage')
+    .executeTakeFirstOrThrow();
   const reused = await database.transaction(async (db) => {
     if (await checkDatabase(db, entities, admin)) return true;
     for (const [table, rows] of Object.entries(tables)) {
@@ -142,19 +178,13 @@ export async function seedPerformanceData(app: Application) {
       .insertInto('supportSettings')
       .values({
         key: MARKER,
-        values: JSON.stringify({ seed: SEED }),
+        values: { seed: SEED },
         createdAt: now,
         updatedAt: now,
       })
       .execute();
     return false;
   });
-  const skill = await database
-    .query()
-    .selectFrom('supportAgentSkills')
-    .select('skillId')
-    .where('slug', '=', 'ticket-triage')
-    .executeTakeFirstOrThrow();
   entities.user.push({ id: admin });
   const params = routeParams(entities, admin, String(skill.skillId));
   const counts = Object.fromEntries(
