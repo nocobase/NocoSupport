@@ -53,7 +53,10 @@ vi.mock('../../package.json', () => ({
   },
 }));
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 /** The sidebar's entries; the header's breadcrumb names the current page as well. */
 const sidebar = (): HTMLElement =>
@@ -294,14 +297,10 @@ describe('application shell', () => {
     await screen.findByRole('heading', { name: 'App client is ready' });
     expect(countReads()).toBe(1);
     // Later, the next page reads them again.
-    const now = Date.now();
-    const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 11_000);
-    try {
-      await user.click(screen.getByRole('link', { name: 'Home' }));
-      await waitFor(() => expect(countReads()).toBe(2));
-    } finally {
-      clock.mockRestore();
-    }
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + 11_000);
+    await user.click(screen.getByRole('link', { name: 'Home' }));
+    await waitFor(() => expect(countReads()).toBe(2));
   });
 
   it('counts the open knowledge gaps beside their own entry', async () => {
