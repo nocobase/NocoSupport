@@ -35,6 +35,12 @@ function: Approvals
     "permission": true
   },
   {
+    "key": "approvals.ticket-participation",
+    "title": "Contribute to another agent’s ticket through an approval",
+    "expected": "Each colleague who submits, approves, or rejects a request appears once as a participant on the ticket. The ticket owner stays off the participant list.",
+    "permission": true
+  },
+  {
     "key": "approvals.queue",
     "title": "Find requests awaiting a decision",
     "expected": "The approval list reflects the chosen status and item.",
