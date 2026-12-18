@@ -799,9 +799,9 @@ describe('tasks list', () => {
     await userEvent.click(
       within(line).getByRole('textbox', { name: enUS.tasks.fields.title }),
     );
-    // Linear takes files: the description offers them.
+    // Linear takes files: the description offers them, once its editor has loaded.
     expect(
-      within(line).getByRole('button', {
+      await within(line).findByRole('button', {
         name: enUS.attachments.editor.insertFile,
       }),
     ).toBeInTheDocument();

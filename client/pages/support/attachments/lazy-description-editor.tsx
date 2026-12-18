@@ -61,7 +61,7 @@ export function DescriptionEditor({
     <Suspense
       fallback={
         <Skeleton
-          aria-label={props.label}
+          aria-hidden
           className={cn(
             'w-full rounded-md',
             props.compact && (props.oneLine || props.short) ? 'h-9' : 'h-32',

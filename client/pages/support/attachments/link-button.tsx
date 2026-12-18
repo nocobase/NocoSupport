@@ -2,7 +2,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { LinkIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 
-import { RICH_TEXT_TOOL_CLASS } from '#components/rich-text-editor';
+import { RICH_TEXT_TOOL_CLASS } from '#components/rich-text-fullscreen';
 import { useTiptapEditor, useTiptapSelector } from '#hooks/use-tiptap-editor';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';

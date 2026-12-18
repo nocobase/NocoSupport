@@ -84,5 +84,12 @@ export default createAppViteConfig(async (environment) => {
     resolve: {
       dedupe: ['react', 'react-dom', 'react-router'],
     },
+    // Application change: pages and settings load lazily, so the UI primitives several of them share (a select, a
+    // badge, a field) would each become a chunk of a few hundred bytes, and a page would fetch ten of them before
+    // showing. Rollup merges a chunk smaller than this into one that is always loaded with it, where that changes
+    // nothing that runs. See .agents/rules/build-and-deploy.md.
+    build: {
+      rollupOptions: { output: { experimentalMinChunkSize: 4_000 } },
+    },
   };
 });

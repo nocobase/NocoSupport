@@ -410,7 +410,7 @@ describe('approvals list', () => {
       await screen.findByRole('option', { name: 'Refund' }),
     );
     await userEvent.type(
-      within(form).getByLabelText(/Description/u),
+      await within(form).findByLabelText(/Description/u),
       'Refund the March fee.',
     );
     await userEvent.click(

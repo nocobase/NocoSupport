@@ -27,8 +27,16 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { createPortal } from 'react-dom';
+
 import {
-  createContext,
+  FullscreenContext,
+  RICH_TEXT_TOOL_CLASS,
+  useRichTextFullscreen,
+} from './rich-text-fullscreen.js';
+
+// Kept importable from here, where they were first.
+export { RICH_TEXT_TOOL_CLASS, useRichTextFullscreen };
+import {
   type ReactElement,
   type ReactNode,
   type Ref,
@@ -135,14 +143,6 @@ const defaultRichTextLabels: RichTextLabels = {
   fullscreen: 'Full screen',
   exitFullscreen: 'Exit full screen',
 };
-
-/**
- * Whether the editor around a toolbar fills the window, and how to change it; `RichTextFullscreenButton` reads it.
- */
-const FullscreenContext = createContext<{
-  readonly on: boolean;
-  readonly set: (on: boolean) => void;
-} | null>(null);
 
 export interface RichTextEditorProps {
   /** Markdown. The editor follows changes that did not come from itself (a reset, a reload after a conflict). */
@@ -695,10 +695,6 @@ function MentionList({
   );
 }
 
-/** The look of a toolbar button, for buttons a caller adds to the toolbar (a picker's trigger, say) to match. */
-export const RICH_TEXT_TOOL_CLASS =
-  'size-7 min-w-7 rounded-md px-0 text-foreground/75 hover:bg-background hover:text-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs aria-expanded:bg-background aria-expanded:text-foreground [&_svg:not([class*=size-])]:size-4';
-
 /** The toolbar frame: a labelled `role="toolbar"` row above the content. Put groups and buttons in it. */
 export function RichTextToolbar({
   label = defaultRichTextLabels.toolbar,
@@ -969,11 +965,6 @@ export function RichTextToolbarSeparator(): ReactElement {
  * At the toolbar's end: fills the window with the editor to write at length, and brings it back. Escape brings it back
  * too.
  */
-/** Whether the editor this is in fills the window, for what it shows (its `aside`, its footer) to lay itself out. */
-// oxlint-disable-next-line react/only-export-components -- A helper of this component, kept beside it.
-export function useRichTextFullscreen(): boolean {
-  return useContext(FullscreenContext)?.on ?? false;
-}
 
 export function RichTextFullscreenButton({
   labels = defaultRichTextLabels,
