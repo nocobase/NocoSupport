@@ -1,48 +1,29 @@
-import { ApiClientError, useApiClient, useToaster } from '@nocobase/app-client';
-import { useCan } from '@nocobase/app-plugin-authorization/client';
+import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
 import { type ReactElement, useState } from 'react';
 
-import { markFormSaved } from '#components/discard-guard';
-import { PageContainer } from '#components/page-container';
-import { PageHeader } from '#components/page-header';
 import { DataTable } from '#components/data-table';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from '#components/ui/field';
-import { Input } from '#components/ui/input';
-import { ChannelTile } from '../channels/channel-tile.js';
+import { Field, FieldLabel } from '#components/ui/field';
 import { Spinner } from '#components/ui/spinner';
 import { useListData } from '#hooks/use-list-data';
 
 import { SecretField } from '../api-clients/secret-field.js';
-import { DeleteDialog } from '../delete-dialog.js';
-import { reasonOf, statusOf } from '../errors.js';
-import { ConnectionBadge } from '../im-channel/connection-badge.js';
-import { ConnectionsNote } from '../im-channel/connections-note.js';
-import { SetupGuide } from '../setup-guide.js';
 import { whatsappSteps } from '../setup-guides.js';
-import { ImAutoRepliesSection } from '../im-channel/auto-replies.js';
-import {
-  settingsCard,
-  twoColumnFields,
-  settingsPage,
-} from '../settings-layout.js';
-import { ImGroupsElsewhere } from '../im-channel/groups-elsewhere.js';
-import { SETTINGS_IN_DRAWER } from '../channel-settings-drawer.js';
+import { settingsCard, twoColumnFields } from '../settings-layout.js';
 import { LoadError } from '../load-error.js';
-import { RequiredMark } from '../required-mark.js';
 import { TableSkeleton } from '../skeletons.js';
 import { useTicketFormat } from '../tickets/format.js';
 
-const FORM_ID = 'whatsapp-app-form';
+import { channelErrorCode } from '../im-channel/connection-errors.js';
+import { ConnectionForm } from '../im-channel/connection-form.js';
+import {
+  ImChannelSettingsPage,
+  type ConnectionProps,
+  type ChannelSettingsProps,
+} from '../im-channel/settings-page.js';
 
 interface WhatsappApp {
   readonly configured: boolean;
@@ -60,285 +41,72 @@ interface WhatsappApp {
   };
 }
 
-/**
- * Route `/settings/whatsapp`: the number this deployment connects. Which customer is which contact is daily work, on the channel's
- * page under Support > Channels.
- */
-export default function WhatsappPage({
-  inDrawer = false,
-}: {
-  /** Shown in a drawer over the channel's page under Support > Channels (`ChannelSettingsDrawer`). */
-  readonly inDrawer?: boolean;
-} = {}): ReactElement {
+export default function WhatsappPage(
+  props: ChannelSettingsProps = {},
+): ReactElement {
   const { t } = useTranslation();
-  const can = useCan({
-    resource: { type: 'settings', id: 'support.whatsapp' },
-    action: 'update',
-  });
-  const app = useListData<{ data: WhatsappApp }>('supportWhatsapp');
+  return (
+    <ImChannelSettingsPage<WhatsappApp>
+      {...props}
+      channel='whatsapp'
+      steps={() => whatsappSteps(t)}
+      form={AppForm}
+    />
+  );
+}
+
+function AppForm(props: ConnectionProps<WhatsappApp>): ReactElement {
+  const { t } = useTranslation();
+  const { app, editable } = props;
   return (
     <>
-      <PageContainer className={inDrawer ? SETTINGS_IN_DRAWER : settingsPage}>
-        <PageHeader
-          compact
-          media={<ChannelTile source='whatsapp' />}
-          title={t('whatsapp.title')}
-          description={t('whatsapp.description')}
+      <ConnectionForm
+        {...props}
+        summary={
+          app.displayPhone
+            ? t('whatsapp.number', { number: app.displayPhone })
+            : null
+        }
+        fields={[
+          {
+            name: 'phoneNumberId',
+            label: t('whatsapp.phoneNumberId'),
+            initial: app.phoneNumberId,
+            required: t('whatsapp.phoneNumberIdRequired'),
+          },
+          {
+            name: 'wabaId',
+            label: t('whatsapp.wabaId'),
+            initial: app.wabaId,
+            hint: t('whatsapp.wabaIdHint'),
+          },
+          {
+            name: 'accessToken',
+            label: t('whatsapp.accessToken'),
+            required: t('whatsapp.accessTokenRequired'),
+            secretPlaceholder: t('whatsapp.savedHint'),
+          },
+          {
+            name: 'appSecret',
+            label: t('whatsapp.appSecret'),
+            required: t('whatsapp.appSecretRequired'),
+            secretPlaceholder: t('whatsapp.savedHint'),
+          },
+        ]}
+      />
+      {app.configured && editable ? (
+        <WebhookSetup lastWebhookAt={app.lastWebhookAt} />
+      ) : null}
+      {app.configured ? (
+        <TemplatesSection
+          app={app}
+          editable={editable}
+          onSynced={props.onSaved}
         />
-        {app.data ? (
-          <SetupGuide
-            standalone
-            defaultOpen={!app.data.data.configured}
-            steps={whatsappSteps(t)}
-          />
-        ) : null}
-        {app.error ? (
-          <LoadError error={app.error} onRetry={app.reload} />
-        ) : app.data ? (
-          <AppForm
-            key={String(app.data.data.configured)}
-            app={app.data.data}
-            editable={can.can}
-            onSaved={app.reload}
-          />
-        ) : (
-          <TableSkeleton />
-        )}
-        {can.can && app.data?.data.configured ? (
-          <WebhookSetup lastWebhookAt={app.data.data.lastWebhookAt} />
-        ) : null}
-        {app.data?.data.configured ? (
-          <TemplatesSection
-            app={app.data.data}
-            editable={can.can}
-            onSynced={app.reload}
-          />
-        ) : null}
-        <ImGroupsElsewhere provider='whatsapp' title={t('whatsapp.groups')} />
-        <ImAutoRepliesSection
-          base='supportWhatsapp'
-          channel='whatsapp'
-          personal
-          editable={can.can}
-        />
-      </PageContainer>
+      ) : null}
     </>
   );
 }
-
-function AppForm({
-  app,
-  editable,
-  onSaved,
-}: {
-  readonly app: WhatsappApp;
-  readonly editable: boolean;
-  readonly onSaved: () => void;
-}): ReactElement {
-  const { t } = useTranslation();
-  const api = useApiClient();
-  const toaster = useToaster();
-  const [phoneNumberId, setPhoneNumberId] = useState(app.phoneNumberId ?? '');
-  const [wabaId, setWabaId] = useState(app.wabaId ?? '');
-  const [accessToken, setAccessToken] = useState('');
-  const [appSecret, setAppSecret] = useState('');
-  // Disconnecting deletes the connection, and connecting asks for everything again.
-  const [disconnecting, setDisconnecting] = useState(false);
-  const [errors, setErrors] = useState<{
-    phoneNumberId?: string;
-    accessToken?: string;
-    appSecret?: string;
-    root?: string;
-  }>({});
-  const [busy, setBusy] = useState(false);
-
-  async function save(): Promise<void> {
-    const next = {
-      phoneNumberId: phoneNumberId.trim()
-        ? undefined
-        : t('whatsapp.phoneNumberIdRequired'),
-      accessToken:
-        accessToken || app.configured
-          ? undefined
-          : t('whatsapp.accessTokenRequired'),
-      appSecret:
-        appSecret || app.configured
-          ? undefined
-          : t('whatsapp.appSecretRequired'),
-    };
-    if (next.phoneNumberId || next.accessToken || next.appSecret) {
-      setErrors(next);
-      return;
-    }
-    setErrors({});
-    setBusy(true);
-    try {
-      await api.request({
-        path: 'supportWhatsapp',
-        method: 'PUT',
-        json: {
-          phoneNumberId: phoneNumberId.trim(),
-          wabaId: wabaId.trim(),
-          ...(accessToken ? { accessToken } : {}),
-          ...(appSecret ? { appSecret } : {}),
-          enabled: true,
-        },
-      });
-      setAccessToken('');
-      setAppSecret('');
-      toaster.show({ type: 'success', title: t('whatsapp.saved') });
-      // Saved: closing the drawer it may be in does not ask to discard it.
-      markFormSaved(document.forms.namedItem(FORM_ID));
-      onSaved();
-    } catch (failure: unknown) {
-      const reason = reasonOf(failure);
-      setErrors({
-        root:
-          reason === 'WHATSAPP_CREDENTIALS_REFUSED'
-            ? t('whatsapp.refused', { code: codeOf(failure) })
-            : reason === 'WHATSAPP_UNREACHABLE'
-              ? t('whatsapp.unreachable')
-              : reason === 'WHATSAPP_SECRETS_NOT_CONFIGURED'
-                ? t('whatsapp.secretsNotConfigured')
-                : statusOf(failure) === 403
-                  ? t('support.saveError.forbidden')
-                  : t('supportEdit.saveFailed'),
-      });
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <section className={settingsCard}>
-      <div className='flex flex-wrap items-center gap-2'>
-        <h2 className='text-base font-medium'>{t('whatsapp.connection')}</h2>
-        <ConnectionBadge state={app.connection.state} />
-        {app.displayPhone ? (
-          <span className='text-sm text-muted-foreground'>
-            {t('whatsapp.number', { number: app.displayPhone })}
-          </span>
-        ) : null}
-      </div>
-      <form
-        id={FORM_ID}
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          void save();
-        }}
-      >
-        <FieldGroup className={twoColumnFields}>
-          <Field data-invalid={Boolean(errors.phoneNumberId)}>
-            <FieldLabel htmlFor={`${FORM_ID}-phone`}>
-              {t('whatsapp.phoneNumberId')}
-              <RequiredMark />
-            </FieldLabel>
-            <Input
-              id={`${FORM_ID}-phone`}
-              autoComplete='off'
-              disabled={!editable}
-              value={phoneNumberId}
-              aria-invalid={errors.phoneNumberId ? true : undefined}
-              onChange={(event) => setPhoneNumberId(event.target.value)}
-            />
-            <FieldError
-              errors={[
-                errors.phoneNumberId
-                  ? { message: errors.phoneNumberId }
-                  : undefined,
-              ]}
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor={`${FORM_ID}-waba`}>
-              {t('whatsapp.wabaId')}
-            </FieldLabel>
-            <Input
-              id={`${FORM_ID}-waba`}
-              autoComplete='off'
-              disabled={!editable}
-              value={wabaId}
-              onChange={(event) => setWabaId(event.target.value)}
-            />
-            <FieldDescription>{t('whatsapp.wabaIdHint')}</FieldDescription>
-          </Field>
-          {(
-            [
-              [
-                'accessToken',
-                accessToken,
-                setAccessToken,
-                'whatsapp.accessToken',
-              ],
-              ['appSecret', appSecret, setAppSecret, 'whatsapp.appSecret'],
-            ] as const
-          ).map(([name, value, set, label]) => (
-            <Field key={name} data-invalid={Boolean(errors[name])}>
-              <FieldLabel htmlFor={`${FORM_ID}-${name}`}>
-                {t(label)}
-                {app.configured ? null : <RequiredMark />}
-              </FieldLabel>
-              <Input
-                id={`${FORM_ID}-${name}`}
-                type='password'
-                autoComplete='new-password'
-                disabled={!editable}
-                value={value}
-                placeholder={
-                  app.configured ? t('whatsapp.savedHint') : undefined
-                }
-                aria-invalid={errors[name] ? true : undefined}
-                onChange={(event) => set(event.target.value)}
-              />
-              <FieldError
-                errors={[errors[name] ? { message: errors[name] } : undefined]}
-              />
-            </Field>
-          ))}
-          {errors.root ? (
-            <FieldError errors={[{ message: errors.root }]} />
-          ) : null}
-          {editable ? (
-            <div className='flex flex-wrap gap-2'>
-              <Button type='submit' disabled={busy}>
-                {busy ? <Spinner data-icon='inline-start' /> : null}
-                {t('whatsapp.save')}
-              </Button>
-              {app.configured ? (
-                <Button
-                  type='button'
-                  variant='ghost'
-                  className='text-destructive hover:text-destructive'
-                  disabled={busy}
-                  onClick={() => setDisconnecting(true)}
-                >
-                  {t('whatsapp.disconnect')}
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
-        </FieldGroup>
-      </form>
-      <DeleteDialog
-        open={disconnecting}
-        onOpenChange={setDisconnecting}
-        target={{ name: t('whatsapp.title'), path: 'supportWhatsapp' }}
-        title={() => t('whatsapp.disconnectTitle')}
-        description={t('whatsapp.disconnectDescription')}
-        success={() => t('whatsapp.disconnected')}
-        actionLabel={t('whatsapp.disconnect')}
-        onDeleted={() => {
-          setDisconnecting(false);
-          onSaved();
-        }}
-        onUncertain={onSaved}
-      />
-      {app.configured ? <ConnectionsNote /> : null}
-    </section>
-  );
-}
-
 /** What to paste into Meta's dashboard, and whether Meta has called yet. */
 function WebhookSetup({
   lastWebhookAt,
@@ -385,16 +153,6 @@ function WebhookSetup({
   );
 }
 
-/** Meta's reason for a refusal, as the server passes it on. */
-function codeOf(failure: unknown): string {
-  if (!(failure instanceof ApiClientError)) return '—';
-  const payload = failure.payload as
-    | { readonly error?: { readonly metadata?: { readonly code?: unknown } } }
-    | undefined;
-  const code = payload?.error?.metadata?.code;
-  return typeof code === 'string' ? code : '—';
-}
-
 interface TemplateRow {
   readonly id: string;
   readonly name: string;
@@ -434,7 +192,9 @@ function TemplatesSection({
     } catch (failure: unknown) {
       toaster.show({
         type: 'error',
-        title: t('whatsapp.templates.syncFailed', { code: codeOf(failure) }),
+        title: t('whatsapp.templates.syncFailed', {
+          code: channelErrorCode(failure),
+        }),
       });
     } finally {
       setBusy(false);
