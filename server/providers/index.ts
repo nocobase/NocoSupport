@@ -60,7 +60,7 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   SupportSampleDataProvider,
   ConversationSharingProvider,
   CliActionGateProvider,
-  // Application change: the quality test dataset (server/test-data/), last so every service it creates records
+  // Application change: the test dataset (server/test-data/), last so every service it creates records
   // through is ready; it does nothing unless APP_TEST_DATA is set.
   TestDataProvider,
 ];

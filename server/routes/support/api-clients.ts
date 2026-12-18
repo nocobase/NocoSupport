@@ -17,6 +17,7 @@ import {
   listResponse,
 } from '@nocobase/app-server/router';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import { apiAccessKeysChanged } from '../../support/api-limits.js';
 import { companyLogos } from '../../support/files.js';
 import { CompanyLogo, CompanySummary } from './schemas.js';
 import { Hono, type MiddlewareHandler } from 'hono';
@@ -320,6 +321,15 @@ export function apiClientRoutes(deps: ApiClientRouteDeps): Hono<SupportEnv> {
 
   /** Issues the client's key, or a new value for the one it has: the old value stops at once. */
   const issue = async (row: Row, actorId: string): Promise<string> => {
+    try {
+      return await issueKey(row, actorId);
+    } finally {
+      // Addresses held over their failed-key quota recognize the new value, and no longer the old one.
+      apiAccessKeysChanged();
+    }
+  };
+
+  const issueKey = async (row: Row, actorId: string): Promise<string> => {
     const userId = str(row.serviceUserId);
     if (row.keyId) return (await keys().rotate(userId, str(row.keyId))).secret;
     const { key, secret } = await keys().create(
@@ -559,6 +569,7 @@ export function apiClientRoutes(deps: ApiClientRouteDeps): Hono<SupportEnv> {
         .set({ revokedAt: now, updatedAt: now })
         .where('id', '=', str(row.id))
         .execute();
+      apiAccessKeysChanged();
       await accounts.disable(str(row.serviceUserId));
       await webhooks().cancelPending(str(row.id));
       return c.body(null, 204);

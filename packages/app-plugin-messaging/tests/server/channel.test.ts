@@ -149,6 +149,7 @@ test('stores a message once and binds its thread to what the handler answers', a
     subjectId: 't-1',
     resultId: 'entry-1',
     senderName: 'Name of user-1',
+    refusedFiles: null,
   });
   const query = database.connection().query;
   await expect(
@@ -263,10 +264,11 @@ test('sends once per key, prepares the text, and reports what cannot be delivere
       return Promise.resolve();
     },
   });
-  const queue = (key: string, kind: string) =>
+  const queue = (key: string, kind: string, payload?: unknown) =>
     database.connection().transaction((connection) =>
       service.send(connection, {
         key,
+        payload,
         platform: 'fake',
         connectionId: 'default',
         chatId: 'chat-1',
@@ -276,9 +278,17 @@ test('sends once per key, prepares the text, and reports what cannot be delivere
         subject: { type: 'ticket', id: 't-1' },
       }),
     );
-  const first = await queue('ack:t-1', 'ack');
+  const storedPayload = (id: string) =>
+    database
+      .connection()
+      .query.selectFrom('messagingOutbound')
+      .where('id', '=', id)
+      .value('payload');
+  const first = await queue('ack:t-1', 'ack', { fileIds: ['a'] });
+  expect(await storedPayload(first)).toEqual({ fileIds: ['a'] });
   await expect(queue('ack:t-1', 'ack')).resolves.toBe(first);
   await channel.drain();
+  expect(await storedPayload(first)).toEqual({ chosen: true });
   expect(channel.sent).toEqual([
     expect.objectContaining({
       text: 'Prepared',
@@ -297,10 +307,21 @@ test('sends once per key, prepares the text, and reports what cannot be delivere
     .selectAll()
     .where('id', '=', reply)
     .executeTakeFirstOrThrow();
-  expect(row).toMatchObject({ state: 'failed', lastError: 'GONE' });
+  expect(row).toMatchObject({
+    state: 'failed',
+    lastError: 'GONE',
+    payload: null,
+  });
   expect(undelivered).toEqual(['reply']);
 
   channel.failSend = null;
+  // Retry a row saved before the adapter was given structured payloads.
+  await database
+    .connection()
+    .query.updateTable('messagingOutbound')
+    .set({ payload: '{"fileIds":["old"]}' })
+    .where('id', '=', reply)
+    .execute();
   await expect(
     service.retry(reply, { type: 'ticket', id: 'other' }),
   ).resolves.toBe(false);
@@ -309,6 +330,36 @@ test('sends once per key, prepares the text, and reports what cannot be delivere
   ).resolves.toBe(true);
   await channel.drain();
   expect(channel.sent).toHaveLength(2);
+  expect(channel.sent[1]?.payload).toEqual({ fileIds: ['old'] });
+});
+
+test('preparing a reply can clear a previously stored payload', async ({
+  database,
+  connection,
+}) => {
+  const { service, channel } = setup(database, {
+    subjectType: 'ticket',
+    onMessage: async () => ({ ignore: 'TEST' }),
+    prepare: async () => ({ text: 'Text only', payload: null }),
+  });
+  const id = await service.send(connection, {
+    platform: 'fake',
+    connectionId: 'default',
+    chatId: 'chat-1',
+    targetMessageId: 'm-1',
+    kind: 'reply',
+    text: 'With files',
+    subject: { type: 'ticket', id: 't-1' },
+    payload: { fileIds: ['a'] },
+  });
+  await channel.drain();
+  expect(
+    await connection.query
+      .selectFrom('messagingOutbound')
+      .select(['content', 'payload'])
+      .where('id', '=', id)
+      .executeTakeFirstOrThrow(),
+  ).toEqual({ content: 'Text only', payload: null });
 });
 
 test('drops what arrives and fails what is owed while messaging is switched off', async ({

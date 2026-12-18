@@ -11,6 +11,51 @@ const test = createDatabaseTest({ migrations });
 const minutes = (count: number) => count * 60_000;
 
 describe('connections service', () => {
+  test('stores structured settings and capabilities and reads older JSON strings', async ({
+    connection,
+  }) => {
+    const { service } = createService(connection);
+    const { id } = await service.create({
+      platform: 'fake',
+      settings: { team: 'a' },
+      capabilities: ['write'],
+    });
+    const stored = () =>
+      connection.query
+        .selectFrom('connections')
+        .select(['settings', 'capabilities', 'identity', 'capabilityChecks'])
+        .where('id', '=', id)
+        .executeTakeFirstOrThrow();
+    expect(await stored()).toEqual({
+      settings: { team: 'a' },
+      capabilities: ['write'],
+      identity: null,
+      capabilityChecks: null,
+    });
+
+    // Older versions passed JSON strings to the query adapter.
+    await connection.query
+      .updateTable('connections')
+      .set({ settings: '{"team":"old"}', capabilities: '["write"]' })
+      .where('id', '=', id)
+      .execute();
+    expect(await service.get(id)).toMatchObject({
+      settings: { team: 'old' },
+      capabilities: ['write'],
+    });
+    await service.update(id, {
+      settings: { team: 'b' },
+      capabilities: ['read'],
+    });
+    await service.test(id);
+    expect(await stored()).toEqual({
+      settings: { team: 'b' },
+      capabilities: ['read'],
+      identity: { bot: 'bot-of-nobody' },
+      capabilityChecks: { read: { state: 'ok' } },
+    });
+  });
+
   test('seals secrets as one document bound to the row and opens them again', async ({
     connection,
   }) => {
@@ -201,6 +246,12 @@ describe('connections service', () => {
       counts: { items: 3 },
     }));
     expect(success.state).toBe('succeeded');
+    expect(
+      await connection.query
+        .selectFrom('connectionRuns')
+        .where('id', '=', success.runId)
+        .value('counts'),
+    ).toEqual({ items: 3 });
     expect(await service.get(id)).toMatchObject({
       state: 'ok',
       failures: 0,
@@ -280,6 +331,12 @@ describe('connections service', () => {
     const first = await service.receive(id, request({ 'x-delivery': 'd1' }));
     const again = await service.receive(id, request({ 'x-delivery': 'd1' }));
     expect(first).toMatchObject({ stored: true, duplicate: false });
+    expect(
+      await connection.query
+        .selectFrom('connectionWebhookEvents')
+        .where('id', '=', first.eventId)
+        .value('headers'),
+    ).toEqual({ 'x-signature': 'sig', 'x-delivery': 'd1' });
     expect(again).toMatchObject({
       stored: false,
       duplicate: true,
@@ -373,6 +430,12 @@ describe('connections service', () => {
       secrets: { token: 't' },
     });
     expect(created.capabilities).toEqual(['read']);
+    expect(
+      await connection.query
+        .selectFrom('connections')
+        .where('id', '=', created.id)
+        .value('capabilities'),
+    ).toBeNull();
     expect(created.capabilityChecks).toBeNull();
     await expect(
       service.create({

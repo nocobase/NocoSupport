@@ -409,7 +409,7 @@ test('only who may manage it connects Feishu; credentials are checked and the se
     .where('platform', '=', 'feishu')
     .executeTakeFirstOrThrow();
   expect(String(stored.secrets)).not.toContain('good-secret');
-  expect(String(stored.settings)).toContain('cli_test');
+  expect(stored.settings).toMatchObject({ appId: 'cli_test' });
 
   // A wrong secret is refused and changes nothing; leaving it out keeps the saved one.
   const refused = await send(w.lead, 'PUT', '/supportFeishu', {

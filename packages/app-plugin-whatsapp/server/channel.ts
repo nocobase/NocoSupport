@@ -337,7 +337,7 @@ export class WhatsappChannel extends MessagingChannel {
     const save = async () => {
       await this.root()
         .query.updateTable('messagingOutbound')
-        .set({ payload: JSON.stringify({ ...payload, [PROGRESS]: state }) })
+        .set({ payload: { ...payload, [PROGRESS]: state } })
         .where('id', '=', target.uuid)
         .execute();
     };

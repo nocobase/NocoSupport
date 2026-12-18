@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 
 import type { AuthEnv } from '@nocobase/app-plugin-authentication';
@@ -23,9 +23,9 @@ import { z } from 'zod';
 import type { SupportApiConfig } from '../../config/support-api.js';
 import { reopenUntil } from '../../lifecycles/tickets.js';
 import {
-  markRefused,
+  apiAccessKeyHashes,
+  FailedKeyGuard,
   pendingUploads,
-  refusedUntil,
   take,
 } from '../../support/api-limits.js';
 import { pendingUploadsFull, rateLimited } from './api-limits.js';
@@ -355,28 +355,33 @@ export function integrationRoutes(
   const { database, limits } = deps;
   const root = (): DatabaseConnection => database.connection();
   const routes = new Hono<IntegrationEnv>();
+  const failedKeys = new FailedKeyGuard(() => apiAccessKeyHashes(root()));
 
   /**
-   * Failed keys are limited by socket address only, never by forwarded headers. Once an address is over
-   * its quota, each key that still fails is remembered for the rest of the window, so repeating it is
-   * refused before the key is hashed and looked up. An address keeps at most as many marks per window as
-   * its quota of failed keys, which bounds the rows it can make us write and later delete. Other keys from
-   * the same address, such as a valid one behind a shared proxy, still reach authentication.
+   * Failed keys are limited by socket address only, never by forwarded headers. Once an address is over its
+   * quota, this process refuses it before authentication for the rest of the window, except with a key an
+   * API access holds, so a valid key behind a shared proxy, first used or not, still reaches Better Auth.
+   * A key issued in another process may be unknown here for up to a second, so such a refusal asks the
+   * caller to retry after that second rather than at the window's end. A request from an address under its
+   * quota costs nothing more than the lookup in memory.
    */
   const authenticate: MiddlewareHandler<IntegrationEnv> = async (c, next) => {
     const address = getClientAddress(c) ?? 'unknown';
-    const key = c.req.header('x-api-key');
-    const knownBad = key
-      ? `badkey:${address}:${createHash('sha256').update(key).digest('hex').slice(0, 32)}`
-      : null;
-    if (knownBad) {
-      const retryAfter = await refusedUntil(root(), knownBad, 'auth');
-      if (retryAfter !== null) return rateLimited(c, 'auth', retryAfter);
+    const blockedFor = failedKeys.blockedFor(address, Date.now());
+    if (blockedFor !== null) {
+      const key = c.req.header('x-api-key');
+      if (!key) return rateLimited(c, 'auth', blockedFor);
+      if (!(await failedKeys.isKnownKey(key, Date.now())))
+        return rateLimited(
+          c,
+          'auth',
+          Math.min(blockedFor, Math.ceil(failedKeys.refreshMs / 1000)),
+        );
     }
     const response = await deps.authenticate(c, next);
     if (!response) return;
     // Better Auth answers malformed keys with 403 and unknown keys with 401.
-    if (response.status === 403 && key) {
+    if (response.status === 403 && c.req.header('x-api-key')) {
       const body = (await response.clone().json()) as {
         error?: { reason?: string };
       };
@@ -384,15 +389,20 @@ export function integrationRoutes(
     } else if (response.status !== 401) {
       return response;
     }
-    // One clock for the count and the mark, so a request crossing the minute cannot mark the next window.
+    // One clock for the count and the hold, so a request crossing the minute cannot hold the next window.
     const now = Date.now();
-    const owner = `ip:${address}`;
-    const limit = limits().failedKeysPerMinute;
-    const decision = await take(root(), owner, 'auth', limit, now);
+    // A request authenticated alongside the one that got the address held needs no count of its own.
+    const heldFor = failedKeys.blockedFor(address, now);
+    if (heldFor !== null) return rateLimited(c, 'auth', heldFor);
+    const decision = await take(
+      root(),
+      `ip:${address}`,
+      'auth',
+      limits().failedKeysPerMinute,
+      now,
+    );
     if (decision.allowed) return response;
-    // An address keeps at most `limit` marks per window; past that a new key is authenticated each time.
-    if (knownBad)
-      await markRefused(root(), owner, knownBad, 'auth', limit, limit, now);
+    failedKeys.block(address, now);
     return rateLimited(c, 'auth', decision.retryAfter);
   };
 

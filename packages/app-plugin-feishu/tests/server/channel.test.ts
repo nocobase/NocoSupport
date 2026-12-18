@@ -269,7 +269,7 @@ test('replies as rich text with the business’s images, and says in its words h
     chatId: CHAT,
     targetMessageId: 'om_root',
     content: 'See ![shot](attachment://f-1) here',
-    payload: JSON.stringify({ fileIds: ['f-1', 'f-gone'] }),
+    payload: { fileIds: ['f-1', 'f-gone'] },
   });
   await channel.drain();
   expect(notices).toEqual([1]);
@@ -354,10 +354,7 @@ test('received files follow the business’s policy, each refused one with why',
   });
   expect(kept).toEqual([expect.stringMatching(/^image-.*\.png:image\/png$/u)]);
   const [row] = await inbound(database);
-  const refused = row!.refusedFiles;
-  expect(
-    (typeof refused === 'string' ? JSON.parse(refused) : refused) as unknown,
-  ).toEqual([
+  expect(row!.refusedFiles).toEqual([
     { name: expect.stringMatching(/\.png$/u), reason: 'FILE_TOO_LARGE' },
     { name: expect.any(String), reason: 'FILE_NOT_FETCHED' },
   ]);

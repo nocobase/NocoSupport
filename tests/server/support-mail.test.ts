@@ -376,7 +376,7 @@ test('an attachment the upload policy refuses is left out, said so, and does not
   ]);
 });
 
-test('a pending mail lists its attachments and serves each one as a download', async ({
+test('pending mail lists and serves attachments from object and JSON string snapshots', async ({
   testApp,
 }) => {
   const w = await world(testApp);
@@ -396,39 +396,54 @@ test('a pending mail lists its attachments and serves each one as a download', a
   const [pending] = await w.rows('supportMailMessages', {
     mailboxId: w.mailbox.id,
   });
-  const detail = await send(w.admin, 'GET', `/pendingMail/${pending!.id}`);
-  expect(detail.body.data.files).toEqual([
-    expect.objectContaining({
-      id: 'file-1',
-      filename: 'Quote (final).pdf',
-      ext: 'pdf',
-      inline: true,
-      contentUrl: `${testApp.application.publicBasePath}/api/pendingMail/${pending!.id}/attachments/file-1`,
-    }),
-  ]);
-  const file = await w.admin.fetch(
-    `/pendingMail/${pending!.id}/attachments/file-1`,
-  );
-  expect(file.status).toBe(200);
-  expect(await file.text()).toBe('mail attachment');
-  // Served as a ticket's files are: a download, never rendered as a page.
-  expect(file.headers.get('content-type')).toBe('application/pdf');
-  expect(file.headers.get('x-content-type-options')).toBe('nosniff');
-  expect(file.headers.get('content-security-policy')).toContain('sandbox');
-  expect(file.headers.get('content-disposition')).toBe(
-    "attachment; filename*=UTF-8''Quote%20%28final%29.pdf",
-  );
-  expect(w.mock.getAttachment).toHaveBeenLastCalledWith(
-    { actorId: w.serviceUser.id },
-    expect.any(String),
-    String(pending!.messageId),
-    'file-1',
-  );
-  // Only what the message carries.
-  const other = await w.admin.fetch(
-    `/pendingMail/${pending!.id}/attachments/other`,
-  );
-  expect(other.status).toBe(404);
+  const checkAttachments = async () => {
+    const detail = await send(w.admin, 'GET', `/pendingMail/${pending!.id}`);
+    expect(detail.status).toBe(200);
+    expect.soft(detail.body.data.files).toEqual([
+      expect.objectContaining({
+        id: 'file-1',
+        filename: 'Quote (final).pdf',
+        ext: 'pdf',
+        inline: true,
+        contentUrl: `${testApp.application.publicBasePath}/api/pendingMail/${pending!.id}/attachments/file-1`,
+      }),
+    ]);
+    const file = await w.admin.fetch(
+      `/pendingMail/${pending!.id}/attachments/file-1`,
+    );
+    expect(file.status).toBe(200);
+    expect(await file.text()).toBe('mail attachment');
+    // Served as a ticket's files are: a download, never rendered as a page.
+    expect(file.headers.get('content-type')).toBe('application/pdf');
+    expect(file.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(file.headers.get('content-security-policy')).toContain('sandbox');
+    expect(file.headers.get('content-disposition')).toBe(
+      "attachment; filename*=UTF-8''Quote%20%28final%29.pdf",
+    );
+    expect(w.mock.getAttachment).toHaveBeenLastCalledWith(
+      { actorId: w.serviceUser.id },
+      w.accountId,
+      String(pending!.messageId),
+      'file-1',
+    );
+    // Only what the message carries.
+    const other = await w.admin.fetch(
+      `/pendingMail/${pending!.id}/attachments/other`,
+    );
+    expect(other.status).toBe(404);
+  };
+
+  expect(pending!.snapshot).toBeTypeOf('object');
+  await checkAttachments();
+  // Some drivers return the same JSON column as a string.
+  const messages = w.database.connection().repository('supportMailMessages');
+  const filter = { id: pending!.id };
+  await messages.updateOne({
+    filter,
+    values: { snapshot: JSON.stringify(pending!.snapshot) },
+  });
+  expect((await messages.findOne({ filter }))?.snapshot).toBeTypeOf('string');
+  await checkAttachments();
 });
 
 test('a claim answers once the ticket is made, its acknowledgement going out after', async ({

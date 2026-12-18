@@ -23,6 +23,7 @@ import {
   SECRET,
   sign,
   startFakeMeta,
+  TEMPLATES,
   TOKEN,
   WABA,
   type FakeMeta,
@@ -237,7 +238,7 @@ const outbound = (database: DatabaseManager, id: string) =>
   database
     .connection()
     .query.selectFrom('messagingOutbound')
-    .select(['state', 'attempts', 'lastError', 'sentMessageId'])
+    .select(['state', 'attempts', 'lastError', 'sentMessageId', 'payload'])
     .where('id', '=', id)
     .executeTakeFirstOrThrow();
 
@@ -547,7 +548,7 @@ test('replies go in WhatsApp’s markup, files one by one, refused files are sai
   });
   const withFiles = await owe(database, {
     content: 'See attached',
-    payload: JSON.stringify({ fileIds: ['f-1', 'gone'] }),
+    payload: { fileIds: ['f-1', 'gone'] },
   });
   await channel.drain();
   expect(meta.media.at(-1)).toMatchObject({ type: 'image', to: CUSTOMER });
@@ -555,7 +556,13 @@ test('replies go in WhatsApp’s markup, files one by one, refused files are sai
     'See attached',
     '1 file(s) could not be sent',
   ]);
-  expect(await outbound(database, withFiles)).toMatchObject({ state: 'sent' });
+  expect(await outbound(database, withFiles)).toMatchObject({
+    state: 'sent',
+    payload: {
+      fileIds: ['f-1', 'gone'],
+      whatsappProgress: { done: ['f-1'], refused: ['gone'] },
+    },
+  });
 
   meta.sendError = { status: 400, code: 131047 };
   const late = await owe(database, { content: 'too late' });
@@ -620,6 +627,13 @@ test('templates are copied as a run, offered with what they need, filled in and 
   await expect(service.syncTemplates('c-1')).resolves.toMatchObject({
     state: 'succeeded',
   });
+  expect(
+    await database
+      .connection()
+      .query.selectFrom('whatsappTemplates')
+      .where('templateId', '=', 't-positional')
+      .value('components'),
+  ).toEqual(TEMPLATES[0]!.components);
   const listed = await service.templates('c-1');
   expect(listed.map(({ id, obstacle }) => [id, obstacle])).toEqual([
     ['t-named', null],
@@ -639,7 +653,7 @@ test('templates are copied as a run, offered with what they need, filled in and 
   });
   const id = await owe(database, {
     content: filled!.content,
-    payload: JSON.stringify(filled!.payload),
+    payload: filled!.payload,
   });
   await channel.drain();
   expect(meta.templates.at(-1)).toMatchObject({

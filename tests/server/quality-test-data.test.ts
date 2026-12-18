@@ -411,27 +411,32 @@ it('refuses to start the dataset outside an isolated instance', async () => {
     };
     const app = {
       config: { get: (key: string) => values[key] },
-      container: { has: () => false },
+      container: {
+        has: () => settings.demo === true,
+        resolve: () => ({ enabled: true }),
+      },
     };
     return new TestDataProvider(app as never).ready();
   };
   await expect(start({ 'app.testData': undefined })).resolves.toBeUndefined();
-  await expect(
-    start({ 'app.publicOrigin': 'https://support.example.com' }),
-  ).rejects.toThrow(/127\.0\.0\.1/);
-  await expect(
-    start({ 'app.publicOrigin': 'http://127.0.0.1' }),
-  ).rejects.toThrow(/explicit port/);
-  await expect(start({ 'app.sampleData': true })).rejects.toThrow(
-    /sampleData=false/,
-  );
-  await expect(start({ 'drive.disks.local.driver': 's3' })).rejects.toThrow(
-    /driver=fs/,
-  );
+  for (const kind of ['quality', 'perf']) {
+    const attempt = (settings: Record<string, unknown>) =>
+      start({ 'app.testData': kind, ...settings });
+    await expect(
+      attempt({ 'app.publicOrigin': 'https://support.example.com' }),
+    ).rejects.toThrow(/127\.0\.0\.1/);
+    await expect(
+      attempt({ 'app.publicOrigin': 'http://127.0.0.1' }),
+    ).rejects.toThrow(/explicit port/);
+    await expect(attempt({ 'app.sampleData': true })).rejects.toThrow(
+      /sampleData=false/,
+    );
+    await expect(attempt({ demo: true })).rejects.toThrow(/Demo Mode/);
+    await expect(attempt({ 'drive.disks.local.driver': 's3' })).rejects.toThrow(
+      /driver=fs/,
+    );
+  }
   await expect(start({ 'app.testDataPassword': 'short' })).rejects.toThrow(
     /QUALITY_SEED_PASSWORD/,
-  );
-  await expect(start({ 'app.testData': 'perf' })).rejects.toThrow(
-    /no performance test data/,
   );
 });

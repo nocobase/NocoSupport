@@ -26,7 +26,6 @@ import type {
 import {
   boolValue,
   dateValue,
-  jsonText,
   jsonValue,
   nullableString,
   numberValue,
@@ -450,10 +449,10 @@ export class DefaultConnectionsService implements ConnectionsService {
           platform: platform.id,
           name: input.name ?? platform.id,
           enabled: input.enabled ?? false,
-          settings: jsonText(settings),
+          settings,
           secrets: this.seal(platform.id, id, secrets),
           identity: null,
-          capabilities: capabilities === null ? null : jsonText(capabilities),
+          capabilities,
           capabilityChecks: null,
           state: 'off',
           lastError: null,
@@ -501,7 +500,7 @@ export class DefaultConnectionsService implements ConnectionsService {
           `Changing where connection ${id} is sent needs its ${target.secrets.join(', ')} again.`,
           { fields: target.secrets },
         );
-      changes.settings = jsonText(settings);
+      changes.settings = settings;
       reconfigured = true;
     }
     if (input.secrets !== undefined && Object.keys(input.secrets).length > 0) {
@@ -513,7 +512,7 @@ export class DefaultConnectionsService implements ConnectionsService {
     if (input.capabilities !== undefined) {
       const next = this.validCapabilities(platform, input.capabilities);
       if (next.join() !== record.capabilities.join()) {
-        changes.capabilities = jsonText(next);
+        changes.capabilities = next;
         // What the last test found was for other capabilities.
         changes.capabilityChecks = null;
         reconfigured = true;
@@ -704,8 +703,8 @@ export class DefaultConnectionsService implements ConnectionsService {
       await this.db()
         .query.updateTable('connections')
         .set({
-          identity: jsonText(identity),
-          capabilityChecks: jsonText(checks),
+          identity,
+          capabilityChecks: checks,
           state: 'ok',
           lastError: null,
           checkedAt: this.now(),
@@ -753,7 +752,7 @@ export class DefaultConnectionsService implements ConnectionsService {
       .set({
         state,
         error,
-        counts: jsonText(counts),
+        counts,
         finishedAt: this.now(),
       })
       .where('id', '=', runId)
@@ -901,7 +900,7 @@ export class DefaultConnectionsService implements ConnectionsService {
           id: eventId,
           connectionId,
           externalId,
-          headers: jsonText(request.headers),
+          headers: request.headers,
           body: request.body,
           state: 'pending',
           attempts: 0,

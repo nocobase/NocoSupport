@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import {
   isUniqueConstraintViolation,
   type DatabaseConnection,
@@ -15,8 +17,13 @@ type LimitDecision =
   | { allowed: true }
   | { allowed: false; retryAfter: number; firstRefusal: boolean };
 
+/** When the window `now` falls in ends. */
+export function windowEnd(now: number) {
+  return Math.floor(now / MINUTE_MS) * MINUTE_MS + MINUTE_MS;
+}
+
 function windowOf(scope: string, kind: ApiLimitKind, now: number) {
-  const windowStart = Math.floor(now / MINUTE_MS) * MINUTE_MS;
+  const windowStart = windowEnd(now) - MINUTE_MS;
   return {
     id: `${scope}:${kind}:${windowStart}`,
     windowStart,
@@ -24,60 +31,128 @@ function windowOf(scope: string, kind: ApiLimitKind, now: number) {
   };
 }
 
+let keysGeneration = 0;
+
 /**
- * Marks `scope` refused for the rest of the window, in the same table as `take`, so the next request with
- * it is answered by `refusedUntil` alone. `owner` is the window `take` refused, and pass the `now` it was
- * given: the mark lands in the window that refusal counted, even when the request crosses the minute.
- * Each mark claims one slot past `limit` on the owner's counter first, so an owner keeps at most `cap`
- * marks per window. Without a slot nothing is written and the key is simply authenticated next time.
- * Returns whether the mark was written. Rows expire with the window's retention.
+ * Tells this process's guards that a key an API access holds was issued, replaced or revoked, so their next
+ * look at a held address reads the keys again. Call it once the change is stored.
  */
-export async function markRefused(
-  connection: DatabaseConnection,
-  owner: string,
-  scope: string,
-  kind: ApiLimitKind,
-  limit: number,
-  cap: number,
-  now: number,
-): Promise<boolean> {
-  const { id, windowStart } = windowOf(scope, kind, now);
-  const client = await connection.client<{
-    raw(sql: string, bindings: readonly (string | number)[]): unknown;
-  }>();
-  // `take` refuses at any count at or past `limit`, so counting marks on the same row changes no decision.
-  const claimed = await connection.query
-    .updateTable(WINDOWS)
-    .set({ count: client.raw('?? + ?', ['count', 1]) })
-    .where('id', '=', windowOf(owner, kind, now).id)
-    .where('count', '>=', limit)
-    .where('count', '<', limit + cap)
-    .execute();
-  if (claimed.updatedCount !== 1) return false;
-  try {
-    await connection.query
-      .insertInto(WINDOWS)
-      .values({ id, count: 1, windowStart: new Date(windowStart) })
-      .execute();
-  } catch (error) {
-    if (!isUniqueConstraintViolation(error)) throw error;
-  }
-  return true;
+export function apiAccessKeysChanged() {
+  keysGeneration++;
 }
 
-/** Seconds until the window ends when `markRefused` marked `scope` in it, else null. One primary-key read. */
-export async function refusedUntil(
+type KnownHashes = {
+  hashes: Set<string>;
+  loadedAt: number;
+  generation: number;
+};
+
+/**
+ * Addresses over their failed-key quota, held in this process until their window ends. While an address is
+ * here, a request from it reaches authentication only with a key whose hash matches one an API access
+ * holds, so a stream of made-up keys costs a SHA-256 and a lookup in memory instead of Better Auth's
+ * hashing, its query and our count. Valid keys behind the same address, used before or not, still pass.
+ * Nothing here is read or written for an address that is not over its quota.
+ *
+ * The known hashes are read at most once per `refreshMs` while some address is held, and again at once
+ * after `apiAccessKeysChanged` in this process; another process sees an issued, replaced or revoked key
+ * within `refreshMs`.
+ */
+export class FailedKeyGuard {
+  private readonly blocked = new Map<string, number>();
+  private known: KnownHashes | null = null;
+  private loading: { generation: number; hashes: Promise<KnownHashes> } | null =
+    null;
+
+  constructor(
+    private readonly loadHashes: () => Promise<Set<string>>,
+    /** How old the known hashes may be before a key, found among them or not, reads them again. */
+    readonly refreshMs = 1_000,
+  ) {}
+
+  /** Seconds until `address` may present any key again, or null when it is not over its quota. */
+  blockedFor(address: string, now: number): number | null {
+    const until = this.blocked.get(address);
+    if (until === undefined) return null;
+    if (until > now) return Math.ceil((until - now) / 1000);
+    this.blocked.delete(address);
+    return null;
+  }
+
+  /**
+   * Holds `address` until the end of the window `take` refused it in, given the `now` `take` was given. A
+   * refusal from an earlier window that finishes late never shortens a later hold.
+   */
+  block(address: string, now: number) {
+    // Entries go in roughly in expiry order, so the expired ones are at the front.
+    for (const [held, until] of this.blocked) {
+      if (until > now) break;
+      this.blocked.delete(held);
+    }
+    const until = windowEnd(now);
+    if ((this.blocked.get(address) ?? 0) >= until) return;
+    this.blocked.delete(address);
+    this.blocked.set(address, until);
+  }
+
+  /** Whether `key` is one an API access holds, by the hash Better Auth stores. */
+  async isKnownKey(key: string, now: number): Promise<boolean> {
+    const hash = hashApiKey(key);
+    const generation = keysGeneration;
+    let known = this.known;
+    if (
+      !known ||
+      known.generation !== generation ||
+      now - known.loadedAt >= this.refreshMs
+    ) {
+      // A read that began before the latest change may have missed it, so it is not shared.
+      let loading = this.loading;
+      if (loading?.generation !== generation) {
+        const started = {
+          generation,
+          hashes: this.loadHashes().then((hashes) => {
+            const loaded = { hashes, loadedAt: now, generation };
+            if (!this.known || this.known.loadedAt <= now) this.known = loaded;
+            return loaded;
+          }),
+        };
+        this.loading = loading = started;
+        void started.hashes
+          .finally(() => {
+            if (this.loading === started) this.loading = null;
+          })
+          .catch(() => undefined);
+      }
+      known = await loading.hashes;
+    }
+    return known.hashes.has(hash);
+  }
+}
+
+/** Better Auth's default key hash: SHA-256, base64url without padding. */
+export function hashApiKey(key: string) {
+  return createHash('sha256').update(key).digest('base64url');
+}
+
+/** The stored hashes of the keys held by API accesses that are not revoked. */
+export async function apiAccessKeyHashes(
   connection: DatabaseConnection,
-  scope: string,
-  kind: ApiLimitKind,
-  now = Date.now(),
-): Promise<number | null> {
-  const { id, retryAfter } = windowOf(scope, kind, now);
-  const marked = await connection.query
-    .selectFrom(WINDOWS)
-    .where('id', '=', id)
-    .exists();
-  return marked ? retryAfter : null;
+): Promise<Set<string>> {
+  const accesses = await connection.query
+    .selectFrom('supportApiClients')
+    .select('keyId')
+    .where('revokedAt', 'is', null)
+    .where('keyId', 'is not', null)
+    .execute();
+  const ids = accesses.map((row) => String(row.keyId));
+  if (!ids.length) return new Set();
+  const keys = await connection.query
+    .selectFrom('apikey')
+    .select('key')
+    .where('id', 'in', ids)
+    .where('enabled', '=', true)
+    .execute();
+  return new Set(keys.map((row) => String(row.key)));
 }
 
 /** The connection is the root: every statement commits independently of the request's business transaction. */

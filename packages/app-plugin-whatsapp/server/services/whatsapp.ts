@@ -229,7 +229,7 @@ export class DefaultWhatsappService implements WhatsappService {
                 category: template.category,
                 status: template.status,
                 parameterFormat: template.parameterFormat,
-                components: JSON.stringify(template.components),
+                components: template.components,
                 syncedAt: now,
               })
               .execute();
