@@ -156,7 +156,7 @@ export const UpdateCompanyInput = z.strictObject({
   city: Optional(z.string().trim().max(100)),
   address: Optional(z.string().trim().max(255)),
   website: Optional(Url),
-  // A LinkedIn company or page address, kept as typed; checked by the route.
+  // A LinkedIn company or page address, checked by the route and kept as https://www.linkedin.com/company/<name>.
   linkedin: Optional(LinkedIn),
   employees: Optional(EmployeeRange),
   // Saved together: an amount needs its currency (checked by the route).
@@ -268,7 +268,8 @@ export const Company = CompanySummary.extend({
   address: z.string().nullable(),
   website: z.string().nullable(),
   linkedin: z.string().nullable().meta({
-    description: 'The company’s LinkedIn page, as typed.',
+    description:
+      'The company’s LinkedIn page, as https://www.linkedin.com/company/<name> (a school or showcase page keeps its kind); one saved earlier may be as it was typed.',
   }),
   employees: EmployeeRange.nullable(),
   annualRevenue: z.string().nullable().meta({
