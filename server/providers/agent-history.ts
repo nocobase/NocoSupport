@@ -205,6 +205,7 @@ export async function runHistory(root: Root, input: RunQuery) {
         .where('action', 'in', [...REPLY_ACTIONS])
         .where('runId', 'in', runIds)
         .select(['runId', 'status', 'decidedById', 'decidedAt'])
+        .orderBy('id', 'asc')
         .execute()
     : [];
   const results = new Map(
@@ -297,26 +298,29 @@ export async function runHistory(root: Root, input: RunQuery) {
         decidedBy: people.get(str(row.decidedById)) ?? null,
         decidedAt: toDate(row.decidedAt)?.toISOString() ?? null,
       }));
-  const causes = new Map(
+  // Keep the last rejection per direct send, in the same order as rejectionCounts.
+  const rejected = new Map(
     replyRows
       .filter(
         (row) =>
           row.status === 'rejected' &&
           results.get(str(row.runId))?.sent === true,
       )
-      .map((row) => [
-        str(row.runId),
-        row.decidedById ? 'flagged' : 'handedOver',
-      ]),
+      .map((row) => [str(row.runId), row]),
   );
   const replyOf = (id: string) => {
-    const row = replyRows.find((one) => str(one.runId) === id);
+    const rejection = rejected.get(id);
+    const row = rejection ?? replyRows.find((one) => str(one.runId) === id);
     return row
       ? {
           status: row.status as SuggestionStatus,
           decidedBy: people.get(str(row.decidedById)) ?? null,
           decidedAt: toDate(row.decidedAt)?.toISOString() ?? null,
-          cause: causes.get(id) ?? null,
+          cause: rejection
+            ? rejection.decidedById
+              ? 'flagged'
+              : 'handedOver'
+            : null,
         }
       : null;
   };
@@ -637,7 +641,12 @@ async function rejectionCounts(root: Root) {
   const rejected = db.query
     .selectFrom('supportAgentSuggestions as s')
     .innerJoin('supportAgentRuns as r', 'r.id', 's.runId')
-    .select(['r.id as rid', 'r.result as payload', 's.decidedById as person'])
+    .select([
+      's.id as sid',
+      'r.id as rid',
+      'r.result as payload',
+      's.decidedById as person',
+    ])
     .where('s.action', '=', 'customerReply')
     .where('s.status', '=', 'rejected');
   const sent =
@@ -646,15 +655,25 @@ async function rejectionCounts(root: Root) {
       : db.dialect === 'mysql'
         ? "json_type(json_extract(json_unquote(payload),'$.sent')) = 'BOOLEAN' and json_extract(json_unquote(payload),'$.sent') = true"
         : "case when json_valid(json_extract(payload,'$')) then json_type(json_extract(payload,'$'),'$.sent') end = 'true'";
-  const counts: { flagged: number; total: number | string }[] = await client
+  // Deduplicate before grouping by cause. A run can have both kinds of rejection.
+  const ranked = client
     .from(derived(client, rejected, 'rejected'))
     .whereRaw(sent)
+    .select(
+      'person',
+      client.raw(
+        'row_number() over (partition by rid order by sid desc) as rejection_rank',
+      ),
+    );
+  const counts: { flagged: number; total: number | string }[] = await client
+    .from(ranked.as('ranked'))
+    .where('rejection_rank', 1)
     .select(
       client.raw(
         "case when person is null or person = '' then 0 else 1 end as flagged",
       ),
     )
-    .countDistinct({ total: 'rid' })
+    .count({ total: '*' })
     .groupByRaw('1');
   const result = { flagged: 0, handedOver: 0 };
   for (const row of counts)

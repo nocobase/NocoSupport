@@ -1,3 +1,4 @@
+import { sortableId } from '../../server/support/ticket-rows.js';
 import { draftSubject } from '../../server/providers/support-agents/draft.js';
 import { knowledgeToken } from '@nocobase/app-plugin-knowledge/server/tokens';
 import type { AuthorizationContext } from '@nocobase/app-plugin-authorization/server';
@@ -6821,4 +6822,107 @@ test('numeric search and agent reports keep page totals on a large history', asy
   expect(report.body.data.open).toBeGreaterThanOrEqual(1201);
   expect(report.body.data.overall.tickets).toBeLessThan(1200);
   expect((await send(agent, 'GET', '/supportTopIssues')).status).toBe(403);
+});
+
+test('a sent reply with conflicting rejection records counts once under the last cause', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, newTicket } = await world(testApp);
+  const ticketId = await newTicket();
+  const db = app.container.resolve(databaseManagerToken).connection();
+  const stats = async () => {
+    const response = await send(lead, 'GET', '/supportAgentStats');
+    expect(response.status).toBe(200);
+    return response.body.data.find(
+      (row: Body) => row.action === 'customerReply',
+    );
+  };
+  const before = await stats();
+  const now = new Date();
+  const cases = [
+    {
+      mode: 'auto',
+      sent: true,
+      people: [null, lead.user.id],
+      cause: 'flagged',
+    },
+    {
+      mode: 'auto',
+      sent: true,
+      people: [lead.user.id, null],
+      cause: 'handedOver',
+    },
+    { mode: 'suggest', sent: 'true', people: [lead.user.id], cause: null },
+    { mode: 'test', sent: 1, people: [null], cause: null },
+  ].map((one) => ({ ...one, id: randomUUID() }));
+  for (const [index, one] of cases.entries()) {
+    const result = { mode: one.mode, sent: one.sent, text: 'Example' };
+    await db.query
+      .insertInto('supportAgentRuns')
+      .values({
+        id: one.id,
+        ticketId,
+        capability: 'reply',
+        status: 'succeeded',
+        result: index % 2 ? JSON.stringify(result) : result,
+        settingVersion: 1,
+        trigger: 'ticketCreated',
+        attempts: 1,
+        nextAttemptAt: now,
+        createdAt: now,
+        finishedAt: now,
+      })
+      .execute();
+    await db.query
+      .insertInto('supportAgentSuggestions')
+      .values(
+        one.people.map((decidedById) => ({
+          id: sortableId(),
+          ticketId,
+          runId: one.id,
+          action: 'customerReply',
+          value: one.id,
+          reason: '',
+          status: 'rejected',
+          createdAt: now,
+          decidedAt: now,
+          decidedById,
+        })),
+      )
+      .execute();
+    // Check the first run alone so reversing the order cannot produce the same totals.
+    if (index === 0) {
+      expect((await stats()).direct).toEqual({
+        flagged: before.direct.flagged + 1,
+        handedOver: before.direct.handedOver,
+      });
+    }
+  }
+  // Six rejections, less two distinct direct sends. A string or number is not a JSON boolean.
+  expect(await stats()).toMatchObject({
+    rejected: before.rejected + 4,
+    direct: {
+      flagged: before.direct.flagged + 1,
+      handedOver: before.direct.handedOver + 1,
+    },
+  });
+  for (const mode of ['auto', 'suggest']) {
+    const listed = await send(
+      lead,
+      'GET',
+      '/supportAgentRuns?capability=reply&mode=' + mode + '&pageSize=100',
+    );
+    expect(listed.status).toBe(200);
+    for (const one of cases) {
+      const row = listed.body.data.find((r: Body) => r.id === one.id);
+      if ((one.mode === 'auto') !== (mode === 'auto'))
+        expect(row).toBeUndefined();
+      else {
+        expect(row.reply.cause).toBe(one.cause);
+        if (one.cause === 'flagged') expect(row.reply.decidedBy).toBeTruthy();
+        if (one.cause === 'handedOver') expect(row.reply.decidedBy).toBeNull();
+      }
+    }
+  }
 });
