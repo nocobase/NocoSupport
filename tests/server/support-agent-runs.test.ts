@@ -5431,7 +5431,7 @@ test('process endpoints enforce ticket visibility, binding and customer test iso
   )!;
   const path = `/tickets/${ticketId}/agentRuns/${run.id}`;
   expect((await request(path)).status).toBe(401);
-  expect((await send(stranger, 'GET', path)).status).toBe(404);
+  expect((await send(stranger, 'GET', path)).status).toBe(403);
   expect(
     (await send(agent, 'GET', `/tickets/${other}/agentRuns/${run.id}`)).status,
   ).toBe(404);
@@ -5458,7 +5458,7 @@ test('process endpoints enforce ticket visibility, binding and customer test iso
   expect((await send(agent, 'GET', path)).status).toBe(404);
   const assistantPath = `/tickets/${ticketId}/assistant/executions/nonexistent`;
   expect((await request(assistantPath)).status).toBe(401);
-  expect((await send(stranger, 'GET', assistantPath)).status).toBe(404);
+  expect((await send(stranger, 'GET', assistantPath)).status).toBe(403);
   expect((await send(agent, 'GET', assistantPath)).status).toBe(404);
 });
 

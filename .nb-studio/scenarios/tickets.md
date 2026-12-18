@@ -46,6 +46,11 @@ function: Tickets
     "permission": true
   },
   {
+    "key": "tickets.edit-conflict",
+    "title": "Recover from a concurrent ticket edit",
+    "expected": "The stale save returns a 409 conflict with the latest ticket. Its title, tags, and participants still match the winning edit."
+  },
+  {
     "key": "tickets.service",
     "title": "Change the service used for a ticket",
     "expected": "The ticket shows the selected service from the customer’s contract."

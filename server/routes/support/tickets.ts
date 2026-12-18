@@ -975,9 +975,7 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
             deps,
             authz,
             me,
-            (await database
-              .repository('tickets')
-              .findOne({ filter: { id: ticketId } })) ?? current,
+            await visibleTicket(c, database, ticketId),
           ),
         );
       if (Number(current.lifecycleVersion) !== input.version)
@@ -996,20 +994,24 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
           changes: { field: string; from: unknown; to: unknown }[];
         }[] = [];
 
+        // Validate and plan the edit first. Only the winner of the version check may write related rows.
+        const relatedWrites: (() => Promise<void>)[] = [];
         if (input.title !== undefined && input.title !== str(row.title)) {
           values.title = input.title;
-          // A renamed title is the team's own words: the translation of the customer's no longer belongs under it.
-          await connection.query
-            .updateTable('supportTranslations')
-            .set({ title: null })
-            .where('ticketId', '=', ticketId)
-            .where('sourceKey', '=', OPENING)
-            .execute();
-          await connection.query
-            .deleteFrom('supportTranslations')
-            .where('ticketId', '=', ticketId)
-            .where('sourceKey', '=', 'title')
-            .execute();
+          relatedWrites.push(async () => {
+            // A renamed title is the team's own words: the translation of the customer's no longer belongs under it.
+            await connection.query
+              .updateTable('supportTranslations')
+              .set({ title: null })
+              .where('ticketId', '=', ticketId)
+              .where('sourceKey', '=', OPENING)
+              .execute();
+            await connection.query
+              .deleteFrom('supportTranslations')
+              .where('ticketId', '=', ticketId)
+              .where('sourceKey', '=', 'title')
+              .execute();
+          });
           activities.push({
             action: 'titleChanged',
             changes: [
@@ -1123,17 +1125,19 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
             await checkTags(connection, after, before);
             const removed = before.filter((id) => !after.includes(id));
             removedTagIds = removed;
-            if (removed.length)
-              await connection.query
-                .deleteFrom('ticketTags')
-                .where('ticketId', '=', ticketId)
-                .where('tagId', 'in', removed)
-                .execute();
-            for (const tagId of after.filter((id) => !before.includes(id)))
-              await connection.query
-                .insertInto('ticketTags')
-                .values({ id: randomUUID(), ticketId, tagId, createdAt: now })
-                .execute();
+            relatedWrites.push(async () => {
+              if (removed.length)
+                await connection.query
+                  .deleteFrom('ticketTags')
+                  .where('ticketId', '=', ticketId)
+                  .where('tagId', 'in', removed)
+                  .execute();
+              for (const tagId of after.filter((id) => !before.includes(id)))
+                await connection.query
+                  .insertInto('ticketTags')
+                  .values({ id: randomUUID(), ticketId, tagId, createdAt: now })
+                  .execute();
+            });
             activities.push({
               action: 'tagsChanged',
               changes: [{ field: 'tagIds', from: before, to: after }],
@@ -1154,23 +1158,40 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
                 `User ${invalid} does not exist or is disabled.`,
               );
             const removed = before.filter((id) => !after.includes(id));
-            if (removed.length)
-              await connection.query
-                .deleteFrom('ticketParticipants')
-                .where('ticketId', '=', ticketId)
-                .where('userId', 'in', removed)
-                .execute();
-            for (const userId of added)
-              await connection.query
-                .insertInto('ticketParticipants')
-                .values({ id: randomUUID(), ticketId, userId, createdAt: now })
-                .execute();
+            relatedWrites.push(async () => {
+              if (removed.length)
+                await connection.query
+                  .deleteFrom('ticketParticipants')
+                  .where('ticketId', '=', ticketId)
+                  .where('userId', 'in', removed)
+                  .execute();
+              for (const userId of added)
+                await connection.query
+                  .insertInto('ticketParticipants')
+                  .values({
+                    id: randomUUID(),
+                    ticketId,
+                    userId,
+                    createdAt: now,
+                  })
+                  .execute();
+            });
             activities.push({
               action: 'participantsChanged',
               changes: [{ field: 'participantIds', from: before, to: after }],
             });
           }
         }
+
+        if (!activities.length) return 'unchanged' as const;
+        if (
+          !(await updateTicketIf(connection, ticketId, input.version, {
+            ...values,
+            updatedAt: now,
+          }))
+        )
+          return 'stale' as const;
+        for (const write of relatedWrites) await write();
 
         // Taking back what triage set turns it down, so it is not set again.
         await settleTriageTakenBack(
@@ -1185,19 +1206,6 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
           me,
           now,
         );
-        if (!activities.length) return 'unchanged' as const;
-        if (
-          !(await updateTicketIf(connection, ticketId, input.version, {
-            ...values,
-            updatedAt: now,
-          }))
-        )
-          throw new ApiError({
-            status: 'ABORTED',
-            domain: SUPPORT_DOMAIN,
-            reason: 'RECORD_CHANGED',
-            message: 'The ticket changed.',
-          });
         for (const activity of activities)
           await appendEntry(connection, {
             ticketId,

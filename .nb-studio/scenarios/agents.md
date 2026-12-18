@@ -54,9 +54,15 @@ function: Ticket assistance
     "permission": true
   },
   {
+    "key": "agents.run-details",
+    "title": "Review the work behind a ticket agent run",
+    "expected": "Ticket viewers see the run details for that ticket. People without ticket viewing permission receive a 403 response with no run details.",
+    "permission": true
+  },
+  {
     "key": "agents.evidence",
     "title": "Review how an assistant answered",
-    "expected": "The requester sees the exchange while colleagues see only the shared steps and effects.",
+    "expected": "The requester sees the exchange while colleagues see only the shared steps and effects. People without ticket viewing permission receive a 403 response.",
     "permission": true
   },
   {
