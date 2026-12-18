@@ -244,7 +244,7 @@ async function person(
 }
 
 let worlds = 0;
-let clock = Math.floor(Date.now() / 1000) + 60;
+let clock = 0;
 
 async function world(testApp: TestApp, app: { container: any }) {
   const n = ++worlds;
@@ -273,6 +273,8 @@ async function world(testApp: TestApp, app: { container: any }) {
     enabled: true,
   });
   expect(saved.status).toBe(200);
+  // Messages must postdate the connection, even when database setup took a long time.
+  clock = Math.max(clock, Math.floor(Date.now() / 1000));
   const setup = (await send(lead, 'GET', '/supportWechat/callbackSetup')).body
     .data as { path: string; token: string; encodingAesKey: string };
   const service = app.container.resolve(supportWechatToken).channel();
