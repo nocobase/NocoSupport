@@ -37,6 +37,11 @@ function: Web requests
     "title": "Reconsider a discarded request",
     "expected": "The request returns to the handling view.",
     "permission": true
+  },
+  {
+    "key": "form.embed",
+    "title": "A visitor sends a request through the form embedded on another site",
+    "expected": "The form shows inside the other site's page and the request arrives in the request queue, while other NocoSupport pages refuse to show inside another site."
   }
 ]
 ```
