@@ -22,6 +22,11 @@ function: Tickets
     "permission": true
   },
   {
+    "key": "tickets.switch",
+    "title": "Review another ticket from the queue",
+    "expected": "After switching tickets and refreshing, the conversation, translated text, and summary all belong to the selected ticket."
+  },
+  {
     "key": "tickets.assign-owner",
     "title": "Assign a ticket to a colleague",
     "expected": "A supervisor’s selection becomes the ticket owner. Agents without assignment access can claim unowned tickets but cannot assign a colleague.",

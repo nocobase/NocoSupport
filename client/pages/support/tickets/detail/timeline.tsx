@@ -122,6 +122,88 @@ function repliedOnOf(entry: { readonly changes?: Entry['changes'] }): number[] {
   return typeof number === 'number' ? [number] : [];
 }
 
+function groupTriage(shown: readonly Entry[]) {
+  // What each triage set: its entries, a change of tags and one of priority, under the first of them.
+  const triageSets = new Map<Entry, Entry[]>();
+  const triageRest = new Set<Entry>();
+  const triageFirst = new Map<string, Entry>();
+  for (const entry of shown) {
+    if (
+      entry.type !== 'activity' ||
+      entry.actorType !== 'agent' ||
+      entry.agentCapability !== 'triage' ||
+      !entry.agentRunId
+    )
+      continue;
+    const first = triageFirst.get(entry.agentRunId);
+    if (first) {
+      triageSets.get(first)!.push(entry);
+      triageRest.add(entry);
+    } else {
+      triageFirst.set(entry.agentRunId, entry);
+      triageSets.set(entry, [entry]);
+    }
+  }
+  return { triageSets, triageRest };
+}
+function timelineOpening(
+  ticket: TicketDetail,
+  entries: readonly Entry[],
+  hasMore: boolean,
+  customerOnly: boolean,
+) {
+  // A ticket made from a mail keeps the mail twice: as its description, and as its first message, which carries the
+  // mail's attachments and its place in the thread. The message alone is shown then.
+  const firstMessage = entries.find((entry) => entry.type !== 'activity');
+  const repeatsDescription =
+    firstMessage?.type === 'customerMessage' &&
+    Boolean(ticket.description?.trim()) &&
+    firstMessage.content?.trim() === ticket.description?.trim();
+  const opensWithDescription =
+    !hasMore &&
+    !repeatsDescription &&
+    Boolean(ticket.description?.trim() || ticket.descriptionFiles?.length);
+  // A customer's own submission is already told by their description, with their name and the time. A colleague's stays:
+  // the description reads as the customer's, so that line is the only one saying who wrote it down.
+  const isCreated = (entry: Entry) =>
+    entry.type === 'activity' && entry.action === 'created';
+  const withCustomer = (entry: Entry) =>
+    entry.type === 'customerMessage' ||
+    entry.type === 'reply' ||
+    (entry.type === 'note' &&
+      entry.action !== 'issueComment' &&
+      !hasReplyChannel(ticket));
+  // So is one that opens with the customer's own message, such as their mail: the message says who and when.
+  const toldByCustomer =
+    opensWithDescription || firstMessage?.type === 'customerMessage';
+  // A person's changes of one field one right after another read as one (`mergeFieldChanges`).
+  const shown = mergeFieldChanges(
+    (toldByCustomer
+      ? entries.filter(
+          (entry) => !(isCreated(entry) && entry.actorType === 'customer'),
+        )
+      : entries
+    ).filter((entry) => !customerOnly || withCustomer(entry)),
+  );
+  // They share a moment, and the ticket has to exist before it can say anything: its creation comes first.
+  const opening = opensWithDescription ? shown.filter(isCreated) : [];
+  // Where it goes: after the description when the ticket opens with it, else after the customer's first message,
+  // else after the creation.
+  const acknowledgedAfter = opensWithDescription
+    ? null
+    : (shown.find((entry) => entry.type === 'customerMessage') ??
+      shown.find(isCreated));
+  // How the ticket's opening words came, shown as its description: the way the ticket came, when it came from a customer.
+  const openingChannel =
+    opensWithDescription && ticket.source !== 'manual' ? ticket.source : null;
+  return {
+    opening,
+    shown,
+    opensWithDescription,
+    acknowledgedAfter,
+    openingChannel,
+  };
+}
 export function Timeline({
   ticket,
   timeline,
@@ -207,50 +289,13 @@ export function Timeline({
     );
 
   const contactName = ticket.contact?.name ?? t('tickets.timeline.customer');
-  // A ticket made from a mail keeps the mail twice: as its description, and as its first message, which carries the
-  // mail's attachments and its place in the thread. The message alone is shown then.
-  const firstMessage = entries.find((entry) => entry.type !== 'activity');
-  const repeatsDescription =
-    firstMessage?.type === 'customerMessage' &&
-    Boolean(ticket.description?.trim()) &&
-    firstMessage.content?.trim() === ticket.description?.trim();
-  const opensWithDescription =
-    !timeline.hasMore &&
-    !repeatsDescription &&
-    Boolean(ticket.description?.trim() || ticket.descriptionFiles?.length);
-  // A customer's own submission is already told by their description, with their name and the time. A colleague's stays:
-  // the description reads as the customer's, so that line is the only one saying who wrote it down.
-  const isCreated = (entry: Entry) =>
-    entry.type === 'activity' && entry.action === 'created';
-  // Without a portal audience or email thread, a note records what was said to the customer.
-  const withCustomer = (entry: Entry) =>
-    entry.type === 'customerMessage' ||
-    entry.type === 'reply' ||
-    (entry.type === 'note' &&
-      entry.action !== 'issueComment' &&
-      ticket.source !== 'api' &&
-      ticket.source !== 'feishu' &&
-      ticket.source !== 'slack' &&
-      ticket.source !== 'whatsapp' &&
-      ticket.source !== 'discord' &&
-      ticket.source !== 'teams' &&
-      ticket.source !== 'wechat' &&
-      !ticket.portalVisible &&
-      !ticket.hasMailThread);
-  // So is one that opens with the customer's own message, such as their mail: the message says who and when.
-  const toldByCustomer =
-    opensWithDescription || firstMessage?.type === 'customerMessage';
-  // A person's changes of one field one right after another read as one (`mergeFieldChanges`).
-  const shown = mergeFieldChanges(
-    (toldByCustomer
-      ? entries.filter(
-          (entry) => !(isCreated(entry) && entry.actorType === 'customer'),
-        )
-      : entries
-    ).filter((entry) => !customerOnly || withCustomer(entry)),
-  );
-  // They share a moment, and the ticket has to exist before it can say anything: its creation comes first.
-  const opening = opensWithDescription ? shown.filter(isCreated) : [];
+  const {
+    opening,
+    shown,
+    opensWithDescription,
+    acknowledgedAfter,
+    openingChannel,
+  } = timelineOpening(ticket, entries, timeline.hasMore, customerOnly);
   // The confirmation the customer was sent answers what they asked: it follows their opening words, by mail or in
   // their group, rather than the ticket's creation.
   const acknowledgement =
@@ -269,36 +314,9 @@ export function Timeline({
         />
       </li>
     ) : null;
-  // Where it goes: after the description when the ticket opens with it, else after the customer's first message,
-  // else after the creation.
-  const acknowledgedAfter = opensWithDescription
-    ? null
-    : (shown.find((entry) => entry.type === 'customerMessage') ??
-      shown.find(isCreated));
-  // How the ticket's opening words came, shown as its description: the way the ticket came, when it came from a customer.
-  const openingChannel =
-    opensWithDescription && ticket.source !== 'manual' ? ticket.source : null;
-  // What each triage set: its entries, a change of tags and one of priority, under the first of them.
-  const triageSets = new Map<Entry, Entry[]>();
-  const triageRest = new Set<Entry>();
-  const triageFirst = new Map<string, Entry>();
-  for (const entry of shown) {
-    if (
-      entry.type !== 'activity' ||
-      entry.actorType !== 'agent' ||
-      entry.agentCapability !== 'triage' ||
-      !entry.agentRunId
-    )
-      continue;
-    const first = triageFirst.get(entry.agentRunId);
-    if (first) {
-      triageSets.get(first)!.push(entry);
-      triageRest.add(entry);
-    } else {
-      triageFirst.set(entry.agentRunId, entry);
-      triageSets.set(entry, [entry]);
-    }
-  }
+
+  const { triageSets, triageRest } = groupTriage(shown);
+
   const entryItem = (entry: Entry) => (
     <li
       key={entry.id}
@@ -458,19 +476,7 @@ export function Timeline({
   );
 }
 
-function EntryItem({
-  entry,
-  refs,
-  ticket,
-  contactName,
-  format,
-  im,
-  translation,
-  translatable = false,
-  translated,
-  onTranslate,
-  onEntryEdited,
-}: {
+interface EntryItemProps {
   readonly entry: Entry;
   readonly refs: EntryRefs;
   readonly ticket: TicketDetail;
@@ -487,11 +493,241 @@ function EntryItem({
   /** Translates the customer's message, for the first time or again, into the team's language or one chosen, for who may. */
   readonly onTranslate?: (language?: string, again?: boolean) => void;
   readonly onEntryEdited: (entry: Entry) => void;
-}): ReactElement {
+}
+function EntryItem(props: EntryItemProps): ReactElement {
+  const { entry, refs, contactName, format, ticket, onEntryEdited } = props;
+  const { t } = useTranslation();
+  const name =
+    entry.actor?.name ??
+    (entry.actorId ? refs.users[entry.actorId]?.name : undefined) ??
+    (entry.actorType === 'system'
+      ? t('tickets.timeline.system')
+      : entry.actorType === 'agent'
+        ? // Named by what did it, the capability as Agent settings names it, where that says more than "Agent".
+          t(`tickets.timeline.agents.${entry.agentCapability ?? ''}`, {
+            defaultValue: t('tickets.timeline.agent'),
+          })
+        : // A customer's message that came in by mail has no account behind it: it is the ticket's contact's.
+          entry.actorType === 'customer'
+          ? contactName
+          : t('tickets.timeline.someone'));
+  // A customer writing in the portal reads as one, in words (portal design §3.8).
+  const customer = entry.actorType === 'customer';
+  const actorName = customer
+    ? t('tickets.activity.customerActor', { name })
+    : name;
+
+  if (entry.type === 'activity')
+    return <ActivityEntry {...props} actorName={actorName} />;
+  if (entry.type === 'customerMessage')
+    return <CustomerEntry {...props} name={name} actorName={actorName} />;
+  if (entry.type === 'reply') return <ReplyEntry {...props} name={name} />;
+  if (entry.action === 'issueComment')
+    return <IssueCommentEntry entry={entry} format={format} />;
+  return (
+    <NoteEntry
+      entry={entry}
+      name={name}
+      ticketId={ticket.id}
+      canHandle={ticket.can.handle}
+      format={format}
+      onEdited={onEntryEdited}
+    />
+  );
+}
+
+function ActivityEntry({
+  entry,
+  refs,
+  format,
+  actorName,
+}: EntryItemProps & { actorName: string }) {
+  const { t } = useTranslation();
+  const customer = entry.actorType === 'customer';
+  const resolvedByCustomer =
+    customer &&
+    entry.action === 'statusChanged' &&
+    entry.changes?.some(
+      (item) => item.field === 'status' && item.to === 'done',
+    );
+  const sentences = resolvedByCustomer
+    ? [t('tickets.activity.customerResolved', { actor: actorName })]
+    : activitySentences(entry, refs, actorName, t, format);
+  const badges = resolvedByCustomer
+    ? null
+    : fieldChangeParts(entry, refs, actorName, t, format);
+  const via = entry.agentExecutionId
+    ? t('ticketAgent.viaAssistant')
+    : // The agent's own change is named by its actor; a person's, taken from its proposal, says so.
+      entry.viaAgent && entry.actorType !== 'agent'
+      ? t('tickets.activity.viaAgent')
+      : '';
+  const row = (
+    // What happened to the ticket, between the messages rather than said by either side: its dot down the avatars'
+    // column, its words under the speakers' names, its time after them as a message's is.
+    <div className='flex items-start gap-2 text-xs text-muted-foreground'>
+      <span className='relative w-8 shrink-0 self-stretch' aria-hidden='true'>
+        <span
+          data-activity-rail=''
+          className='absolute top-[0.5lh] bottom-[calc(100%-0.5lh)] inset-x-0 mx-auto w-px bg-muted-foreground/30'
+        />
+        <span className='relative flex h-[1lh] items-center justify-center'>
+          {/* The background hides the line just around the dot. */}
+          <span className='rounded-full bg-background p-1'>
+            <span className='block size-1.5 rounded-full bg-muted-foreground/60' />
+          </span>
+        </span>
+      </span>
+      {/* The time runs on after the words rather than holding a column, so a long line on a narrow screen wraps
+            as text instead of being squeezed beside it. */}
+      <div className='min-w-0 flex-1 px-3'>
+        {/* A change of tags or priority draws them as their badges, in a row that wraps; any other is words. */}
+        <p
+          className={cn(
+            'break-words',
+            badges && 'flex flex-wrap items-center gap-x-1.5 gap-y-0.5',
+          )}
+        >
+          {badges ?? (
+            <TitleChange action={entry.action} changes={entry.changes}>
+              {sentences.join(t('tickets.activity.separator'))}
+            </TitleChange>
+          )}
+          {via ? <span>{badges ? via : ` ${via}`}</span> : null}
+          <RelativeTime
+            at={entry.at}
+            full={format.fullDateTime(entry.at)}
+            className={cn('whitespace-nowrap', !badges && 'ml-2.5')}
+          />
+        </p>
+        {/* What started it, on its own line so a wrapped sentence above keeps its edge. */}
+        {processTarget(entry) ? (
+          <AgentSource
+            className='flex'
+            source={entry}
+            target={processTarget(entry)}
+          />
+        ) : null}
+      </div>
+    </div>
+  );
+  // The acknowledgement a ticket from mail was sent, right after its creation.
+  return entry.action === 'created' ? (
+    // The creation's line runs down to the acknowledgement's icon.
+    <div className='flex flex-col gap-1.5 [&:has(>:nth-child(2))>:first-child_[data-activity-rail]]:bottom-0'>
+      {row}
+    </div>
+  ) : (
+    row
+  );
+}
+
+function CustomerEntry({
+  entry,
+  ticket,
+  contactName,
+  format,
+  im,
+  translation,
+  translated,
+  translatable = false,
+  onTranslate,
+  name,
+  actorName,
+}: EntryItemProps & { name: string; actorName: string }) {
+  const { t } = useTranslation();
+  const customer = entry.actorType === 'customer';
+  const ticketMail = useTicketMail();
+  // A customer's mail too long to show whole: its beginning, and the whole on its own.
+  const fullBody = ticketMail?.cutBodies.get(entry.id);
+  // One made into a ticket by hand without its body.
+  const bodyMissing = ticketMail?.missingBodies.has(entry.id) ?? false;
+  // A customer's mail: whom it came from and was copied to.
+  const envelope = ticketMail?.envelopes.get(entry.id);
+  // Its mail's or its group message's attachments the upload policy left out.
+  const refusedFiles =
+    ticketMail?.refusedFiles.get(entry.id) ?? im.refusedFiles.get(entry.id);
+  // A reply shown without the earlier mail it quoted: where its whole mail is read.
+  const quoteHiddenUrl = ticketMail?.quoteHidden.get(entry.id);
+  return (
+    <MessageCard
+      icon={<MessageSquareIcon />}
+      label={t('tickets.timeline.customerMessage')}
+      // Where the ticket came from is its Source on the side; a message only says when someone else wrote it down.
+      meta={[
+        ...(entry.actorType === 'person'
+          ? [t('tickets.timeline.recordedBy', { name: actorName })]
+          : []),
+        // Written on a ticket merged into this one, in its mail thread or chat: said by that ticket's number.
+        ...repliedOnOf(entry).map((number) =>
+          t('tickets.timeline.repliedOn', { number }),
+        ),
+      ]}
+      at={entry.at}
+      format={format}
+      entryId={entry.id}
+      actions={
+        translatable && onTranslate ? (
+          <TranslateControl
+            pending={firstPending(translation)}
+            translated={translated}
+            onTranslate={(language) => onTranslate(language)}
+          />
+        ) : undefined
+      }
+      speaker={{
+        side: 'customer',
+        // The contact's own colour whichever way the message came; another customer of the company by their account.
+        id:
+          (customer && name !== contactName
+            ? entry.actorId
+            : ticket.contact?.id) ?? entry.id,
+        name: customer ? name : contactName,
+      }}
+      files={entry.files}
+      channel={
+        // Every customer's message says how it came, whichever ways the ticket's came.
+        entry.channel ? (
+          <CustomerChannelMark channel={entry.channel} ticket={ticket} />
+        ) : undefined
+      }
+      byline={envelope ? <MailEnvelopeLine envelope={envelope} /> : undefined}
+      footer={
+        (translation && !firstPending(translation)) ||
+        fullBody ||
+        bodyMissing ||
+        quoteHiddenUrl ||
+        refusedFiles?.length ? (
+          <>
+            {/* What is said of the original mail first, beside it; its translation after. */}
+            {quoteHiddenUrl ? <QuoteHiddenNotice url={quoteHiddenUrl} /> : null}
+            {fullBody ? (
+              <FullBodyNotice body={fullBody} />
+            ) : bodyMissing ? (
+              <MissingBodyNotice />
+            ) : null}
+            {refusedFiles?.length ? (
+              <RefusedFilesNotice files={refusedFiles} />
+            ) : null}
+            <TranslationBlock
+              translation={firstPending(translation) ? undefined : translation}
+              files={entry.files}
+              translated={translated}
+              languagesAbove={translatable}
+              onTranslate={onTranslate}
+            />
+          </>
+        ) : undefined
+      }
+    >
+      {entry.content ?? ''}
+    </MessageCard>
+  );
+}
+function useReplyFlag({ entry, ticket, onEntryEdited }: EntryItemProps) {
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
-  const ticketMail = useTicketMail();
   // A reply the automatic reply sent by itself, marked wrong from its More menu by whoever may work on the ticket, and
   // the mark taken back the same way: the reply stays with the customer, and while marked it counts against sending
   // directly. Once marked, it says so beside its name.
@@ -528,12 +764,68 @@ function EntryItem({
           }
         }
       : undefined;
+
+  return marking;
+}
+function replyStatus(
+  { entry, ticket, im }: EntryItemProps,
+  ticketMail: ReturnType<typeof useTicketMail>,
+) {
+  const delivery = ticketMail?.byEntry.get(entry.id);
+  const imDelivery = im.replies.get(entry.id);
+  const repliedThere = im.colleagues.has(entry.id);
+  const status = delivery ? (
+    <DeliveryStatus delivery={delivery} />
+  ) : imDelivery ? (
+    <ImSentMark
+      source={ticket.source}
+      delivery={imDelivery}
+      bot={im.bot}
+      onRetry={
+        ticket.can.handle ? () => void im.retry(imDelivery.id) : undefined
+      }
+    />
+  ) : repliedThere ? (
+    <ImRepliedThereMark source={ticket.source} />
+  ) : ticket.portalVisible ? (
+    // Nothing is sent: the customer reads it in the portal, which its mark says, as their own messages' does.
+    <TicketChannel source='portal' />
+  ) : undefined;
+  return status;
+}
+function replyAttribution(entry: Entry) {
+  const autoReply = entry.agentCapability === 'reply';
+  const agentMark: 'sent' | 'drafted' | undefined = autoReply
+    ? undefined
+    : entry.actorType === 'agent'
+      ? 'sent'
+      : entry.viaAgent
+        ? 'drafted'
+        : undefined;
+  const automated = autoReply
+    ? {
+        runId: entry.agentRunId,
+        used:
+          entry.actorType === 'agent'
+            ? undefined
+            : entry.agentEdited
+              ? ('edited' as const)
+              : ('asDrafted' as const),
+      }
+    : undefined;
+  return { autoReply, agentMark, automated } as const;
+}
+function ReplyEntry(props: EntryItemProps & { name: string }) {
+  const { entry, ticket, format, im, name } = props;
+  const marking = useReplyFlag(props);
+  const { t } = useTranslation();
+  const ticketMail = useTicketMail();
   // A reply in the customer's language, for a colleague to read in theirs, whoever wrote it. One translated before
   // sending has its original's language in the menu, marked as such, which opens the original with no model call.
   const [originalOpen, setOriginalOpen] = useState(false);
-  const original = entry.type === 'reply' ? entry.original : undefined;
+  const original = entry.original;
   const agentWords = useAgentWordsTranslation(
-    entry.type === 'reply' ? (entry.content ?? '') : '',
+    entry.content ?? '',
     original
       ? {
           language: original.language,
@@ -544,345 +836,108 @@ function EntryItem({
   );
   // How this reply's mail went, when it went by mail.
   const delivery = ticketMail?.byEntry.get(entry.id);
-  // A customer's mail too long to show whole: its beginning, and the whole on its own.
-  const fullBody = ticketMail?.cutBodies.get(entry.id);
-  // One made into a ticket by hand without its body.
-  const bodyMissing = ticketMail?.missingBodies.has(entry.id) ?? false;
-  // A customer's mail: whom it came from and was copied to.
-  const envelope = ticketMail?.envelopes.get(entry.id);
   // Its mail's or its group message's attachments the upload policy left out.
   const refusedFiles =
     ticketMail?.refusedFiles.get(entry.id) ?? im.refusedFiles.get(entry.id);
   // How this reply went into the customer's group or chat, when it went there.
-  const imDelivery = im.replies.get(entry.id);
+
   // A reply a colleague wrote in the customer's group itself, named as the channel names them.
   const repliedThere = im.colleagues.has(entry.id);
-  // A reply shown without the earlier mail it quoted: where its whole mail is read.
-  const quoteHiddenUrl = ticketMail?.quoteHidden.get(entry.id);
-  const name =
-    entry.actor?.name ??
-    (entry.actorId ? refs.users[entry.actorId]?.name : undefined) ??
-    (entry.actorType === 'system'
-      ? t('tickets.timeline.system')
-      : entry.actorType === 'agent'
-        ? // Named by what did it, the capability as Agent settings names it, where that says more than "Agent".
-          t(`tickets.timeline.agents.${entry.agentCapability ?? ''}`, {
-            defaultValue: t('tickets.timeline.agent'),
-          })
-        : // A customer's message that came in by mail has no account behind it: it is the ticket's contact's.
-          entry.actorType === 'customer'
-          ? contactName
-          : t('tickets.timeline.someone'));
-  // A customer writing in the portal reads as one, in words (portal design §3.8).
-  const customer = entry.actorType === 'customer';
-  const actorName = customer
-    ? t('tickets.activity.customerActor', { name })
-    : name;
-  if (entry.type === 'activity') {
-    const resolvedByCustomer =
-      customer &&
-      entry.action === 'statusChanged' &&
-      entry.changes?.some(
-        (item) => item.field === 'status' && item.to === 'done',
-      );
-    const sentences = resolvedByCustomer
-      ? [t('tickets.activity.customerResolved', { actor: actorName })]
-      : activitySentences(entry, refs, actorName, t, format);
-    const badges = resolvedByCustomer
-      ? null
-      : fieldChangeParts(entry, refs, actorName, t, format);
-    const via = entry.agentExecutionId
-      ? t('ticketAgent.viaAssistant')
-      : // The agent's own change is named by its actor; a person's, taken from its proposal, says so.
-        entry.viaAgent && entry.actorType !== 'agent'
-        ? t('tickets.activity.viaAgent')
-        : '';
-    const row = (
-      // What happened to the ticket, between the messages rather than said by either side: its dot down the avatars'
-      // column, its words under the speakers' names, its time after them as a message's is.
-      <div className='flex items-start gap-2 text-xs text-muted-foreground'>
-        <span className='relative w-8 shrink-0 self-stretch' aria-hidden='true'>
-          <span
-            data-activity-rail=''
-            className='absolute top-[0.5lh] bottom-[calc(100%-0.5lh)] inset-x-0 mx-auto w-px bg-muted-foreground/30'
-          />
-          <span className='relative flex h-[1lh] items-center justify-center'>
-            {/* The background hides the line just around the dot. */}
-            <span className='rounded-full bg-background p-1'>
-              <span className='block size-1.5 rounded-full bg-muted-foreground/60' />
-            </span>
-          </span>
-        </span>
-        {/* The time runs on after the words rather than holding a column, so a long line on a narrow screen wraps
-            as text instead of being squeezed beside it. */}
-        <div className='min-w-0 flex-1 px-3'>
-          {/* A change of tags or priority draws them as their badges, in a row that wraps; any other is words. */}
-          <p
-            className={cn(
-              'break-words',
-              badges && 'flex flex-wrap items-center gap-x-1.5 gap-y-0.5',
-            )}
-          >
-            {badges ?? (
-              <TitleChange action={entry.action} changes={entry.changes}>
-                {sentences.join(t('tickets.activity.separator'))}
-              </TitleChange>
-            )}
-            {via ? <span>{badges ? via : ` ${via}`}</span> : null}
-            <RelativeTime
-              at={entry.at}
-              full={format.fullDateTime(entry.at)}
-              className={cn('whitespace-nowrap', !badges && 'ml-2.5')}
-            />
-          </p>
-          {/* What started it, on its own line so a wrapped sentence above keeps its edge. */}
-          {processTarget(entry) ? (
-            <AgentSource
-              className='flex'
-              source={entry}
-              target={processTarget(entry)}
-            />
-          ) : null}
-        </div>
-      </div>
-    );
-    // The acknowledgement a ticket from mail was sent, right after its creation.
-    return entry.action === 'created' ? (
-      // The creation's line runs down to the acknowledgement's icon.
-      <div className='flex flex-col gap-1.5 [&:has(>:nth-child(2))>:first-child_[data-activity-rail]]:bottom-0'>
-        {row}
-      </div>
-    ) : (
-      row
-    );
-  }
-  if (entry.type === 'customerMessage')
-    return (
-      <MessageCard
-        icon={<MessageSquareIcon />}
-        label={t('tickets.timeline.customerMessage')}
-        // Where the ticket came from is its Source on the side; a message only says when someone else wrote it down.
-        meta={[
-          ...(entry.actorType === 'person'
-            ? [t('tickets.timeline.recordedBy', { name: actorName })]
-            : []),
-          // Written on a ticket merged into this one, in its mail thread or chat: said by that ticket's number.
-          ...repliedOnOf(entry).map((number) =>
-            t('tickets.timeline.repliedOn', { number }),
-          ),
-        ]}
-        at={entry.at}
-        format={format}
-        entryId={entry.id}
-        actions={
-          translatable && onTranslate ? (
-            <TranslateControl
-              pending={firstPending(translation)}
-              translated={translated}
-              onTranslate={(language) => onTranslate(language)}
-            />
-          ) : undefined
-        }
-        speaker={{
-          side: 'customer',
-          // The contact's own colour whichever way the message came; another customer of the company by their account.
-          id:
-            (customer && name !== contactName
-              ? entry.actorId
-              : ticket.contact?.id) ?? entry.id,
-          name: customer ? name : contactName,
-        }}
-        files={entry.files}
-        channel={
-          // Every customer's message says how it came, whichever ways the ticket's came.
-          entry.channel ? (
-            <CustomerChannelMark channel={entry.channel} ticket={ticket} />
-          ) : undefined
-        }
-        byline={envelope ? <MailEnvelopeLine envelope={envelope} /> : undefined}
-        footer={
-          (translation && !firstPending(translation)) ||
-          fullBody ||
-          bodyMissing ||
-          quoteHiddenUrl ||
-          refusedFiles?.length ? (
-            <>
-              {/* What is said of the original mail first, beside it; its translation after. */}
-              {quoteHiddenUrl ? (
-                <QuoteHiddenNotice url={quoteHiddenUrl} />
-              ) : null}
-              {fullBody ? (
-                <FullBodyNotice body={fullBody} />
-              ) : bodyMissing ? (
-                <MissingBodyNotice />
-              ) : null}
-              {refusedFiles?.length ? (
-                <RefusedFilesNotice files={refusedFiles} />
-              ) : null}
-              <TranslationBlock
-                translation={
-                  firstPending(translation) ? undefined : translation
-                }
-                files={entry.files}
-                translated={translated}
-                languagesAbove={translatable}
-                onTranslate={onTranslate}
-              />
-            </>
-          ) : undefined
-        }
-      >
-        {entry.content ?? ''}
-      </MessageCard>
-    );
   // A reply the customer agent prepared, sent by itself or by a colleague from its draft.
-  const autoReply = entry.type === 'reply' && entry.agentCapability === 'reply';
-  if (entry.type === 'reply')
-    return (
-      <MessageCard
-        icon={<ReplyIcon />}
-        label={t('tickets.timeline.reply')}
-        // A reply reaches the customer unless it says otherwise.
-        meta={
-          ticket.portalVisible ||
-          ticket.hasMailThread ||
-          ticket.source === 'api' ||
-          ticket.source === 'feishu' ||
-          ticket.source === 'slack' ||
-          ticket.source === 'whatsapp' ||
-          ticket.source === 'discord' ||
-          ticket.source === 'teams' ||
-          ticket.source === 'wechat'
-            ? entry.agentFlag === 'flagged'
-              ? [t('tickets.timeline.flaggedMark')]
-              : []
-            : [
-                t('tickets.timeline.replyManual'),
-                ...(entry.agentFlag === 'flagged'
-                  ? [t('tickets.timeline.flaggedMark')]
-                  : []),
-              ]
-        }
-        at={entry.at}
-        format={format}
-        entryId={entry.id}
-        speaker={{
-          side: 'staff',
-          id: entry.actorId ?? entry.id,
-          // The customer agent's own reply goes under the name Agent settings give it, with its mark for an avatar.
-          name:
-            (repliedThere ? im.colleagues.get(entry.id) : null) ??
-            (autoReply && entry.actorType === 'agent'
-              ? entry.agentName || t('tickets.timeline.agent')
-              : name),
-          agent: entry.actorType === 'agent',
-        }}
-        files={entry.files}
-        status={
-          delivery ? (
-            <DeliveryStatus delivery={delivery} />
-          ) : imDelivery ? (
-            <ImSentMark
-              source={ticket.source}
-              delivery={imDelivery}
-              bot={im.bot}
-              onRetry={
-                ticket.can.handle
-                  ? () => void im.retry(imDelivery.id)
-                  : undefined
-              }
-            />
-          ) : repliedThere ? (
-            <ImRepliedThereMark source={ticket.source} />
-          ) : ticket.portalVisible ? (
-            // Nothing is sent: the customer reads it in the portal, which its mark says, as their own messages' does.
-            <TicketChannel source='portal' />
-          ) : undefined
-        }
-        actions={agentWords.control}
-        onFlag={
-          marking
-            ? {
-                flagged: entry.agentFlag === 'flagged',
-                toggle: () => void marking(),
-              }
-            : undefined
-        }
-        // The customer agent's reply says so, its process a click away, and how a colleague sent what it drafted. Any
-        // other agent's reply says an agent sent it or a person sent what one drafted, with what started the agent.
-        autoReply={
-          autoReply
-            ? {
-                runId: entry.agentRunId,
-                used:
-                  entry.actorType === 'agent'
-                    ? undefined
-                    : entry.agentEdited
-                      ? ('edited' as const)
-                      : ('asDrafted' as const),
-              }
-            : undefined
-        }
-        agentMark={
-          autoReply
-            ? undefined
-            : entry.actorType === 'agent'
-              ? 'sent'
-              : entry.viaAgent
-                ? 'drafted'
-                : undefined
-        }
-        agentSource={
-          !autoReply && processTarget(entry) ? (
-            <AgentSource source={entry} target={processTarget(entry)} />
-          ) : undefined
-        }
-        // Whom the mail went to and was copied to, as it was sent.
-        byline={
-          delivery?.to?.length ? (
-            <MailEnvelopeLine
-              envelope={{ from: null, to: delivery.to, cc: delivery.cc ?? [] }}
-            />
-          ) : undefined
-        }
-        footer={
-          delivery ||
-          (entry.original && originalOpen) ||
-          refusedFiles?.length ||
-          agentWords.block ? (
-            <>
-              {delivery ? <DeliveryProblem delivery={delivery} /> : null}
-              {refusedFiles?.length ? (
-                <RefusedFilesNotice files={refusedFiles} />
-              ) : null}
-              {agentWords.block}
-              {/* Not there at all until its language is chosen in the menu; hiding it takes it away again. */}
-              {entry.original && originalOpen ? (
-                <OriginalBlock
-                  original={entry.original}
-                  files={entry.files}
-                  open
-                  onOpenChange={setOriginalOpen}
-                />
-              ) : null}
-            </>
-          ) : undefined
-        }
-      >
-        {entry.content ?? ''}
-      </MessageCard>
-    );
-  if (entry.action === 'issueComment')
-    return <IssueCommentEntry entry={entry} format={format} />;
+  const { autoReply, agentMark, automated } = replyAttribution(entry);
+  const status = replyStatus(props, ticketMail);
+
+  const meta: string[] = [];
+  if (!hasReplyChannel(ticket)) meta.push(t('tickets.timeline.replyManual'));
+  if (entry.agentFlag === 'flagged')
+    meta.push(t('tickets.timeline.flaggedMark'));
   return (
-    <NoteEntry
-      entry={entry}
-      name={name}
-      ticketId={ticket.id}
-      canHandle={ticket.can.handle}
+    <MessageCard
+      icon={<ReplyIcon />}
+      label={t('tickets.timeline.reply')}
+      // A reply reaches the customer unless it says otherwise.
+      meta={meta}
+      at={entry.at}
       format={format}
-      onEdited={onEntryEdited}
-    />
+      entryId={entry.id}
+      speaker={{
+        side: 'staff',
+        id: entry.actorId ?? entry.id,
+        // The customer agent's own reply goes under the name Agent settings give it, with its mark for an avatar.
+        name:
+          (repliedThere ? im.colleagues.get(entry.id) : null) ??
+          (autoReply && entry.actorType === 'agent'
+            ? entry.agentName || t('tickets.timeline.agent')
+            : name),
+        agent: entry.actorType === 'agent',
+      }}
+      files={entry.files}
+      status={status}
+      actions={agentWords.control}
+      onFlag={
+        marking
+          ? {
+              flagged: entry.agentFlag === 'flagged',
+              toggle: () => void marking(),
+            }
+          : undefined
+      }
+      // The customer agent's reply says so, its process a click away, and how a colleague sent what it drafted. Any
+      // other agent's reply says an agent sent it or a person sent what one drafted, with what started the agent.
+      autoReply={automated}
+      agentMark={agentMark}
+      agentSource={
+        !autoReply && processTarget(entry) ? (
+          <AgentSource source={entry} target={processTarget(entry)} />
+        ) : undefined
+      }
+      // Whom the mail went to and was copied to, as it was sent.
+      byline={
+        delivery?.to?.length ? (
+          <MailEnvelopeLine
+            envelope={{ from: null, to: delivery.to, cc: delivery.cc ?? [] }}
+          />
+        ) : undefined
+      }
+      footer={
+        delivery ||
+        (entry.original && originalOpen) ||
+        refusedFiles?.length ||
+        agentWords.block ? (
+          <>
+            {delivery ? <DeliveryProblem delivery={delivery} /> : null}
+            {refusedFiles?.length ? (
+              <RefusedFilesNotice files={refusedFiles} />
+            ) : null}
+            {agentWords.block}
+            {/* Not there at all until its language is chosen in the menu; hiding it takes it away again. */}
+            {entry.original && originalOpen ? (
+              <OriginalBlock
+                original={entry.original}
+                files={entry.files}
+                open
+                onOpenChange={setOriginalOpen}
+              />
+            ) : null}
+          </>
+        ) : undefined
+      }
+    >
+      {entry.content ?? ''}
+    </MessageCard>
+  );
+}
+function hasReplyChannel(ticket: TicketDetail) {
+  return (
+    ticket.portalVisible ||
+    ticket.hasMailThread ||
+    ticket.source === 'api' ||
+    ticket.source === 'feishu' ||
+    ticket.source === 'slack' ||
+    ticket.source === 'whatsapp' ||
+    ticket.source === 'discord' ||
+    ticket.source === 'teams' ||
+    ticket.source === 'wechat'
   );
 }
 

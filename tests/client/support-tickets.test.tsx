@@ -1310,6 +1310,56 @@ describe('ticket page', () => {
     },
   );
 
+  it('keeps the new ticket’s summary when the previous ticket answers late', async () => {
+    const first = held<void>();
+    const answer = api.getMockImplementation()!;
+    const second = {
+      ...detail,
+      id: 't-2',
+      number: 1025,
+      title: 'Export times out',
+    };
+    listAnswer = () => page([summary, second]);
+    const insights = (text: string) => ({
+      data: {
+        enabled: true,
+        summary: { state: 'ready', text, at: null },
+        triagePending: false,
+        customerReply: null,
+        groups: [],
+      },
+    });
+    api.mockImplementation((call: ApiCall) => {
+      if (call.path === 'tickets/t-1/agentInsights')
+        return first.promise.then(() => insights('First summary'));
+      if (call.path === 'tickets/t-2/agentInsights')
+        return insights('Export summary');
+      if (call.path === 'tickets/t-2') return { data: second };
+      if (call.path === 'tickets/t-2/entries') return { ...entries, data: [] };
+      if (call.path === 'tickets/t-2/translations') return translationsAnswer();
+      return answer(call);
+    });
+    try {
+      await render('/tickets/all/t-1');
+      await waitFor(() => expect(getsOf('tickets/t-1/agentInsights')).toBe(1));
+      const queue = await screen.findByRole('navigation', {
+        name: enUS.tickets.title,
+      });
+      await userEvent.click(
+        await within(queue).findByRole('link', { name: /Export times out/u }),
+      );
+      expect(await screen.findByText('Export summary')).toBeInTheDocument();
+      first.release();
+      await settle();
+      expect(screen.queryByText('First summary')).toBeNull();
+      expect(screen.getByText('Export summary')).toBeInTheDocument();
+      expect(getsOf('tickets/t-2/agentInsights')).toBe(1);
+      expect(getsOf('tickets/t-2/translations')).toBe(1);
+    } finally {
+      first.release();
+      api.mockImplementation(answer);
+    }
+  });
   it.each([
     ['/tickets/all/t-1', 'saved here'],
     ['/tickets/all/t-1', 'renamed by a colleague'],
@@ -3527,7 +3577,14 @@ describe('ticket page', () => {
     await waitFor(() => expect(reads('tickets')).toBeGreaterThan(before.list));
     expect(reads('tickets/t-1')).toBe(before.ticket);
     // This one changed, as when mail came in for it: it reads again by itself.
+    await settle();
+    const insightsBefore = getsOf('tickets/t-1/agentInsights');
+    const translationsBefore = getsOf('tickets/t-1/translations');
     await tell(['t-1']);
+    await waitFor(() => {
+      expect(getsOf('tickets/t-1/agentInsights')).toBe(insightsBefore + 1);
+      expect(getsOf('tickets/t-1/translations')).toBe(translationsBefore + 1);
+    });
     await waitFor(() =>
       expect(reads('tickets/t-1')).toBeGreaterThan(before.ticket),
     );
@@ -4938,6 +4995,10 @@ describe('ticket page', () => {
     expect(
       await screen.findByText('Please send us a screenshot.'),
     ).toBeInTheDocument();
+    expect(postEntry).toHaveBeenCalledTimes(1);
+    expect(postEntry).toHaveBeenCalledWith(
+      expect.objectContaining({ path: 'tickets/t-1/entries' }),
+    );
     // Sent, the box closes, leaving the actions.
     await waitFor(() =>
       expect(within(composer).queryByRole('textbox')).not.toBeInTheDocument(),
