@@ -5,6 +5,21 @@ function: Companies and contacts
 ```json
 [
   {
+    "key": "customers.revenue-default",
+    "title": "Enter annual revenue for the first time",
+    "expected": "Both company forms initially show CNY in Chinese and USD in other interface languages."
+  },
+  {
+    "key": "customers.revenue-choice",
+    "title": "Change the currency of annual revenue",
+    "expected": "Reopening the revenue editor shows the currency chosen when saving the amount."
+  },
+  {
+    "key": "customers.region-order",
+    "title": "Read a company’s location in the interface language",
+    "expected": "Chinese lists the country first and the city last. Other languages list the city first and the country last."
+  },
+  {
     "key": "customers.filter-focus",
     "title": "Resume filtering companies or contacts with the keyboard",
     "expected": "After clearing an empty search or deleting a record, keyboard focus returns to the Filters button."

@@ -5,6 +5,11 @@ function: Chat intake
 ```json
 [
   {
+    "key": "chat.reply-language",
+    "title": "Customize chat replies in the interface language",
+    "expected": "All reply fields open in the interface language and switch together when another language is selected."
+  },
+  {
     "key": "chat.bind",
     "title": "Associate a Feishu group with a company",
     "expected": "The selected company is submitted for that group.",

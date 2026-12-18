@@ -88,7 +88,7 @@ export async function renderSupport(
     readonly route: string;
     readonly grants: Grants;
     readonly api: (call: ApiCall) => unknown;
-    readonly locale?: 'en-US' | 'zh-CN';
+    readonly locale?: 'en-US' | 'zh-CN' | 'ja-JP';
     /** Sees each request's URL and headers, such as the `Idempotency-Key` a write carries. */
     readonly onRequest?: (request: {
       readonly url: string;
@@ -132,6 +132,7 @@ export async function renderSupport(
         [packageMetadata.name]: {
           'en-US': async () => ({ default: enUS }),
           'zh-CN': async () => ({ default: zhCN }),
+          'ja-JP': () => import('../../client/locales/ja-JP.js'),
         },
       },
       fetch: (input: RequestInfo | URL, init?: RequestInit) => {

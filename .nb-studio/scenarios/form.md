@@ -5,6 +5,11 @@ function: Web requests
 ```json
 [
   {
+    "key": "form.ack-language",
+    "title": "Edit the web form acknowledgment in the interface language",
+    "expected": "The editor opens the matching translation and preserves the text in other languages."
+  },
+  {
     "key": "form.open-row",
     "title": "Review a web request from its queue row",
     "expected": "Selecting the row opens the corresponding request with its sender and message."

@@ -1,4 +1,4 @@
-import { useLocale, useTranslation } from '@nocobase/i18n/client';
+import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useRef, useState } from 'react';
 
 import { FadingText } from '#components/long-text';
@@ -18,6 +18,7 @@ import type { Company } from '../../types.js';
 import { RegionPicker } from '../../region-picker.js';
 import { useRegions } from '../../use-regions.js';
 import { useSubdivisions } from '../../use-subdivisions.js';
+import { useCompanyDefaults } from '../use-company-defaults.js';
 
 export interface LocationValues {
   readonly country: string | null;
@@ -49,9 +50,8 @@ export function LocationField({
   readonly onSave: (values: LocationValues) => Promise<boolean>;
 }): ReactElement {
   const { t } = useTranslation();
-  const { locale } = useLocale();
+  const { countryFirst } = useCompanyDefaults();
   const regions = useRegions();
-  const zh = locale.startsWith('zh');
   const current: LocationValues = {
     country: company.country,
     state: company.state,
@@ -71,7 +71,7 @@ export function LocationField({
     company.state ? shownStates.nameOf(company.state) : null,
     company.country ? regions.nameOf(company.country) : null,
   ].filter((part): part is string => Boolean(part));
-  const region = (zh ? [...parts].reverse() : parts).join(zh ? ' ' : ', ');
+  const region = countryFirst ? parts.reverse().join(' ') : parts.join(', ');
   const blank = !region && !company.address;
   const shown = blank ? (
     <EmptyValue />

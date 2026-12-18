@@ -66,6 +66,7 @@ import {
   SHORT_NAME_MAX,
 } from '../name-width.js';
 import { useRegions } from '../use-regions.js';
+import { useCompanyDefaults } from './use-company-defaults.js';
 import { useSubdivisions } from '../use-subdivisions.js';
 import {
   COMPANY_TYPES,
@@ -155,6 +156,7 @@ function NewCompanyForm({
   const location = useLocation();
   const { session } = useAuthentication();
   const { locale } = useLocale();
+  const defaults = useCompanyDefaults();
   const regions = useRegions();
   const { reload } = useOutletContext<ListOutletContext>();
   const outcome = usePendingOutcome<NewInput>(
@@ -253,8 +255,7 @@ function NewCompanyForm({
     website: '',
     linkedin: '',
     annualRevenue: '',
-    // An amount starts in the reader's own currency.
-    currency: locale.startsWith('zh') ? 'CNY' : 'USD',
+    currency: defaults.currency,
     description: '',
     owner: me,
   };

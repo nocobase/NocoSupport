@@ -1,9 +1,10 @@
 import type { ApiCall } from '@nocobase/app-testing/client';
 import type { ConnectionView } from '@nocobase/app-plugin-connections/client';
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
+import { AckEditor } from '../../client/pages/support/ack-editor.js';
 import { ConnectionAutoRepliesTab } from '../../client/components/connection-auto-replies-tab.js';
 import { renderSupport, type Grants } from '../helpers/support-client.js';
 
@@ -68,4 +69,33 @@ it('shows nothing to one who may not read the platform’s Support settings, or 
   await setup({ 'settings:support.github': ['read', 'update'] }, 'github');
   expect(screen.queryByRole('switch', { name: copy.ackEnabled })).toBeNull();
   expect(api).not.toHaveBeenCalled();
+});
+
+it('opens standalone and shared replies in Japanese without replacing other languages', async () => {
+  const onChange = vi.fn();
+  const { container } = await renderSupport(
+    <>
+      <AckEditor
+        kind='webForm'
+        label='Confirmation'
+        texts={{ 'en-US': 'Hello', 'ja-JP': '受付' }}
+        disabled={false}
+        onChange={onChange}
+      />
+      <ConnectionAutoRepliesTab connection={connection('slack')} editable />
+    </>,
+    {
+      route: '/settings/connections/connection-1',
+      locale: 'ja-JP',
+      grants: { 'settings:support.slack': ['read', 'update'] },
+      api: () => ({ data: { ackEnabled: true, texts } }),
+    },
+  );
+  const field = await screen.findByDisplayValue('受付');
+  fireEvent.change(field, { target: { value: '新規' } });
+  expect(onChange).toHaveBeenCalledWith({ 'en-US': 'Hello', 'ja-JP': '新規' });
+  await screen.findByRole('switch');
+  const editors = container.querySelectorAll('textarea[lang]');
+  expect(editors.length).toBeGreaterThan(1);
+  for (const editor of editors) expect(editor).toHaveAttribute('lang', 'ja-JP');
 });
