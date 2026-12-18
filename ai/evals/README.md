@@ -28,7 +28,7 @@ Grouping is one ticket against a list of other recent tickets (`ticket` and `can
 
 Every command returns `model`, `skillVersion`, `skillHash`, `evalSetHash`, both pass rates and individual attempt problems. When the gate fails, the complete report is under `error.details.report`; on success it is under `result`. The customer reply, grouping and weekly insight commands keep their own requests and judgments; their `EVAL_BELOW_GATE` details also keep `percent` beside the report.
 
-All six commands stop immediately on gateway `config`, `auth` or `quota` failures with `EVAL_MODEL_UNAVAILABLE` and `status: unverified`, without a quality percentage or a provider message. Malformed model references fail as `INVALID_MODEL`. Output-format and expectation failures still count as quality failures.
+All evaluation commands stop immediately on gateway `config`, `auth` or `quota` failures with `EVAL_MODEL_UNAVAILABLE` and `status: unverified`, without a quality percentage or a provider message. A malformed `--model` fails with `INVALID_MODEL` before startup and leaves no evaluation record. Omit it to use the model in Agent settings. Output-format and expectation failures still count as quality failures.
 
 ## Where results are kept
 

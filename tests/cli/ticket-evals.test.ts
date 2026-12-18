@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 
 import EvalAssistant from '../../cli/commands/eval-assistant.js';
 import EvalReplyDraft from '../../cli/commands/eval-reply-draft.js';
@@ -31,6 +31,7 @@ import EvalGroupBrief from '../../cli/commands/eval-group-brief.js';
 import EvalGrouping from '../../cli/commands/eval-grouping.js';
 import EvalInsight from '../../cli/commands/eval-insight.js';
 import EvalTranslation from '../../cli/commands/eval-translation.js';
+import { evalModelOf } from '../../cli/commands/lib/ticket-eval.js';
 import createEvalRuns from '../../database/main/migrations/202611161200_create_support_eval_runs.js';
 import createEvalJobs from '../../database/main/migrations/202611190200_create_support_eval_jobs.js';
 
@@ -155,6 +156,7 @@ async function fixture(
       },
     },
   };
+  const start = vi.fn(async () => {});
   const Bound = bindAppCommand(definition.command, {
     rootDir,
     id: `app:eval-${definition.name}`,
@@ -162,7 +164,7 @@ async function fixture(
       ({ env: {}, scope: { destroy: async () => {} } }) as never,
     createApp: () =>
       ({
-        start: async () => {},
+        start,
         shutdown: async () => {},
         container: {
           resolve: (token: unknown) => {
@@ -177,7 +179,7 @@ async function fixture(
     (
       await connection.query.selectFrom('supportEvalRuns').selectAll().execute()
     ).map((row) => ({ ...row, outcomes: JSON.parse(String(row.outcomes)) }));
-  return { Bound, requests, contents, database, recorded, rootDir };
+  return { Bound, requests, contents, database, recorded, rootDir, start };
 }
 
 test('case selection and explicit synthetic diagnostics run only three selected attempts', async () => {
@@ -513,7 +515,7 @@ for (const definition of legacyDefinitions) {
   });
 }
 
-for (const definition of [...definitions, ...legacyDefinitions]) {
+function testUnavailableModel(definition: EvalDefinition) {
   for (const code of ['config', 'auth', 'quota']) {
     test(`${definition.name}: ${code} aborts without a quality score or provider message`, async () => {
       const { Bound, requests, recorded } = await fixture(definition, -1, code);
@@ -635,7 +637,69 @@ const caseDefinitions: EvalDefinition[] = [
   },
 ];
 
+test('only an omitted model may fall back to Agent settings', async () => {
+  const { database } = await fixture(caseDefinitions[0]!);
+  const connection = database.connection();
+  const model = { modelService: 'fixture', model: 'default' };
+  await connection.query
+    .insertInto('supportSettings')
+    .values({
+      key: 'agent',
+      values: JSON.stringify({ model }),
+      version: 1,
+      updatedAt: new Date(),
+    })
+    .execute();
+  await expect(evalModelOf(connection, undefined)).resolves.toEqual(model);
+  for (const flag of ['invalid', 'openai/'])
+    await expect(evalModelOf(connection, flag)).rejects.toMatchObject({
+      code: 'INVALID_MODEL',
+    });
+});
+
+test('an ordinary model error counts as a failed attempt and the remaining cases still run', async () => {
+  const { Bound, requests, recorded } = await fixture(
+    caseDefinitions[0]!,
+    -1,
+    'badResponse',
+  );
+  const run = await runAppCommand(Bound, [
+    '--model',
+    'fixture/model',
+    '--runs',
+    '2',
+    '--json',
+  ]);
+  expect(run.json()).toMatchObject({ error: { code: 'EVAL_BELOW_GATE' } });
+  expect(requests).toHaveLength(4);
+  expect(await recorded()).toMatchObject([
+    {
+      status: 'belowGate',
+      passAll: 0,
+      outcomes: ['first', 'second'].map((id) => ({
+        id,
+        attempts: [1, 2].map((attempt) => ({
+          attempt,
+          problems: ['ModelError'],
+        })),
+      })),
+    },
+  ]);
+});
+
 for (const definition of caseDefinitions) {
+  test(`${definition.name}: invalid models fail before startup and leave no record`, async () => {
+    const { Bound, start, requests, recorded } = await fixture(definition);
+    for (const model of ['invalid', 'openai/']) {
+      const run = await runAppCommand(Bound, ['--model', model, '--json']);
+      expect(run.exitCode).toBe(2);
+      expect(run.json()).toMatchObject({ error: { code: 'INVALID_MODEL' } });
+    }
+    expect(start).not.toHaveBeenCalled();
+    expect(requests).toEqual([]);
+    expect(await recorded()).toEqual([]);
+  });
+
   test(`${definition.name}: keeps its own judgment and writes a full record`, async () => {
     const { Bound, requests, contents, recorded } = await fixture(definition);
     const run = await runAppCommand(Bound, [
@@ -694,6 +758,8 @@ for (const definition of [
   ...legacyDefinitions,
   ...caseDefinitions,
 ]) {
+  testUnavailableModel(definition);
+
   test(`${definition.name}: no chosen model is kept as unverified before NO_MODEL`, async () => {
     const { Bound, requests, contents, recorded } = await fixture(definition);
     const run = await runAppCommand(Bound, ['--runs', '2', '--json']);

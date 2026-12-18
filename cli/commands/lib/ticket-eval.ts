@@ -64,9 +64,10 @@ export async function evalModelOf(
   connection: Parameters<typeof readSetting>[0],
   flag: string | undefined,
 ) {
+  assertEvalModelArgument(flag);
   const at = flag?.indexOf('/') ?? -1;
   const model =
-    flag && at > 0
+    flag !== undefined
       ? { modelService: flag.slice(0, at), model: flag.slice(at + 1) }
       : (await readSetting(connection, 'agent')).values.model;
   if (!model)

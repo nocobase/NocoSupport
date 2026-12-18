@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 import {
   DEFAULT_ADMIN_CREDENTIALS,
   signIn,
@@ -10,6 +11,11 @@ import { createAppTest } from '@nocobase/app-testing/server';
 import { databaseManagerToken, type DatabaseConnection } from '@nocobase/db';
 import { afterAll, beforeAll, beforeEach, expect, vi } from 'vitest';
 
+import {
+  EVAL_ROOT_DIR,
+  evaluateSet,
+  translationSet,
+} from '../../server/providers/support-agents/eval-sets.js';
 import { createSupportTestServer } from '../helpers/support-test-server.js';
 import { FakeModel } from './fixtures/fake-model.js';
 
@@ -383,6 +389,49 @@ test('a cancelled evaluation stops before its next model call and is not recorde
       )
       .execute(),
   ).toEqual([]);
+});
+
+test('a partial translation evaluation runs and records only the selected case, even when interrupted', async ({
+  app,
+  testApp,
+}) => {
+  const { model: chosen } = await world(testApp);
+  const [modelService, name] = chosen.split('/');
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  const progress = vi.fn();
+  const id = 'chinese-around-an-english-log';
+  const options = {
+    rootDir: EVAL_ROOT_DIR,
+    agents: app.container.resolve(agentsToken),
+    connection,
+    model: { modelService: modelService!, model: name! },
+    runs: 2,
+    minPass: 80,
+    environment: 'test',
+    caseIds: [id],
+    progress,
+  };
+  const { report } = await evaluateSet(translationSet, options);
+  expect(progress.mock.calls).toEqual([
+    [id, 1],
+    [id, 2],
+  ]);
+  expect(model.requests).toHaveLength(2);
+  expect(report).toMatchObject({ cases: 1, outcomes: [{ id }] });
+
+  model.answer = { status: 401 };
+  const runId = randomUUID();
+  await expect(
+    evaluateSet(translationSet, { ...options, id: runId }),
+  ).rejects.toMatchObject({ code: 'EVAL_MODEL_UNAVAILABLE' });
+  expect(model.requests).toHaveLength(3);
+  const row = await connection.query
+    .selectFrom('supportEvalRuns')
+    .selectAll()
+    .where('id', '=', runId)
+    .executeTakeFirstOrThrow();
+  expect(row).toMatchObject({ cases: 1, status: 'unverified', passAll: null });
+  expect(JSON.parse(String(row.outcomes))).toMatchObject([{ id }]);
 });
 
 test('an unavailable model leaves the evaluation unverified, with its reason, as on the command line', async ({
