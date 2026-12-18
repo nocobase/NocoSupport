@@ -174,7 +174,13 @@ describe('the description editor', () => {
     expect(
       screen.getByRole('textbox', { name: 'Description' }),
     ).toHaveTextContent('Thanks');
-    // Out of full screen, Escape is the composer's again.
+    // Out of full screen, Escape is the composer's again, once the text has its focus back: the editor returns it a
+    // frame after it leaves full screen, and a key pressed before that reaches the page instead.
+    await waitFor(() =>
+      expect(
+        screen.getByRole('textbox', { name: 'Description' }),
+      ).toHaveFocus(),
+    );
     await userEvent.keyboard('{Escape}');
     expect(onEscape).toHaveBeenCalledOnce();
   });

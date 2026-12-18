@@ -941,6 +941,7 @@ test('lists sort by the ticket number and by status rank, and refuse other field
 });
 
 test('a search by number puts that ticket first, ahead of those whose numbers only hold its digits', async ({
+  connection,
   testApp,
 }) => {
   const { agent, lead, company, contact } = await world(testApp);
@@ -954,26 +955,29 @@ test('a search by number puts that ticket first, ahead of those whose numbers on
       })
     ).body.data as Body;
   const first = await make();
-  // Made until a later ticket's number holds the first one's digits (ticket 1, then 10). Tests earlier in this file
-  // made tickets too, so the first may be 15, whose digits come back first in 115: the bound is the next number that
-  // puts a 1 before them.
-  const digits = String(first.number);
-  const bound = 10 ** digits.length + 1;
-  let later: Body | undefined;
-  for (let count = 0; count < bound && !later; count += 1) {
-    const made = await make();
-    if (String(made.number).includes(String(first.number))) later = made;
+  // Give the second real ticket a larger number containing the first.
+  // Creating every intervening number made setup depend on the suite order.
+  const later = await make();
+  const setNumber = (number: number) =>
+    connection.query
+      .updateTable('tickets')
+      .set({ number })
+      .where('id', '=', later.id)
+      .execute();
+  await setNumber(Number(`1${first.number}`));
+  try {
+    // Newest number first would put it last: the number typed still leads.
+    const found = await send(
+      lead,
+      'GET',
+      `/tickets?q=${encodeURIComponent(`#${first.number}`)}&sort=number&order=desc`,
+    );
+    expect(found.body.data[0].id).toBe(first.id);
+    expect(found.body.data.map((t: Body) => t.id)).toContain(later.id);
+    expect(found.body.meta.total).toBe(found.body.data.length);
+  } finally {
+    await setNumber(later.number);
   }
-  expect(later).toBeDefined();
-  // Newest number first would put it last: the number typed still leads.
-  const found = await send(
-    lead,
-    'GET',
-    `/tickets?q=${encodeURIComponent(`#${first.number}`)}&sort=number&order=desc`,
-  );
-  expect(found.body.data[0].id).toBe(first.id);
-  expect(found.body.data.map((t: Body) => t.id)).toContain(later!.id);
-  expect(found.body.meta.total).toBe(found.body.data.length);
 });
 
 test('renaming the open state keeps the history it rewrites as it was stored', async ({

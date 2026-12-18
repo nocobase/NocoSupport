@@ -13,8 +13,23 @@ import { FetchRefused } from '../../server/support/knowledge-sources/fetch.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 
 // A public demo deployment (Demo Mode, .agents/rules/demo-data.md): the plugin imports, clears and resets the dataset
-// sample data builds, and refuses the visitors' writes. The import writes a whole dataset.
+// sample data builds, and refuses the visitors' writes.
 vi.setConfig({ testTimeout: 240_000 });
+
+vi.mock('../../server/support/demo/content/index.js', async (original) => {
+  const actual =
+    await original<
+      typeof import('../../server/support/demo/content/index.js')
+    >();
+  const { accountStory } = await import('./fixtures/demo-account-story.js');
+  return {
+    ...actual,
+    demoContent: {
+      ...actual.demoContent,
+      'zh-CN': accountStory(actual.demoContent['zh-CN']),
+    },
+  };
+});
 
 const test = createAppTest({
   createServer: createStandaloneServer,

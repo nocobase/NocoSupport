@@ -7,7 +7,12 @@ test.skip(!applicationUrl, 'Set APP_URL to the running application entry.');
 const fixture = `${applicationUrl?.replace(/\/$/, '')}/tests/fixtures/dialog-footer.html`;
 
 async function geometry(page: Page) {
-  return page.getByTestId('cancel').evaluate((cancel) => {
+  return page.getByTestId('cancel').evaluate(async (cancel) => {
+    await document.fonts.ready;
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => resolve()),
+    );
+
     const submit = document.querySelector('[data-testid=submit]')!;
     const footer = cancel.parentElement!;
     const panel = cancel.closest('[role=dialog], [role=alertdialog]')!;
@@ -30,6 +35,13 @@ async function geometry(page: Page) {
       };
     };
     return {
+      moving: document
+        .getAnimations()
+        .some(
+          (animation) =>
+            animation.playState === 'running' &&
+            animation.effect?.getComputedTiming().iterations !== Infinity,
+        ),
       cancel: measure(cancel),
       submit: measure(submit),
       footer: measure(footer),
@@ -43,16 +55,21 @@ async function geometry(page: Page) {
 
 async function checkGeometry(page: Page) {
   await expect(page.getByTestId('cancel')).toBeVisible();
-  let previous = '';
+  // Compare consecutive frames after finite entrance animations finish.
+  // A pending spinner loops forever and does not move the controls.
+  let result = await geometry(page);
   await expect
-    .poll(async () => {
-      const current = JSON.stringify(await geometry(page));
-      const stable = current === previous;
-      previous = current;
-      return stable;
-    })
+    .poll(
+      async () => {
+        const previous = result;
+        result = await geometry(page);
+        return (
+          !result.moving && JSON.stringify(result) === JSON.stringify(previous)
+        );
+      },
+      { intervals: [16, 32, 64, 100] },
+    )
     .toBe(true);
-  const result = await geometry(page);
   const { cancel, submit, footer, panel, horizontal } = result;
   expect(cancel.height).toBeGreaterThanOrEqual(cancel.minHeight - 1);
   expect(submit.height).toBeGreaterThanOrEqual(submit.minHeight - 1);

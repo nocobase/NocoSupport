@@ -1,12 +1,21 @@
 import { createApp } from '../../server/app.js';
 import authConfig from '../../server/config/auth.js';
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import {
   createTestAppConfig,
   type TestAppConfig,
 } from '@nocobase/app-testing/server';
 import {
+  copyFileSync,
   mkdirSync,
   mkdtempSync,
   rmSync,
@@ -130,6 +139,40 @@ const tempDirs: string[] = [];
 const testConfigs: TestAppConfig[] = [];
 const TEST_REALTIME_TOPIC = 'test:realtime';
 const require = createRequire(import.meta.url);
+
+// Transport and lifecycle tests need the schema but never exercise installation.
+// Build a private, unseeded image once, close it before copying, and still
+// start each real application on its own provisioned file. Installation
+// tests and non-file dialects continue to start with empty databases.
+let template: TestAppConfig | undefined;
+function sqliteFile(config: TestAppConfig) {
+  const connection = config.testDatabases.connectionConfig('main');
+  if (
+    connection.dialect === 'sqlite' &&
+    'filename' in connection &&
+    typeof connection.filename === 'string'
+  ) {
+    return connection.filename;
+  }
+}
+
+beforeAll(async () => {
+  if ((process.env.NOCOBASE_TEST_DB_DIALECT?.trim() || 'sqlite') !== 'sqlite')
+    return;
+  template = await createTestAppConfig({
+    config: {
+      auth: { secret: 'test-auth-secret-at-least-32-characters' },
+      database: { connections: { main: { seeds: { autoRun: false } } } },
+    },
+  });
+  const server = await createStandaloneServer({
+    configPath: template.path,
+    env: { APP_STORAGE_DIR: path.join(template.directory, 'storage') },
+    viteDevUrl: false,
+  });
+  await server.close();
+});
+afterAll(async () => template?.dispose());
 
 function requestApp(
   app: FetchableResource,
@@ -1433,6 +1476,13 @@ function createInstalledStandaloneServer(
 }
 
 function createEmbeddedPluginFixture(rootDir: string): void {
+  // These two fixtures resolve their own root config and default SQLite path.
+  const image = template && sqliteFile(template);
+  if (image) {
+    mkdirSync(path.join(rootDir, 'data'), { recursive: true });
+    copyFileSync(image, path.join(rootDir, 'data', 'database.sqlite'));
+  }
+
   // Derived from the composition root rather than written out again. The embedded server resolves every plugin
   // `server/plugins.ts` declares, and a temporary root resolves nothing it is not given, so a separate list has to
   // be updated whenever a plugin is registered — and a copy of a list is a copy that goes stale.
@@ -1597,6 +1647,15 @@ async function writeRuntimeTestConfig(
     },
   });
   testConfigs.push(config);
+  if (
+    template &&
+    env.DB_SEEDS_AUTO_RUN !== 'true' &&
+    env.DB_MIGRATIONS_AUTO_RUN !== 'false'
+  ) {
+    const source = sqliteFile(template);
+    const target = sqliteFile(config);
+    if (source && target) copyFileSync(source, target);
+  }
   return config.path;
 }
 

@@ -121,8 +121,12 @@ async function person(
 async function world(testApp: TestApp) {
   const n = ++worlds;
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
-  const lead = await person(testApp, admin, `lead${n}`, ['support-supervisor']);
-  const agent = await person(testApp, admin, `agent${n}`, ['support-agent']);
+  // Each account has its own role and session. Allow the independent password
+  // work to overlap while the database serializes writes when necessary.
+  const [lead, agent] = await Promise.all([
+    person(testApp, admin, `lead${n}`, ['support-supervisor']),
+    person(testApp, admin, `agent${n}`, ['support-agent']),
+  ]);
   const company = (
     await send(lead, 'POST', '/companies', {
       name: `远山科技${n}`,
@@ -3201,10 +3205,11 @@ async function figures(
     .where('status', 'in', ['accepted', 'edited', 'rejected', 'sent'])
     .execute();
   const at = Date.now() - 60_000;
-  for (const [index, status] of statuses.entries())
-    await connection.query
-      .insertInto('supportAgentSuggestions')
-      .values({
+  if (!statuses.length) return;
+  await connection.query
+    .insertInto('supportAgentSuggestions')
+    .values(
+      statuses.map((status, index) => ({
         id: randomUUID(),
         runId: randomUUID(),
         ticketId,
@@ -3215,8 +3220,9 @@ async function figures(
         decidedById: null,
         decidedAt: new Date(at - index * 1000),
         createdAt: new Date(at - index * 1000),
-      })
-      .execute();
+      })),
+    )
+    .execute();
 }
 
 const groundedReply = (reply: string) => [

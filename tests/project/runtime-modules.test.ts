@@ -40,14 +40,16 @@ describe('runtime modules', () => {
       file.endsWith('.tsx'),
     );
     expect(files).toContain('button.tsx');
-    for (const file of files) {
-      const id = `#components/ui/${file.slice(0, -'.tsx'.length)}`;
-      const source = await readFile(path.join(componentsDir, file), 'utf8');
-      expect({ id, exports: manifest.modules[id]?.exports }).toEqual({
-        id,
-        exports: sourceExports(source),
-      });
-    }
+    await Promise.all(
+      files.map(async (file) => {
+        const id = `#components/ui/${file.slice(0, -'.tsx'.length)}`;
+        const source = await readFile(path.join(componentsDir, file), 'utf8');
+        expect({ id, exports: manifest.modules[id]?.exports }).toEqual({
+          id,
+          exports: sourceExports(source),
+        });
+      }),
+    );
     for (const id of [
       'react',
       'react/jsx-runtime',

@@ -10,8 +10,23 @@ import { knowledgeSourcesRuntime } from '../../server/providers/support-knowledg
 import { FetchRefused } from '../../server/support/knowledge-sources/fetch.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 
-// The import writes a whole dataset through the application: it takes longer than the default.
+// The import creates all portal accounts through the application: it takes longer than the default.
 vi.setConfig({ testTimeout: 120_000 });
+vi.mock('../../server/support/demo/content/index.js', async (original) => {
+  const actual =
+    await original<
+      typeof import('../../server/support/demo/content/index.js')
+    >();
+  const { accountStory } = await import('./fixtures/demo-account-story.js');
+  return {
+    ...actual,
+    demoContent: {
+      ...actual.demoContent,
+      'zh-CN': accountStory(actual.demoContent['zh-CN']),
+    },
+  };
+});
+
 const test = createAppTest({
   createServer: createStandaloneServer,
   config: {
@@ -65,6 +80,7 @@ test('the import sets each portal password in a transaction of its own', async (
   const demo = app.container.resolve(supportDemoToken);
   await demo.generate({ actorId: admin.user.id, language: 'zh-CN' });
 
+  expect((await demo.status(true)).status).toBe('present');
   const counts = [...resets.values()];
   expect(counts.reduce((sum, count) => sum + count, 0)).toBeGreaterThan(10);
   expect(Math.max(...counts)).toBe(1);

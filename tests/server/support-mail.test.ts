@@ -990,21 +990,40 @@ test('mail without a subject is titled so, in its language, and replies take the
   );
 });
 
+// Drive the provider wait only after the real poll reaches startSync. Advancing
+// Date with the timers keeps the production deadline and its one-second checks.
+async function pollDuringSync(
+  w: Awaited<ReturnType<typeof world>>,
+  checks: number,
+) {
+  const started = Promise.withResolvers<void>();
+  vi.mocked(w.mock.startSync).mockImplementationOnce(async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    started.resolve();
+    return { id: 'sync-under-way', status: 'running' } as never;
+  });
+  try {
+    const poll = w.poll();
+    await Promise.race([started.promise, poll]);
+    await vi.advanceTimersByTimeAsync(checks * 1000);
+    await poll;
+    expect(w.mock.getSyncRun).toHaveBeenCalledTimes(checks);
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
 test('mail the provider synchronization brings is taken in by the check that started it', async ({
   testApp,
 }) => {
   const w = await world(testApp);
   // The synchronization is under way when the check starts it, and brings the mail before it is over.
-  vi.mocked(w.mock.startSync).mockResolvedValueOnce({
-    id: 'sync-under-way',
-    status: 'running',
-  } as never);
   let brought: { message: { id: string } } | undefined;
   vi.mocked(w.mock.getSyncRun).mockImplementationOnce(async () => {
     brought = w.message();
     return { id: 'sync-under-way', status: 'completed' } as never;
   });
-  await w.poll();
+  await pollDuringSync(w, 1);
   expect(brought).toBeDefined();
   const [row] = await w.rows('supportMailMessages', {
     messageId: brought!.message.id,
@@ -1017,16 +1036,12 @@ test('a long synchronization is not waited out: mail it has stored is taken in b
 }) => {
   const w = await world(testApp);
   // A run that goes on, as IMAP copy verification does for tens of seconds, with a mail it stored already.
-  vi.mocked(w.mock.startSync).mockResolvedValueOnce({
-    id: 'sync-long',
-    status: 'running',
-  } as never);
   vi.mocked(w.mock.getSyncRun).mockImplementation(
-    async () => ({ id: 'sync-long', status: 'running' }) as never,
+    async () => ({ id: 'sync-under-way', status: 'running' }) as never,
   );
   const stored = w.message();
   const started = Date.now();
-  await w.poll();
+  await pollDuringSync(w, 5);
   // Within the brief wait, not the run's length.
   expect(Date.now() - started).toBeLessThan(9_000);
   const [row] = await w.rows('supportMailMessages', {

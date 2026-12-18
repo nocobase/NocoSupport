@@ -4,7 +4,9 @@ import { expect, it } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
 import HomePage from '../../client/pages/home/index.js';
-import { renderAuthenticatedClient } from '../helpers/authenticated-client.js';
+import { createAuthenticatedClientRenderer } from '../helpers/authenticated-client.js';
+
+const renderAuthenticatedClient = createAuthenticatedClientRenderer();
 
 function Where() {
   return <output aria-label='Route'>{useLocation().pathname}</output>;

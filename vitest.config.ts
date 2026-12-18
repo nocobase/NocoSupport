@@ -59,7 +59,10 @@ export default defineConfig({
           name: 'node',
           include: ['tests/{server,database,cli,project}/**/*.test.{ts,tsx}'],
           ...serverTimeouts,
-          setupFiles: ['./tests/setup/foundation-scan.ts'],
+          setupFiles: [
+            './tests/setup/foundation-scan.ts',
+            './tests/setup/sqlite.ts',
+          ],
         },
       }),
       createReactVitestConfig({
@@ -70,6 +73,7 @@ export default defineConfig({
           include: ['tests/client/**/*.test.{ts,tsx}'],
           setupFiles: [
             './tests/setup/client-config.ts',
+            './tests/setup/sqlite.ts',
             './tests/setup/foundation-scan.ts',
           ],
           server: {
