@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 
 import type { AuthEnv } from '@nocobase/app-plugin-authentication';
@@ -22,7 +22,12 @@ import { z } from 'zod';
 
 import type { SupportApiConfig } from '../../config/support-api.js';
 import { reopenUntil } from '../../lifecycles/tickets.js';
-import { pendingUploads, take } from '../../support/api-limits.js';
+import {
+  markRefused,
+  pendingUploads,
+  refusedUntil,
+  take,
+} from '../../support/api-limits.js';
 import { pendingUploadsFull, rateLimited } from './api-limits.js';
 import { recordCustomerMessage } from '../../support/customer-message.js';
 import {
@@ -351,11 +356,27 @@ export function integrationRoutes(
   const root = (): DatabaseConnection => database.connection();
   const routes = new Hono<IntegrationEnv>();
 
+  /**
+   * Failed keys are limited by socket address only, never by forwarded headers. Once an address is over
+   * its quota, each key that still fails is remembered for the rest of the window, so repeating it is
+   * refused before the key is hashed and looked up. An address keeps at most as many marks per window as
+   * its quota of failed keys, which bounds the rows it can make us write and later delete. Other keys from
+   * the same address, such as a valid one behind a shared proxy, still reach authentication.
+   */
   const authenticate: MiddlewareHandler<IntegrationEnv> = async (c, next) => {
+    const address = getClientAddress(c) ?? 'unknown';
+    const key = c.req.header('x-api-key');
+    const knownBad = key
+      ? `badkey:${address}:${createHash('sha256').update(key).digest('hex').slice(0, 32)}`
+      : null;
+    if (knownBad) {
+      const retryAfter = await refusedUntil(root(), knownBad, 'auth');
+      if (retryAfter !== null) return rateLimited(c, 'auth', retryAfter);
+    }
     const response = await deps.authenticate(c, next);
     if (!response) return;
     // Better Auth answers malformed keys with 403 and unknown keys with 401.
-    if (response.status === 403 && c.req.header('x-api-key')) {
+    if (response.status === 403 && key) {
       const body = (await response.clone().json()) as {
         error?: { reason?: string };
       };
@@ -363,17 +384,16 @@ export function integrationRoutes(
     } else if (response.status !== 401) {
       return response;
     }
-    // Use only the socket address. A shared proxy bucket cannot block a key that passes authentication.
-    const address = getClientAddress(c) ?? 'unknown';
-    const decision = await take(
-      root(),
-      `ip:${address}`,
-      'auth',
-      limits().failedKeysPerMinute,
-    );
-    return decision.allowed
-      ? response
-      : rateLimited(c, 'auth', decision.retryAfter);
+    // One clock for the count and the mark, so a request crossing the minute cannot mark the next window.
+    const now = Date.now();
+    const owner = `ip:${address}`;
+    const limit = limits().failedKeysPerMinute;
+    const decision = await take(root(), owner, 'auth', limit, now);
+    if (decision.allowed) return response;
+    // An address keeps at most `limit` marks per window; past that a new key is authenticated each time.
+    if (knownBad)
+      await markRefused(root(), owner, knownBad, 'auth', limit, limit, now);
+    return rateLimited(c, 'auth', decision.retryAfter);
   };
 
   const serviceUserOf = (c: Context<IntegrationEnv>): string => {

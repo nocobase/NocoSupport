@@ -15,6 +15,71 @@ type LimitDecision =
   | { allowed: true }
   | { allowed: false; retryAfter: number; firstRefusal: boolean };
 
+function windowOf(scope: string, kind: ApiLimitKind, now: number) {
+  const windowStart = Math.floor(now / MINUTE_MS) * MINUTE_MS;
+  return {
+    id: `${scope}:${kind}:${windowStart}`,
+    windowStart,
+    retryAfter: Math.ceil((windowStart + MINUTE_MS - now) / 1000),
+  };
+}
+
+/**
+ * Marks `scope` refused for the rest of the window, in the same table as `take`, so the next request with
+ * it is answered by `refusedUntil` alone. `owner` is the window `take` refused, and pass the `now` it was
+ * given: the mark lands in the window that refusal counted, even when the request crosses the minute.
+ * Each mark claims one slot past `limit` on the owner's counter first, so an owner keeps at most `cap`
+ * marks per window. Without a slot nothing is written and the key is simply authenticated next time.
+ * Returns whether the mark was written. Rows expire with the window's retention.
+ */
+export async function markRefused(
+  connection: DatabaseConnection,
+  owner: string,
+  scope: string,
+  kind: ApiLimitKind,
+  limit: number,
+  cap: number,
+  now: number,
+): Promise<boolean> {
+  const { id, windowStart } = windowOf(scope, kind, now);
+  const client = await connection.client<{
+    raw(sql: string, bindings: readonly (string | number)[]): unknown;
+  }>();
+  // `take` refuses at any count at or past `limit`, so counting marks on the same row changes no decision.
+  const claimed = await connection.query
+    .updateTable(WINDOWS)
+    .set({ count: client.raw('?? + ?', ['count', 1]) })
+    .where('id', '=', windowOf(owner, kind, now).id)
+    .where('count', '>=', limit)
+    .where('count', '<', limit + cap)
+    .execute();
+  if (claimed.updatedCount !== 1) return false;
+  try {
+    await connection.query
+      .insertInto(WINDOWS)
+      .values({ id, count: 1, windowStart: new Date(windowStart) })
+      .execute();
+  } catch (error) {
+    if (!isUniqueConstraintViolation(error)) throw error;
+  }
+  return true;
+}
+
+/** Seconds until the window ends when `markRefused` marked `scope` in it, else null. One primary-key read. */
+export async function refusedUntil(
+  connection: DatabaseConnection,
+  scope: string,
+  kind: ApiLimitKind,
+  now = Date.now(),
+): Promise<number | null> {
+  const { id, retryAfter } = windowOf(scope, kind, now);
+  const marked = await connection.query
+    .selectFrom(WINDOWS)
+    .where('id', '=', id)
+    .exists();
+  return marked ? retryAfter : null;
+}
+
 /** The connection is the root: every statement commits independently of the request's business transaction. */
 export async function take(
   connection: DatabaseConnection,
@@ -23,9 +88,7 @@ export async function take(
   limit: number,
   now = Date.now(),
 ): Promise<LimitDecision> {
-  const windowStart = Math.floor(now / MINUTE_MS) * MINUTE_MS;
-  const id = `${scope}:${kind}:${windowStart}`;
-  const retryAfter = Math.ceil((windowStart + MINUTE_MS - now) / 1000);
+  const { id, windowStart, retryAfter } = windowOf(scope, kind, now);
   const query = connection.query;
   // QueryAdapter maps the table name and binds the predicates. Its driver client supplies the arithmetic expression.
   const client = await connection.client<{
