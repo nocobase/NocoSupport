@@ -96,10 +96,12 @@ async function readAgain(
     .getQueryCache()
     .findAll({ queryKey: NAVIGATION_COUNTS_KEY })
     .filter((query) => query.state.data !== undefined);
-  const shownOf = (key: readonly unknown[]) =>
-    String(key[NAVIGATION_COUNTS_KEY.length] ?? '')
-      .split(',')
-      .filter((name) => changed.has(name));
+  const shownOf = (key: readonly unknown[]) => {
+    const shown = key[NAVIGATION_COUNTS_KEY.length];
+    return typeof shown === 'string'
+      ? shown.split(',').filter((name) => changed.has(name))
+      : [];
+  };
   const asked = [
     ...new Set(queries.flatMap((query) => shownOf(query.queryKey))),
   ];
