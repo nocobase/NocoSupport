@@ -361,6 +361,37 @@ it('says why a contact with another address cannot be used', async () => {
   ).toBeTruthy();
 });
 
+it('keeps a new contact ready to retry when the mailbox is unavailable', async () => {
+  const user = userEvent.setup();
+  const api = await queue(
+    decider,
+    {
+      ...detail,
+      match: {
+        contact: { id: 'c1', name: 'Sam' },
+        company: { id: 'co1', name: 'Acme' },
+      },
+    },
+    (call) =>
+      call.method === 'POST' ? apiError(400, 'MAILBOX_DISABLED') : undefined,
+  );
+  await user.click(await screen.findByText(enUS.mail.newContact));
+  const name = screen.getByLabelText(new RegExp(enUS.formRequests.contactName));
+  await user.clear(name);
+  await user.type(name, 'Casey');
+  const convert = screen.getByRole('button', { name: 'Create ticket' });
+  await user.click(convert);
+  expect(
+    await screen.findByText(enUS.formRequests.mailboxUnavailable),
+  ).toBeVisible();
+  expect(posted(api, 'formRequests/r1/convert')).toEqual({
+    companyId: 'co1',
+    name: 'Casey',
+  });
+  expect(name).toHaveValue('Casey');
+  expect(convert).toBeEnabled();
+});
+
 it('sets a request aside only after asking', async () => {
   const user = userEvent.setup();
   const api = await queue(decider, detail, (call) =>

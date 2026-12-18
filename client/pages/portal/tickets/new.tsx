@@ -170,26 +170,50 @@ function NewTicketForm({
         ? t('support.nameTooLong', nameLimit(REQUEST_TEXT_MAX))
         : undefined;
 
+  function showErrors(found: Errors): boolean {
+    if (!found.title && !found.description) return false;
+    setErrors(found);
+    setChecking(true);
+    document
+      .getElementById(
+        found.title ? `${FORM_ID}-title` : `${FORM_ID}-description`,
+      )
+      ?.focus();
+    return true;
+  }
+
+  function submitFailure(error: unknown): void {
+    if (isAccessDenied(error)) return accessEnded();
+    if (handleFileError(error, setFilesError)) return;
+    // Only highlight fields refused by the server that also fail local validation.
+    const fields = violatedFields(error);
+    if (
+      showErrors({
+        ...(fields.includes('title') ? { title: titleError(title) } : {}),
+        ...(fields.includes('description')
+          ? { description: descriptionError(description) }
+          : {}),
+      })
+    )
+      return;
+    if (statusOf(error) === 401) setFailure('sessionExpired');
+    else if (reasonOf(error) === 'DEFAULT_SERVICE_REQUIRED')
+      setFailure('noService');
+    else setFailure('failed');
+  }
+
   /** `again` repeats a create whose result is unknown, exactly as it was sent (same operation key). */
   async function submit(again?: NewTicketInput): Promise<void> {
     if (entryRef.current) return;
     if (!again && pending.blocking) return;
-    const found: Errors = again
-      ? {}
-      : {
-          title: titleError(title),
-          description: descriptionError(description),
-        };
-    if (found.title || found.description) {
-      setErrors(found);
-      setChecking(true);
-      document
-        .getElementById(
-          found.title ? `${FORM_ID}-title` : `${FORM_ID}-description`,
-        )
-        ?.focus();
+    if (
+      !again &&
+      showErrors({
+        title: titleError(title),
+        description: descriptionError(description),
+      })
+    )
       return;
-    }
     setFilesError(undefined);
     const json: NewTicketInput = again ?? {
       title: title.trim(),
@@ -213,32 +237,7 @@ function NewTicketForm({
       if (!result) return;
       created = result.data;
     } catch (error: unknown) {
-      const fields = violatedFields(error);
-      if (isAccessDenied(error)) accessEnded();
-      else if (handleFileError(error, setFilesError)) return;
-      else if (
-        (fields.includes('title') && titleError(title)) ||
-        (fields.includes('description') && descriptionError(description))
-      ) {
-        // A field the server refused that also fails here: its own message under it, and the focus.
-        const refused: Errors = {
-          ...(fields.includes('title') ? { title: titleError(title) } : {}),
-          ...(fields.includes('description')
-            ? { description: descriptionError(description) }
-            : {}),
-        };
-        setChecking(true);
-        setErrors(refused);
-        document
-          .getElementById(
-            refused.title ? `${FORM_ID}-title` : `${FORM_ID}-description`,
-          )
-          ?.focus();
-      } else if (statusOf(error) === 401) setFailure('sessionExpired');
-      // The provider has no service set up yet: nothing the customer can fix or retry, so say whom to ask.
-      else if (reasonOf(error) === 'DEFAULT_SERVICE_REQUIRED')
-        setFailure('noService');
-      else setFailure('failed');
+      submitFailure(error);
       return;
     } finally {
       entryRef.current = false;

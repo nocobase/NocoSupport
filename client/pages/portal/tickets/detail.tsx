@@ -92,6 +92,7 @@ import {
 } from '../../support/tickets/detail/timeline-data.js';
 import {
   sendModifierKey,
+  type TicketFormat,
   useTicketFormat,
 } from '../../support/tickets/format.js';
 import { PortalLoadError } from '../load-error.js';
@@ -247,24 +248,10 @@ function PortalTicketContent({
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [refreshAll]);
 
-  const [titleElement, setTitleElement] = useState<HTMLSpanElement | null>(
-    null,
+  const { setTitleElement, focusTitle, notFoundRef } = useTicketFocus(
+    ticket,
+    gone,
   );
-  const focusTitle = useCallback(() => {
-    requestAnimationFrame(() => titleElement?.focus());
-  }, [titleElement]);
-  const focusOnLoad =
-    (location.state as { focusTitle?: boolean } | null)?.focusTitle === true;
-  const focusedRef = useRef(false);
-  useEffect(() => {
-    if (!focusOnLoad || focusedRef.current || !ticket || !titleElement) return;
-    focusedRef.current = true;
-    titleElement.focus();
-  }, [focusOnLoad, ticket, titleElement]);
-  const notFoundRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (gone) notFoundRef.current?.focus();
-  }, [gone]);
 
   const endRef = useRef<HTMLDivElement>(null);
   // A reply refused because the ticket closed meanwhile: kept here, as the composer goes once replies are off.
@@ -337,57 +324,15 @@ function PortalTicketContent({
 
   const propertyLabels = usePropertyLabels();
   const header = (
-    <PageHeader
-      // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
-      back={<BackButton />}
-      compact
-      // As on the staff's page, above the title: the number, and beside it what a customer comes to see, where it stands.
-      overline={
-        ticket ? (
-          <>
-            <span className='tabular-nums'>{format.number(ticket.number)}</span>
-            <PortalStatusBadge status={ticket.customerStatus} />
-          </>
-        ) : undefined
-      }
-      title={
-        <span
-          ref={setTitleElement}
-          tabIndex={-1}
-          className='break-words outline-none'
-        >
-          {ticket ? (
-            ticket.title
-          ) : notFound || request.error ? (
-            t('portal.ticket.title')
-          ) : (
-            <Skeleton className='inline-block h-8 w-56 align-middle' />
-          )}
-        </span>
-      }
-      // On the line above the title, as on the staff's page: the title keeps the whole width, on a phone too.
-      titleActions={
-        ticket ? (
-          <>
-            {ticket.canResolve ? (
-              <Button
-                variant='outline'
-                size='sm'
-                onClick={() => {
-                  setResolveError(undefined);
-                  setConfirming('open');
-                }}
-              >
-                <CircleCheckIcon
-                  data-icon='inline-start'
-                  className='text-(--status-success)'
-                />
-                {t('portal.resolve.action')}
-              </Button>
-            ) : null}
-          </>
-        ) : undefined
-      }
+    <TicketHeader
+      format={format}
+      ticket={ticket}
+      failed={Boolean(notFound || request.error)}
+      setTitleElement={setTitleElement}
+      onResolve={() => {
+        setResolveError(undefined);
+        setConfirming('open');
+      }}
     />
   );
 
@@ -450,86 +395,9 @@ function PortalTicketContent({
         <div className={MIDDLE}>
           <div className={cn(CONVERSATION, MIDDLE_EDGES)}>
             <div className={cn(CONVERSATION_HEAD, MIDDLE_EDGES)}>{header}</div>
-            {request.error &&
-            !isAccessDenied(request.error) &&
-            !isSharingOff(request.error) ? (
-              // A reload of the ticket on screen failed: it stays, said to be possibly out of date, with Retry (S4).
-              <PortalLoadError error={request.error} onRetry={reloadTicket} />
-            ) : null}
+            <RefreshWarning error={request.error} onRetry={reloadTicket} />
             <Conversation ticket={ticket} timeline={timeline} />
-            {ticket.customerStatus === 'resolved' ||
-            ticket.customerStatus === 'closed' ? (
-              // A note, not an alert: it informs and does not interrupt a screen reader (A8). A merged ticket's is amber,
-              // with the merge mark, as the team sees it: the conversation goes on elsewhere, which matters more than a
-              // ticket that ended.
-              <div
-                className={cn(
-                  'flex flex-col items-start gap-2 rounded-lg p-4 text-sm',
-                  ticket.mergedInto
-                    ? 'bg-(--status-warning-background) text-foreground'
-                    : 'border border-dashed text-muted-foreground',
-                )}
-              >
-                <p
-                  className={
-                    ticket.mergedInto ? 'flex items-start gap-2' : undefined
-                  }
-                >
-                  {ticket.mergedInto ? (
-                    <MergeIcon
-                      aria-hidden='true'
-                      className='mt-0.5 size-4 shrink-0 text-(--status-warning)'
-                    />
-                  ) : null}
-                  {ticket.mergedInto ? (
-                    // Merged into another of theirs: the conversation goes on there, which is where to write. The
-                    // number is the way there, as on the team's notice, not a button of its own.
-                    ticket.mergedInto.visible === false ? (
-                      // One the customer cannot open here, from mail or a chat: said, and followed up there.
-                      t('portal.ticket.mergedElsewhere', {
-                        number: ticket.mergedInto.number,
-                      })
-                    ) : (
-                      <span>
-                        {t('portal.ticket.mergedNoteBefore')}
-                        <Link
-                          to={{
-                            pathname: `../${encodeURIComponent(ticket.mergedInto.id)}`,
-                            search: location.search,
-                          }}
-                          relative='path'
-                          className='font-medium text-primary hover:text-primary/80'
-                        >
-                          #{ticket.mergedInto.number}
-                        </Link>
-                        {t('portal.ticket.mergedNoteAfter')}
-                      </span>
-                    )
-                  ) : ticket.reopensUntil ? (
-                    <ReopensOnReplyNote until={ticket.reopensUntil} />
-                  ) : ticket.closedReason === 'noReply' ? (
-                    t('portal.ticket.autoClosedNote')
-                  ) : (
-                    t('portal.ticket.closedNote')
-                  )}
-                </p>
-                {/* A reply brings this one back: a new ticket is for when it no longer can. A merged one points to
-                    the ticket it went into in its words instead. */}
-                {ticket.mergedInto || ticket.reopensOnReply ? null : (
-                  <Button
-                    variant='outline'
-                    size='sm'
-                    nativeButton={false}
-                    render={
-                      <Link to={{ pathname: 'new', search: location.search }} />
-                    }
-                  >
-                    <TicketPlusIcon data-icon='inline-start' />
-                    {t('portal.ticket.newTicket')}
-                  </Button>
-                )}
-              </div>
-            ) : null}
+            <TicketClosure ticket={ticket} />
             {unsent !== undefined && !ticket.canReply ? (
               <UnsentReply content={unsent} />
             ) : null}
@@ -579,49 +447,253 @@ function PortalTicketContent({
         <PageContainer className={PORTAL_PAGE}>{body}</PageContainer>
       </RouteChildPage>
       {ticket ? (
-        <AlertDialog
-          open={confirming !== null}
-          onOpenChange={(open) => {
-            if (!open && confirming !== 'busy') setConfirming(null);
-          }}
-        >
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>
-                {t('portal.resolve.title', { title: ticket.title })}
-              </AlertDialogTitle>
-              <AlertDialogDescription>
-                {t('portal.resolve.description', {
-                  count: ticket.reopenWithinDays,
-                })}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            {resolveError ? (
-              <p role='alert' className='text-sm text-destructive'>
-                {resolveError}
-              </p>
-            ) : null}
-            <AlertDialogFooter>
-              <AlertDialogCancel disabled={confirming === 'busy'}>
-                {t('portal.resolve.cancel')}
-              </AlertDialogCancel>
-              <Button
-                disabled={confirming === 'busy'}
-                focusableWhenDisabled
-                onClick={() => void resolve()}
-              >
-                {confirming === 'busy' ? (
-                  <Spinner data-icon='inline-start' />
-                ) : null}
-                {t('portal.resolve.confirm')}
-              </Button>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <ResolveDialog
+          ticket={ticket}
+          confirming={confirming}
+          resolveError={resolveError}
+          resolve={resolve}
+          onCancel={() => setConfirming(null)}
+        />
       ) : null}
       {/* New ticket opens over this ticket; closing returns here (§3.3). */}
       <Outlet context={outletContext} />
     </>
+  );
+}
+
+function useTicketFocus(ticket: PortalTicket | undefined, gone: boolean) {
+  const location = useLocation();
+  const [titleElement, setTitleElement] = useState<HTMLSpanElement | null>(
+    null,
+  );
+  const focusTitle = useCallback(() => {
+    requestAnimationFrame(() => titleElement?.focus());
+  }, [titleElement]);
+  const focusOnLoad =
+    (location.state as { focusTitle?: boolean } | null)?.focusTitle === true;
+  const focusedRef = useRef(false);
+  useEffect(() => {
+    if (!focusOnLoad || focusedRef.current || !ticket || !titleElement) return;
+    focusedRef.current = true;
+    titleElement.focus();
+  }, [focusOnLoad, ticket, titleElement]);
+  const notFoundRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (gone) notFoundRef.current?.focus();
+  }, [gone]);
+
+  return { setTitleElement, focusTitle, notFoundRef };
+}
+
+function TicketHeader({
+  format,
+  ticket,
+  failed,
+  setTitleElement,
+  onResolve,
+}: {
+  readonly ticket: PortalTicket | undefined;
+  readonly format: TicketFormat;
+  readonly failed: boolean;
+  readonly setTitleElement: (element: HTMLSpanElement | null) => void;
+  readonly onResolve: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <PageHeader
+      // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
+      back={<BackButton />}
+      compact
+      // As on the staff's page, above the title: the number, and beside it what a customer comes to see, where it stands.
+      overline={
+        ticket ? (
+          <>
+            <span className='tabular-nums'>{format.number(ticket.number)}</span>
+            <PortalStatusBadge status={ticket.customerStatus} />
+          </>
+        ) : undefined
+      }
+      title={
+        <span
+          ref={setTitleElement}
+          tabIndex={-1}
+          className='break-words outline-none'
+        >
+          {ticket ? (
+            ticket.title
+          ) : failed ? (
+            t('portal.ticket.title')
+          ) : (
+            <Skeleton className='inline-block h-8 w-56 align-middle' />
+          )}
+        </span>
+      }
+      // On the line above the title, as on the staff's page: the title keeps the whole width, on a phone too.
+      titleActions={
+        ticket ? (
+          <>
+            {ticket.canResolve ? (
+              <Button variant='outline' size='sm' onClick={onResolve}>
+                <CircleCheckIcon
+                  data-icon='inline-start'
+                  className='text-(--status-success)'
+                />
+                {t('portal.resolve.action')}
+              </Button>
+            ) : null}
+          </>
+        ) : undefined
+      }
+    />
+  );
+}
+
+// Keep a stale ticket on screen with Retry. Access changes are handled by the page.
+function RefreshWarning({
+  error,
+  onRetry,
+}: {
+  readonly error: unknown;
+  readonly onRetry: () => void;
+}): ReactElement | null {
+  if (!error || isAccessDenied(error) || isSharingOff(error)) return null;
+  return <PortalLoadError error={error} onRetry={onRetry} />;
+}
+
+function TicketClosure({
+  ticket,
+}: {
+  readonly ticket: PortalTicket;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const location = useLocation();
+  if (
+    ticket.customerStatus !== 'resolved' &&
+    ticket.customerStatus !== 'closed'
+  )
+    return null;
+  return (
+    // A note, not an alert: it informs and does not interrupt a screen reader (A8). A merged ticket's is amber,
+    // with the merge mark, as the team sees it: the conversation goes on elsewhere, which matters more than a
+    // ticket that ended.
+    <div
+      className={cn(
+        'flex flex-col items-start gap-2 rounded-lg p-4 text-sm',
+        ticket.mergedInto
+          ? 'bg-(--status-warning-background) text-foreground'
+          : 'border border-dashed text-muted-foreground',
+      )}
+    >
+      <p className={ticket.mergedInto ? 'flex items-start gap-2' : undefined}>
+        {ticket.mergedInto ? (
+          <MergeIcon
+            aria-hidden='true'
+            className='mt-0.5 size-4 shrink-0 text-(--status-warning)'
+          />
+        ) : null}
+        {ticket.mergedInto ? (
+          // Merged into another of theirs: the conversation goes on there, which is where to write. The
+          // number is the way there, as on the team's notice, not a button of its own.
+          ticket.mergedInto.visible === false ? (
+            // One the customer cannot open here, from mail or a chat: said, and followed up there.
+            t('portal.ticket.mergedElsewhere', {
+              number: ticket.mergedInto.number,
+            })
+          ) : (
+            <span>
+              {t('portal.ticket.mergedNoteBefore')}
+              <Link
+                to={{
+                  pathname: `../${encodeURIComponent(ticket.mergedInto.id)}`,
+                  search: location.search,
+                }}
+                relative='path'
+                className='font-medium text-primary hover:text-primary/80'
+              >
+                #{ticket.mergedInto.number}
+              </Link>
+              {t('portal.ticket.mergedNoteAfter')}
+            </span>
+          )
+        ) : ticket.reopensUntil ? (
+          <ReopensOnReplyNote until={ticket.reopensUntil} />
+        ) : ticket.closedReason === 'noReply' ? (
+          t('portal.ticket.autoClosedNote')
+        ) : (
+          t('portal.ticket.closedNote')
+        )}
+      </p>
+      {/* A reply brings this one back: a new ticket is for when it no longer can. A merged one points to
+          the ticket it went into in its words instead. */}
+      {ticket.mergedInto || ticket.reopensOnReply ? null : (
+        <Button
+          variant='outline'
+          size='sm'
+          nativeButton={false}
+          render={<Link to={{ pathname: 'new', search: location.search }} />}
+        >
+          <TicketPlusIcon data-icon='inline-start' />
+          {t('portal.ticket.newTicket')}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function ResolveDialog({
+  ticket,
+  confirming,
+  resolveError,
+  resolve,
+  onCancel,
+}: {
+  readonly ticket: PortalTicket;
+  readonly confirming: 'open' | 'busy' | null;
+  readonly resolveError: string | undefined;
+  readonly resolve: () => Promise<void>;
+  readonly onCancel: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <AlertDialog
+      open={confirming !== null}
+      onOpenChange={(open) => {
+        if (!open && confirming !== 'busy') onCancel();
+      }}
+    >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {t('portal.resolve.title', { title: ticket.title })}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {t('portal.resolve.description', {
+              count: ticket.reopenWithinDays,
+            })}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {resolveError ? (
+          <p role='alert' className='text-sm text-destructive'>
+            {resolveError}
+          </p>
+        ) : null}
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={confirming === 'busy'}>
+            {t('portal.resolve.cancel')}
+          </AlertDialogCancel>
+          <Button
+            disabled={confirming === 'busy'}
+            focusableWhenDisabled
+            onClick={() => void resolve()}
+          >
+            {confirming === 'busy' ? (
+              <Spinner data-icon='inline-start' />
+            ) : null}
+            {t('portal.resolve.confirm')}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
