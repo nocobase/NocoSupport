@@ -96,6 +96,12 @@ function: Support mailboxes
     "expected": "The message produces a single email ticket even after replay."
   },
   {
+    "key": "mail.pending-attachment",
+    "title": "Download an attachment from pending mail",
+    "expected": "The message details list the attachment, and the downloaded file has the original name and contents.",
+    "permission": true
+  },
+  {
     "key": "mail.ignore",
     "title": "Ignore mail from a sender",
     "expected": "Other waiting messages from the same sender are set aside.",
