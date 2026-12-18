@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import {
   isUniqueConstraintViolation,
   type DatabaseConnection,
@@ -15,8 +17,13 @@ type LimitDecision =
   | { allowed: true }
   | { allowed: false; retryAfter: number; firstRefusal: boolean };
 
+/** When the window `now` falls in ends. */
+export function windowEnd(now: number) {
+  return Math.floor(now / MINUTE_MS) * MINUTE_MS + MINUTE_MS;
+}
+
 function windowOf(scope: string, kind: ApiLimitKind, now: number) {
-  const windowStart = Math.floor(now / MINUTE_MS) * MINUTE_MS;
+  const windowStart = windowEnd(now) - MINUTE_MS;
   return {
     id: `${scope}:${kind}:${windowStart}`,
     windowStart,
@@ -25,59 +32,85 @@ function windowOf(scope: string, kind: ApiLimitKind, now: number) {
 }
 
 /**
- * Marks `scope` refused for the rest of the window, in the same table as `take`, so the next request with
- * it is answered by `refusedUntil` alone. `owner` is the window `take` refused, and pass the `now` it was
- * given: the mark lands in the window that refusal counted, even when the request crosses the minute.
- * Each mark claims one slot past `limit` on the owner's counter first, so an owner keeps at most `cap`
- * marks per window. Without a slot nothing is written and the key is simply authenticated next time.
- * Returns whether the mark was written. Rows expire with the window's retention.
+ * Addresses over their failed-key quota, held in this process until their window ends. While an address is
+ * here, a request from it reaches authentication only with a key whose hash matches one an API access
+ * holds, so a stream of made-up keys costs a SHA-256 and a lookup in memory instead of Better Auth's
+ * hashing, its query and our count. Valid keys behind the same address, used before or not, still pass.
+ * Nothing here is read or written for an address that is not over its quota.
  */
-export async function markRefused(
-  connection: DatabaseConnection,
-  owner: string,
-  scope: string,
-  kind: ApiLimitKind,
-  limit: number,
-  cap: number,
-  now: number,
-): Promise<boolean> {
-  const { id, windowStart } = windowOf(scope, kind, now);
-  const client = await connection.client<{
-    raw(sql: string, bindings: readonly (string | number)[]): unknown;
-  }>();
-  // `take` refuses at any count at or past `limit`, so counting marks on the same row changes no decision.
-  const claimed = await connection.query
-    .updateTable(WINDOWS)
-    .set({ count: client.raw('?? + ?', ['count', 1]) })
-    .where('id', '=', windowOf(owner, kind, now).id)
-    .where('count', '>=', limit)
-    .where('count', '<', limit + cap)
-    .execute();
-  if (claimed.updatedCount !== 1) return false;
-  try {
-    await connection.query
-      .insertInto(WINDOWS)
-      .values({ id, count: 1, windowStart: new Date(windowStart) })
-      .execute();
-  } catch (error) {
-    if (!isUniqueConstraintViolation(error)) throw error;
+export class FailedKeyGuard {
+  private readonly blocked = new Map<string, number>();
+  private known: { hashes: Set<string>; loadedAt: number } | null = null;
+  private loading: Promise<Set<string>> | null = null;
+
+  constructor(
+    private readonly loadHashes: () => Promise<Set<string>>,
+    /** How old the known hashes may be before a key that is not among them reloads them. */
+    private readonly refreshMs = 10_000,
+  ) {}
+
+  /** Seconds until `address` may present any key again, or null when it is not over its quota. */
+  blockedFor(address: string, now: number): number | null {
+    const until = this.blocked.get(address);
+    if (until === undefined) return null;
+    if (until > now) return Math.ceil((until - now) / 1000);
+    this.blocked.delete(address);
+    return null;
   }
-  return true;
+
+  /** Holds `address` until the end of the window `take` refused it in, given the `now` `take` was given. */
+  block(address: string, now: number) {
+    // Entries go in roughly in expiry order, so the expired ones are at the front.
+    for (const [held, until] of this.blocked) {
+      if (until > now) break;
+      this.blocked.delete(held);
+    }
+    this.blocked.delete(address);
+    this.blocked.set(address, windowEnd(now));
+  }
+
+  /** Whether `key` is one an API access holds, by the hash Better Auth stores. Reloads at most once per `refreshMs`. */
+  async isKnownKey(key: string, now: number): Promise<boolean> {
+    const hash = hashApiKey(key);
+    if (this.known?.hashes.has(hash)) return true;
+    if (this.known && now - this.known.loadedAt < this.refreshMs) return false;
+    if (!this.loading)
+      this.loading = this.loadHashes()
+        .then((hashes) => {
+          this.known = { hashes, loadedAt: now };
+          return hashes;
+        })
+        .finally(() => {
+          this.loading = null;
+        });
+    return (await this.loading).has(hash);
+  }
 }
 
-/** Seconds until the window ends when `markRefused` marked `scope` in it, else null. One primary-key read. */
-export async function refusedUntil(
+/** Better Auth's default key hash: SHA-256, base64url without padding. */
+export function hashApiKey(key: string) {
+  return createHash('sha256').update(key).digest('base64url');
+}
+
+/** The stored hashes of the keys held by API accesses that are not revoked. */
+export async function apiAccessKeyHashes(
   connection: DatabaseConnection,
-  scope: string,
-  kind: ApiLimitKind,
-  now = Date.now(),
-): Promise<number | null> {
-  const { id, retryAfter } = windowOf(scope, kind, now);
-  const marked = await connection.query
-    .selectFrom(WINDOWS)
-    .where('id', '=', id)
-    .exists();
-  return marked ? retryAfter : null;
+): Promise<Set<string>> {
+  const accesses = await connection.query
+    .selectFrom('supportApiClients')
+    .select('keyId')
+    .where('revokedAt', 'is', null)
+    .where('keyId', 'is not', null)
+    .execute();
+  const ids = accesses.map((row) => String(row.keyId));
+  if (!ids.length) return new Set();
+  const keys = await connection.query
+    .selectFrom('apikey')
+    .select('key')
+    .where('id', 'in', ids)
+    .where('enabled', '=', true)
+    .execute();
+  return new Set(keys.map((row) => String(row.key)));
 }
 
 /** The connection is the root: every statement commits independently of the request's business transaction. */

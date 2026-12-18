@@ -12,7 +12,11 @@ import { describe, expect, vi } from 'vitest';
 import { createSupportTestServer } from '../helpers/support-test-server.js';
 import { defaultSupportApiLimits } from '../../server/config/support-api.js';
 import { integrationRoutes } from '../../server/routes/support/integration.js';
-import { take } from '../../server/support/api-limits.js';
+import {
+  FailedKeyGuard,
+  hashApiKey,
+  take,
+} from '../../server/support/api-limits.js';
 import { appendEntry } from '../../server/support/tickets.js';
 
 const config = {
@@ -24,7 +28,7 @@ const config = {
 
 /**
  * The integration routes over the real rate windows, with Better Auth replaced by a stub that lets the
- * key `valid` pass and answers every other key 401, recording each key it was asked about.
+ * keys starting with `valid` pass and answers every other key 401, recording each key it was asked about.
  */
 function stubIntegration(
   database: DatabaseManager,
@@ -44,7 +48,7 @@ function stubIntegration(
       const key = c.req.header('x-api-key') ?? '';
       seen.push(key);
       onAuthenticate?.();
-      return key === 'valid'
+      return key.startsWith('valid')
         ? c.json({ authenticated: true })
         : c.json({ error: { reason: 'UNAUTHENTICATED' } }, 401);
     },
@@ -52,10 +56,14 @@ function stubIntegration(
       throw new Error('Not reached.');
     },
   });
-  const call = (key: string, remoteAddress = address) =>
+  const call = (
+    key: string,
+    remoteAddress = address,
+    headers: Record<string, string> = {},
+  ) =>
     routes.request(
       '/integration/tickets',
-      { headers: { 'x-api-key': key } },
+      { headers: { ...headers, 'x-api-key': key } },
       { incoming: { socket: { remoteAddress } } },
     );
   const windows = () =>
@@ -67,6 +75,37 @@ function stubIntegration(
       .orderBy('id')
       .execute();
   return { seen, call, windows };
+}
+
+/** Gives an API access the key `key`, stored the way Better Auth stores it, so the stub's `valid` keys are known. */
+async function holdKey(database: DatabaseManager, key: string) {
+  const now = new Date();
+  const keyId = randomUUID();
+  await database
+    .connection()
+    .query.insertInto('apikey')
+    .values({
+      id: keyId,
+      key: hashApiKey(key),
+      referenceId: randomUUID(),
+      createdAt: now,
+      updatedAt: now,
+    })
+    .execute();
+  await database
+    .connection()
+    .query.insertInto('supportApiClients')
+    .values({
+      id: randomUUID(),
+      name: `Held ${key}`,
+      companyId: randomUUID(),
+      serviceUserId: randomUUID(),
+      keyId,
+      createdById: randomUUID(),
+      createdAt: now,
+      updatedAt: now,
+    })
+    .execute();
 }
 
 const test = createAppTest({ createServer: createSupportTestServer, config });
@@ -1346,8 +1385,11 @@ describe('API access limits', () => {
         reason: 'RATE_LIMITED',
         metadata: { limit: 'auth' },
       });
-      // The same failed key again is refused before authentication, and a valid key still passes.
+      // Any made-up key from the address is refused before authentication; the real key, first used from
+      // this address now, is recognized by the hash Better Auth stored and passes, then again.
       expect((await fromAddress('192.0.2.4')).status).toBe(429);
+      expect((await fromAddress('192.0.2.5', 'b'.repeat(64))).status).toBe(429);
+      expect((await fromAddress('192.0.2.3', secret)).status).toBe(200);
       expect((await fromAddress('192.0.2.3', secret)).status).toBe(200);
       expect(
         (await fromAddress('192.0.2.3', 'invalid', '192.0.2.101')).status,
@@ -1360,8 +1402,7 @@ describe('API access limits', () => {
           .orderBy('id')
           .execute(),
       ).toEqual([
-        // The quota of 2 plus the slot the refused key's mark claimed.
-        { id: expect.stringMatching(/^ip:192\.0\.2\.100:auth:/), count: 3 },
+        { id: expect.stringMatching(/^ip:192\.0\.2\.100:auth:/), count: 2 },
         { id: expect.stringMatching(/^ip:192\.0\.2\.101:auth:/), count: 1 },
       ]);
 
@@ -1372,7 +1413,6 @@ describe('API access limits', () => {
         .execute();
       // Requests from an inactive company can still reach the refusal log only within the access quota.
       expect((await fromAddress('192.0.2.3', secret)).status).toBe(403);
-      expect((await fromAddress('192.0.2.3', secret)).status).toBe(403);
       const inactiveLimit = await fromAddress('192.0.2.3', secret);
       expect(inactiveLimit.status).toBe(429);
       expect((await inactiveLimit.json()).error.metadata.limit).toBe('read');
@@ -1381,69 +1421,69 @@ describe('API access limits', () => {
     }
   });
 
-  test('refuses a key that already failed over the address quota before authenticating it again', async ({
+  test('refuses an address over its failed-key quota before authenticating any made-up key', async ({
     app,
   }) => {
-    const { seen, call, windows } = stubIntegration(
-      app.container.resolve(databaseManagerToken),
-      app.appName,
-    );
+    const database = app.container.resolve(databaseManagerToken);
+    await holdKey(database, 'valid-used');
+    await holdKey(database, 'valid-first');
+    const { seen, call, windows } = stubIntegration(database, app.appName);
     const minute = Math.floor(Date.now() / 60_000) * 60_000 + 120_000;
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(minute + 5_000);
     try {
+      // A key that already worked from the shared address before it went over the quota.
+      expect((await call('valid-used')).status).toBe(200);
       // Up to the quota a failed key is answered as before.
-      expect((await call('wrong')).status).toBe(401);
-      expect((await call('wrong')).status).toBe(401);
+      expect((await call('wrong-1')).status).toBe(401);
+      expect((await call('wrong-2')).status).toBe(401);
       // The first failure past the quota still has to be authenticated to be known.
-      const over = await call('wrong');
+      const over = await call('wrong-3');
       expect(over.status).toBe(429);
       expect(over.headers.get('Retry-After')).toBe('55');
-      expect(seen).toEqual(['wrong', 'wrong', 'wrong']);
-      const before = await windows();
-      expect(before).toEqual([
-        {
-          id: expect.stringMatching(
-            /^badkey:198\.51\.100\.7:[0-9a-f]{32}:auth:/,
-          ),
-          count: 1,
-        },
-        // The quota of 2 plus the slot the mark claimed.
-        { id: `ip:198.51.100.7:auth:${minute}`, count: 3 },
+      expect(seen).toHaveLength(4);
+      const counted = await windows();
+      expect(counted).toEqual([
+        { id: `ip:198.51.100.7:auth:${minute}`, count: 2 },
       ]);
 
-      // Repeating it is refused without authentication and without another write.
-      for (let i = 0; i < 3; i++) {
-        const repeated = await call('wrong');
-        expect(repeated.status).toBe(429);
-        expect((await repeated.json()).error).toMatchObject({
+      // A hundred random keys, whatever the forwarded headers claim, are refused before authentication
+      // and without a write.
+      for (let i = 0; i < 100; i++) {
+        const refused = await call(randomUUID(), undefined, {
+          'x-forwarded-for': `203.0.113.${i}`,
+          'x-real-ip': `203.0.113.${i}`,
+        });
+        expect(refused.status).toBe(429);
+        expect((await refused.json()).error).toMatchObject({
           reason: 'RATE_LIMITED',
           metadata: { limit: 'auth' },
         });
       }
-      expect(seen).toHaveLength(3);
-      expect(await windows()).toEqual(before);
+      // Without a key at all as well.
+      expect((await call('')).status).toBe(429);
+      expect(seen).toHaveLength(4);
+      expect(await windows()).toEqual(counted);
 
-      // A valid key behind the same address is still authenticated.
-      expect((await call('valid')).status).toBe(200);
-      // Another unknown key is authenticated once, then is refused on its own.
-      expect((await call('other')).status).toBe(429);
-      expect((await call('other')).status).toBe(429);
-      // The same key from another address is not refused.
-      expect((await call('wrong', '198.51.100.8')).status).toBe(401);
+      // Valid keys behind the same address still reach authentication, used before or not.
+      expect((await call('valid-used')).status).toBe(200);
+      expect((await call('valid-first')).status).toBe(200);
+      // Another address is not held.
+      expect((await call('wrong-1', '198.51.100.8')).status).toBe(401);
       expect(seen).toEqual([
-        'wrong',
-        'wrong',
-        'wrong',
-        'valid',
-        'other',
-        'wrong',
+        'valid-used',
+        'wrong-1',
+        'wrong-2',
+        'wrong-3',
+        'valid-used',
+        'valid-first',
+        'wrong-1',
       ]);
 
-      // In the next window the key is authenticated and counted again.
+      // In the next window a failed key is authenticated and counted afresh.
       vi.setSystemTime(minute + 65_000);
-      expect((await call('wrong')).status).toBe(401);
-      expect(seen).toHaveLength(7);
+      expect((await call('wrong-1')).status).toBe(401);
+      expect(seen).toHaveLength(8);
       expect(await windows()).toContainEqual({
         id: `ip:198.51.100.7:auth:${minute + 60_000}`,
         count: 1,
@@ -1453,65 +1493,14 @@ describe('API access limits', () => {
     }
   });
 
-  test('keeps at most the failed-key quota of marks per address while keys keep changing, and removes them with the window', async ({
-    app,
-  }) => {
-    const { seen, call, windows } = stubIntegration(
-      app.container.resolve(databaseManagerToken),
-      app.appName,
-      '198.51.100.20',
-    );
-    const minute = Math.floor(Date.now() / 60_000) * 60_000 + 120_000;
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(minute + 5_000);
-    try {
-      expect((await call('wrong')).status).toBe(401);
-      expect((await call('wrong')).status).toBe(401);
-      // A hundred different unknown keys past the quota: each has to be authenticated to be known, but
-      // only the first two are marked.
-      for (let i = 0; i < 100; i++)
-        expect((await call(`rotating-${i}`)).status).toBe(429);
-      expect(seen).toHaveLength(102);
-      const rows = await windows();
-      expect(rows).toHaveLength(3);
-      expect(rows.filter((row) => row.id.startsWith('badkey:'))).toHaveLength(
-        2,
-      );
-      expect(rows).toContainEqual({
-        id: `ip:198.51.100.20:auth:${minute}`,
-        count: 4,
-      });
-
-      // The marked keys are still refused before authentication and without a write.
-      expect((await call('rotating-0')).status).toBe(429);
-      expect((await call('rotating-1')).status).toBe(429);
-      expect(seen).toHaveLength(102);
-      // A key that found no free mark is authenticated again, still refused, and still not marked.
-      expect((await call('rotating-50')).status).toBe(429);
-      expect(seen).toHaveLength(103);
-      expect(await windows()).toEqual(rows);
-      // A valid key behind the same address is still authenticated.
-      expect((await call('valid')).status).toBe(200);
-
-      // The first window created after the retention removes the address's rows with the old window.
-      vi.setSystemTime(minute + 6 * 60_000 + 5_000);
-      expect((await call('wrong')).status).toBe(401);
-      expect(await windows()).toEqual([
-        { id: `ip:198.51.100.20:auth:${minute + 6 * 60_000}`, count: 1 },
-      ]);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  test('marks a key in the window that refused it when the request crosses the minute', async ({
+  test('holds an address only until the end of the window that refused it when the request crosses the minute', async ({
     app,
   }) => {
     const database = app.container.resolve(databaseManagerToken);
     const minute = Math.floor(Date.now() / 60_000) * 60_000 + 120_000;
     let crossing = false;
     // Once armed, the next query the request builds moves the clock into the next minute, as when the
-    // failure is counted in the minute's last moment and the mark is written after it.
+    // failure is counted in the minute's last moment and the request finishes after it.
     const crossingDatabase = {
       connection: () => {
         const connection = database.connection();
@@ -1527,7 +1516,7 @@ describe('API access limits', () => {
         });
       },
     } as unknown as DatabaseManager;
-    const { seen, call, windows } = stubIntegration(
+    const { seen, call } = stubIntegration(
       crossingDatabase,
       app.appName,
       '198.51.100.30',
@@ -1545,11 +1534,6 @@ describe('API access limits', () => {
       expect(over.status).toBe(429);
       expect(over.headers.get('Retry-After')).toBe('1');
       expect(Date.now()).toBe(minute + 60_000 + 1);
-      expect(
-        (await windows()).filter((row) => row.id.startsWith('badkey:')),
-      ).toEqual([
-        { id: expect.stringMatching(new RegExp(`:auth:${minute}$`)), count: 1 },
-      ]);
 
       // In the next minute the key is authenticated and counted afresh instead of being refused again.
       expect((await call('wrong')).status).toBe(401);
@@ -1557,6 +1541,47 @@ describe('API access limits', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  test('reloads the known key hashes at most once per refresh interval and forgets expired holds', async () => {
+    let loads = 0;
+    let hashes = new Set([hashApiKey('valid')]);
+    const guard = new FailedKeyGuard(async () => {
+      loads++;
+      return hashes;
+    }, 10_000);
+    const start = 1_000_000_040_000;
+    expect(guard.blockedFor('192.0.2.1', start)).toBeNull();
+    guard.block('192.0.2.1', start);
+    guard.block('192.0.2.2', start);
+    expect(guard.blockedFor('192.0.2.1', start)).toBe(40);
+    expect(guard.blockedFor('192.0.2.3', start)).toBeNull();
+
+    // Made-up keys load the hashes once per interval, however many arrive, including at the same moment.
+    const made = await Promise.all(
+      Array.from({ length: 50 }, (_, i) =>
+        guard.isKnownKey(`made-${i}`, start),
+      ),
+    );
+    expect(made.every((known) => !known)).toBe(true);
+    for (let i = 0; i < 50; i++)
+      expect(await guard.isKnownKey(`more-${i}`, start + 9_999)).toBe(false);
+    expect(loads).toBe(1);
+    expect(await guard.isKnownKey('valid', start + 9_999)).toBe(true);
+    expect(loads).toBe(1);
+
+    // A key issued since is found once the interval has passed.
+    hashes = new Set([hashApiKey('valid'), hashApiKey('issued')]);
+    expect(await guard.isKnownKey('issued', start + 5_000)).toBe(false);
+    expect(await guard.isKnownKey('issued', start + 10_000)).toBe(true);
+    expect(loads).toBe(2);
+
+    // At the window's end the holds are gone, and a new hold drops the expired ones.
+    expect(guard.blockedFor('192.0.2.1', start + 40_000)).toBeNull();
+    guard.block('192.0.2.4', start + 40_000);
+    expect(
+      (guard as unknown as { blocked: Map<string, number> }).blocked.size,
+    ).toBe(1);
   });
 
   test('caps live unattached file count and bytes and frees quota on attachment and expiry', async ({

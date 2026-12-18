@@ -34,8 +34,8 @@ function: Customer API
   },
   {
     "key": "api-channel.failed-key-limit",
-    "title": "Keep working while a wrong key is throttled from the same address",
-    "expected": "Repeating the wrong key past the failed-key limit gets RATE_LIMITED until the next minute, while a valid key from the same address still reads tickets.",
+    "title": "Keep working while wrong keys are throttled from the same address",
+    "expected": "Past the failed-key limit, every wrong or made-up key from that address gets RATE_LIMITED until the next minute, whatever forwarding headers it sends, while a valid key from the same address, used before or not, still reads tickets.",
     "permission": true
   },
   {
