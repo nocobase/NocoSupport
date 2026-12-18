@@ -154,6 +154,45 @@ const dateOf = (value: string | undefined): Date | null => {
 // taken in now and the rest by the next check, rather than waiting for the whole run.
 const SYNC_WAIT_MS = 5_000;
 const SYNC_CHECK_MS = 1_000;
+
+// These failures need a correction before a person retries. A paused mailbox or an
+// uncertain handoff can recover on its own, using the original Mail key.
+const PERMANENT_DELIVERY_ERRORS = new Set([
+  'MAIL_RECIPIENT_UNAVAILABLE',
+  'TICKET_NOT_FOUND',
+  'MAIL_FILES_UNAVAILABLE',
+  'MAILBOX_NOT_FOUND',
+  'MAIL_IDEMPOTENCY_CONFLICT',
+  'INVALID_MAIL_REQUEST',
+]);
+const FIRST_RETRY_MS = 30_000;
+const MAX_RETRY_MS = 60 * 60_000;
+
+function deliveryError(error: unknown): string {
+  if (error instanceof ApiError) return error.reason;
+  // Mail service errors can carry a reason without an HTTP ApiError wrapper.
+  // Only store known codes, never provider messages or arbitrary error details.
+  if (
+    error instanceof Error &&
+    'reason' in error &&
+    typeof error.reason === 'string' &&
+    PERMANENT_DELIVERY_ERRORS.has(error.reason)
+  )
+    return error.reason;
+  return 'MAIL_SUBMIT_UNCERTAIN';
+}
+
+function dueDelivery(f: FilterBuilder): FilterNode {
+  return f.and([
+    f.string('submissionId').eq(null),
+    f.string('status').eq('unsubmitted'),
+    f.or([
+      f.date('nextAttemptAt').empty(),
+      f.date('nextAttemptAt').notAfter(new Date()),
+    ]),
+  ]);
+}
+
 /** Mail not gone into a ticket: waiting, or ignored other than a support mailbox's own sent copy. */
 function undecided(f: FilterBuilder): FilterNode {
   return f.or([
@@ -572,13 +611,7 @@ export class SupportMailService {
         limit: 100,
       });
       const boundary = new Date(str(mailbox.enabledAt)).getTime();
-      const deliveries = await this.root()
-        .repository('supportMailDeliveries')
-        .findMany({
-          filter: { mailboxId: str(mailbox.id), submissionId: null },
-          limit: 100,
-        });
-      for (const row of deliveries) await this.submit(str(row.id));
+      await this.submitDue('mailboxId', str(mailbox.id));
       const known = page.items.length
         ? await this.root()
             .repository('supportMailMessages')
@@ -1055,6 +1088,8 @@ export class SupportMailService {
             state: delivery ? 'processed' : 'ignored',
             reason,
             ignoredAt: delivery ? null : new Date(),
+            ticketId: delivery?.ticketId ?? null,
+            entryId: delivery?.entryId ?? null,
             snapshot: { ...item },
           },
         });
@@ -1902,24 +1937,37 @@ export class SupportMailService {
     );
   }
   async submitTicket(ticketId: string): Promise<void> {
+    await this.submitDue('ticketId', ticketId);
+  }
+  private async submitDue(field: 'ticketId' | 'mailboxId', id: string) {
     const deliveries = await this.root()
       .repository('supportMailDeliveries')
-      .findMany({ filter: { ticketId, submissionId: null }, limit: 100 });
+      .findMany({
+        filter: (f) => f.and([f.string(field).eq(id), dueDelivery(f)]),
+        sort: (s) => [s.field('createdAt').asc(), s.field('id').asc()],
+        select: (s) => s.fields('id'),
+        limit: 100,
+      });
     for (const row of deliveries) await this.submit(str(row.id));
   }
-  async submit(id: string): Promise<void> {
+  async submit(id: string, manual = false): Promise<void> {
     const current = this.submitting.get(id);
     if (current) return current;
-    const running = this.performSubmit(id).finally(() => {
+    const running = this.performSubmit(id, manual).finally(() => {
       this.submitting.delete(id);
     });
     this.submitting.set(id, running);
     return running;
   }
-  private async performSubmit(id: string): Promise<void> {
+  private async performSubmit(id: string, manual: boolean): Promise<void> {
+    // A ticket submission may have handled this row since the mailbox selected its batch.
     const row = await this.root()
       .repository('supportMailDeliveries')
-      .findOne({ filter: { id } });
+      .findOne({
+        filter: manual
+          ? { id }
+          : (f) => f.and([f.string('id').eq(id), dueDelivery(f)]),
+      });
     if (!row || row.submissionId) return;
     try {
       const mailbox = await this.mailbox(str(row.mailboxId));
@@ -1950,6 +1998,7 @@ export class SupportMailService {
               submissionId: `demo:${id}`,
               status: 'accepted',
               error: null,
+              nextAttemptAt: null,
               ...(text === null ? {} : { text }),
             },
           });
@@ -2106,18 +2155,26 @@ export class SupportMailService {
             providerMessageId: submission.providerMessageId ?? null,
             status: submission.status,
             error: submission.error?.code ?? null,
+            nextAttemptAt: null,
           },
         });
     } catch (error) {
+      const reason = deliveryError(error);
+      const permanent = PERMANENT_DELIVERY_ERRORS.has(reason);
+      const attempts = Number(row.attempts) + 1;
+      const delay = Math.min(
+        FIRST_RETRY_MS * 2 ** (attempts - 1),
+        MAX_RETRY_MS,
+      );
       await this.root()
         .repository('supportMailDeliveries')
-        .updateOne({
-          filter: { id },
+        .updateMany({
+          filter: { id, submissionId: null },
           values: {
-            error:
-              error instanceof ApiError
-                ? error.reason
-                : 'MAIL_SUBMIT_UNCERTAIN',
+            error: reason,
+            status: permanent ? 'failed' : 'unsubmitted',
+            attempts,
+            nextAttemptAt: permanent ? null : new Date(Date.now() + delay),
           },
         });
     }
@@ -2259,7 +2316,7 @@ export class SupportMailService {
       .repository('supportMailDeliveries')
       .findOne({ filter: { id } });
     if (!row) throw mailError('MAIL_DELIVERY_NOT_FOUND', 'NOT_FOUND');
-    if (!row.submissionId) return this.submit(id); // Same persisted compose and stable Mail key, including response loss.
+    if (!row.submissionId) return this.submit(id, true); // Same persisted compose and stable Mail key, including response loss.
     const mailbox = await this.mailbox(str(row.mailboxId));
     if (!mailbox.enabled) throw mailError('MAILBOX_DISABLED');
     const live = (await this.deliveryStatuses(str(row.ticketId))).find(

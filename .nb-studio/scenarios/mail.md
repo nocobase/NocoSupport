@@ -114,6 +114,31 @@ function: Support mailboxes
     "requires": ["mail"]
   },
   {
+    "key": "mail.delivery-backlog",
+    "title": "Send a new reply after a full batch of permanent failures",
+    "expected": "The customer receives the new reply while the 100 older undeliverable messages remain marked as failed.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail.delivery-recovery",
+    "title": "Resume queued replies after a temporary mail outage",
+    "expected": "After increasingly spaced retries, the mail server accepts the due replies in the order they were written, once each.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail.retry-recipient",
+    "title": "Resend a failed ticket reply after restoring the recipient",
+    "expected": "The customer receives the selected reply and the ticket shows it as accepted.",
+    "permission": true,
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail.sent-copy-thread",
+    "title": "Continue a conversation after a sent copy is recovered",
+    "expected": "A customer reply without a ticket number appears on the original ticket when it references the recovered sent message.",
+    "requires": ["mail"]
+  },
+  {
     "key": "mail.resend",
     "title": "Retry a failed send from the mailbox log",
     "expected": "The log shows a new send result for the selected message.",

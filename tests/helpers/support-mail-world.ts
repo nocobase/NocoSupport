@@ -247,6 +247,12 @@ export async function world(
     mock,
     container.resolve(serverFileRepositoryManagerToken),
   );
+  // Tests drive each poll explicitly. The app's 15-second job would otherwise
+  // use this one account's mock for every mailbox left by earlier tests.
+  const pollAccount = service.poll.bind(service);
+  vi.spyOn(service, 'poll').mockImplementation(async (id) => {
+    if (id !== undefined) await pollAccount(id);
+  });
   const resolve = container.resolve.bind(container);
   vi.spyOn(container, 'resolve').mockImplementation(((token: unknown) =>
     token === supportMailToken
