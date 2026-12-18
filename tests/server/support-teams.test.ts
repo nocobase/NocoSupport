@@ -599,7 +599,7 @@ test('only who may manage it connects Teams; the sign-in is checked and the secr
     .where('platform', '=', 'teams')
     .executeTakeFirstOrThrow();
   expect(String(stored.secrets)).not.toContain(SECRET);
-  expect(String(stored.settings)).toContain(APP_ID);
+  expect(stored.settings).toMatchObject({ appId: APP_ID });
 
   // A single-tenant bot signs in through its own tenant, a multi-tenant one through Microsoft's.
   expect(signIns.at(-1)?.url).toBe(`/${TENANT}/oauth2/v2.0/token`);

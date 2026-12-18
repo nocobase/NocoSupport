@@ -415,7 +415,7 @@ test('only who may manage it connects WeChat; the sign-in is checked and the sec
   expect(String(stored.secrets)).not.toContain(SECRET);
   expect(String(stored.secrets)).not.toContain(w.setup.token);
   expect(String(stored.secrets)).not.toContain(w.setup.encodingAesKey);
-  expect(String(stored.settings)).toContain(CORP);
+  expect(stored.settings).toMatchObject({ corpId: CORP });
   expect(w.setup.path).toMatch(/\/webhooks\/wechat$/);
   expect(w.setup.encodingAesKey).toHaveLength(43);
 
