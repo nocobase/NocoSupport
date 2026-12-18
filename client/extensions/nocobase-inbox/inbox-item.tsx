@@ -50,6 +50,7 @@ export function InboxTypeIcon({
   entry,
   renderer,
 }: InboxTypeIconProps): ReactElement {
+  // Application change: use the theme's success colour for the settled check in both light and dark mode.
   if (isSettled(entry))
     return (
       <CheckCircle2Icon
@@ -62,6 +63,7 @@ export function InboxTypeIcon({
     'aria-hidden': true,
     className: cn(
       'size-4 shrink-0',
+      // Application change: use the theme's warning colour for decisions that still need attention.
       kindOf(entry) === 'decision'
         ? 'text-(--status-warning)'
         : 'text-muted-foreground',
@@ -169,6 +171,7 @@ function ItemCard({
           aria-hidden='true'
           className={cn(
             'absolute top-3 bottom-3 -left-px w-0.5 rounded-full',
+            // Application change: match the waiting icon's warning colour unless the selection bar takes priority.
             selected
               ? 'bg-primary'
               : waiting
