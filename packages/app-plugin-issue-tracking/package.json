@@ -51,9 +51,6 @@
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
     "fix": "pnpm lint:fix && pnpm format"
   },
-  "dependencies": {
-    "zod": "^4.6.6"
-  },
   "peerDependencies": {
     "@nocobase/app-plugin-connections": "workspace:*",
     "@nocobase/app-server": "5.0.0-beta.18",
