@@ -41,7 +41,12 @@ function: Web requests
   {
     "key": "form.embed",
     "title": "A visitor sends a request through the form embedded on another site",
-    "expected": "The form shows inside the other site's page and the request arrives in the request queue, while other NocoSupport pages refuse to show inside another site."
+    "expected": "The form shows inside the other site's page, and a request sent from an email no contact has arrives in the request queue."
+  },
+  {
+    "key": "form.frameProtected",
+    "title": "Protected pages refuse to show inside another site",
+    "expected": "Inside another site's page the sign-in page and the customer portal do not show, while the web form still does, even for a signed-in customer."
   }
 ]
 ```
