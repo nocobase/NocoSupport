@@ -1,3 +1,4 @@
+import { useTicketInsights } from './ticket-insights.js';
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useListData } from '#hooks/use-list-data';
@@ -47,7 +48,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 
 import {
   AgentDraft,
-  type DraftInsights,
   type PreparedDraft,
   preparedRunOf,
 } from './agent-draft.js';
@@ -724,9 +724,7 @@ export function Composer({
   // The automatic reply's draft waiting in the reply box, or its handover to a person, which shows there too
   // (`agent-draft.tsx` reads the same, so this asks nothing more): while the box is closed, Reply carries a mark, so
   // either is seen without opening the box to look.
-  const insights = useListData<DraftInsights>(
-    `tickets/${encodeURIComponent(ticket.id)}/agentInsights`,
-  );
+  const insights = useTicketInsights(ticket.id);
   // What that card shows, read while the box is closed, so it opens with the card in place rather than growing.
   const preparedRunId = preparedRunOf(insights.data);
   const preparedRun = useListData<PreparedDraft>(

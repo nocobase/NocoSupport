@@ -1,3 +1,4 @@
+import { useTicketInsights } from './ticket-insights.js';
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { SparklesIcon } from 'lucide-react';
@@ -144,16 +145,14 @@ export function AgentDraft({
   const api = useApiClient();
   const toaster = useToaster();
   const path = `tickets/${encodeURIComponent(ticketId)}`;
-  const insights = useListData<DraftInsights>(`${path}/agentInsights`, {
-    placeholderData: insightsData,
-  });
+  const insights = useTicketInsights(ticketId).data ?? insightsData;
   const [asked, setAsked] = useState<string>();
   // What was prepared without anyone asking waits here, the newer first, until a draft is asked for: the customer agent's
   // answer to what the customer wrote, or a follow-up once a task was done. Run ids sort in the order they were made.
-  const prepared = insights.data?.data.customerReply;
+  const prepared = insights?.data.customerReply;
   const waiting = [
     prepared?.waiting ? prepared.runId : undefined,
-    insights.data?.data.followUp?.runId,
+    insights?.data.followUp?.runId,
   ]
     .filter((id): id is string => Boolean(id))
     .sort()
@@ -185,7 +184,7 @@ export function AgentDraft({
     return () => window.clearTimeout(timer);
   }, [working, reload, run.data]);
 
-  const enabled = insights.data?.data.enabled;
+  const enabled = insights?.data.enabled;
   // The draft translated, asked for from the translate icon on its title's line, as a message's is, whatever language
   // it is in: one already in the language chosen is said to need none.
   const draftWords = useAgentWordsTranslation(

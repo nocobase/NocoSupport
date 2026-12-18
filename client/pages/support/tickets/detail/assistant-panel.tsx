@@ -1,3 +1,4 @@
+import { useTicketInsights } from './ticket-insights.js';
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { RefreshCwIcon, SparklesIcon } from 'lucide-react';
@@ -19,7 +20,6 @@ import { Separator } from '#components/ui/separator';
 import { Spinner } from '#components/ui/spinner';
 import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 import { SentenceGap } from '#components/sentence-gap';
-import { useListData } from '#hooks/use-list-data';
 
 import { RelativeTime } from '../../relative-time.js';
 import { useTicketFormat } from '../format.js';
@@ -70,7 +70,7 @@ interface InvestigationView {
 }
 
 /** `GET tickets/:id/agentInsights`. */
-interface Insights {
+export interface Insights {
   readonly enabled: boolean;
   /** Whether the ticket assistant may be asked: the agents are on and it is. Absent from an older server, where it is. */
   readonly assistant?: boolean;
@@ -197,10 +197,7 @@ export function TicketAssistantPanel({
   const api = useApiClient();
   const toaster = useToaster();
   const path = `tickets/${encodeURIComponent(ticket.id)}`;
-  const { data, error, reload } = useListData<{ data: Insights }>(
-    `${path}/agentInsights`,
-    { keepPreviousData: true },
-  );
+  const { data, error, reload } = useTicketInsights(ticket.id);
   const insights = data?.data;
   const [grouping, setGrouping] = useState<string>();
   // The summary, for a colleague to read in another language: asked for from its heading, as a message's is beside

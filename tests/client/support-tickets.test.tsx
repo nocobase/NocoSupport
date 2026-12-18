@@ -1300,6 +1300,13 @@ describe('ticket page', () => {
       expect(getsOf('tickets/t-1/agentInsights')).toBe(1);
       expect(getsOf('tickets/t-1/translations')).toBe(1);
       expect(getsOf('ticketOptions')).toBe(1);
+      // The first answers have settled before the draft card mounts.
+      await userEvent.click(
+        screen.getByRole('tab', { name: enUS.tickets.composer.modes.reply }),
+      );
+      await settle();
+      expect(getsOf('tickets/t-1/agentInsights')).toBe(1);
+      expect(getsOf('tickets/t-1/translations')).toBe(1);
     },
   );
 

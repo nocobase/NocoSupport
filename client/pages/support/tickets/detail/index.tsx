@@ -1,3 +1,4 @@
+import { TicketInsightsContext, usePageInsights } from './ticket-insights.js';
 import { TicketImChannel } from '../../im-channel/group-name.js';
 import { IM_SOURCES } from '../../im-channel/use-im-acknowledgements.js';
 import { ImReplyWindow } from '../../im-channel/reply-window.js';
@@ -297,6 +298,7 @@ function TicketPageContent({
   const [gone, setGone] = useState(false);
   const notFound = gone || statusOf(request.error) === 404;
   const ticket = notFound ? undefined : request.data?.data;
+  const insights = usePageInsights(ticketId, Boolean(ticket));
   const timeline = useTimeline(ticketId);
   const { reloadNewest, append } = timeline;
   // The title translated when a colleague asked for it, by itself as each message is, under the title as the customer
@@ -1393,7 +1395,7 @@ function TicketPageContent({
         }}
       >
         <TranslationReadsContext value={translationReads}>
-          {body}
+          <TicketInsightsContext value={insights}>{body}</TicketInsightsContext>
         </TranslationReadsContext>
       </AgentWordsTranslationContext>
       <DeleteDialog
