@@ -23,11 +23,10 @@ import {
   ServiceProvider,
 } from '@nocobase/service-provider';
 
-import { reopenUntil } from '../lifecycles/tickets.js';
+import { activeThreadRoot } from './support-im/thread.js';
 import { SUPPORT_CHANNEL_CONNECTIONS } from '../support/channel-connection.js';
 import { imReply, scriptLanguage } from '../support/im-auto-replies.js';
 import { imCopy } from '../support/im-outbox.js';
-import { reopenWithinDays } from '../support/tickets.js';
 import { lifecycleRuntimeToken } from './lifecycles.js';
 import { replyFiles } from './support-im/files.js';
 import { str, type ImLogger } from './support-im/values.js';
@@ -171,36 +170,17 @@ export class SupportWhatsapp extends ImConnection {
     return this.whatsapp().fillTemplate(this.connectionId, templateId, values);
   }
 
-  /**
-   * The customer's current ticket, when there is one to continue: open, or finished within the reopen period. Otherwise
-   * this message starts a new one.
-   */
-  async threadRoot(chatId: string, messageId: string): Promise<string> {
-    const root = this.database.connection();
-    const thread = await root.query
-      .selectFrom('messagingThreads')
-      .select(['subjectId', 'rootMessageId'])
-      .where('platform', '=', this.platform)
-      .where('connectionId', '=', this.connectionId)
-      .where('chatId', '=', chatId)
-      .orderBy('createdAt', 'desc')
-      .limit(1)
-      .executeTakeFirst();
-    if (!thread) return messageId;
-    const ticket = await root.query
-      .selectFrom('tickets')
-      .selectAll()
-      .where('id', '=', str(thread.subjectId))
-      .executeTakeFirst();
-    if (!ticket || ticket.mergedIntoId) return messageId;
-    if (ticket.status !== 'done') return str(thread.rootMessageId);
-    const until = reopenUntil(
-      ticket.completedAt,
-      await reopenWithinDays(this.lifecycle(), ticket),
+  threadRoot(
+    chatId: string,
+    messageId: string,
+    connectionId = this.connectionId,
+  ): Promise<string> {
+    return activeThreadRoot(
+      this.database.connection(),
+      this.lifecycle,
+      'whatsapp',
+      { connectionId, chatId, messageId },
     );
-    return until !== null && new Date() <= until
-      ? str(thread.rootMessageId)
-      : messageId;
   }
 
   /** A number with exactly one contact is that contact's company; none or several wait for a person to say. */
@@ -255,8 +235,8 @@ export default class SupportWhatsappProvider extends ServiceProvider<Application
         accessToken === DEMO_WHATSAPP_ACCESS_TOKEN
           ? demoWhatsappCloudApi(support.demoDisplayName ?? 'Perchwood Support')
           : undefined,
-      threadRoot: ({ chatId, messageId }) =>
-        support.threadRoot(chatId, messageId),
+      threadRoot: ({ connectionId, chatId, messageId }) =>
+        support.threadRoot(chatId, messageId, connectionId),
       chatSubject: ({ waId }) => support.chatSubject(waId),
       nonTextWords: ({ type, locale }) =>
         Promise.resolve(imCopy(locale, 'nonText', { type })),

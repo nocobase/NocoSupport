@@ -23,6 +23,7 @@ import { z } from 'zod';
 
 import type { SupportSlack } from '../../providers/support-slack.js';
 import { SLACK_SETTINGS } from '../../support/resources.js';
+import { connectionForSave } from './im-connection.js';
 import { imGroupRoutes } from './im-groups.js';
 import {
   requireSettings,
@@ -147,25 +148,13 @@ export function slackRoutes(deps: SlackRouteDeps): Hono<SupportEnv> {
       const input = c.req.valid('json');
       const support = slack();
       const connections = deps.connections();
-      if (!connections.canSeal)
-        throw new ApiError({
-          status: 'FAILED_PRECONDITION',
-          reason: 'SLACK_SECRETS_NOT_CONFIGURED',
-          domain: SUPPORT_DOMAIN,
-          message:
-            'The application has no master keys to keep the tokens with.',
-        });
       const id = support.connectionId;
-      const existing = await support.record();
-      for (const field of ['botToken', 'appToken'] as const)
-        if (!input[field] && !existing)
-          throw new ApiError({
-            status: 'INVALID_ARGUMENT',
-            reason: 'INVALID_INPUT',
-            domain: SUPPORT_DOMAIN,
-            message: 'Enter both tokens.',
-            fieldViolations: [{ field, description: 'Enter this token.' }],
-          });
+      const existing = await connectionForSave(support, input, {
+        fields: ['botToken', 'appToken'],
+        keeps: 'tokens',
+        message: 'Enter both tokens.',
+        description: 'Enter this token.',
+      });
       const saved = existing ? (await connections.open(id))?.secrets : {};
       const botToken = input.botToken ?? saved?.botToken ?? '';
       const appToken = input.appToken ?? saved?.appToken ?? '';

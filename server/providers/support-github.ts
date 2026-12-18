@@ -20,11 +20,7 @@ import {
   secretsServiceToken,
   type SecretsService,
 } from '@nocobase/app-server/secrets';
-import {
-  databaseManagerToken,
-  type DatabaseConnection,
-  type DatabaseManager,
-} from '@nocobase/db';
+import { databaseManagerToken, type DatabaseManager } from '@nocobase/db';
 import {
   createServiceToken,
   ServiceProvider,
@@ -76,6 +72,7 @@ export class SupportGithub extends SupportTracker implements GithubAgentSource {
       {
         platform: GITHUB_PLATFORM,
         title: 'GitHub',
+        demoNumbers: { prefix: `${DEMO_GITHUB_REPO}#`, floor: 4830 },
         table: 'supportGithubConnections',
         // Sealed by `supportGithubApps`, moved by `202612011000_move_support_github_to_connections`.
         legacySecrets: {
@@ -142,20 +139,6 @@ export class SupportGithub extends SupportTracker implements GithubAgentSource {
   agentReader(): GithubAgentReader {
     this.reader ??= new GithubAgentReader(this, this.database, this.logger);
     return this.reader;
-  }
-
-  /** The number a new issue in the made-up repository takes: after every one the demo's tasks follow. */
-  async nextDemoNumber(connection: DatabaseConnection): Promise<number> {
-    const rows = await connection.query
-      .selectFrom('issueLinks')
-      .select('key')
-      .where('platform', '=', GITHUB_PLATFORM)
-      .where('key', 'like', `${DEMO_GITHUB_REPO}#%`)
-      .execute();
-    const numbers = rows.map((row) =>
-      Number(String(row.key).split('#')[1] ?? 0),
-    );
-    return Math.max(4830, ...numbers) + 1;
   }
 }
 

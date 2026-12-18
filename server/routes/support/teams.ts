@@ -32,6 +32,7 @@ import {
   type SupportTeams,
 } from '../../providers/support-teams.js';
 import { TEAMS_SETTINGS } from '../../support/resources.js';
+import { connectionForSave } from './im-connection.js';
 import { imGroupRoutes } from './im-groups.js';
 import {
   requireSettings,
@@ -219,26 +220,13 @@ export function teamsRoutes(deps: TeamsRouteDeps): Hono<SupportEnv> {
       const input = c.req.valid('json');
       const support = teams();
       const connections = deps.connections();
-      if (!connections.canSeal)
-        throw new ApiError({
-          status: 'FAILED_PRECONDITION',
-          reason: 'TEAMS_SECRETS_NOT_CONFIGURED',
-          domain: SUPPORT_DOMAIN,
-          message:
-            'The application has no master keys to keep the secret with.',
-        });
       const id = support.connectionId;
-      const existing = await support.record();
-      if (!input.appSecret && !existing)
-        throw new ApiError({
-          status: 'INVALID_ARGUMENT',
-          reason: 'INVALID_INPUT',
-          domain: SUPPORT_DOMAIN,
-          message: 'Enter the secret.',
-          fieldViolations: [
-            { field: 'appSecret', description: 'Enter this secret.' },
-          ],
-        });
+      const existing = await connectionForSave(support, input, {
+        fields: ['appSecret'],
+        keeps: 'secret',
+        message: 'Enter the secret.',
+        description: 'Enter this secret.',
+      });
       const appSecret =
         input.appSecret ??
         (await connections.open(id))?.secrets.appSecret ??

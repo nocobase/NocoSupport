@@ -30,6 +30,7 @@ import {
   SUPPORT_DOMAIN,
   type SupportEnv,
 } from './shared.js';
+import { connectionForSave } from './im-connection.js';
 import { imGroupRoutes } from './im-groups.js';
 
 // Feishu in settings: connecting the app and saying which group is which company. The app secret goes in here and never
@@ -132,26 +133,13 @@ export function feishuRoutes(deps: FeishuRouteDeps): Hono<SupportEnv> {
       const input = c.req.valid('json');
       const support = feishu();
       const connections = deps.connections();
-      if (!connections.canSeal)
-        throw new ApiError({
-          status: 'FAILED_PRECONDITION',
-          reason: 'FEISHU_SECRETS_NOT_CONFIGURED',
-          domain: SUPPORT_DOMAIN,
-          message:
-            'The application has no master keys to keep the secret with.',
-        });
       const id = support.connectionId;
-      const existing = await support.record();
-      if (!input.appSecret && !existing)
-        throw new ApiError({
-          status: 'INVALID_ARGUMENT',
-          reason: 'INVALID_INPUT',
-          domain: SUPPORT_DOMAIN,
-          message: 'Enter the app secret.',
-          fieldViolations: [
-            { field: 'appSecret', description: 'Enter the app secret.' },
-          ],
-        });
+      const existing = await connectionForSave(support, input, {
+        fields: ['appSecret'],
+        keeps: 'secret',
+        message: 'Enter the app secret.',
+        description: 'Enter the app secret.',
+      });
       const appSecret =
         input.appSecret ??
         (await connections.open(id))?.secrets.appSecret ??

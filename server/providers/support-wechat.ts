@@ -17,19 +17,17 @@ import {
   type SecretsService,
 } from '@nocobase/app-server/secrets';
 import { databaseManagerToken, type DatabaseManager } from '@nocobase/db';
-import type { LifecycleRuntime } from '@nocobase/lifecycle';
 import {
   createServiceToken,
   ServiceProvider,
 } from '@nocobase/service-provider';
 
-import { reopenUntil } from '../lifecycles/tickets.js';
+import { activeThreadRoot } from './support-im/thread.js';
 import { SUPPORT_CHANNEL_CONNECTIONS } from '../support/channel-connection.js';
 import { imReply, scriptLanguage } from '../support/im-auto-replies.js';
-import { reopenWithinDays } from '../support/tickets.js';
 import { lifecycleRuntimeToken } from './lifecycles.js';
 import { replyFiles } from './support-im/files.js';
-import { str, type ImLogger } from './support-im/values.js';
+import type { ImLogger } from './support-im/values.js';
 import {
   DEMO_WECHAT_CORP_ID,
   DEMO_WECHAT_SECRET,
@@ -164,46 +162,6 @@ export class SupportWechat extends ImConnection {
 export const supportWechatToken =
   createServiceToken<SupportWechat>('app/support-wechat');
 
-/**
- * The customer's current ticket, when there is one to continue: an open one, or a finished one within the reopen
- * period. Otherwise this message starts a new one.
- */
-async function ticketRoot(
-  database: DatabaseManager,
-  lifecycle: () => LifecycleRuntime,
-  input: {
-    readonly connectionId: string;
-    readonly chatId: string;
-    readonly messageId: string;
-  },
-): Promise<string> {
-  const root = database.connection();
-  const thread = await root.query
-    .selectFrom('messagingThreads')
-    .select(['subjectId', 'rootMessageId'])
-    .where('platform', '=', 'wechat')
-    .where('connectionId', '=', input.connectionId)
-    .where('chatId', '=', input.chatId)
-    .orderBy('createdAt', 'desc')
-    .limit(1)
-    .executeTakeFirst();
-  if (!thread) return input.messageId;
-  const ticket = await root.query
-    .selectFrom('tickets')
-    .selectAll()
-    .where('id', '=', str(thread.subjectId))
-    .executeTakeFirst();
-  if (!ticket || ticket.mergedIntoId) return input.messageId;
-  if (ticket.status !== 'done') return str(thread.rootMessageId);
-  const until = reopenUntil(
-    ticket.completedAt,
-    await reopenWithinDays(lifecycle(), ticket),
-  );
-  return until !== null && new Date() <= until
-    ? str(thread.rootMessageId)
-    : input.messageId;
-}
-
 /** Support's part in WeChat: its own connection, and what the plugin asks of the business. */
 export default class SupportWechatProvider extends ServiceProvider<Application> {
   readonly name = 'app/support-wechat';
@@ -242,9 +200,10 @@ export default class SupportWechatProvider extends ServiceProvider<Application> 
           ? new DemoWechatGateway(support.demoAccountName ?? '栖木技术支持')
           : undefined,
       rootOf: (input) =>
-        ticketRoot(
-          database,
+        activeThreadRoot(
+          root(),
           () => container.resolve(lifecycleRuntimeToken),
+          'wechat',
           input,
         ),
       outboundFiles: (payload) => replyFiles(root(), payload),

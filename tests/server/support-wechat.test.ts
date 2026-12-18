@@ -928,3 +928,47 @@ test('WeChat retries an unsent body without repeating its already sent image or 
       .replyMessagesLeft,
   ).toBe(3);
 });
+
+test('WeCom continues a merged ticket only while its destination can reopen', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const source = await w.open(connection);
+  const created = await send(w.lead, 'POST', '/tickets', {
+    companyId: w.company.id,
+    contactId: w.contact.id,
+    title: 'Printer repair',
+  });
+  expect(created.status).toBe(201);
+  const targetId = created.body.data.id;
+  expect(
+    (await send(w.lead, 'POST', `/tickets/${source}/merge`, { targetId }))
+      .status,
+  ).toBe(200);
+  const follow = w.textMessage('Still broken');
+  await w.deliver(follow);
+  expect((await w.row(connection, follow.msgid)).ticketId).toBe(targetId);
+  const target = (await send(w.lead, 'GET', `/tickets/${targetId}`)).body.data;
+  expect(
+    (
+      await send(w.lead, 'POST', `/lifecycles/tickets/${targetId}/fire`, {
+        transition: 'complete',
+        requestId: randomUUID(),
+        expectVersion: target.version,
+      })
+    ).status,
+  ).toBe(200);
+  await connection.query
+    .updateTable('tickets')
+    .set({ completedAt: new Date(Date.now() - 365 * 86400000) })
+    .where('id', '=', targetId)
+    .execute();
+  const later = w.textMessage('A new issue');
+  await w.deliver(later);
+  const opened = await w.row(connection, later.msgid);
+  expect(opened.state).toBe('handled');
+  expect(opened.ticketId).toBeTruthy();
+  expect([source, targetId]).not.toContain(opened.ticketId);
+});

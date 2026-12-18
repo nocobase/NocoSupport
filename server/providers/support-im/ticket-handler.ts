@@ -11,6 +11,7 @@ import { ApiError } from '@nocobase/app-server/router';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import type { LifecycleRuntime } from '@nocobase/lifecycle';
 
+import { threadTicket } from './thread.js';
 import { ackLanguageOf } from '../../support/acknowledgements.js';
 import { imServiceUserId } from '../../support/discord-connection.js';
 import { recordCustomerMessage } from '../../support/customer-message.js';
@@ -567,15 +568,11 @@ async function continueTicket(
   const { connection, channel, app, chat, inbound, words, files } = context;
   const provider = platformOf(channel);
   // The thread's ticket, or the one it was merged into: what is said in the thread goes on there.
-  let ticketId = threadTicketId;
-  let ticket = await ticketRow(connection, ticketId);
-  for (let hops = 0; ticket?.mergedIntoId && hops < 5; hops += 1) {
-    ticketId = str(ticket.mergedIntoId);
-    ticket = await ticketRow(connection, ticketId);
-  }
-  // Only a ticket that is gone leaves a message nowhere to go; it stays in the group, recorded as refused.
-  if (!ticket || ticket.mergedIntoId)
-    throw new MessagingIgnored('TICKET_FINISHED');
+  const current = await threadTicket(threadTicketId, (id) =>
+    ticketRow(connection, id),
+  );
+  if (!current) throw new MessagingIgnored('TICKET_FINISHED');
+  const { ticketId, ticket } = current;
   const staffInExternalGroup =
     Boolean(chat.external) && Boolean(inbound.fromOwnTenant);
   const actorId = str(app.serviceUserId);

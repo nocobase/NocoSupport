@@ -112,6 +112,19 @@ function: Chat intake
     "requires": ["device"]
   },
   {
+    "key": "chat.reconnect",
+    "title": "Reconnect a support channel without changing its ticket author",
+    "expected": "New tickets show the same service account as earlier tickets from that channel, and other connections keep their settings.",
+    "permission": true,
+    "requires": ["device"]
+  },
+  {
+    "key": "chat.merged",
+    "title": "Continue a WhatsApp or WeCom conversation after a ticket merge",
+    "expected": "The next message appears on the final open ticket for that conversation without creating a new ticket.",
+    "requires": ["device"]
+  },
+  {
     "key": "chat.real",
     "title": "Deliver a chat response to a customer",
     "expected": "The customer sees the reply in the originating chat.",

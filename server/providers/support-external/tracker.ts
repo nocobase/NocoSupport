@@ -12,7 +12,7 @@ import type {
   IssueTrackingService,
 } from '@nocobase/app-plugin-issue-tracking/server';
 import type { SecretsService } from '@nocobase/app-server/secrets';
-import type { DatabaseManager } from '@nocobase/db';
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 
 import {
   SupportChannelConnection,
@@ -28,6 +28,7 @@ const isoOf = (value: unknown): string | null =>
 export interface SupportTrackerSpec extends SupportChannelSpec {
   /** How the platform is named on its connection and in messages. */
   readonly title: string;
+  readonly demoNumbers: { prefix: string; floor: number };
 }
 
 /** The demo dataset's connection on a platform: what it is created with, and what support keeps about it. */
@@ -49,6 +50,26 @@ export abstract class SupportTracker extends SupportChannelConnection {
     protected readonly issueTracking: () => IssueTrackingService,
   ) {
     super(database, connections, secrets, logger, trackerSpec);
+  }
+
+  /** Ignore malformed links instead of poisoning the next demo issue number. */
+  async nextDemoNumber(connection: DatabaseConnection): Promise<number> {
+    const { prefix, floor } = this.trackerSpec.demoNumbers;
+    const rows = await connection.query
+      .selectFrom('issueLinks')
+      .select('key')
+      .where('platform', '=', this.platform)
+      .where('key', 'like', prefix + '%')
+      .execute();
+    let highest = floor;
+    for (const row of rows) {
+      const suffix = String(row.key).slice(prefix.length);
+      if (!/^\d+$/.test(suffix)) continue;
+      const number = Number(suffix);
+      if (Number.isSafeInteger(number + 1) && number > highest)
+        highest = number;
+    }
+    return highest + 1;
   }
 
   /** The connections service, for settings that save support's connection. */

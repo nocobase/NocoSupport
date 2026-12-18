@@ -671,7 +671,7 @@ test('only who may manage it connects Teams; the sign-in is checked and the secr
   // Disconnecting deletes the connection: the page asks for everything again, and only who may manage it does it.
   expect((await send(w.agent, 'DELETE', '/supportTeams')).status).toBe(403);
   const channelAccount = () =>
-    app.container.resolve(supportTeamsToken).serviceUserId();
+    app.container.resolve(tokens.supportTeamsToken).serviceUserId();
   const originalAccount = await channelAccount();
   expect(originalAccount).toBeTruthy();
   const disconnected = await send(w.lead, 'DELETE', '/supportTeams');
