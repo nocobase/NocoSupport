@@ -46,6 +46,11 @@ function: Chat intake
     "expected": "A repeated mention event creates only one ticket."
   },
   {
+    "key": "chat.slack-attachments",
+    "title": "Send troubleshooting files with a Slack message",
+    "expected": "The ticket shows the files that synced and a note directing staff to Slack for any attachments that could not be downloaded."
+  },
+  {
     "key": "chat.discord",
     "title": "Process a Discord mention after binding",
     "expected": "The waiting mention becomes a ticket with a thread."

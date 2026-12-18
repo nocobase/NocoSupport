@@ -1,7 +1,15 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 import { SlackGateway } from '../../server/gateway.js';
 
@@ -9,10 +17,17 @@ import { SlackGateway } from '../../server/gateway.js';
 
 let server: Server;
 let base = '';
+let redirected = false;
 /** What the gateway posted to `chat.postMessage`, as Slack received it. */
 const posted: Record<string, string>[] = [];
 beforeAll(async () => {
   server = createServer((request, response) => {
+    if (request.url === '/files/redirect') {
+      response.writeHead(302, { location: '/files/target' });
+      response.end();
+      return;
+    }
+    if (request.url === '/files/target') redirected = true;
     if (request.url?.startsWith('/api/chat.postMessage')) {
       let body = '';
       request.on('data', (chunk: Buffer) => {
@@ -42,6 +57,9 @@ beforeAll(async () => {
     server.listen(0, '127.0.0.1', resolve);
   });
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 afterAll(async () => {
   server.closeAllConnections();
@@ -99,6 +117,112 @@ describe('the Slack gateway', () => {
     });
     expect(file).toMatchObject({ mimeType: 'text/csv' });
     expect(String(file.bytes)).toBe('bytes');
+  });
+
+  it('sends the bot token to the Slack file origin and accepts exactly the limit', async () => {
+    const url = 'https://files.slack.com/files-pri/F1/report';
+    const request = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response('bytes'));
+    const slack = new SlackGateway(
+      { botToken: 'xoxb', appToken: 'xapp' },
+      undefined,
+    );
+    const file = await slack.download({
+      id: 'F1',
+      url,
+      mimeType: null,
+      maxBytes: 5,
+    });
+    expect(String(file.bytes)).toBe('bytes');
+    expect(request).toHaveBeenCalledWith(
+      new URL(url),
+      expect.objectContaining({
+        headers: { authorization: 'Bearer xoxb' },
+      }),
+    );
+  });
+
+  it('rejects untrusted file addresses before fetching', async () => {
+    const request = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response());
+    for (const url of [
+      'invalid',
+      'http://files.slack.com/file',
+      'https://files.slack.com.example/file',
+      'https://files.slack.com@other.example/file',
+      'https://user@files.slack.com/file',
+      'https://files.slack.com:8443/file',
+      'blob:https://files.slack.com/file',
+      'http://127.0.0.1:1/file',
+    ]) {
+      await expect(
+        gateway().download({ id: 'F1', url, mimeType: null }),
+      ).rejects.toMatchObject({ code: 'FILE_NOT_FETCHED' });
+    }
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('also checks the address returned by files.info before downloading', async () => {
+    const request = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      Response.json({
+        ok: true,
+        file: { url_private_download: 'https://other.example/file' },
+      }),
+    );
+    await expect(
+      gateway().download({ id: 'F1', url: null, mimeType: null }),
+    ).rejects.toMatchObject({ code: 'FILE_NOT_FETCHED' });
+    expect(request).toHaveBeenCalledOnce();
+  });
+
+  it('does not follow even a same-origin redirect', async () => {
+    await expect(
+      gateway().download({
+        id: 'F1',
+        url: `${base}/files/redirect`,
+        mimeType: null,
+      }),
+    ).rejects.toMatchObject({ code: 'UNREACHABLE' });
+    expect(redirected).toBe(false);
+  });
+
+  it('aborts the download when the 15-second deadline expires', async () => {
+    const timeout = vi
+      .spyOn(AbortSignal, 'timeout')
+      .mockReturnValueOnce(AbortSignal.abort());
+    await expect(
+      gateway().download({
+        id: 'F1',
+        url: `${base}/files/F1`,
+        mimeType: null,
+      }),
+    ).rejects.toMatchObject({ code: 'UNREACHABLE' });
+    expect(timeout).toHaveBeenCalledWith(15_000);
+  });
+
+  it('cancels an unknown-length stream on the first chunk over the limit', async () => {
+    const cancel = vi.fn();
+    let remaining = 3;
+    const pull = vi.fn(
+      (controller: ReadableStreamDefaultController<Uint8Array>) => {
+        controller.enqueue(new Uint8Array(3));
+        if (--remaining === 0) controller.close();
+      },
+    );
+    const body = new ReadableStream({ pull, cancel }, { highWaterMark: 0 });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(body));
+    await expect(
+      gateway().download({
+        id: 'F1',
+        url: `${base}/files/F1`,
+        mimeType: null,
+        maxBytes: 5,
+      }),
+    ).rejects.toMatchObject({ code: 'FILE_TOO_LARGE' });
+    expect(pull).toHaveBeenCalledTimes(2);
+    expect(cancel).toHaveBeenCalledOnce();
   });
 
   it('refuses a file larger than allowed, and a sign-in page in place of a file', async () => {
