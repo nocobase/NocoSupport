@@ -315,7 +315,9 @@ export function cloudApiChannel(options: {
       let mimeType = media.mimeType;
       if (!url) {
         const described = (await (
-          await authorized(`${base}/${encodeURIComponent(media.id)}`)
+          await authorized(`${base}/${encodeURIComponent(media.id)}`, {
+            redirect: 'error',
+          })
         ).json()) as { url?: string; mime_type?: string };
         if (!described.url) throw new ChannelError('no_url', false);
         url = described.url;

@@ -201,6 +201,16 @@ beforeAll(async () => {
         answer(200, { url: `${graph}/file.png`, mime_type: 'image/png' });
         return;
       }
+      if (path === '/big.pdf') {
+        // 21 MiB, past the 20 MB a received file may be.
+        response.setHeader('content-type', 'application/pdf');
+        response.end(Buffer.alloc(21 * 1024 * 1024));
+        return;
+      }
+      if (path === '/media-big') {
+        answer(200, { url: `${graph}/big.pdf`, mime_type: 'application/pdf' });
+        return;
+      }
       answer(404, { error: { code: 803 } });
     });
   });
@@ -744,6 +754,76 @@ test('a customer’s file is stored from Meta, as it may not be there later', as
     state: 'pending',
     reason: 'HANDLING_FAILED',
   });
+});
+
+test('a customer’s file past the limit is refused, and its message still reaches the ticket', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const opening = {
+    id: `wamid.in.${++messages}`,
+    from: w.waId,
+    timestamp: '1',
+    type: 'document',
+    document: {
+      id: 'media-big',
+      mime_type: 'application/pdf',
+      filename: 'scan.pdf',
+      caption: 'the printer manual, page 4',
+    },
+  };
+  await w.deliver(delivery([opening]));
+  const opened = await messageRow(connection, opening.id);
+  expect(opened).toMatchObject({ state: 'handled', reason: null });
+  const ticket = (await send(w.lead, 'GET', `/tickets/${opened.ticketId}`)).body
+    .data;
+  expect(ticket.description).toBe('the printer manual, page 4');
+  const refusedOf = async (messageId: string) =>
+    JSON.parse(
+      String(
+        (
+          await connection.query
+            .selectFrom('messagingInbound')
+            .select('refusedFiles')
+            .where('messageId', '=', messageId)
+            .executeTakeFirstOrThrow()
+        ).refusedFiles,
+      ),
+    );
+  expect(await refusedOf(opening.id)).toEqual([
+    { name: 'scan.pdf', reason: 'FILE_TOO_LARGE' },
+  ]);
+
+  // A file alone, refused, still goes on the ticket as the refusal rather than waiting to be tried again.
+  const alone = {
+    id: `wamid.in.${++messages}`,
+    from: w.waId,
+    timestamp: '1',
+    type: 'document',
+    document: { id: 'media-big', mime_type: 'application/pdf' },
+  };
+  await w.deliver(delivery([alone]));
+  const row = await messageRow(connection, alone.id);
+  expect(row).toMatchObject({
+    state: 'handled',
+    ticketId: opened.ticketId,
+  });
+  expect(row.entryId).toBeTruthy();
+  expect(await refusedOf(alone.id)).toEqual([
+    {
+      name: expect.stringMatching(/^document-.+\.pdf$/u),
+      reason: 'FILE_TOO_LARGE',
+    },
+  ]);
+  expect(
+    await connection.query
+      .selectFrom('supportFiles')
+      .select('id')
+      .where('ownerId', 'in', [opened.ticketId, row.entryId])
+      .execute(),
+  ).toEqual([]);
 });
 
 test('past the 24-hour window a reply fails at once, the owner is told, and the ticket shows why', async ({

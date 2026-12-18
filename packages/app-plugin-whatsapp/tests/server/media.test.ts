@@ -125,6 +125,35 @@ describe('downloading a message’s media', () => {
     expect(calls.map((call) => call.url)).toEqual([`${GRAPH_BASE}/m-2`]);
   });
 
+  it('asks Meta for the address without following redirects either, as that request carries the token too', async () => {
+    const { api, calls } = channel((url) =>
+      url.startsWith(GRAPH_BASE)
+        ? Response.json({
+            url: 'https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=7',
+            mime_type: 'image/png',
+          })
+        : new Response(new Uint8Array([7])),
+    );
+    const media = await api.media({ id: 'm-7' });
+    expect([...media.data]).toEqual([7]);
+    expect(calls.map((call) => call.url)).toEqual([
+      `${GRAPH_BASE}/m-7`,
+      'https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=7',
+    ]);
+    expect(calls.map((call) => call.init?.redirect)).toEqual([
+      'error',
+      'error',
+    ]);
+  });
+
+  it('treats a redirect on the address request as a failure rather than following it', async () => {
+    const { api, calls } = channel(() => {
+      throw new TypeError('fetch failed: unexpected redirect');
+    });
+    expect(await reasonOf(api.media({ id: 'm-8' }))).toBe('network');
+    expect(calls).toHaveLength(1);
+  });
+
   it('treats a redirect as a failure rather than following it', async () => {
     const { api } = channel(() => {
       throw new TypeError('fetch failed: unexpected redirect');
