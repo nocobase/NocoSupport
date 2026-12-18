@@ -1,0 +1,13 @@
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "Fixed encryption key in support server test fixtures"
+condition = "AND"
+paths = ['''^tests/server/support-[a-z0-9-]+\.test\.ts$''']
+regexTarget = "line"
+# Match the exact fixture (SHA-256 prefix 297aca4270eb) as hex escapes to keep its literal value in tests only.
+regexes = ['''^\s*key: '\x63\x39\x66\x31\x61\x37\x65\x32\x34\x62\x36\x64\x30\x38\x66\x33\x35\x65\x31\x32\x61\x62\x37\x63\x34\x64\x39\x30\x33\x36\x65\x31\x66\x38\x61\x32\x63\x35\x62\x37\x64\x33\x65\x36\x30\x66\x31\x39\x61\x34\x63\x38\x62\x32\x65\x37\x64\x31\x66\x30\x35\x61\x33\x36',\r?$''']
