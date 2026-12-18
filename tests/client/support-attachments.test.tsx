@@ -108,6 +108,8 @@ async function renderComposer(
       name: enUS.tickets.composer.modes.reply,
     }),
   );
+  // The reply's editor, with its file input, loads once a mode is chosen.
+  await screen.findByRole('textbox');
   return view;
 }
 
