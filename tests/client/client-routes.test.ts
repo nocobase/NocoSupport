@@ -66,13 +66,15 @@ describe('app client routes', () => {
     // anything at all.
     expect(loaders).not.toHaveLength(0);
 
-    for (const componentLoader of loaders) {
-      // The registered loader is already the wrapped one, so awaiting it holds every page to the contract that its
-      // module default-exports a component. A page that moved or lost its default export fails here.
-      await expect(componentLoader()).resolves.toMatchObject({
-        default: expect.any(Function),
-      });
-    }
+    await Promise.all(
+      loaders.map(async (componentLoader) => {
+        // The registered loader is already the wrapped one, so awaiting it holds every page to the contract that its
+        // module default-exports a component. A page that moved or lost its default export fails here.
+        await expect(componentLoader()).resolves.toMatchObject({
+          default: expect.any(Function),
+        });
+      }),
+    );
   });
 
   it('pins the page authorization of every signed-in page', () => {

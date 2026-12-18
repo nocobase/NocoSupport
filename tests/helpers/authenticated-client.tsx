@@ -67,10 +67,9 @@ export async function renderAuthenticatedClient(
       throw new Error(`Member registration failed: ${await response.text()}`);
   }
   const authz = server.application.container.resolve(authorizationToken);
-  const session = await signIn(
-    server,
-    options.member || sharedServer ? member : DEFAULT_ADMIN_CREDENTIALS,
-  );
+  const credentials =
+    options.member || sharedServer ? member : DEFAULT_ADMIN_CREDENTIALS;
+  const session = await signIn(server, credentials);
   if (sharedServer && !options.member) {
     await authz.permissionSets.assign({
       id: randomUUID(),
@@ -89,7 +88,14 @@ export async function renderAuthenticatedClient(
       subject: { type: 'user', id: session.user.id },
     });
   }
-  return renderClient(server, session, permissionSetKey, ui, options);
+  const view = await renderClient(
+    server,
+    session,
+    permissionSetKey,
+    ui,
+    options,
+  );
+  return { ...view, signInAsOriginalUser: () => view.signInAs(credentials) };
 }
 
 function createClientTestServer() {
