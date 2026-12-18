@@ -23,7 +23,7 @@ import {
   TICKET_TITLE_MAX,
 } from '../name-width.js';
 import { AttachFilesField } from '../attachments/attach-files-field.js';
-import { DescriptionEditor } from '../attachments/description-editor.js';
+import { DescriptionEditor } from '../attachments/lazy-description-editor.js';
 import { sendBlockedReason } from '../attachments/drop.js';
 import { inlineFileIds } from '../attachments/inline-files.js';
 import { usePendingFiles } from '../attachments/use-pending-files.js';

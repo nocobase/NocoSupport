@@ -1,9 +1,9 @@
+import { lazy } from 'react';
 import type { ClientApplication } from '@nocobase/app-client';
 import type { ClientServiceProviderConstructor } from '@nocobase/app-client/plugins';
 import { connectionFormsToken } from '@nocobase/app-plugin-connections/client';
 import { ServiceProvider } from '@nocobase/service-provider';
 
-import { FeishuConnectionForm } from '../components/connection-form.js';
 import { FeishuMark } from '../components/mark.js';
 import { FEISHU_NS, FEISHU_PLATFORM } from '../constants.js';
 import { describeFeishuIdentity } from '../identity.js';
@@ -17,7 +17,12 @@ export class FeishuFormProvider extends ServiceProvider<ClientApplication> {
       id: FEISHU_PLATFORM,
       title: { key: 'connection.title', ns: FEISHU_NS },
       description: { key: 'connection.description', ns: FEISHU_NS },
-      Form: FeishuConnectionForm,
+      // Loaded when the Connections page first shows it: no other page needs it.
+      Form: lazy(() =>
+        import('../components/connection-form.js').then((module) => ({
+          default: module.FeishuConnectionForm,
+        })),
+      ),
       icon: FeishuMark,
       // What an application does with this connection: two-way chat, through messaging, and posting notifications.
       purposes: ['messaging', 'notifications'],

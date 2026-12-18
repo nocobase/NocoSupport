@@ -61,6 +61,7 @@ export interface ConnectionFormDefinition {
   readonly title: ConnectionFormTitle;
   readonly description?: ConnectionFormTitle;
   readonly icon?: ComponentType<{ readonly className?: string }>;
+  /** The form; it may be a `React.lazy` component, which the page shows once loaded. */
   readonly Form: ComponentType<ConnectionFormProps>;
   /** Settings a new connection starts from. */
   readonly defaultSettings?: Readonly<Record<string, unknown>>;
@@ -175,6 +176,7 @@ export interface ConnectionTabDefinition {
   readonly title: ConnectionFormTitle;
   /** The purposes it serves; it shows for a platform whose form names one of them. */
   readonly purposes: readonly string[];
+  /** The section; it may be a `React.lazy` component, which the page shows once loaded. */
   readonly Component: ComponentType<ConnectionTabProps>;
 }
 

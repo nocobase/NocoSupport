@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { DescriptionEditor } from '../../support/attachments/description-editor.js';
+import { DescriptionEditor } from '../../support/attachments/lazy-description-editor.js';
 import { NameCounter } from '../../support/name-input.js';
 import {
   nameLimit,

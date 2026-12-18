@@ -12,7 +12,7 @@ import { Spinner } from '#components/ui/spinner';
 import {
   DescriptionEditor,
   type DescriptionEditorHandle,
-} from '../../attachments/description-editor.js';
+} from '../../attachments/lazy-description-editor.js';
 import { statusOf } from '../../errors.js';
 import { readDraft, writeDraft } from '../../tickets/drafts.js';
 import { sendModifierKey } from '../../tickets/format.js';

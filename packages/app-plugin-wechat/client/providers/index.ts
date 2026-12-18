@@ -1,9 +1,9 @@
+import { lazy } from 'react';
 import type { ClientApplication } from '@nocobase/app-client';
 import type { ClientServiceProviderConstructor } from '@nocobase/app-client/plugins';
 import { connectionFormsToken } from '@nocobase/app-plugin-connections/client';
 import { ServiceProvider } from '@nocobase/service-provider';
 
-import { WechatConnectionForm } from '../components/connection-form.js';
 import { WecomMark } from '../components/mark.js';
 import { WECHAT_NS, WECHAT_PLATFORM } from '../constants.js';
 import { describeWechatIdentity } from '../identity.js';
@@ -17,7 +17,12 @@ export class WechatFormProvider extends ServiceProvider<ClientApplication> {
       id: WECHAT_PLATFORM,
       title: { key: 'connection.title', ns: WECHAT_NS },
       description: { key: 'connection.description', ns: WECHAT_NS },
-      Form: WechatConnectionForm,
+      // Loaded when the Connections page first shows it: no other page needs it.
+      Form: lazy(() =>
+        import('../components/connection-form.js').then((module) => ({
+          default: module.WechatConnectionForm,
+        })),
+      ),
       // Its webhook's secrets sit with the webhook's address, in the section the form places.
       webhookInForm: true,
       icon: WecomMark,

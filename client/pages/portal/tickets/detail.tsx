@@ -58,7 +58,7 @@ import { AttachFilesField } from '../../support/attachments/attach-files-field.j
 import {
   DescriptionEditor,
   type DescriptionEditorHandle,
-} from '../../support/attachments/description-editor.js';
+} from '../../support/attachments/lazy-description-editor.js';
 import { sendBlockedReason } from '../../support/attachments/drop.js';
 import { withoutFiles } from '../../support/attachments/inline-files.js';
 import {

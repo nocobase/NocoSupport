@@ -24,7 +24,7 @@ import { useRouteOverlay } from '#components/use-route-overlay';
 import { FIELD_GRID } from '#components/form-grid';
 
 import { AttachFilesField } from '../attachments/attach-files-field.js';
-import { DescriptionEditor } from '../attachments/description-editor.js';
+import { DescriptionEditor } from '../attachments/lazy-description-editor.js';
 import { NameLabel } from '../name-input.js';
 import {
   nameLimit,

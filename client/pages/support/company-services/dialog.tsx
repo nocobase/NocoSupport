@@ -56,7 +56,7 @@ import type {
 import { UnknownOutcome } from '../unknown-outcome.js';
 import { usePendingOutcome } from '../use-pending-outcome.js';
 import { fromDateOnly, toDateOnly } from '../values.js';
-import { dateLocaleOf } from '#hooks/use-date-locale';
+import { useDateLocale } from '#hooks/use-date-locale';
 
 const FORM_ID = 'company-service-form';
 
@@ -352,7 +352,7 @@ function CompanyServiceForm({
 }): ReactElement {
   const { t } = useTranslation();
   const { locale } = useLocale();
-  const dateLocale = dateLocaleOf(locale);
+  const dateLocale = useDateLocale(locale);
   const api = useApiClient();
   const toaster = useToaster();
   const { close } = useRouteOverlay();

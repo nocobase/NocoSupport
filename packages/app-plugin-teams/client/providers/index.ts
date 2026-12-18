@@ -1,9 +1,9 @@
+import { lazy } from 'react';
 import type { ClientApplication } from '@nocobase/app-client';
 import type { ClientServiceProviderConstructor } from '@nocobase/app-client/plugins';
 import { connectionFormsToken } from '@nocobase/app-plugin-connections/client';
 import { ServiceProvider } from '@nocobase/service-provider';
 
-import { TeamsConnectionForm } from '../components/connection-form.js';
 import { TeamsMark } from '../components/mark.js';
 import { TEAMS_NS, TEAMS_PLATFORM } from '../constants.js';
 import { describeTeamsIdentity } from '../identity.js';
@@ -17,7 +17,12 @@ export class TeamsFormProvider extends ServiceProvider<ClientApplication> {
       id: TEAMS_PLATFORM,
       title: { key: 'connection.title', ns: TEAMS_NS },
       description: { key: 'connection.description', ns: TEAMS_NS },
-      Form: TeamsConnectionForm,
+      // Loaded when the Connections page first shows it: no other page needs it.
+      Form: lazy(() =>
+        import('../components/connection-form.js').then((module) => ({
+          default: module.TeamsConnectionForm,
+        })),
+      ),
       icon: TeamsMark,
       // What an application does with this connection: two-way chat, through messaging.
       purposes: ['messaging'],

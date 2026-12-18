@@ -1,10 +1,10 @@
+import { lazy } from 'react';
 import type { ClientApplication } from '@nocobase/app-client';
 import type { ClientServiceProviderConstructor } from '@nocobase/app-client/plugins';
 import { connectionFormsToken } from '@nocobase/app-plugin-connections/client';
 import { messagingPlatformsToken } from '@nocobase/app-plugin-messaging/client';
 import { ServiceProvider } from '@nocobase/service-provider';
 
-import { SlackConnectionForm } from '../components/connection-form.js';
 import { SlackMark } from '../components/mark.js';
 import { SLACK_NS, SLACK_PLATFORM } from '../constants.js';
 import { describeSlackIdentity } from '../identity.js';
@@ -18,7 +18,12 @@ export class SlackFormProvider extends ServiceProvider<ClientApplication> {
       id: SLACK_PLATFORM,
       title: { key: 'connection.title', ns: SLACK_NS },
       description: { key: 'connection.description', ns: SLACK_NS },
-      Form: SlackConnectionForm,
+      // Loaded when the Connections page first shows it: no other page needs it.
+      Form: lazy(() =>
+        import('../components/connection-form.js').then((module) => ({
+          default: module.SlackConnectionForm,
+        })),
+      ),
       icon: SlackMark,
       // What an application does with this connection: two-way chat, through messaging, and posting notifications.
       purposes: ['messaging', 'notifications'],

@@ -21,7 +21,7 @@ import { AttachFilesField } from '../../attachments/attach-files-field.js';
 import {
   DescriptionEditor,
   type DescriptionEditorHandle,
-} from '../../attachments/description-editor.js';
+} from '../../attachments/lazy-description-editor.js';
 import { sendBlockedReason } from '../../attachments/drop.js';
 import { inlineFileIds } from '../../attachments/inline-files.js';
 import {
