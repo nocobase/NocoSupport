@@ -6926,3 +6926,62 @@ test('a sent reply with conflicting rejection records counts once under the last
     }
   }
 });
+
+test('only authorized staff can decide pending suggestions on the matching ticket, once', async ({
+  testApp,
+  request,
+  connection,
+}) => {
+  const { admin, agent, newTicket, turn } = await world(testApp);
+  await turn(false);
+  const nobody = await person(testApp, admin, 'noDecisions', []);
+  const ticketId = await newTicket();
+  const other = await newTicket();
+  for (const action of ['linkTask', 'draftReply', 'nextStep']) {
+    const id = randomUUID();
+    const runId = randomUUID();
+    await connection.query
+      .insertInto('supportAgentSuggestions')
+      .values({
+        id,
+        runId,
+        ticketId,
+        action,
+        value: 'test',
+        reason: '',
+        status: 'pending',
+        createdAt: new Date(),
+      })
+      .execute();
+    const decision = action === 'nextStep';
+    const suffix = decision
+      ? `agentNextStep/${id}/take`
+      : action === 'draftReply'
+        ? `agentDrafts/${runId}/reject`
+        : `agentSuggestions/${id}/reject`;
+    const field = decision ? 'decided' : 'rejected';
+    const path = `/tickets/${ticketId}/${suffix}`;
+    expect((await request(path, { method: 'POST' })).status).toBe(401);
+    expect((await send(nobody, 'POST', path)).status).toBe(403);
+    expect(
+      (await send(agent, 'POST', `/tickets/${other}/${suffix}`)).body.data,
+    ).toEqual({ [field]: false });
+    expect(await send(agent, 'POST', path)).toEqual({
+      status: 200,
+      body: { data: { [field]: true } },
+    });
+    expect((await send(agent, 'POST', path)).body.data).toEqual({
+      [field]: false,
+    });
+    expect(
+      await connection.query
+        .selectFrom('supportAgentSuggestions')
+        .select(['status', 'decidedById'])
+        .where('id', '=', id)
+        .executeTakeFirst(),
+    ).toEqual({
+      status: decision ? 'accepted' : 'rejected',
+      decidedById: agent.user.id,
+    });
+  }
+});

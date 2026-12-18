@@ -327,8 +327,16 @@ test('reads a pasted Linear link or ENG-123, and only from Linear', () => {
 
 test('settings check the key, and only supervisors reach them', async ({
   testApp,
+  request,
 }) => {
   const { lead, agent } = await world(testApp);
+  const path = '/supportLinear/webhookSetup';
+  expect((await request(path)).status).toBe(401);
+  expect((await send(agent, 'GET', path)).status).toBe(403);
+  expect(await send(lead, 'GET', path)).toEqual({
+    status: 200,
+    body: { data: null },
+  });
   expect(
     (
       await send(lead, 'PUT', '/supportLinear', {
@@ -347,6 +355,10 @@ test('settings check the key, and only supervisors reach them', async ({
     demo: false,
   });
   expect(JSON.stringify(saved.body)).not.toContain(GOOD_KEY);
+  expect(await send(lead, 'GET', path)).toEqual({
+    status: 200,
+    body: { data: { path: expect.stringMatching(/\/webhooks\/linear$/u) } },
+  });
   expect((await send(agent, 'GET', '/supportLinear')).status).toBe(403);
   // Tasks see Linear among the platforms, and its teams as where a new issue goes.
   expect(

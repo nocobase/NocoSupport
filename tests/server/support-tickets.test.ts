@@ -1812,3 +1812,71 @@ test('on a ticket the customer cannot see, a note is the response', async ({
   const after = (await send(agent, 'GET', `/tickets/${id}`)).body.data;
   expect(after.sla.timers.firstResponse.state).toBe('met');
 });
+
+test('company and contact pickers enforce access and filter the choices', async ({
+  testApp,
+  request,
+}) => {
+  const { admin, lead, nobody, company, contact } = await world(testApp);
+  const name = `000 Picker ${randomUUID()}`;
+  const other = (
+    await send(lead, 'POST', '/companies', { name, ownerId: lead.user.id })
+  ).body.data;
+  const created = await send(lead, 'POST', '/contacts', {
+    name: contact.name,
+    companyId: other.id,
+  });
+  expect(created.status).toBe(201);
+  const query = '?q=' + encodeURIComponent(name.toLowerCase());
+  const companies = '/companyOptions' + query;
+  const contacts = '/ticketOptions/contacts?companyId=' + company.id;
+  async function checkAccess(path: string) {
+    expect((await request(path)).status).toBe(401);
+    expect((await send(nobody, 'GET', path)).status).toBe(403);
+  }
+  await checkAccess(companies);
+  await checkAccess(contacts);
+  expect((await send(lead, 'GET', '/companyOptions')).body.data).toContainEqual(
+    expect.objectContaining({ id: other.id }),
+  );
+  expect(await send(admin, 'GET', companies)).toMatchObject({
+    status: 200,
+    body: { data: [{ id: other.id, name, owner: { id: lead.user.id } }] },
+  });
+  // Group bindings use the same two picker routes under each channel's own settings grant.
+  const channels = [
+    'supportFeishu',
+    'supportDiscord',
+    'supportSlack',
+    'supportTeams',
+    'supportWechat',
+    'supportWhatsapp',
+  ];
+  for (const base of ['supportApiClients', ...channels]) {
+    const path = `/${base}/companyOptions${query}`;
+    await checkAccess(path);
+    expect(await send(lead, 'GET', path)).toEqual({
+      status: 200,
+      body: { data: [{ id: other.id, name, logo: null }], meta: { total: 1 } },
+    });
+  }
+  for (const base of channels) {
+    const path = `/${base}/contactOptions?companyId=${company.id}`;
+    await checkAccess(path);
+    expect(await send(lead, 'GET', path)).toEqual({
+      status: 200,
+      body: {
+        data: [{ id: contact.id, name: contact.name }],
+        meta: { total: 1 },
+      },
+    });
+  }
+  expect(await send(lead, 'GET', contacts)).toMatchObject({
+    status: 200,
+    body: { data: [{ id: contact.id, name: contact.name }] },
+  });
+  expect(
+    (await send(lead, 'GET', contacts + '&q=unmatched')).body.data,
+  ).toEqual([]);
+  expect((await send(lead, 'GET', '/ticketOptions/contacts')).status).toBe(400);
+});
