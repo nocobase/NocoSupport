@@ -10,7 +10,12 @@ import {
 
 import { TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
 import { TICKETS_RESOURCE } from '../../support/resources.js';
-import { authorizeAction, notFound, SUPPORT_DOMAIN } from './shared.js';
+import {
+  authorizeAction,
+  notFound,
+  readsEverything,
+  SUPPORT_DOMAIN,
+} from './shared.js';
 
 export type TicketAction = 'view' | 'create' | 'handle' | 'assign' | 'delete';
 
@@ -36,6 +41,23 @@ export async function reachesTicket(
 ): Promise<boolean> {
   const policy = await ticketPolicy(authz, action);
   if (!policy) return false;
+  return database
+    .repository('tickets')
+    .withPolicy(policy)
+    .exists({ filter: { id: ticketId } });
+}
+
+/**
+ * Whether `policy` reaches a ticket the caller has just read (or whose absence does not matter): no query when the
+ * policy reaches every ticket.
+ */
+export async function reachesTicketWith(
+  database: DatabaseManager,
+  policy: RepositoryPolicy | undefined,
+  ticketId: string,
+): Promise<boolean> {
+  if (!policy) return false;
+  if (readsEverything(policy)) return true;
   return database
     .repository('tickets')
     .withPolicy(policy)

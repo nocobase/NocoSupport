@@ -82,57 +82,86 @@ function decodeJson(value: unknown): unknown {
   return current;
 }
 
+/** Whether a permission set's stored grants include `support.approvals` `decide`. */
+function grantsDecide(stored: unknown): boolean {
+  const grants = decodeJson(stored);
+  return (
+    Array.isArray(grants) &&
+    grants.some((grant) => {
+      const { resource, actions } = grant as {
+        resource?: { type?: unknown; id?: unknown };
+        actions?: readonly { action?: unknown }[];
+      };
+      return (
+        resource?.type === 'composite' &&
+        resource.id === APPROVALS_RESOURCE &&
+        Array.isArray(actions) &&
+        (actions as readonly { action?: unknown }[]).some(
+          (entry) => entry.action === 'decide',
+        )
+      );
+    })
+  );
+}
+
 /**
- * Whether a person may decide approvals (`support.approvals` `decide`): a permission set assigned to them, or to every
- * signed-in person, grants it, or they hold the unrestricted one. Read from the stored permission sets through
- * `connection`, so it answers inside the transaction that asks (the authorization service would wait for another
- * connection).
+ * Who may decide approvals (`support.approvals` `decide`), as two reads whatever the number of people: the keys of the
+ * permission sets that grant it (always the unrestricted one), and whether one of them is assigned to every signed-in
+ * person, in which case `everyone` holds and the keys need not be matched per person.
  */
+export async function approvalDecidingSets(
+  connection: DatabaseConnection,
+): Promise<{ everyone: boolean; keys: string[] }> {
+  const sets = await connection.query
+    .selectFrom('authorizationPermissionSets')
+    .select(['key', 'grants'])
+    .execute();
+  const keys = [
+    ROOT_PERMISSION_SET,
+    ...sets
+      .filter((set) => str(set.key) !== ROOT_PERMISSION_SET)
+      .filter((set) => grantsDecide(set.grants))
+      .map((set) => str(set.key)),
+  ];
+  const everyone = await connection.query
+    .selectFrom('authorizationPermissionSetAssignments')
+    .select('permissionSetKey')
+    .where('subjectType', '=', 'authenticated')
+    .where('subjectId', '=', '*')
+    .where('permissionSetKey', 'in', keys)
+    .executeTakeFirst();
+  return { everyone: Boolean(everyone), keys };
+}
+
+/**
+ * Of `userIds`, those who may decide approvals: a permission set assigned to them, or to every signed-in person,
+ * grants it, or they hold the unrestricted one. Two reads for any number of people. Read from the stored permission
+ * sets through `connection`, so it answers inside the transaction that asks (the authorization service would wait for
+ * another connection).
+ */
+export async function approvalDeciders(
+  connection: DatabaseConnection,
+  userIds: readonly string[],
+): Promise<Set<string>> {
+  if (!userIds.length) return new Set();
+  const { everyone, keys } = await approvalDecidingSets(connection);
+  if (everyone) return new Set(userIds);
+  const rows = await connection.query
+    .selectFrom('authorizationPermissionSetAssignments')
+    .select('subjectId')
+    .where('subjectType', '=', 'user')
+    .where('subjectId', 'in', [...new Set(userIds)])
+    .where('permissionSetKey', 'in', keys)
+    .execute();
+  return new Set(rows.map((row) => str(row.subjectId)));
+}
+
+/** Whether one person may decide approvals; see `approvalDeciders`. */
 export async function decidesApprovals(
   connection: DatabaseConnection,
   userId: string,
 ): Promise<boolean> {
-  const assigned = await connection.query
-    .selectFrom('authorizationPermissionSetAssignments')
-    .select('permissionSetKey')
-    .where((eb) =>
-      eb.or([
-        eb.and([eb('subjectType', '=', 'user'), eb('subjectId', '=', userId)]),
-        eb.and([
-          eb('subjectType', '=', 'authenticated'),
-          eb('subjectId', '=', '*'),
-        ]),
-      ]),
-    )
-    .execute();
-  const keys = assigned.map((row) => str(row.permissionSetKey));
-  if (keys.includes(ROOT_PERMISSION_SET)) return true;
-  if (!keys.length) return false;
-  const sets = await connection.query
-    .selectFrom('authorizationPermissionSets')
-    .select('grants')
-    .where('key', 'in', keys)
-    .execute();
-  return sets.some((set) => {
-    const grants = decodeJson(set.grants);
-    return (
-      Array.isArray(grants) &&
-      grants.some((grant) => {
-        const { resource, actions } = grant as {
-          resource?: { type?: unknown; id?: unknown };
-          actions?: readonly { action?: unknown }[];
-        };
-        return (
-          resource?.type === 'composite' &&
-          resource.id === APPROVALS_RESOURCE &&
-          Array.isArray(actions) &&
-          (actions as readonly { action?: unknown }[]).some(
-            (entry) => entry.action === 'decide',
-          )
-        );
-      })
-    );
-  });
+  return (await approvalDeciders(connection, [userId])).has(userId);
 }
 
 /**
@@ -163,6 +192,23 @@ export async function configuredApprovers(
       []) as unknown as ReviewerSelection[];
   }
   if (!selections.length) return [];
+  // Every candidate the selectors name, so whether they may approve is read once for all of them, not per person.
+  const named = new Set<string>();
+  const naming =
+    (select: (id: string) => Promise<string[]>) => async (id: string) => {
+      const ids = await select(id);
+      for (const userId of ids) named.add(userId);
+      return ids;
+    };
+  let approving: Promise<Set<string>> | undefined;
+  const mayApprove = async (): Promise<Set<string>> => {
+    const ids = [...named].filter((id) => id !== input.applicantId);
+    const [active, deciders] = await Promise.all([
+      activeUsers(connection, ids),
+      approvalDeciders(connection, ids),
+    ]);
+    return new Set(ids.filter((id) => active.has(id) && deciders.has(id)));
+  };
   const people = await resolveReviewerSelections(
     selections,
     {
@@ -172,8 +218,8 @@ export async function configuredApprovers(
     },
     {
       selectors: {
-        user: async (id) => [id],
-        role: async (key) =>
+        user: naming(async (id) => [id]),
+        role: naming(async (key) =>
           (
             await connection.query
               .selectFrom('authorizationPermissionSetAssignments')
@@ -182,11 +228,10 @@ export async function configuredApprovers(
               .where('permissionSetKey', '=', key)
               .execute()
           ).map((row) => str(row.subjectId)),
+        ),
       },
       eligible: async (userId) =>
-        userId !== input.applicantId &&
-        (await activeUsers(connection, [userId])).has(userId) &&
-        (await decidesApprovals(connection, userId)),
+        (await (approving ??= mayApprove())).has(userId),
     },
   );
   return [...people];
@@ -199,9 +244,18 @@ export async function configuredApprovers(
  */
 export async function approverOptions(
   connection: DatabaseConnection,
-  request: { itemId: string; applicantId: string; approvalId?: string },
+  request: {
+    itemId: string;
+    applicantId: string;
+    approvalId?: string;
+    /** The item's key when the caller has already read it; null when the item does not exist. */
+    itemKey?: string | null;
+  },
 ): Promise<{ approvers: Named[] }> {
-  const itemKey = await itemKeyOf(connection, request.itemId);
+  const itemKey =
+    request.itemKey === undefined
+      ? await itemKeyOf(connection, request.itemId)
+      : request.itemKey;
   const frozen =
     request.approvalId && presetParameters.frozen
       ? (
@@ -370,6 +424,14 @@ export async function approvalSummaries(
   connection: DatabaseConnection,
   rows: readonly Row[],
 ): Promise<ApprovalSummaryView[]> {
+  return (await summarizeApprovals(connection, rows)).views;
+}
+
+/** The summaries, with the ticket and company rows they were made from, so a detail does not read them again. */
+async function summarizeApprovals(
+  connection: DatabaseConnection,
+  rows: readonly Row[],
+) {
   const [items, tickets, people] = await Promise.all([
     byIds(
       connection,
@@ -380,7 +442,16 @@ export async function approvalSummaries(
     byIds(
       connection,
       'tickets',
-      ['id', 'number', 'title', 'ownerId', 'companyId'],
+      [
+        'id',
+        'number',
+        'title',
+        'ownerId',
+        'companyId',
+        'status',
+        'substatusId',
+        'updatedAt',
+      ],
       rows.map((row) => row.ticketId),
     ),
     userNames(
@@ -401,7 +472,7 @@ export async function approvalSummaries(
     ),
   ]);
   const logos = await companyLogos(connection, [...companies.values()]);
-  return rows.map((row) => {
+  const views: ApprovalSummaryView[] = rows.map((row) => {
     const item = items.get(str(row.itemId));
     const ticket = tickets.get(str(row.ticketId));
     const company = ticket ? companies.get(str(ticket.companyId)) : undefined;
@@ -441,6 +512,7 @@ export async function approvalSummaries(
       updatedAt: iso(row.updatedAt) ?? '',
     };
   });
+  return { views, tickets, companies, logos };
 }
 
 export interface ApprovalDetailExtras {
@@ -463,38 +535,26 @@ export async function approvalDetail(
   row: Row,
   extras: ApprovalDetailExtras,
 ) {
-  const [summary] = await approvalSummaries(connection, [row]);
-  const ticket = await connection.query
-    .selectFrom('tickets')
-    .select([
-      'id',
-      'number',
-      'title',
-      'status',
-      'substatusId',
-      'companyId',
-      'updatedAt',
-    ])
-    .where('id', '=', str(row.ticketId))
-    .executeTakeFirst();
+  // The ticket and its company as the summary read them, its status and when it last changed included.
+  const read = await summarizeApprovals(connection, [row]);
+  const [summary] = read.views;
+  const ticket = read.tickets.get(str(row.ticketId));
   const company = ticket
-    ? await connection.query
-        .selectFrom('companies')
-        .select(['id', 'name', 'shortName', 'logoFileId'])
-        .where('id', '=', str(ticket.companyId))
-        .executeTakeFirst()
+    ? read.companies.get(str(ticket.companyId))
     : undefined;
+  const logos = read.logos;
   // As a task's linked ticket shows: its status in detail, its company's logo, and when it last changed.
-  const [substatuses, logos] = await Promise.all([
-    substatusesById(connection, ticket ? [ticket.substatusId] : []),
-    companyLogos(connection, company ? [company] : []),
-  ]);
+  const substatuses = await substatusesById(
+    connection,
+    ticket ? [ticket.substatusId] : [],
+  );
   const status = str(row.status) as ApprovalState;
   // Drafts and withdrawn approvals offer the same choices that submission checks against.
   const approverChoices = isApplicantState(status)
     ? await approverOptions(connection, {
         approvalId: str(row.id),
         itemId: str(row.itemId),
+        itemKey: summary.item?.key ?? null,
         applicantId: str(row.applicantId),
       })
     : null;

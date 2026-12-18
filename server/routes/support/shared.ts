@@ -73,6 +73,17 @@ export async function authorizeAction<K extends SupportCollection>(
 }
 
 /**
+ * Whether a policy reads every record of its collection, so a record just read is within it without asking the
+ * database again.
+ */
+export function readsEverything(policy: RepositoryPolicy): boolean {
+  return (
+    policy.read === true ||
+    (typeof policy.read === 'object' && policy.read.scope === true)
+  );
+}
+
+/**
  * Permission middleware for a route: authorizes the first of `choices` the caller may perform and keeps the policy
  * of each collection it needs for the handler. It runs before the validators, so a caller without permission gets
  * 403 whatever the request holds.

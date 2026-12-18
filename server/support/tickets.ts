@@ -1078,6 +1078,19 @@ export async function ticketSummaries(
   rows: readonly Row[],
   now: Date = new Date(),
 ): Promise<TicketSummaryView[]> {
+  return (await summarizeTickets(connection, rows, now)).views;
+}
+
+/**
+ * The summaries, with the company and contact rows they were made from; a detail asks for the further fields it
+ * shows (`more`) so it does not read the same rows again.
+ */
+async function summarizeTickets(
+  connection: DatabaseConnection,
+  rows: readonly Row[],
+  now: Date,
+  more: { companies?: readonly string[]; contacts?: readonly string[] } = {},
+) {
   const ids = rows.map((row) => str(row.id));
   const [
     companies,
@@ -1092,13 +1105,13 @@ export async function ticketSummaries(
     byIds(
       connection,
       'companies',
-      ['id', 'name', 'shortName', 'logoFileId'],
+      ['id', 'name', 'shortName', 'logoFileId', ...(more.companies ?? [])],
       rows.map((r) => r.companyId),
     ),
     byIds(
       connection,
       'contacts',
-      ['id', 'name'],
+      ['id', 'name', ...(more.contacts ?? [])],
       rows.map((r) => r.contactId),
     ),
     substatusesById(
@@ -1119,7 +1132,7 @@ export async function ticketSummaries(
     return row ? { id: str(row.id), name: str(row.name) } : null;
   };
   const logos = await companyLogos(connection, [...companies.values()]);
-  return rows.map((row) => {
+  const views: TicketSummaryView[] = rows.map((row) => {
     const id = str(row.id);
     const ownerId = text(row.ownerId);
     return {
@@ -1159,6 +1172,7 @@ export async function ticketSummaries(
       updatedAt: iso(row.updatedAt) ?? '',
     };
   });
+  return { views, companies, contacts };
 }
 
 /**
@@ -1276,7 +1290,8 @@ export interface TicketDetailExtras {
   /** The ticket's approvals, or null without any approvals action. */
   approvalCount: number | null;
   available: unknown[];
-  reopenWithinDays: number;
+  /** How many days a done ticket may reopen within; only a done ticket needs it. */
+  reopenWithinDays?: number;
 }
 
 /** Reply transport follows the current thread association, including threads moved by a merge. */
@@ -1295,20 +1310,16 @@ export async function ticketDetail(
   extras: TicketDetailExtras,
   now: Date = new Date(),
 ) {
-  const [summary] = await ticketSummaries(connection, [row], now);
-  const [company, contact, service, people, mailLinked] = await Promise.all([
-    byIds(
-      connection,
-      'companies',
-      ['id', 'name', 'shortName', 'status'],
-      [row.companyId],
-    ),
-    byIds(
-      connection,
-      'contacts',
-      ['id', 'name', 'email', 'phone', 'employed'],
-      [row.contactId],
-    ),
+  // The company and contact as the summary read them, with what the detail shows besides.
+  const {
+    views: [summary],
+    companies: company,
+    contacts: contact,
+  } = await summarizeTickets(connection, [row], now, {
+    companies: ['status'],
+    contacts: ['email', 'phone', 'employed'],
+  });
+  const [service, people, mailLinked] = await Promise.all([
     serviceOfTicket(connection, row, localDate(now)),
     userNames(connection, [...summary.participantIds, row.createdById]),
     hasMailThread(connection, str(row.id)),
@@ -1413,7 +1424,7 @@ export async function ticketDetail(
       status === 'done'
         ? (reopenUntil(
             row.completedAt,
-            extras.reopenWithinDays,
+            extras.reopenWithinDays ?? REOPEN_WINDOW_DEFAULT,
           )?.toISOString() ?? null)
         : null,
     statusChangedAt: iso(row.statusChangedAt) ?? '',
