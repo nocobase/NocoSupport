@@ -59,10 +59,11 @@ export function createApp(runtime: AppRuntimeContext): Application {
   );
   // Application change: the Demo Mode account switcher lists staff, not customer portal accounts.
   app.addHttpMiddleware(hideCustomerDemoAccounts());
-  // Application change: customer portal accounts are ordinary people without a permission set, and Agents' routes
-  // admit any signed-in person; the plugin has no option to refuse some, so they are kept out here (403
-  // `PORTAL_ACCOUNT_NOT_ALLOWED`).
-  app.addHttpMiddleware(portalAccountRoutesGuard(['/api/agents/*']));
+  // Application change: portal sessions also count as signed-in users for plugins. Keep them out of staff APIs
+  // even when a document has its own grants. Only publicHelp applies the help center switch and filters files.
+  app.addHttpMiddleware(
+    portalAccountRoutesGuard(['/api/agents/*', '/api/knowledge/*']),
+  );
   app.addRoutes(healthCheckApiRoutes);
   app.addRuntimeContributions(runtime);
   app.addRoutes(spaRootRoutes);

@@ -1,5 +1,5 @@
-// The knowledge base's two spaces. What is in the help space anyone may read, customers and the help center included, and
-// customer-facing agents may use it. The internal space stays with the team.
+// Staff need knowledge grants for both spaces. Customers read help content through the public help center when
+// it is open, and customer-facing agents may use the help space. The internal space stays with the team.
 //
 // A third space holds external documents (.agents/rules/knowledge-sources.md): pages of other websites, kept apart from
 // what the team writes. It is not shown in the knowledge base nor in the help center; agents search it, and what they

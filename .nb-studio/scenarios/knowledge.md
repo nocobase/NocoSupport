@@ -7,7 +7,7 @@ function: Knowledge base
   {
     "key": "knowledge.publish",
     "title": "Publish an article for customers",
-    "expected": "The article belongs to the help space and is readable there by a customer.",
+    "expected": "Customers can read the published article through the help center while it is open.",
     "permission": true
   },
   {
@@ -49,7 +49,13 @@ function: Knowledge base
   {
     "key": "knowledge.upload",
     "title": "Make a document readable in the help center",
-    "expected": "The public article displays the extracted file text.",
+    "expected": "The help center shows the extracted text once parsing succeeds and omits files without parsed text.",
+    "permission": true
+  },
+  {
+    "key": "knowledge.direct-access",
+    "title": "Access the help space and its source documents",
+    "expected": "Only authorized staff can open the help space, view version history, and download original files. Portal customers are denied direct access whether the help center is open or closed.",
     "permission": true
   },
   {
@@ -77,7 +83,7 @@ function: Knowledge base
   {
     "key": "knowledge.close",
     "title": "Close public access to the help center",
-    "expected": "Public visitors can no longer read the help articles.",
+    "expected": "Visitors and signed-in portal customers can no longer list or read help articles.",
     "permission": true
   },
   {
