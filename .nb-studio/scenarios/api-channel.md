@@ -57,6 +57,12 @@ function: Customer API
     "permission": true
   },
   {
+    "key": "api-channel.narrow-events",
+    "title": "Stop receiving selected webhook events",
+    "expected": "The delivery log shows queued notices and retries for removed events as canceled. The receiver still gets notices for retained events.",
+    "permission": true
+  },
+  {
     "key": "api-channel.secret",
     "title": "Replace a webhook signing secret",
     "expected": "A new secret is shown once for the existing subscription.",

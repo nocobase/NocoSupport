@@ -659,18 +659,23 @@ export function apiClientRoutes(deps: ApiClientRouteDeps): Hono<SupportEnv> {
           ],
         });
       const issued = row.webhookSecret ? null : secretFor(clientId);
-      await root()
-        .query.updateTable('supportApiClients')
-        .set({
-          webhookUrl: input.url,
-          webhookEvents: input.events,
-          webhookEnabled: input.enabled,
-          ...(issued ? { webhookSecret: issued.sealed } : {}),
-          updatedAt: new Date(),
-        })
-        .where('id', '=', clientId)
-        .execute();
-      if (!input.enabled) await webhooks().cancelPending(clientId);
+      await root().transaction(async (connection) => {
+        await connection.query
+          .updateTable('supportApiClients')
+          .set({
+            webhookUrl: input.url,
+            webhookEvents: input.events,
+            webhookEnabled: input.enabled,
+            ...(issued ? { webhookSecret: issued.sealed } : {}),
+            updatedAt: new Date(),
+          })
+          .where('id', '=', clientId)
+          .execute();
+        const unsubscribed = input.enabled
+          ? WEBHOOK_EVENTS.filter((event) => !input.events.includes(event))
+          : undefined;
+        await webhooks().cancelPending(clientId, connection, unsubscribed);
+      });
       return c.json({
         data: {
           client: await view(await read(clientId)),
