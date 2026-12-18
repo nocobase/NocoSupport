@@ -101,9 +101,8 @@ function DiagramMiniMapNode(props: MiniMapNodeProps): ReactElement {
   );
 }
 
-function DiagramState({ data, id }: NodeProps<DiagramNode>): ReactElement {
+function StateDetails({ data }: { data: DiagramNode['data'] }) {
   const { t } = useTranslation();
-  const flow = useReactFlow();
   const Icon =
     data.item.kind === 'initial'
       ? PlayIcon
@@ -111,15 +110,72 @@ function DiagramState({ data, id }: NodeProps<DiagramNode>): ReactElement {
         ? FlagIcon
         : GitBranchIcon;
   const StatusIcon = data.item.highlighted ? CircleDotIcon : CheckIcon;
-  const state = data.item.highlighted
-    ? t('flowDiagram.current', { defaultValue: 'Current' })
-    : data.item.visited
-      ? t('flowDiagram.visited', { defaultValue: 'Visited' })
-      : data.item.kind === 'initial'
-        ? t('flowDiagram.initial', { defaultValue: 'Initial' })
-        : data.item.kind === 'final'
-          ? t('flowDiagram.final', { defaultValue: 'Final' })
-          : t('flowDiagram.state', { defaultValue: 'State' });
+
+  function stateLabel() {
+    if (data.item.highlighted)
+      return t('flowDiagram.current', { defaultValue: 'Current' });
+    if (data.item.visited)
+      return t('flowDiagram.visited', { defaultValue: 'Visited' });
+    if (data.item.kind === 'initial')
+      return t('flowDiagram.initial', { defaultValue: 'Initial' });
+    if (data.item.kind === 'final')
+      return t('flowDiagram.final', { defaultValue: 'Final' });
+    return t('flowDiagram.state', { defaultValue: 'State' });
+  }
+  return (
+    <>
+      <div className='flex min-h-0 flex-1 items-center gap-3 px-4 pt-1'>
+        <div
+          aria-hidden
+          className={cn(
+            'flex size-9 shrink-0 items-center justify-center rounded-xl border border-border bg-linear-to-br from-muted to-card text-muted-foreground shadow-xs',
+            (data.item.kind === 'initial' ||
+              data.item.configurable ||
+              data.item.visited ||
+              data.item.highlighted) &&
+              'border-primary/15 from-primary/15 to-primary/5 text-primary',
+          )}
+        >
+          <Icon className='size-4' />
+        </div>
+        <div className='flex min-w-0 flex-col gap-2 leading-snug'>
+          <div className='line-clamp-2 font-semibold'>{data.content}</div>
+          {data.description && (
+            <div className='text-xs text-muted-foreground'>
+              {data.description}
+            </div>
+          )}
+        </div>
+      </div>
+      <div className='flex min-h-8 shrink-0 items-center justify-between gap-2 border-t border-border/60 bg-muted/35 px-4 text-xs text-muted-foreground'>
+        <span
+          className={cn(
+            'inline-flex items-center gap-1.5',
+            (data.item.highlighted || data.item.visited) &&
+              'font-medium text-primary',
+          )}
+        >
+          {(data.item.highlighted || data.item.visited) && (
+            <StatusIcon className='size-3' aria-hidden />
+          )}
+          {stateLabel()}
+        </span>
+        {data.actions ??
+          (data.item.configurable && (
+            <span className='inline-flex items-center gap-1 rounded-md bg-primary/5 px-1.5 py-0.5 text-primary'>
+              <Settings2Icon className='size-3' aria-hidden />
+              {t('flowDiagram.configurable', {
+                defaultValue: 'Parameters',
+              })}
+            </span>
+          ))}
+      </div>
+    </>
+  );
+}
+
+function DiagramState({ data, id }: NodeProps<DiagramNode>): ReactElement {
+  const flow = useReactFlow();
   const inPosition = data.direction === 'RIGHT' ? Position.Left : Position.Top;
   const outPosition =
     data.direction === 'RIGHT' ? Position.Right : Position.Bottom;
@@ -199,7 +255,7 @@ function DiagramState({ data, id }: NodeProps<DiagramNode>): ReactElement {
       <Handle
         id='in'
         type='target'
-        position={data.direction === 'RIGHT' ? Position.Left : Position.Top}
+        position={inPosition}
         className='invisible'
       />
       {data.item.decorative ? (
@@ -207,59 +263,12 @@ function DiagramState({ data, id }: NodeProps<DiagramNode>): ReactElement {
           {data.content}
         </div>
       ) : (
-        <>
-          <div className='flex min-h-0 flex-1 items-center gap-3 px-4 pt-1'>
-            <div
-              aria-hidden
-              className={cn(
-                'flex size-9 shrink-0 items-center justify-center rounded-xl border border-border bg-linear-to-br from-muted to-card text-muted-foreground shadow-xs',
-                (data.item.kind === 'initial' ||
-                  data.item.configurable ||
-                  data.item.visited ||
-                  data.item.highlighted) &&
-                  'border-primary/15 from-primary/15 to-primary/5 text-primary',
-              )}
-            >
-              <Icon className='size-4' />
-            </div>
-            <div className='flex min-w-0 flex-col gap-2 leading-snug'>
-              <div className='line-clamp-2 font-semibold'>{data.content}</div>
-              {data.description && (
-                <div className='text-xs text-muted-foreground'>
-                  {data.description}
-                </div>
-              )}
-            </div>
-          </div>
-          <div className='flex min-h-8 shrink-0 items-center justify-between gap-2 border-t border-border/60 bg-muted/35 px-4 text-xs text-muted-foreground'>
-            <span
-              className={cn(
-                'inline-flex items-center gap-1.5',
-                (data.item.highlighted || data.item.visited) &&
-                  'font-medium text-primary',
-              )}
-            >
-              {(data.item.highlighted || data.item.visited) && (
-                <StatusIcon className='size-3' aria-hidden />
-              )}
-              {state}
-            </span>
-            {data.actions ??
-              (data.item.configurable && (
-                <span className='inline-flex items-center gap-1 rounded-md bg-primary/5 px-1.5 py-0.5 text-primary'>
-                  <Settings2Icon className='size-3' aria-hidden />
-                  {t('flowDiagram.configurable', {
-                    defaultValue: 'Parameters',
-                  })}
-                </span>
-              ))}
-          </div>
-        </>
+        <StateDetails data={data} />
       )}
       <Handle
         id='out'
         type='source'
-        position={data.direction === 'RIGHT' ? Position.Right : Position.Bottom}
+        position={outPosition}
         className='invisible'
       />
     </div>
@@ -416,49 +425,16 @@ export interface FlowDiagramProps extends FlowDiagramGraph {
   readonly onLayoutError?: (error: unknown) => void;
 }
 
-/** A read-only graph canvas. The parent controls its data, selection details and dimensions. */
-export function FlowDiagram({
+function useDiagramLayout({
   nodes,
   edges,
-  direction = 'RIGHT',
-  compact = false,
-  controls = false,
-  autoHeight = false,
-  initialZoomLimit = 1,
-  className,
-  style,
-  ariaLabel,
-  revealEdges,
-  auxiliaryEdges,
-  renderNode,
-  nodeActions,
-  nodeDescription,
-  initialMinZoom = 0.1,
-  showMiniMap = false,
-  onNodeClick,
-  onEdgeClick,
+  direction,
+  compact,
   onLayoutError,
-}: FlowDiagramProps): ReactElement {
+}: FlowDiagramGraph &
+  Required<Pick<FlowDiagramProps, 'direction' | 'compact'>> &
+  Pick<FlowDiagramProps, 'onLayoutError'>) {
   const { t } = useTranslation();
-  const [expanded, setExpanded] = useState(false);
-  useEffect(() => {
-    if (!expanded) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setExpanded(false);
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [expanded]);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
-  useEffect(() => {
-    if (!autoHeight || expanded || !containerRef.current) return;
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry) setWidth(entry.contentRect.width);
-    });
-    observer.observe(containerRef.current);
-    return () => observer.disconnect();
-  }, [autoHeight, expanded]);
   // Layout only structural changes; polling a record or highlighting a node preserves the viewport.
   const structure = JSON.stringify({
     nodes: nodes.map(({ id, width, height }) => ({
@@ -508,6 +484,19 @@ export function FlowDiagram({
       onLayoutError?.(result.error);
   }, [result, structure, onLayoutError]);
   const layout = result?.key === structure ? result.layout : undefined;
+
+  return {
+    structure,
+    layout,
+    error: result?.key === structure ? result.error : undefined,
+  };
+}
+
+function useDiagramFocus({
+  edges,
+  revealEdges,
+  auxiliaryEdges,
+}: Pick<FlowDiagramProps, 'edges' | 'revealEdges' | 'auxiliaryEdges'>) {
   const [hovered, setHovered] = useState<string>();
   const [focused, setFocused] = useState<string>();
   const active = hovered ?? focused;
@@ -551,6 +540,63 @@ export function FlowDiagram({
         : undefined,
     [active, edges, revealed, revealEdges, auxiliaryEdges, linked],
   );
+
+  return { active, related, linked, revealed, setHovered, setFocused };
+}
+
+/** A read-only graph canvas. The parent controls its data, selection details and dimensions. */
+export function FlowDiagram({
+  nodes,
+  edges,
+  direction = 'RIGHT',
+  compact = false,
+  controls = false,
+  autoHeight = false,
+  initialZoomLimit = 1,
+  className,
+  style,
+  ariaLabel,
+  revealEdges,
+  auxiliaryEdges,
+  renderNode,
+  nodeActions,
+  nodeDescription,
+  initialMinZoom = 0.1,
+  showMiniMap = false,
+  onNodeClick,
+  onEdgeClick,
+  onLayoutError,
+}: FlowDiagramProps): ReactElement {
+  const { t } = useTranslation();
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    if (!expanded) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setExpanded(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [expanded]);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    if (!autoHeight || expanded || !containerRef.current) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setWidth(entry.contentRect.width);
+    });
+    observer.observe(containerRef.current);
+    return () => observer.disconnect();
+  }, [autoHeight, expanded]);
+
+  const { structure, layout, error } = useDiagramLayout({
+    nodes,
+    edges,
+    direction,
+    compact,
+    onLayoutError,
+  });
+  const { active, related, linked, revealed, setHovered, setFocused } =
+    useDiagramFocus({ edges, revealEdges, auxiliaryEdges });
   const placedNodes = useMemo<DiagramNode[]>(
     () =>
       (layout?.nodes ?? []).map((placed) => {
@@ -712,6 +758,192 @@ export function FlowDiagram({
       };
     });
   }, [layout, revealed, direction]);
+
+  function renderControls() {
+    if (!controls) return <DiagramToolbar top={autoHeight} />;
+    const fullscreenLabel = t(
+      expanded ? 'flowDiagram.exitFullscreen' : 'flowDiagram.fullscreen',
+      { defaultValue: expanded ? 'Exit fullscreen' : 'Fullscreen' },
+    );
+    return (
+      <>
+        <Controls
+          fitViewOptions={{
+            padding: 0.08,
+            minZoom: initialMinZoom,
+            maxZoom: initialZoomLimit,
+          }}
+          showInteractive={false}
+          aria-label={t('flowDiagram.controls', {
+            defaultValue: 'Diagram controls',
+          })}
+        >
+          <ControlButton
+            type='button'
+            onClick={() => setExpanded((value) => !value)}
+
+            aria-label={fullscreenLabel}
+            title={fullscreenLabel}
+          >
+            {expanded ? <Shrink /> : <Expand />}
+          </ControlButton>
+        </Controls>
+        {expanded && (
+          <Panel position='top-right'>
+            <div className='flex items-center gap-3 rounded-lg border bg-card p-2 text-card-foreground shadow-sm'>
+              <span className='text-xs text-muted-foreground'>
+                {t('flowDiagram.escapeHint', {
+                  defaultValue: 'Press Escape to exit',
+                })}
+              </span>
+              <Button
+                variant='outline'
+                size='sm'
+                onClick={() => setExpanded(false)}
+              >
+                <X />
+                {t('flowDiagram.exitFullscreen', {
+                  defaultValue: 'Exit fullscreen',
+                })}
+              </Button>
+            </div>
+          </Panel>
+        )}
+      </>
+    );
+  }
+
+  function renderGraph() {
+    if (!nodes.length)
+      return (
+        <p role='status' className='p-4 text-sm text-muted-foreground'>
+          {t('flowDiagram.empty', { defaultValue: 'No states to display.' })}
+        </p>
+      );
+    if (error)
+      return (
+        <p role='alert' className='p-4 text-sm text-destructive'>
+          {t('flowDiagram.failed', {
+            defaultValue: 'Unable to lay out this diagram.',
+          })}
+        </p>
+      );
+    if (!layout)
+      return (
+        <p role='status' className='p-4 text-sm text-muted-foreground'>
+          {t('flowDiagram.loading', { defaultValue: 'Laying out diagram…' })}
+        </p>
+      );
+    return (
+      <ReactFlow<DiagramNode, DiagramEdge>
+        key={autoHeight ? `${structure}:${width}:${zoom}` : structure}
+        proOptions={controls ? { hideAttribution: true } : undefined}
+        nodes={placedNodes}
+        edges={
+          revealedEdges.length
+            ? [...placedEdges, ...revealedEdges]
+            : placedEdges
+        }
+        nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
+        fitView={expanded || !autoHeight}
+        fitViewOptions={{
+          padding: 0.08,
+          minZoom: initialMinZoom,
+          maxZoom: initialZoomLimit,
+        }}
+        defaultViewport={
+          autoHeight && !expanded
+            ? {
+                x: (width - layout.width * zoom) / 2,
+                y: (height - layout.height * zoom) / 2,
+                zoom,
+              }
+            : undefined
+        }
+        minZoom={0.1}
+        maxZoom={2}
+        zoomOnScroll={false}
+        preventScrolling={false}
+        nodesDraggable={false}
+        nodesConnectable={false}
+        edgesReconnectable={false}
+        deleteKeyCode={null}
+        onNodeClick={(_, node) => onNodeClick?.(node.data.item)}
+        onNodeMouseEnter={(_, node) => setHovered(node.id)}
+        onNodeMouseLeave={() => setHovered(undefined)}
+        onEdgeClick={(_, edge) => {
+          const item = edges.find((candidate) => candidate.id === edge.id);
+          if (item) onEdgeClick?.(item);
+        }}
+        ariaLabelConfig={{
+          'controls.zoomIn.ariaLabel': t('flowDiagram.zoomIn'),
+          'controls.zoomOut.ariaLabel': t('flowDiagram.zoomOut'),
+          'controls.fitView.ariaLabel': t('flowDiagram.fitView', {
+            defaultValue: 'Fit to view',
+          }),
+          'node.a11yDescription.keyboardDisabled': t('flowDiagram.nodeHelp', {
+            defaultValue: 'Press Enter or Space to select a state.',
+          }),
+          'node.a11yDescription.default': t('flowDiagram.nodeHelp', {
+            defaultValue: 'Press Enter or Space to select a state.',
+          }),
+          'edge.a11yDescription.default': t('flowDiagram.edgeHelp', {
+            defaultValue: 'Press Enter or Space to select a transition.',
+          }),
+        }}
+      >
+        {!compact && <Background color='var(--border)' gap={24} size={1.5} />}
+        {!compact && (
+          <Panel position='top-left' className='pointer-events-none!'>
+            <div className='inline-flex items-center gap-3 rounded-lg border bg-card/95 px-3 py-2 text-xs text-muted-foreground shadow-xs'>
+              <span className='inline-flex items-center gap-1.5'>
+                <GitBranchIcon className='size-3.5' aria-hidden />
+                {t('flowDiagram.states', { defaultValue: 'States' })}
+                <span className='font-semibold text-foreground tabular-nums'>
+                  {nodes.filter((node) => !node.decorative).length}
+                </span>
+              </span>
+              <span className='h-3 w-px bg-border' aria-hidden />
+              <span>
+                {t('flowDiagram.transitions', {
+                  defaultValue: 'Transitions',
+                })}{' '}
+                <span className='font-semibold text-foreground tabular-nums'>
+                  {edges.filter((edge) => !edge.decorative).length}
+                </span>
+              </span>
+            </div>
+          </Panel>
+        )}
+        {renderControls()}
+        {(expanded || showMiniMap) && (
+          <MiniMap<DiagramNode>
+            pannable
+            zoomable
+            ariaLabel={t('flowDiagram.minimap', {
+              defaultValue: 'Diagram overview',
+            })}
+            style={{ background: 'var(--card)' }}
+            nodeComponent={DiagramMiniMapNode}
+            nodeClassName={(node) =>
+              node.data.item.minimapShape === 'pill' ? 'minimap-pill' : ''
+            }
+            nodeColor={(node) =>
+              `color-mix(in srgb, ${node.data.item.minimapColor ?? 'var(--muted-foreground)'} 18%, var(--card))`
+            }
+            nodeStrokeColor={(node) =>
+              `color-mix(in srgb, ${node.data.item.minimapColor ?? 'var(--muted-foreground)'} 35%, var(--card))`
+            }
+            nodeStrokeWidth={2}
+            maskColor='color-mix(in srgb, var(--muted) 70%, transparent)'
+            className='max-w-[35%]'
+          />
+        )}
+      </ReactFlow>
+    );
+  }
+
   const zoom =
     layout && width
       ? Math.max(
@@ -767,187 +999,7 @@ export function FlowDiagram({
       )}
       style={{ ...(autoHeight && !expanded ? { height } : {}), ...style }}
     >
-      {!nodes.length ? (
-        <p role='status' className='p-4 text-sm text-muted-foreground'>
-          {t('flowDiagram.empty', { defaultValue: 'No states to display.' })}
-        </p>
-      ) : result?.key === structure && result.error ? (
-        <p role='alert' className='p-4 text-sm text-destructive'>
-          {t('flowDiagram.failed', {
-            defaultValue: 'Unable to lay out this diagram.',
-          })}
-        </p>
-      ) : !layout ? (
-        <p role='status' className='p-4 text-sm text-muted-foreground'>
-          {t('flowDiagram.loading', { defaultValue: 'Laying out diagram…' })}
-        </p>
-      ) : (
-        <ReactFlow<DiagramNode, DiagramEdge>
-          key={autoHeight ? `${structure}:${width}:${zoom}` : structure}
-          proOptions={controls ? { hideAttribution: true } : undefined}
-          nodes={placedNodes}
-          edges={
-            revealedEdges.length
-              ? [...placedEdges, ...revealedEdges]
-              : placedEdges
-          }
-          nodeTypes={nodeTypes}
-          edgeTypes={edgeTypes}
-          fitView={expanded || !autoHeight}
-          fitViewOptions={{
-            padding: 0.08,
-            minZoom: initialMinZoom,
-            maxZoom: initialZoomLimit,
-          }}
-          defaultViewport={
-            autoHeight && !expanded
-              ? {
-                  x: (width - layout.width * zoom) / 2,
-                  y: (height - layout.height * zoom) / 2,
-                  zoom,
-                }
-              : undefined
-          }
-          minZoom={0.1}
-          maxZoom={2}
-          zoomOnScroll={false}
-          preventScrolling={false}
-          nodesDraggable={false}
-          nodesConnectable={false}
-          edgesReconnectable={false}
-          deleteKeyCode={null}
-          onNodeClick={(_, node) => onNodeClick?.(node.data.item)}
-          onNodeMouseEnter={(_, node) => setHovered(node.id)}
-          onNodeMouseLeave={() => setHovered(undefined)}
-          onEdgeClick={(_, edge) => {
-            const item = edges.find((candidate) => candidate.id === edge.id);
-            if (item) onEdgeClick?.(item);
-          }}
-          ariaLabelConfig={{
-            'controls.zoomIn.ariaLabel': t('flowDiagram.zoomIn'),
-            'controls.zoomOut.ariaLabel': t('flowDiagram.zoomOut'),
-            'controls.fitView.ariaLabel': t('flowDiagram.fitView', {
-              defaultValue: 'Fit to view',
-            }),
-            'node.a11yDescription.keyboardDisabled': t('flowDiagram.nodeHelp', {
-              defaultValue: 'Press Enter or Space to select a state.',
-            }),
-            'node.a11yDescription.default': t('flowDiagram.nodeHelp', {
-              defaultValue: 'Press Enter or Space to select a state.',
-            }),
-            'edge.a11yDescription.default': t('flowDiagram.edgeHelp', {
-              defaultValue: 'Press Enter or Space to select a transition.',
-            }),
-          }}
-        >
-          {!compact && <Background color='var(--border)' gap={24} size={1.5} />}
-          {!compact && (
-            <Panel position='top-left' className='pointer-events-none!'>
-              <div className='inline-flex items-center gap-3 rounded-lg border bg-card/95 px-3 py-2 text-xs text-muted-foreground shadow-xs'>
-                <span className='inline-flex items-center gap-1.5'>
-                  <GitBranchIcon className='size-3.5' aria-hidden />
-                  {t('flowDiagram.states', { defaultValue: 'States' })}
-                  <span className='font-semibold text-foreground tabular-nums'>
-                    {nodes.filter((node) => !node.decorative).length}
-                  </span>
-                </span>
-                <span className='h-3 w-px bg-border' aria-hidden />
-                <span>
-                  {t('flowDiagram.transitions', {
-                    defaultValue: 'Transitions',
-                  })}{' '}
-                  <span className='font-semibold text-foreground tabular-nums'>
-                    {edges.filter((edge) => !edge.decorative).length}
-                  </span>
-                </span>
-              </div>
-            </Panel>
-          )}
-          {!controls && <DiagramToolbar top={autoHeight} />}
-          {controls && (
-            <>
-              <Controls
-                fitViewOptions={{
-                  padding: 0.08,
-                  minZoom: initialMinZoom,
-                  maxZoom: initialZoomLimit,
-                }}
-                showInteractive={false}
-                aria-label={t('flowDiagram.controls', {
-                  defaultValue: 'Diagram controls',
-                })}
-              >
-                <ControlButton
-                  type='button'
-                  onClick={() => setExpanded((value) => !value)}
-                  aria-label={t(
-                    expanded
-                      ? 'flowDiagram.exitFullscreen'
-                      : 'flowDiagram.fullscreen',
-                    {
-                      defaultValue: expanded ? 'Exit fullscreen' : 'Fullscreen',
-                    },
-                  )}
-                  title={t(
-                    expanded
-                      ? 'flowDiagram.exitFullscreen'
-                      : 'flowDiagram.fullscreen',
-                    {
-                      defaultValue: expanded ? 'Exit fullscreen' : 'Fullscreen',
-                    },
-                  )}
-                >
-                  {expanded ? <Shrink /> : <Expand />}
-                </ControlButton>
-              </Controls>
-              {expanded && (
-                <Panel position='top-right'>
-                  <div className='flex items-center gap-3 rounded-lg border bg-card p-2 text-card-foreground shadow-sm'>
-                    <span className='text-xs text-muted-foreground'>
-                      {t('flowDiagram.escapeHint', {
-                        defaultValue: 'Press Escape to exit',
-                      })}
-                    </span>
-                    <Button
-                      variant='outline'
-                      size='sm'
-                      onClick={() => setExpanded(false)}
-                    >
-                      <X />
-                      {t('flowDiagram.exitFullscreen', {
-                        defaultValue: 'Exit fullscreen',
-                      })}
-                    </Button>
-                  </div>
-                </Panel>
-              )}
-            </>
-          )}
-          {(expanded || showMiniMap) && (
-            <MiniMap<DiagramNode>
-              pannable
-              zoomable
-              ariaLabel={t('flowDiagram.minimap', {
-                defaultValue: 'Diagram overview',
-              })}
-              style={{ background: 'var(--card)' }}
-              nodeComponent={DiagramMiniMapNode}
-              nodeClassName={(node) =>
-                node.data.item.minimapShape === 'pill' ? 'minimap-pill' : ''
-              }
-              nodeColor={(node) =>
-                `color-mix(in srgb, ${node.data.item.minimapColor ?? 'var(--muted-foreground)'} 18%, var(--card))`
-              }
-              nodeStrokeColor={(node) =>
-                `color-mix(in srgb, ${node.data.item.minimapColor ?? 'var(--muted-foreground)'} 35%, var(--card))`
-              }
-              nodeStrokeWidth={2}
-              maskColor='color-mix(in srgb, var(--muted) 70%, transparent)'
-              className='max-w-[35%]'
-            />
-          )}
-        </ReactFlow>
-      )}
+      {renderGraph()}
     </div>
   );
   return expanded ? <BodyPortal>{canvas}</BodyPortal> : canvas;
@@ -1036,6 +1088,15 @@ function DiagramToolbar({
 export type FlowDiagramStepKind =
   'start' | 'approval' | 'work' | 'success' | 'negative' | 'exception';
 
+const stepTones: Partial<Record<FlowDiagramStepKind, string>> = {
+  success:
+    'border-(--status-success)/30 bg-(--status-success-background) text-(--status-success)',
+  negative:
+    'border-dashed border-destructive/40 bg-destructive/5 text-destructive',
+  exception:
+    'border-dashed border-(--status-warning)/35 bg-(--status-warning-background) text-(--status-warning)',
+};
+
 const stepIcons = {
   start: PlayIcon,
   approval: UserCheck,
@@ -1081,6 +1142,67 @@ export interface FlowDiagramStepProps {
   readonly children?: ReactNode;
 }
 
+function StepBadge({
+  outcome,
+  progress,
+  card,
+}: Pick<FlowDiagramStepProps, 'outcome' | 'progress'> & { card: boolean }) {
+  const { t } = useTranslation();
+  const outcomeKind = outcome?.kind ?? 'negative';
+  const OutcomeIcon = stepIcons[outcomeKind];
+  return outcome ? (
+    <span
+      className={cn(
+        'absolute -top-2.5 right-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-primary-foreground shadow-xs',
+        outcomeKind === 'negative' && 'bg-destructive',
+        outcomeKind === 'exception' && 'bg-(--status-warning)',
+        outcomeKind === 'success' && 'bg-(--status-success)',
+        outcomeKind !== 'negative' &&
+          outcomeKind !== 'exception' &&
+          outcomeKind !== 'success' &&
+          'bg-primary',
+      )}
+    >
+      <OutcomeIcon aria-hidden className='size-3' />
+      {outcome.label}
+    </span>
+  ) : (
+    <>
+      {progress === 'current' && (
+        <span className='absolute -top-2.5 right-2 rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground'>
+          {t('flowDiagram.current', { defaultValue: 'Current' })}
+        </span>
+      )}
+      {progress === 'visited' && card && (
+        <Hint
+          text={t('flowDiagram.visited', { defaultValue: 'Visited' })}
+          render={
+            <span className='absolute -top-2 right-2 flex size-4 items-center justify-center rounded-full bg-(--status-success) text-primary-foreground' />
+          }
+        >
+          <CheckIcon aria-hidden className='size-3' />
+          <span className='sr-only'>
+            {t('flowDiagram.visited', { defaultValue: 'Visited' })}
+          </span>
+        </Hint>
+      )}
+    </>
+  );
+}
+
+function outcomeRing(kind: FlowDiagramStepKind) {
+  switch (kind) {
+    case 'negative':
+      return 'border-destructive ring-2 ring-destructive/30';
+    case 'exception':
+      return 'border-(--status-warning) ring-2 ring-(--status-warning)/30';
+    case 'success':
+      return 'border-(--status-success) ring-2 ring-(--status-success)/30';
+    default:
+      return 'border-primary ring-2 ring-primary/40';
+  }
+}
+
 /** Shared process vocabulary: boundary pills, work cards and actual execution status. */
 export function FlowDiagramStep({
   kind,
@@ -1093,14 +1215,12 @@ export function FlowDiagramStep({
   actions,
   children,
 }: FlowDiagramStepProps): ReactElement {
-  const { t } = useTranslation();
   const card = kind === 'approval' || kind === 'work';
   const Icon = stepIcons[kind];
   // On a card the description takes its own full-width row under the icon and label: beside them, with the actions on
   // the same row, a list of sub-statuses had room for about two names before it was cut off.
   const cardDescription = card && description;
   const outcomeKind = outcome?.kind ?? 'negative';
-  const OutcomeIcon = stepIcons[outcomeKind];
   return (
     <div
       data-execution-state={progress}
@@ -1113,23 +1233,11 @@ export function FlowDiagramStep({
               cardDescription && 'flex-col justify-center gap-1',
             )
           : 'flex-col items-center justify-center rounded-full px-4',
-        kind === 'success' &&
-          'border-(--status-success)/30 bg-(--status-success-background) text-(--status-success)',
-        kind === 'negative' &&
-          'border-dashed border-destructive/40 bg-destructive/5 text-destructive',
-        kind === 'exception' &&
-          'border-dashed border-(--status-warning)/35 bg-(--status-warning-background) text-(--status-warning)',
+        stepTones[kind],
         progress === 'current' &&
           !outcome &&
           'border-primary ring-2 ring-primary/40',
-        outcome &&
-          (outcomeKind === 'negative'
-            ? 'border-destructive ring-2 ring-destructive/30'
-            : outcomeKind === 'exception'
-              ? 'border-(--status-warning) ring-2 ring-(--status-warning)/30'
-              : outcomeKind === 'success'
-                ? 'border-(--status-success) ring-2 ring-(--status-success)/30'
-                : 'border-primary ring-2 ring-primary/40'),
+        outcome && outcomeRing(outcomeKind),
         progress === 'unreached' && 'border-dashed opacity-55',
         linked &&
           'opacity-100 outline-2 outline-offset-2 outline-primary/60 outline-dashed',
@@ -1177,44 +1285,7 @@ export function FlowDiagramStep({
         </Hint>
       )}
       {!card && actions}
-      {outcome ? (
-        <span
-          className={cn(
-            'absolute -top-2.5 right-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-primary-foreground shadow-xs',
-            outcomeKind === 'negative' && 'bg-destructive',
-            outcomeKind === 'exception' && 'bg-(--status-warning)',
-            outcomeKind === 'success' && 'bg-(--status-success)',
-            outcomeKind !== 'negative' &&
-              outcomeKind !== 'exception' &&
-              outcomeKind !== 'success' &&
-              'bg-primary',
-          )}
-        >
-          <OutcomeIcon aria-hidden className='size-3' />
-          {outcome.label}
-        </span>
-      ) : (
-        <>
-          {progress === 'current' && (
-            <span className='absolute -top-2.5 right-2 rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground'>
-              {t('flowDiagram.current', { defaultValue: 'Current' })}
-            </span>
-          )}
-          {progress === 'visited' && card && (
-            <Hint
-              text={t('flowDiagram.visited', { defaultValue: 'Visited' })}
-              render={
-                <span className='absolute -top-2 right-2 flex size-4 items-center justify-center rounded-full bg-(--status-success) text-primary-foreground' />
-              }
-            >
-              <CheckIcon aria-hidden className='size-3' />
-              <span className='sr-only'>
-                {t('flowDiagram.visited', { defaultValue: 'Visited' })}
-              </span>
-            </Hint>
-          )}
-        </>
-      )}
+      <StepBadge card={card} progress={progress} outcome={outcome} />
       {children}
     </div>
   );
@@ -1236,6 +1307,29 @@ export interface FlowDiagramTransitionNote {
   readonly onClick?: () => void;
   /** Optional inline controls for a folded off-canvas outcome (such as configuration). */
   readonly actions?: ReactNode;
+}
+
+function notePlacement(
+  side: 'left' | 'right',
+  canvasRect: DOMRect,
+  nodeRect: DOMRect,
+  panelRect: DOMRect,
+  gap: number,
+) {
+  const neededX = panelRect.width + gap;
+  const neededY = panelRect.height + gap;
+  const spaceRight = canvasRect.right - nodeRect.right;
+  const spaceLeft = nodeRect.left - canvasRect.left;
+  const spaceBelow = canvasRect.bottom - nodeRect.bottom;
+  const spaceAbove = nodeRect.top - canvasRect.top;
+
+  const horizontal = { left: spaceLeft, right: spaceRight };
+  if (horizontal[side] >= neededX) return side;
+  const opposite = side === 'left' ? 'right' : 'left';
+  if (horizontal[opposite] >= neededX) return opposite;
+  if (spaceBelow >= neededY || spaceAbove >= neededY)
+    return spaceBelow >= spaceAbove ? 'bottom' : 'top';
+  return spaceLeft > spaceRight ? 'left' : 'right';
 }
 
 /** Routes left off the canvas, listed in one card beside the active node. */
@@ -1265,26 +1359,7 @@ export function FlowDiagramTransitionNotes({
     }
     const scale = node.offsetWidth > 0 ? nodeRect.width / node.offsetWidth : 1;
     const gap = 8 * scale;
-    const neededX = panelRect.width + gap;
-    const neededY = panelRect.height + gap;
-    const spaceRight = canvasRect.right - nodeRect.right;
-    const spaceLeft = nodeRect.left - canvasRect.left;
-    const spaceBelow = canvasRect.bottom - nodeRect.bottom;
-    const spaceAbove = nodeRect.top - canvasRect.top;
-    let nextSide: 'left' | 'right' | 'top' | 'bottom' = side;
-    const fitsPreferred =
-      side === 'left' ? spaceLeft >= neededX : spaceRight >= neededX;
-    if (!fitsPreferred) {
-      const oppositeSide = side === 'left' ? 'right' : 'left';
-      const oppositeSpace = oppositeSide === 'left' ? spaceLeft : spaceRight;
-      if (oppositeSpace >= neededX) {
-        nextSide = oppositeSide;
-      } else if (spaceBelow >= neededY || spaceAbove >= neededY) {
-        nextSide = spaceBelow >= spaceAbove ? 'bottom' : 'top';
-      } else {
-        nextSide = spaceLeft > spaceRight ? 'left' : 'right';
-      }
-    }
+    const nextSide = notePlacement(side, canvasRect, nodeRect, panelRect, gap);
     let nextAlign: 'start' | 'center' | 'end' = 'center';
     if (nextSide === 'top' || nextSide === 'bottom') {
       const center = nodeRect.left + nodeRect.width / 2;
