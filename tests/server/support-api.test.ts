@@ -13,6 +13,7 @@ import { createSupportTestServer } from '../helpers/support-test-server.js';
 import { defaultSupportApiLimits } from '../../server/config/support-api.js';
 import { integrationRoutes } from '../../server/routes/support/integration.js';
 import {
+  apiAccessKeysChanged,
   FailedKeyGuard,
   hashApiKey,
   take,
@@ -34,7 +35,7 @@ function stubIntegration(
   database: DatabaseManager,
   appName: string,
   address = '198.51.100.7',
-  onAuthenticate?: () => void,
+  onAuthenticate?: () => void | Promise<void>,
 ) {
   const seen: string[] = [];
   const routes = integrationRoutes({
@@ -47,7 +48,7 @@ function stubIntegration(
     authenticate: async (c) => {
       const key = c.req.header('x-api-key') ?? '';
       seen.push(key);
-      onAuthenticate?.();
+      await onAuthenticate?.();
       return key.startsWith('valid')
         ? c.json({ authenticated: true })
         : c.json({ error: { reason: 'UNAUTHENTICATED' } }, 401);
@@ -77,7 +78,10 @@ function stubIntegration(
   return { seen, call, windows };
 }
 
-/** Gives an API access the key `key`, stored the way Better Auth stores it, so the stub's `valid` keys are known. */
+/**
+ * Gives an API access the key `key`, stored the way Better Auth stores it, so the stub's `valid` keys are
+ * known. Nothing tells this process's guards, as when another process issues the key. Answers the key's id.
+ */
 async function holdKey(database: DatabaseManager, key: string) {
   const now = new Date();
   const keyId = randomUUID();
@@ -106,6 +110,7 @@ async function holdKey(database: DatabaseManager, key: string) {
       updatedAt: now,
     })
     .execute();
+  return keyId;
 }
 
 const test = createAppTest({ createServer: createSupportTestServer, config });
@@ -1391,6 +1396,9 @@ describe('API access limits', () => {
       expect((await fromAddress('192.0.2.5', 'b'.repeat(64))).status).toBe(429);
       expect((await fromAddress('192.0.2.3', secret)).status).toBe(200);
       expect((await fromAddress('192.0.2.3', secret)).status).toBe(200);
+      // A key issued now, while this process already holds the keys it read, passes on its first use.
+      const issued = await w.issue(w.company.id, 'ERP 2');
+      expect((await fromAddress('192.0.2.6', issued.secret)).status).toBe(200);
       expect(
         (await fromAddress('192.0.2.3', 'invalid', '192.0.2.101')).status,
       ).toBe(403);
@@ -1543,13 +1551,151 @@ describe('API access limits', () => {
     }
   });
 
-  test('reloads the known key hashes at most once per refresh interval and forgets expired holds', async () => {
+  test('lets a key issued in another process through within a second and stops a replaced one as soon', async ({
+    app,
+  }) => {
+    const database = app.container.resolve(databaseManagerToken);
+    const oldKeyId = await holdKey(database, 'valid-old');
+    const { seen, call } = stubIntegration(
+      database,
+      app.appName,
+      '198.51.100.40',
+    );
+    const minute = Math.floor(Date.now() / 60_000) * 60_000 + 120_000;
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(minute + 5_000);
+    try {
+      expect((await call('wrong-1')).status).toBe(401);
+      expect((await call('wrong-2')).status).toBe(401);
+      expect((await call('wrong-3')).status).toBe(429);
+      // The address is held and this process has read the keys.
+      expect((await call('valid-old')).status).toBe(200);
+      expect(seen).toHaveLength(4);
+
+      // Another process issues a key a moment later and the caller uses it at once: it is asked to retry
+      // after a second, not at the window's end, and passes then.
+      vi.setSystemTime(minute + 5_100);
+      await holdKey(database, 'valid-new');
+      const early = await call('valid-new');
+      expect(early.status).toBe(429);
+      expect(early.headers.get('Retry-After')).toBe('1');
+      vi.setSystemTime(minute + 6_100);
+      expect((await call('valid-new')).status).toBe(200);
+      expect(seen).toHaveLength(5);
+
+      // Another process replaces the old key's value. Retried alone, with no other unknown key arriving, the
+      // old value is authenticated at most until the keys are read again, then refused before that.
+      await database
+        .connection()
+        .query.updateTable('apikey')
+        .set({ key: hashApiKey('valid-replacement') })
+        .where('id', '=', oldKeyId)
+        .execute();
+      vi.setSystemTime(minute + 7_100);
+      for (let i = 0; i < 3; i++)
+        expect((await call('valid-old')).status).toBe(429);
+      expect(seen).toHaveLength(5);
+      expect((await call('valid-replacement')).status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('a key issued or revoked in this process is known to a held address at once', async ({
+    app,
+  }) => {
+    const database = app.container.resolve(databaseManagerToken);
+    const keyId = await holdKey(database, 'valid-before');
+    const { seen, call } = stubIntegration(
+      database,
+      app.appName,
+      '198.51.100.50',
+    );
+    const minute = Math.floor(Date.now() / 60_000) * 60_000 + 120_000;
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(minute + 5_000);
+    try {
+      for (const key of ['wrong-1', 'wrong-2', 'wrong-3']) await call(key);
+      expect((await call('valid-before')).status).toBe(200);
+      // Within the same millisecond the keys were read in, the change is seen once it is announced.
+      await holdKey(database, 'valid-issued');
+      apiAccessKeysChanged();
+      expect((await call('valid-issued')).status).toBe(200);
+      await database
+        .connection()
+        .query.updateTable('apikey')
+        .set({ enabled: false })
+        .where('id', '=', keyId)
+        .execute();
+      apiAccessKeysChanged();
+      expect((await call('valid-before')).status).toBe(429);
+      expect(seen).toEqual([
+        'wrong-1',
+        'wrong-2',
+        'wrong-3',
+        'valid-before',
+        'valid-issued',
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('requests already authenticating when an address is held are refused without a count of their own', async ({
+    app,
+  }) => {
+    const database = app.container.resolve(databaseManagerToken);
+    const address = '198.51.100.60';
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let gated = true;
+    const gate = () => (gated ? released : undefined);
+    // Two route instances, each with its own guard, over one rate table: two processes.
+    const first = stubIntegration(database, app.appName, address, gate);
+    const second = stubIntegration(database, app.appName, address, gate);
+    const minute = Math.floor(Date.now() / 60_000) * 60_000 + 120_000;
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(minute + 5_000);
+    try {
+      // Eight made-up keys arrive together, four at each process, before either has refused the address.
+      const burst = Array.from({ length: 8 }, (_, i) =>
+        (i % 2 ? second : first).call(`wrong-${i}`),
+      );
+      await vi.waitFor(() =>
+        expect(first.seen.length + second.seen.length).toBe(8),
+      );
+      gated = false;
+      release();
+      const statuses = (await Promise.all(burst)).map((r) => r.status);
+      expect(statuses.filter((status) => status === 401)).toHaveLength(2);
+      expect(statuses.filter((status) => status === 429)).toHaveLength(6);
+      expect(await first.windows()).toEqual([
+        { id: `ip:${address}:auth:${minute}`, count: 2 },
+      ]);
+
+      // Each process refused the address itself, so from now on neither authenticates a made-up key.
+      for (let i = 0; i < 50; i++) {
+        expect((await first.call(randomUUID())).status).toBe(429);
+        expect((await second.call(randomUUID())).status).toBe(429);
+      }
+      expect(first.seen.length + second.seen.length).toBe(8);
+      expect(await first.windows()).toEqual([
+        { id: `ip:${address}:auth:${minute}`, count: 2 },
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('reads the known key hashes at most once per refresh interval and keeps the latest hold', async () => {
     let loads = 0;
     let hashes = new Set([hashApiKey('valid')]);
     const guard = new FailedKeyGuard(async () => {
       loads++;
       return hashes;
-    }, 10_000);
+    }, 1_000);
     const start = 1_000_000_040_000;
     expect(guard.blockedFor('192.0.2.1', start)).toBeNull();
     guard.block('192.0.2.1', start);
@@ -1557,7 +1703,7 @@ describe('API access limits', () => {
     expect(guard.blockedFor('192.0.2.1', start)).toBe(40);
     expect(guard.blockedFor('192.0.2.3', start)).toBeNull();
 
-    // Made-up keys load the hashes once per interval, however many arrive, including at the same moment.
+    // Made-up keys read the hashes once per interval, however many arrive, including at the same moment.
     const made = await Promise.all(
       Array.from({ length: 50 }, (_, i) =>
         guard.isKnownKey(`made-${i}`, start),
@@ -1565,23 +1711,43 @@ describe('API access limits', () => {
     );
     expect(made.every((known) => !known)).toBe(true);
     for (let i = 0; i < 50; i++)
-      expect(await guard.isKnownKey(`more-${i}`, start + 9_999)).toBe(false);
+      expect(await guard.isKnownKey(`more-${i}`, start + 999)).toBe(false);
     expect(loads).toBe(1);
-    expect(await guard.isKnownKey('valid', start + 9_999)).toBe(true);
+    expect(await guard.isKnownKey('valid', start + 999)).toBe(true);
     expect(loads).toBe(1);
 
-    // A key issued since is found once the interval has passed.
-    hashes = new Set([hashApiKey('valid'), hashApiKey('issued')]);
-    expect(await guard.isKnownKey('issued', start + 5_000)).toBe(false);
-    expect(await guard.isKnownKey('issued', start + 10_000)).toBe(true);
+    // A key found in the hashes reads them again once they are old too, so a removed value drops out.
+    hashes = new Set([hashApiKey('issued')]);
+    expect(await guard.isKnownKey('valid', start + 1_000)).toBe(false);
+    expect(await guard.isKnownKey('issued', start + 1_000)).toBe(true);
     expect(loads).toBe(2);
+
+    // A change announced while a read is under way is not answered from that read.
+    const reads: ((hashes: Set<string>) => void)[] = [];
+    const slow = new FailedKeyGuard(
+      () => new Promise<Set<string>>((resolve) => reads.push(resolve)),
+      1_000,
+    );
+    const before = slow.isKnownKey('late', start);
+    apiAccessKeysChanged();
+    const after = slow.isKnownKey('late', start);
+    expect(reads).toHaveLength(2);
+    reads[0](new Set());
+    reads[1](new Set([hashApiKey('late')]));
+    expect(await before).toBe(false);
+    expect(await after).toBe(true);
+
+    // A refusal from the earlier window that finishes late keeps the later hold.
+    guard.block('192.0.2.5', start + 40_000);
+    guard.block('192.0.2.5', start + 39_999);
+    expect(guard.blockedFor('192.0.2.5', start + 40_001)).toBe(60);
 
     // At the window's end the holds are gone, and a new hold drops the expired ones.
     expect(guard.blockedFor('192.0.2.1', start + 40_000)).toBeNull();
     guard.block('192.0.2.4', start + 40_000);
     expect(
       (guard as unknown as { blocked: Map<string, number> }).blocked.size,
-    ).toBe(1);
+    ).toBe(2);
   });
 
   test('caps live unattached file count and bytes and frees quota on attachment and expiry', async ({

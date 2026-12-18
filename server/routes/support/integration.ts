@@ -361,15 +361,22 @@ export function integrationRoutes(
    * Failed keys are limited by socket address only, never by forwarded headers. Once an address is over its
    * quota, this process refuses it before authentication for the rest of the window, except with a key an
    * API access holds, so a valid key behind a shared proxy, first used or not, still reaches Better Auth.
-   * A request from an address under its quota costs nothing more than the lookup in memory.
+   * A key issued in another process may be unknown here for up to a second, so such a refusal asks the
+   * caller to retry after that second rather than at the window's end. A request from an address under its
+   * quota costs nothing more than the lookup in memory.
    */
   const authenticate: MiddlewareHandler<IntegrationEnv> = async (c, next) => {
     const address = getClientAddress(c) ?? 'unknown';
     const blockedFor = failedKeys.blockedFor(address, Date.now());
     if (blockedFor !== null) {
       const key = c.req.header('x-api-key');
-      if (!key || !(await failedKeys.isKnownKey(key, Date.now())))
-        return rateLimited(c, 'auth', blockedFor);
+      if (!key) return rateLimited(c, 'auth', blockedFor);
+      if (!(await failedKeys.isKnownKey(key, Date.now())))
+        return rateLimited(
+          c,
+          'auth',
+          Math.min(blockedFor, Math.ceil(failedKeys.refreshMs / 1000)),
+        );
     }
     const response = await deps.authenticate(c, next);
     if (!response) return;
@@ -384,6 +391,9 @@ export function integrationRoutes(
     }
     // One clock for the count and the hold, so a request crossing the minute cannot hold the next window.
     const now = Date.now();
+    // A request authenticated alongside the one that got the address held needs no count of its own.
+    const heldFor = failedKeys.blockedFor(address, now);
+    if (heldFor !== null) return rateLimited(c, 'auth', heldFor);
     const decision = await take(
       root(),
       `ip:${address}`,

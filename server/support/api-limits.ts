@@ -31,22 +31,43 @@ function windowOf(scope: string, kind: ApiLimitKind, now: number) {
   };
 }
 
+let keysGeneration = 0;
+
+/**
+ * Tells this process's guards that a key an API access holds was issued, replaced or revoked, so their next
+ * look at a held address reads the keys again. Call it once the change is stored.
+ */
+export function apiAccessKeysChanged() {
+  keysGeneration++;
+}
+
+type KnownHashes = {
+  hashes: Set<string>;
+  loadedAt: number;
+  generation: number;
+};
+
 /**
  * Addresses over their failed-key quota, held in this process until their window ends. While an address is
  * here, a request from it reaches authentication only with a key whose hash matches one an API access
  * holds, so a stream of made-up keys costs a SHA-256 and a lookup in memory instead of Better Auth's
  * hashing, its query and our count. Valid keys behind the same address, used before or not, still pass.
  * Nothing here is read or written for an address that is not over its quota.
+ *
+ * The known hashes are read at most once per `refreshMs` while some address is held, and again at once
+ * after `apiAccessKeysChanged` in this process; another process sees an issued, replaced or revoked key
+ * within `refreshMs`.
  */
 export class FailedKeyGuard {
   private readonly blocked = new Map<string, number>();
-  private known: { hashes: Set<string>; loadedAt: number } | null = null;
-  private loading: Promise<Set<string>> | null = null;
+  private known: KnownHashes | null = null;
+  private loading: { generation: number; hashes: Promise<KnownHashes> } | null =
+    null;
 
   constructor(
     private readonly loadHashes: () => Promise<Set<string>>,
-    /** How old the known hashes may be before a key that is not among them reloads them. */
-    private readonly refreshMs = 10_000,
+    /** How old the known hashes may be before a key, found among them or not, reads them again. */
+    readonly refreshMs = 1_000,
   ) {}
 
   /** Seconds until `address` may present any key again, or null when it is not over its quota. */
@@ -58,32 +79,53 @@ export class FailedKeyGuard {
     return null;
   }
 
-  /** Holds `address` until the end of the window `take` refused it in, given the `now` `take` was given. */
+  /**
+   * Holds `address` until the end of the window `take` refused it in, given the `now` `take` was given. A
+   * refusal from an earlier window that finishes late never shortens a later hold.
+   */
   block(address: string, now: number) {
     // Entries go in roughly in expiry order, so the expired ones are at the front.
     for (const [held, until] of this.blocked) {
       if (until > now) break;
       this.blocked.delete(held);
     }
+    const until = windowEnd(now);
+    if ((this.blocked.get(address) ?? 0) >= until) return;
     this.blocked.delete(address);
-    this.blocked.set(address, windowEnd(now));
+    this.blocked.set(address, until);
   }
 
-  /** Whether `key` is one an API access holds, by the hash Better Auth stores. Reloads at most once per `refreshMs`. */
+  /** Whether `key` is one an API access holds, by the hash Better Auth stores. */
   async isKnownKey(key: string, now: number): Promise<boolean> {
     const hash = hashApiKey(key);
-    if (this.known?.hashes.has(hash)) return true;
-    if (this.known && now - this.known.loadedAt < this.refreshMs) return false;
-    if (!this.loading)
-      this.loading = this.loadHashes()
-        .then((hashes) => {
-          this.known = { hashes, loadedAt: now };
-          return hashes;
-        })
-        .finally(() => {
-          this.loading = null;
-        });
-    return (await this.loading).has(hash);
+    const generation = keysGeneration;
+    let known = this.known;
+    if (
+      !known ||
+      known.generation !== generation ||
+      now - known.loadedAt >= this.refreshMs
+    ) {
+      // A read that began before the latest change may have missed it, so it is not shared.
+      let loading = this.loading;
+      if (loading?.generation !== generation) {
+        const started = {
+          generation,
+          hashes: this.loadHashes().then((hashes) => {
+            const loaded = { hashes, loadedAt: now, generation };
+            if (!this.known || this.known.loadedAt <= now) this.known = loaded;
+            return loaded;
+          }),
+        };
+        this.loading = loading = started;
+        void started.hashes
+          .finally(() => {
+            if (this.loading === started) this.loading = null;
+          })
+          .catch(() => undefined);
+      }
+      known = await loading.hashes;
+    }
+    return known.hashes.has(hash);
   }
 }
 
