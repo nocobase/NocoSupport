@@ -28,6 +28,42 @@ describe('the Docker installer', () => {
     expect(readFileSync(script, 'utf8')).toBe(bundle());
   });
 
+  it.each([
+    ['', '127.0.0.1'],
+    ['192.0.2.5', '192.0.2.5'],
+    ['::1', '[::1]'],
+    ['0.0.0.0', '127.0.0.1'],
+    ['::', '[::1]'],
+    ['2001:db8::1', '[2001:db8::1]'],
+  ])('checks the port and starts on the same binding (%s)', (host, address) => {
+    // Run the bundled dry run. Report the port probe through fd 3 because
+    // the installer discards curl output and captures port_holder's stdout.
+    const output = execFileSync(
+      'sh',
+      [
+        '-c',
+        `exec 3>&1
+       docker() { if [ "$1" = compose ]; then echo 2; fi; }
+       curl() { for arg do echo "$arg" >&3; done; return 7; }
+       . "$0"`,
+        script,
+        '--dry-run',
+        '--port',
+        '17321',
+        '--origin',
+        'https://support.example.test',
+        ...(host ? ['--host', host] : []),
+      ],
+      {
+        encoding: 'utf8',
+        env: { ...process.env, NOCOSUPPORT_HOME: '/nonexistent' },
+      },
+    );
+    const base = `http://${address}:17321`;
+    expect(output.split('\n')).toContain(`${base}/`);
+    expect(output).toContain(`${base}/api/healthz`);
+  });
+
   it('is valid POSIX shell', () => {
     expect(() => execFileSync('sh', ['-n', script])).not.toThrow();
   });
