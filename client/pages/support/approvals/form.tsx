@@ -357,6 +357,39 @@ function Footer({
   );
 }
 
+function useApproverPreview(values: Values) {
+  // Whom the item's approvers setting offers, 300 ms after the item settles (design §3.5).
+  const previewQuery = values.itemId
+    ? `approvals/approverPreview?itemId=${encodeURIComponent(values.itemId)}`
+    : '';
+  const [previewPath, setPreviewPath] = useState('');
+  useEffect(() => {
+    const timer = window.setTimeout(() => setPreviewPath(previewQuery), 300);
+    return () => window.clearTimeout(timer);
+  }, [previewQuery]);
+  const preview = useListData<{ data: ApproverChoices }>(previewPath, {
+    active: previewPath !== '',
+  });
+  const choices = previewPath ? preview.data?.data : undefined;
+  const suggestedPerson = soleApprover(choices);
+  // A setting-filled (or empty) approver follows the setting; a hand-picked one stays.
+  const followsRules = values.approver.source !== 'manual';
+  const shownApprover: Named | null = followsRules
+    ? previewPath && !preview.loading
+      ? suggestedPerson
+      : values.approver.person
+    : values.approver.person;
+
+  return {
+    preview,
+    previewPath,
+    previewQuery,
+    choices,
+    shownApprover,
+    followsRules,
+  };
+}
+
 function ApprovalForm({
   mode,
   formId,
@@ -455,38 +488,41 @@ function ApprovalForm({
         : t('approvals.form.notDraft')
       : undefined;
   useEffect(() => {
-    onState(
-      denied
-        ? 'gone'
-        : !editing
-          ? 'ready'
-          : notFound
-            ? 'gone'
-            : request.error && !base
-              ? 'failed'
-              : base
-                ? 'ready'
-                : 'loading',
-    );
+    if (denied || (editing && notFound)) onState('gone');
+    else if (!editing || base) onState('ready');
+    else onState(request.error ? 'failed' : 'loading');
   }, [denied, editing, notFound, request.error, base, onState]);
   const itemsBlocked = !items;
   useEffect(() => {
     onBlocked(itemsBlocked || changed !== undefined);
   }, [itemsBlocked, changed, onBlocked]);
 
-  const start = editing
-    ? base
-      ? valuesOf(base)
-      : values
-    : initialValues(mode);
-  const startFiles = (editing ? (base?.files ?? []) : []).map(
-    (file) => file.id,
-  );
-  const filesChanged =
-    pending.items.length !== startFiles.length ||
-    pending.items.some(
-      (item) => !item.record || !startFiles.includes(item.record.id),
+  function initialFields() {
+    const start = editing
+      ? base
+        ? valuesOf(base)
+        : values
+      : initialValues(mode);
+    const startFiles = (editing ? (base?.files ?? []) : []).map(
+      (file) => file.id,
     );
+    const filesChanged =
+      pending.items.length !== startFiles.length ||
+      pending.items.some(
+        (item) => !item.record || !startFiles.includes(item.record.id),
+      );
+
+    const startValues = {
+      itemId: start.itemId,
+      description: start.description,
+      ticketId: start.ticket?.id,
+      approverId: start.approver.person?.id,
+      filesChanged: false,
+    };
+
+    return { startValues, filesChanged };
+  }
+  const { startValues, filesChanged } = initialFields();
   // For the dialog's own question: the values and what they started from; once saved, nothing is unsaved.
   const formValues = () =>
     savedRef.current
@@ -498,36 +534,15 @@ function ApprovalForm({
           approverId: values.approver.person?.id,
           filesChanged,
         };
-  const startValues = {
-    itemId: start.itemId,
-    description: start.description,
-    ticketId: start.ticket?.id,
-    approverId: start.approver.person?.id,
-    filesChanged: false,
-  };
 
-  // Whom the item's approvers setting offers, 300 ms after the item settles (design §3.5).
-  const previewQuery = values.itemId
-    ? `approvals/approverPreview?itemId=${encodeURIComponent(values.itemId)}`
-    : '';
-  const [previewPath, setPreviewPath] = useState('');
-  useEffect(() => {
-    const timer = window.setTimeout(() => setPreviewPath(previewQuery), 300);
-    return () => window.clearTimeout(timer);
-  }, [previewQuery]);
-  const preview = useListData<{ data: ApproverChoices }>(previewPath, {
-    active: previewPath !== '',
-  });
-  const choices = previewPath ? preview.data?.data : undefined;
-  const suggestedPerson = soleApprover(choices);
-  // A setting-filled (or empty) approver follows the setting; a hand-picked one stays.
-  const followsRules = values.approver.source !== 'manual';
-  const shownApprover: Named | null = followsRules
-    ? previewPath && !preview.loading
-      ? suggestedPerson
-      : values.approver.person
-    : values.approver.person;
-
+  const {
+    preview,
+    previewPath,
+    previewQuery,
+    choices,
+    shownApprover,
+    followsRules,
+  } = useApproverPreview(values);
   function set<K extends keyof Values>(key: K, value: Values[K]): void {
     const next = { ...values, [key]: value };
     setValues(next);
@@ -573,6 +588,13 @@ function ApprovalForm({
       );
   }
 
+  function approverChange(base: ApprovalDetail, person: Named | null) {
+    const previous =
+      base.approverSource === 'manual' ? (base.approver?.id ?? null) : null;
+    const approverId = person?.id ?? null;
+    return previous === approverId ? {} : { approverId };
+  }
+
   function inputOf(submit: boolean): FormInput {
     const description = values.description.trim() ? values.description : null;
     const manual =
@@ -587,10 +609,8 @@ function ApprovalForm({
           : {}),
         ...(description !== base.description ? { description } : {}),
         // Null goes back to the rules; a hand-picked person is sent as picked.
-        ...((manual?.id ?? null) !==
-        (base.approverSource === 'manual' ? (base.approver?.id ?? null) : null)
-          ? { approverId: manual?.id ?? null }
-          : {}),
+
+        ...approverChange(base, manual),
         submit,
       };
     return {
@@ -757,78 +777,368 @@ function ApprovalForm({
     return 'found';
   }
 
-  if (editing && (notFound || (request.error && !base)))
+  function renderUnavailable() {
+    if (editing && (notFound || (request.error && !base)))
+      return (
+        <LoadError
+          error={notFound ? undefined : request.error}
+          notFound={notFound}
+          notFoundMessage={t('approvals.error.notFound')}
+          onRetry={request.reload}
+        />
+      );
+    if (editing && !base) return <FormSkeleton fields={5} />;
+    if (denied)
+      return (
+        <Alert>
+          <AlertDescription>{denied}</AlertDescription>
+        </Alert>
+      );
+
+    return null;
+  }
+  const unavailable = renderUnavailable();
+  if (unavailable) return unavailable;
+  function itemChoices() {
+    return [
+      ...(items ?? []).map((item) => ({
+        value: item.id,
+        label: format.itemName(item),
+      })),
+      // An edited draft keeps its disabled item, shown as such and not offered to others (design §3.5).
+      ...(base?.item &&
+      items &&
+      !items.some((item) => item.id === base.item?.id)
+        ? [
+            {
+              value: base.item.id,
+              label: t('approvals.form.itemDisabledSuffix', {
+                name: format.itemName(base.item),
+              }),
+            },
+          ]
+        : []),
+    ];
+  }
+
+  function approverHint() {
+    let hint: ReactElement | null;
+    if (!values.itemId) hint = null;
+    else if (followsRules && (preview.loading || previewPath !== previewQuery))
+      hint = (
+        <span className='inline-flex items-center gap-2'>
+          <Spinner />
+          {t('approvals.approverHint.matching')}
+        </span>
+      );
+    else if (followsRules && preview.error)
+      hint = (
+        <span className='inline-flex flex-wrap items-center gap-2'>
+          {t('approvals.approverHint.ruleFailed')}
+          <Button
+            type='button'
+            variant='link'
+            size='sm'
+            className='h-auto p-0'
+            onClick={preview.reload}
+          >
+            {t('status.retry')}
+          </Button>
+        </span>
+      );
+    // Otherwise nothing: the picker offers only who may decide this item, so a name in it needs no explaining.
+    else hint = null;
+
+    return hint;
+  }
+
+  function renderFailure() {
+    if (changed)
+      return (
+        <Alert variant='destructive'>
+          <AlertDescription>
+            {isApplicantState(changed.status)
+              ? t('supportEdit.changed')
+              : t('approvals.form.notDraft')}
+          </AlertDescription>
+          {isApplicantState(changed.status) ? (
+            <AlertAction>
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                onClick={() => {
+                  setBase(changed);
+                  setValues(valuesOf(changed));
+                  resetFiles(changed.files ?? [], true);
+                  setChanged(undefined);
+                  setErrors({});
+                }}
+              >
+                {t('supportEdit.loadLatest')}
+              </Button>
+            </AlertAction>
+          ) : null}
+        </Alert>
+      );
+    if (failure === 'session') return <SessionExpiredAlert inline />;
+    if (failure === 'forbidden')
+      return (
+        <Alert variant='destructive'>
+          <AlertDescription>{t('approvals.form.forbidden')}</AlertDescription>
+        </Alert>
+      );
+    if (failure === 'ticketDenied')
+      return (
+        <Alert variant='destructive'>
+          <AlertDescription>
+            {t('approvals.form.ticketDenied')}
+          </AlertDescription>
+        </Alert>
+      );
+    if (failure === 'failed' && !outcome.unknown)
+      return (
+        <Alert variant='destructive'>
+          <AlertDescription>{t('approvals.form.failed')}</AlertDescription>
+        </Alert>
+      );
+    return null;
+  }
+
+  function renderTicket() {
+    // An approval keeps its ticket: started from a ticket's page, once saved, or copied for the same one.
+    const ticketLocked = mode.kind !== 'new' || Boolean(mode.ticket);
+
     return (
-      <LoadError
-        error={notFound ? undefined : request.error}
-        notFound={notFound}
-        notFoundMessage={t('approvals.error.notFound')}
-        onRetry={request.reload}
-      />
-    );
-  if (editing && !base) return <FormSkeleton fields={5} />;
-  if (denied)
-    return (
-      <Alert>
-        <AlertDescription>{denied}</AlertDescription>
-      </Alert>
-    );
-
-  const itemOptions = [
-    ...(items ?? []).map((item) => ({
-      value: item.id,
-      label: format.itemName(item),
-    })),
-    // An edited draft keeps its disabled item, shown as such and not offered to others (design §3.5).
-    ...(base?.item && items && !items.some((item) => item.id === base.item?.id)
-      ? [
-          {
-            value: base.item.id,
-            label: t('approvals.form.itemDisabledSuffix', {
-              name: format.itemName(base.item),
-            }),
-          },
-        ]
-      : []),
-  ];
-  // An approval keeps its ticket: started from a ticket's page, once saved, or copied for the same one.
-  const ticketLocked = mode.kind !== 'new' || Boolean(mode.ticket);
-
-  // "Pick an approver" no longer applies once the rules give one: the preview answers after the field changed, so
-  // the check on change (T3.3) cannot see it.
-  const approverError =
-    errors.approver === t('approvals.form.approverRequired') &&
-    followsRules &&
-    shownApprover
-      ? undefined
-      : errors.approver;
-
-  let hint: ReactElement | null;
-  if (!values.itemId) hint = null;
-  else if (followsRules && (preview.loading || previewPath !== previewQuery))
-    hint = (
-      <span className='inline-flex items-center gap-2'>
-        <Spinner />
-        {t('approvals.approverHint.matching')}
-      </span>
-    );
-  else if (followsRules && preview.error)
-    hint = (
-      <span className='inline-flex flex-wrap items-center gap-2'>
-        {t('approvals.approverHint.ruleFailed')}
-        <Button
-          type='button'
-          variant='link'
-          size='sm'
-          className='h-auto p-0'
-          onClick={preview.reload}
+      <Field
+        data-wide
+        data-invalid={errors.ticket ? true : undefined}
+        className={
+          compact ? 'order-3 w-full sm:w-auto sm:min-w-56 sm:flex-1' : undefined
+        }
+      >
+        <FieldLabel
+          htmlFor={fieldId('ticket')}
+          className={compact ? 'sr-only' : undefined}
         >
-          {t('status.retry')}
-        </Button>
-      </span>
+          {t('approvals.fields.ticket')}
+          <RequiredMark />
+        </FieldLabel>
+        {/* As a new task's linked tickets are picked: the number before the title, and fixed when opened from one. */}
+        <RemotePicker
+          id={fieldId('ticket')}
+          name='ticket'
+          path='approvalTicketOptions'
+          value={values.ticket}
+          onChange={(ticket) => set('ticket', ticket)}
+          invalid={Boolean(errors.ticket)}
+          disabled={ticketLocked}
+          placeholder={t('approvals.form.ticketPlaceholder')}
+          mark={(option) => {
+            const { number } = option as TicketChoice;
+            return number === undefined ? null : (
+              <span className='shrink-0 text-muted-foreground tabular-nums'>
+                {format.ticketNumber(number)}
+              </span>
+            );
+          }}
+          // With its status after the title, as a new task's ticket options.
+          toOption={(row: TicketOptionRow) => ({
+            ...ticketOption(row, { number: format.ticketNumber }),
+            number: row.number,
+            owner: row.owner,
+          })}
+        />
+        {errors.ticket ? <FieldError>{errors.ticket}</FieldError> : null}
+      </Field>
     );
-  // Otherwise nothing: the picker offers only who may decide this item, so a name in it needs no explaining.
-  else hint = null;
+  }
+
+  function renderItem() {
+    const itemOptions = itemChoices();
+    return (
+      <Field
+        data-wide
+        data-invalid={errors.item ? true : undefined}
+        className={compact ? 'order-4 w-full sm:w-48' : undefined}
+      >
+        <FieldLabel
+          htmlFor={fieldId('item')}
+          className={compact ? 'sr-only' : undefined}
+        >
+          {t('approvals.fields.item')}
+          <RequiredMark />
+        </FieldLabel>
+        <Select
+          items={itemOptions}
+          value={values.itemId}
+          disabled={!items}
+          onValueChange={(value: string | null) => set('itemId', value)}
+        >
+          <SelectTrigger
+            id={fieldId('item')}
+            className='w-full'
+            aria-invalid={errors.item ? true : undefined}
+          >
+            <SelectValue>
+              {(value: string | null) =>
+                !items ? (
+                  <span className='text-muted-foreground'>
+                    {t('approvals.form.itemsLoading')}
+                  </span>
+                ) : value ? (
+                  itemOptions.find((option) => option.value === value)?.label
+                ) : (
+                  <span className='text-muted-foreground'>
+                    {t('approvals.form.itemPlaceholder')}
+                  </span>
+                )
+              }
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent className={SELECT_CONTENT}>
+            <SelectGroup>
+              {itemOptions.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+        {itemsRequest.error && !items ? (
+          <span className='inline-flex flex-wrap items-center gap-2 text-sm text-destructive'>
+            {t('approvals.form.itemsFailed')}
+            <Button
+              type='button'
+              variant='link'
+              size='sm'
+              className='h-auto p-0'
+              onClick={itemsRequest.reload}
+            >
+              {t('status.retry')}
+            </Button>
+          </span>
+        ) : null}
+        {errors.item ? <FieldError>{errors.item}</FieldError> : null}
+      </Field>
+    );
+  }
+
+  function renderDescription() {
+    return (
+      <Field
+        data-invalid={errors.description ? true : undefined}
+        className={compact ? 'order-1 basis-full' : undefined}
+      >
+        {/* Named by its placeholder in the inline form, for screen readers still by its label. */}
+        <div className={compact ? 'sr-only' : 'contents'}>
+          <NameLabel
+            htmlFor={fieldId('description')}
+            max={REQUEST_TEXT_MAX}
+            value={values.description}
+          >
+            {t('approvals.fields.description')}
+            <RequiredMark />
+          </NameLabel>
+        </div>
+        {/* Rich text, as a ticket's or a task's: a file pasted, dropped or added from its toolbar goes where it is
+              written about, and is one of the approval's files. */}
+        <DescriptionEditor
+          id={fieldId('description')}
+          label={t('approvals.fields.description')}
+          placeholder={
+            compact ? t('approvals.form.descriptionPlaceholder') : undefined
+          }
+          value={values.description}
+          pending={pending}
+          invalid={Boolean(errors.description)}
+          onChange={(next) => set('description', next)}
+        />
+        {/* The inline form hides the label and its counter: how much of the limit is used shows under the editor
+              instead, once past it (read out by the label's own). */}
+        {compact ? (
+          <div aria-hidden='true' className='flex justify-end'>
+            <NameCounter max={REQUEST_TEXT_MAX} value={values.description} />
+          </div>
+        ) : null}
+        {/* No field of its own for files: the editor adds them. Under it, what the text does not show: one taken out
+              of the text (or saved before files went in the text), still the approval's until removed. */}
+        <AttachFilesField
+          pending={pending}
+          hideButton
+          shownElsewhere={inlineFileIds(values.description)}
+        />
+        {sendBlockedReason(pending, t) ? (
+          <FieldDescription>{sendBlockedReason(pending, t)}</FieldDescription>
+        ) : null}
+        {filesError ? <FieldError>{filesError}</FieldError> : null}
+        {errors.description ? (
+          <FieldError>{errors.description}</FieldError>
+        ) : null}
+      </Field>
+    );
+  }
+
+  function renderApprover() {
+    // "Pick an approver" no longer applies once the rules give one: the preview answers after the field changed, so
+    // the check on change (T3.3) cannot see it.
+    const approverError =
+      errors.approver === t('approvals.form.approverRequired') &&
+      followsRules &&
+      shownApprover
+        ? undefined
+        : errors.approver;
+    const hint = approverHint();
+    return (
+      <Field
+        data-invalid={approverError ? true : undefined}
+        className={compact ? 'order-5 w-full sm:w-48' : undefined}
+      >
+        <FieldLabel
+          htmlFor={fieldId('approver')}
+          className={compact ? 'sr-only' : undefined}
+        >
+          {t('approvals.fields.approver')}
+          <RequiredMark />
+        </FieldLabel>
+        <RemotePicker
+          id={fieldId('approver')}
+          name='approver'
+          path='approvalApprovers'
+          // Whoever the item's setting names, one or several: submitting refuses anyone else
+          // (`APPROVER_NOT_CONFIGURED`). With no setting, anyone who may decide approvals.
+          query={
+            choices?.approvers.length && values.itemId
+              ? { itemId: values.itemId }
+              : undefined
+          }
+          mark={personMark}
+          value={shownApprover}
+          onChange={(person) =>
+            set(
+              'approver',
+              person
+                ? { person, source: 'manual' }
+                : { person: null, source: null },
+            )
+          }
+          invalid={Boolean(approverError)}
+          placeholder={
+            compact
+              ? t('approvals.form.approverInline')
+              : t('approvals.form.approverPlaceholder')
+          }
+        />
+        {hint ? (
+          <div className='flex flex-col gap-1 text-sm text-muted-foreground'>
+            {hint}
+          </div>
+        ) : null}
+        {approverError ? <FieldError>{approverError}</FieldError> : null}
+      </Field>
+    );
+  }
 
   return (
     <FeedbackForm
@@ -857,255 +1167,14 @@ function ApprovalForm({
               done(found, !isApplicantState(found.status));
           }}
         />
-        {changed ? (
-          <Alert variant='destructive'>
-            <AlertDescription>
-              {isApplicantState(changed.status)
-                ? t('supportEdit.changed')
-                : t('approvals.form.notDraft')}
-            </AlertDescription>
-            {isApplicantState(changed.status) ? (
-              <AlertAction>
-                <Button
-                  type='button'
-                  variant='outline'
-                  size='sm'
-                  onClick={() => {
-                    setBase(changed);
-                    setValues(valuesOf(changed));
-                    resetFiles(changed.files ?? [], true);
-                    setChanged(undefined);
-                    setErrors({});
-                  }}
-                >
-                  {t('supportEdit.loadLatest')}
-                </Button>
-              </AlertAction>
-            ) : null}
-          </Alert>
-        ) : failure === 'session' ? (
-          <SessionExpiredAlert inline />
-        ) : failure === 'forbidden' ? (
-          <Alert variant='destructive'>
-            <AlertDescription>{t('approvals.form.forbidden')}</AlertDescription>
-          </Alert>
-        ) : failure === 'ticketDenied' ? (
-          <Alert variant='destructive'>
-            <AlertDescription>
-              {t('approvals.form.ticketDenied')}
-            </AlertDescription>
-          </Alert>
-        ) : failure === 'failed' && !outcome.unknown ? (
-          <Alert variant='destructive'>
-            <AlertDescription>{t('approvals.form.failed')}</AlertDescription>
-          </Alert>
-        ) : null}
+
+        {renderFailure()}
         {/* A row of its own: a ticket's title is long. */}
-        <Field
-          data-wide
-          data-invalid={errors.ticket ? true : undefined}
-          className={
-            compact
-              ? 'order-3 w-full sm:w-auto sm:min-w-56 sm:flex-1'
-              : undefined
-          }
-        >
-          <FieldLabel
-            htmlFor={fieldId('ticket')}
-            className={compact ? 'sr-only' : undefined}
-          >
-            {t('approvals.fields.ticket')}
-            <RequiredMark />
-          </FieldLabel>
-          {/* As a new task's linked tickets are picked: the number before the title, and fixed when opened from one. */}
-          <RemotePicker
-            id={fieldId('ticket')}
-            name='ticket'
-            path='approvalTicketOptions'
-            value={values.ticket}
-            onChange={(ticket) => set('ticket', ticket)}
-            invalid={Boolean(errors.ticket)}
-            disabled={ticketLocked}
-            placeholder={t('approvals.form.ticketPlaceholder')}
-            mark={(option) => {
-              const { number } = option as TicketChoice;
-              return number === undefined ? null : (
-                <span className='shrink-0 text-muted-foreground tabular-nums'>
-                  {format.ticketNumber(number)}
-                </span>
-              );
-            }}
-            // With its status after the title, as a new task's ticket options.
-            toOption={(row: TicketOptionRow) => ({
-              ...ticketOption(row, { number: format.ticketNumber }),
-              number: row.number,
-              owner: row.owner,
-            })}
-          />
-          {errors.ticket ? <FieldError>{errors.ticket}</FieldError> : null}
-        </Field>
+        {renderTicket()}
         {/* A row of its own, as the ticket's above it; inline, a box of its own beside the approver, where it is seen. */}
-        <Field
-          data-wide
-          data-invalid={errors.item ? true : undefined}
-          className={compact ? 'order-4 w-full sm:w-48' : undefined}
-        >
-          <FieldLabel
-            htmlFor={fieldId('item')}
-            className={compact ? 'sr-only' : undefined}
-          >
-            {t('approvals.fields.item')}
-            <RequiredMark />
-          </FieldLabel>
-          <Select
-            items={itemOptions}
-            value={values.itemId}
-            disabled={!items}
-            onValueChange={(value: string | null) => set('itemId', value)}
-          >
-            <SelectTrigger
-              id={fieldId('item')}
-              className='w-full'
-              aria-invalid={errors.item ? true : undefined}
-            >
-              <SelectValue>
-                {(value: string | null) =>
-                  !items ? (
-                    <span className='text-muted-foreground'>
-                      {t('approvals.form.itemsLoading')}
-                    </span>
-                  ) : value ? (
-                    itemOptions.find((option) => option.value === value)?.label
-                  ) : (
-                    <span className='text-muted-foreground'>
-                      {t('approvals.form.itemPlaceholder')}
-                    </span>
-                  )
-                }
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent className={SELECT_CONTENT}>
-              <SelectGroup>
-                {itemOptions.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-          {itemsRequest.error && !items ? (
-            <span className='inline-flex flex-wrap items-center gap-2 text-sm text-destructive'>
-              {t('approvals.form.itemsFailed')}
-              <Button
-                type='button'
-                variant='link'
-                size='sm'
-                className='h-auto p-0'
-                onClick={itemsRequest.reload}
-              >
-                {t('status.retry')}
-              </Button>
-            </span>
-          ) : null}
-          {errors.item ? <FieldError>{errors.item}</FieldError> : null}
-        </Field>
-        <Field
-          data-invalid={errors.description ? true : undefined}
-          className={compact ? 'order-1 basis-full' : undefined}
-        >
-          {/* Named by its placeholder in the inline form, for screen readers still by its label. */}
-          <div className={compact ? 'sr-only' : 'contents'}>
-            <NameLabel
-              htmlFor={fieldId('description')}
-              max={REQUEST_TEXT_MAX}
-              value={values.description}
-            >
-              {t('approvals.fields.description')}
-              <RequiredMark />
-            </NameLabel>
-          </div>
-          {/* Rich text, as a ticket's or a task's: a file pasted, dropped or added from its toolbar goes where it is
-              written about, and is one of the approval's files. */}
-          <DescriptionEditor
-            id={fieldId('description')}
-            label={t('approvals.fields.description')}
-            placeholder={
-              compact ? t('approvals.form.descriptionPlaceholder') : undefined
-            }
-            value={values.description}
-            pending={pending}
-            invalid={Boolean(errors.description)}
-            onChange={(next) => set('description', next)}
-          />
-          {/* The inline form hides the label and its counter: how much of the limit is used shows under the editor
-              instead, once past it (read out by the label's own). */}
-          {compact ? (
-            <div aria-hidden='true' className='flex justify-end'>
-              <NameCounter max={REQUEST_TEXT_MAX} value={values.description} />
-            </div>
-          ) : null}
-          {/* No field of its own for files: the editor adds them. Under it, what the text does not show: one taken out
-              of the text (or saved before files went in the text), still the approval's until removed. */}
-          <AttachFilesField
-            pending={pending}
-            hideButton
-            shownElsewhere={inlineFileIds(values.description)}
-          />
-          {sendBlockedReason(pending, t) ? (
-            <FieldDescription>{sendBlockedReason(pending, t)}</FieldDescription>
-          ) : null}
-          {filesError ? <FieldError>{filesError}</FieldError> : null}
-          {errors.description ? (
-            <FieldError>{errors.description}</FieldError>
-          ) : null}
-        </Field>
-        <Field
-          data-invalid={approverError ? true : undefined}
-          className={compact ? 'order-5 w-full sm:w-48' : undefined}
-        >
-          <FieldLabel
-            htmlFor={fieldId('approver')}
-            className={compact ? 'sr-only' : undefined}
-          >
-            {t('approvals.fields.approver')}
-            <RequiredMark />
-          </FieldLabel>
-          <RemotePicker
-            id={fieldId('approver')}
-            name='approver'
-            path='approvalApprovers'
-            // Whoever the item's setting names, one or several: submitting refuses anyone else
-            // (`APPROVER_NOT_CONFIGURED`). With no setting, anyone who may decide approvals.
-            query={
-              choices?.approvers.length && values.itemId
-                ? { itemId: values.itemId }
-                : undefined
-            }
-            mark={personMark}
-            value={shownApprover}
-            onChange={(person) =>
-              set(
-                'approver',
-                person
-                  ? { person, source: 'manual' }
-                  : { person: null, source: null },
-              )
-            }
-            invalid={Boolean(approverError)}
-            placeholder={
-              compact
-                ? t('approvals.form.approverInline')
-                : t('approvals.form.approverPlaceholder')
-            }
-          />
-          {hint ? (
-            <div className='flex flex-col gap-1 text-sm text-muted-foreground'>
-              {hint}
-            </div>
-          ) : null}
-          {approverError ? <FieldError>{approverError}</FieldError> : null}
-        </Field>
+        {renderItem()}
+        {renderDescription()}
+        {renderApprover()}
         {compact ? null : (
           <>
             {/* The approval's owner is its ticket's: shown beside the approver, never chosen here. */}

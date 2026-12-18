@@ -184,24 +184,8 @@ function useApprovalCounts(views: readonly ApprovalView[], active: boolean) {
   return { counts, reloadCounts };
 }
 
-function ApprovalList({
-  counts,
-  reloadCounts,
-  view,
-  views,
-}: {
-  readonly view: ApprovalView;
-  readonly views: readonly ApprovalView[];
-} & ReturnType<typeof useApprovalCounts>): ReactElement {
-  const { t } = useTranslation();
-  const location = useLocation();
-  const format = useApprovalFormat();
-  const listsPath = useResolvedPath('..', { relative: 'path' }).pathname;
-  const { active } = useListLocation();
-  const { canCreate } = useApprovalPermissions();
+function useApprovalQuery(view: ApprovalView) {
   const options = tableOptions(view);
-  // New approval's form, open at the list's head.
-  const [creating, setCreating] = useState(false);
 
   const { searchParams, search, inputProps, updateParams, clear } =
     useUrlSearch({
@@ -215,13 +199,9 @@ function ApprovalList({
       ? statusParam
       : undefined;
   const queue = view === 'approver';
-  const remoteStatus = queue
-    ? status === 'all'
-      ? undefined
-      : (status ?? 'pending')
-    : status === 'all'
-      ? undefined
-      : status;
+
+  const remoteStatus =
+    status === 'all' ? undefined : (status ?? (queue ? 'pending' : undefined));
   const itemId = read('itemId');
   const { paginationState, sortingState } = readTableUrlState(
     searchParams,
@@ -255,6 +235,27 @@ function ApprovalList({
     sort: sort.id,
     order: sort.desc ? 'desc' : 'asc',
   });
+
+  return {
+    remote,
+    options,
+    queue,
+    status,
+    itemId,
+    sort,
+    search,
+    inputProps,
+    changeParams,
+    clearFilters,
+    clear,
+  };
+}
+
+function useApprovalRows(
+  view: ApprovalView,
+  active: boolean,
+  { remote, options, queue }: ReturnType<typeof useApprovalQuery>,
+) {
   const request = useListData<ListBody<ApprovalSummary>>(
     `approvals?${remote}`,
     { active, keepPreviousData: true },
@@ -299,6 +300,64 @@ function ApprovalList({
     (probeNeeded && !probe.loading ? probe.error : undefined);
   const { reload: reloadRows } = request;
   const { reload: reloadProbe } = probe;
+
+  return {
+    tableState,
+    loading,
+    rows,
+    total,
+    rowsFiltered,
+    probeNeeded,
+    anyAssigned,
+    error,
+    reloadRows,
+    reloadProbe,
+  };
+}
+
+function ApprovalList({
+  counts,
+  reloadCounts,
+  view,
+  views,
+}: {
+  readonly view: ApprovalView;
+  readonly views: readonly ApprovalView[];
+} & ReturnType<typeof useApprovalCounts>): ReactElement {
+  const { t } = useTranslation();
+  const location = useLocation();
+  const format = useApprovalFormat();
+  const listsPath = useResolvedPath('..', { relative: 'path' }).pathname;
+  const { active } = useListLocation();
+  const { canCreate } = useApprovalPermissions();
+
+  // New approval's form, open at the list's head.
+  const [creating, setCreating] = useState(false);
+
+  const query = useApprovalQuery(view);
+  const {
+    queue,
+    status,
+    itemId,
+    sort,
+    search,
+    inputProps,
+    changeParams,
+    clearFilters,
+    clear,
+  } = query;
+  const {
+    tableState,
+    loading,
+    rows,
+    total,
+    rowsFiltered,
+    probeNeeded,
+    anyAssigned,
+    error,
+    reloadRows,
+    reloadProbe,
+  } = useApprovalRows(view, active, query);
   const reload = useCallback(() => {
     reloadRows();
     reloadProbe();
@@ -356,39 +415,33 @@ function ApprovalList({
     onPaginationChange: tableState.onPaginationChange,
   });
 
-  let content: ReactElement;
-  // The rows begin right under the list's head; anything else in their place (an empty state, a failure) stands clear of it.
-  let standsClear = true;
-  if (error) {
-    content = <LoadError error={error} onRetry={reload} />;
-  } else if (deciding) {
-    standsClear = false;
-    content = <ApprovalRowsSkeleton />;
-  } else if (unfilteredEmpty && queue && anyAssigned) {
-    content = (
-      <ApprovalsEmpty
-        title={t('approvals.empty.pendingTitle')}
-        description={t('approvals.empty.pendingDescription')}
-        action={
-          <Button
-            variant='outline'
-            // The Filters menu then shows Status as All statuses.
-            onClick={() => changeParams({ status: 'all' })}
-          >
-            {t('approvals.empty.showAll')}
-          </Button>
-        }
-      />
-    );
-  } else if (unfilteredEmpty && queue) {
-    content = (
-      <ApprovalsEmpty
-        title={t('approvals.empty.approverTitle')}
-        description={t('approvals.empty.approverDescription')}
-      />
-    );
-  } else if (unfilteredEmpty) {
-    content = (
+  function renderEmpty() {
+    if (queue && anyAssigned)
+      return (
+        <ApprovalsEmpty
+          title={t('approvals.empty.pendingTitle')}
+          description={t('approvals.empty.pendingDescription')}
+          action={
+            <Button
+              variant='outline'
+              // The Filters menu then shows Status as All statuses.
+              onClick={() => changeParams({ status: 'all' })}
+            >
+              {t('approvals.empty.showAll')}
+            </Button>
+          }
+        />
+      );
+
+    if (queue)
+      return (
+        <ApprovalsEmpty
+          title={t('approvals.empty.approverTitle')}
+          description={t('approvals.empty.approverDescription')}
+        />
+      );
+
+    return (
       <ApprovalsEmpty
         title={
           view === 'mine'
@@ -405,107 +458,128 @@ function ApprovalList({
         action={canCreate ? createButton : undefined}
       />
     );
-  } else if ((rows ?? []).length === 0) {
-    content = (
-      <div className='flex min-h-32 flex-col items-center justify-center gap-2 rounded-lg border border-dashed text-sm text-muted-foreground'>
-        <span>{t('listFeedback.noResults')}</span>
-        <Button variant='link' size='sm' onClick={clearFilters}>
-          {t('listFeedback.clear')}
-        </Button>
-      </div>
-    );
-  } else {
-    standsClear = false;
-    content = (
-      <div className='flex flex-col gap-4'>
-        <ul
-          aria-label={t('approvals.title')}
-          className={cn(
-            ROW_STACK,
-            'transition-opacity',
-            loading && 'opacity-60',
-          )}
-        >
-          {(rows ?? []).map((approval) => (
-            <ApprovalRow
-              key={approval.id}
-              approval={approval}
-              to={{
-                pathname: encodeURIComponent(approval.id),
-                search: location.search,
-              }}
-            />
-          ))}
-        </ul>
-        <DataTablePagination
-          table={pager}
-          pageSizeOptions={PAGE_SIZES}
-          showSelectedCount={false}
-          disabled={loading}
-        />
-      </div>
-    );
   }
 
-  const itemOptions = (items.data?.data ?? []).map((item) => ({
-    value: item.id,
-    label: item.enabled
-      ? format.itemName(item)
-      : t('approvals.form.itemDisabledSuffix', {
-          name: format.itemName(item),
-        }),
-  }));
-  // The filters, a menu in the header (the keyword in its search box at the top). On Assigned to me no value is Pending, its default, and All
-  // statuses is `status=all`; drafts never reach it. Elsewhere no value is every status.
-  // The rows' mark, left out of the option's name, which its label already says.
-  const statusIcon = (state: ApprovalState) => (
-    <span aria-hidden='true' className='flex'>
-      <ApprovalStatusMark status={state} />
-    </span>
-  );
-  const filterDimensions: FilterDimension[] = [
-    {
-      key: 'status',
-      label: t('approvals.fields.status'),
-      // Each status with the mark the rows show it by, as the tickets' filters mark their values; All statuses has none.
-      options: queue
-        ? [
-            ...(['approved', 'rejected', 'withdrawn'] as const).map(
-              (state) => ({
-                value: state,
-                label: t(`approvals.status.${state}`),
-                icon: statusIcon(state),
-              }),
-            ),
-            { value: 'all', label: t('approvals.status.all') },
-          ]
-        : APPROVAL_STATES.map((state) => ({
-            value: state,
-            label: t(`approvals.status.${state}`),
-            icon: statusIcon(state),
-          })),
-      value: queue
-        ? (status ?? null)
-        : status === 'all'
-          ? null
-          : (status ?? null),
-      onChange: (value) => changeParams({ status: value }),
-    },
-    // Without item view there is no item filter; items that failed to load leave it out unless one is applied.
-    ...(itemsDenied || (items.error && !itemId)
-      ? []
-      : [
-          {
-            key: 'itemId',
-            label: t('approvals.fields.item'),
-            options: itemOptions,
-            value: itemId ?? null,
-            valueLabel: itemId ? t('tickets.filters.unknown') : undefined,
-            onChange: (value: string | null) => changeParams({ itemId: value }),
-          },
-        ]),
-  ];
+  function renderContent() {
+    let content: ReactElement;
+    // The rows begin right under the list's head; anything else in their place (an empty state, a failure) stands clear of it.
+    let standsClear = true;
+    if (error) {
+      content = <LoadError error={error} onRetry={reload} />;
+    } else if (deciding) {
+      standsClear = false;
+      content = <ApprovalRowsSkeleton />;
+    } else if (unfilteredEmpty) {
+      content = renderEmpty();
+    } else if ((rows ?? []).length === 0) {
+      content = (
+        <div className='flex min-h-32 flex-col items-center justify-center gap-2 rounded-lg border border-dashed text-sm text-muted-foreground'>
+          <span>{t('listFeedback.noResults')}</span>
+          <Button variant='link' size='sm' onClick={clearFilters}>
+            {t('listFeedback.clear')}
+          </Button>
+        </div>
+      );
+    } else {
+      standsClear = false;
+      content = (
+        <div className='flex flex-col gap-4'>
+          <ul
+            aria-label={t('approvals.title')}
+            className={cn(
+              ROW_STACK,
+              'transition-opacity',
+              loading && 'opacity-60',
+            )}
+          >
+            {(rows ?? []).map((approval) => (
+              <ApprovalRow
+                key={approval.id}
+                approval={approval}
+                to={{
+                  pathname: encodeURIComponent(approval.id),
+                  search: location.search,
+                }}
+              />
+            ))}
+          </ul>
+          <DataTablePagination
+            table={pager}
+            pageSizeOptions={PAGE_SIZES}
+            showSelectedCount={false}
+            disabled={loading}
+          />
+        </div>
+      );
+    }
 
+    return { content, standsClear };
+  }
+  const { content, standsClear } = renderContent();
+  function approvalFilters() {
+    const itemOptions = (items.data?.data ?? []).map((item) => ({
+      value: item.id,
+      label: item.enabled
+        ? format.itemName(item)
+        : t('approvals.form.itemDisabledSuffix', {
+            name: format.itemName(item),
+          }),
+    }));
+    // The filters, a menu in the header (the keyword in its search box at the top). On Assigned to me no value is Pending, its default, and All
+    // statuses is `status=all`; drafts never reach it. Elsewhere no value is every status.
+    // The rows' mark, left out of the option's name, which its label already says.
+    const statusIcon = (state: ApprovalState) => (
+      <span aria-hidden='true' className='flex'>
+        <ApprovalStatusMark status={state} />
+      </span>
+    );
+    const filterDimensions: FilterDimension[] = [
+      {
+        key: 'status',
+        label: t('approvals.fields.status'),
+        // Each status with the mark the rows show it by, as the tickets' filters mark their values; All statuses has none.
+        options: queue
+          ? [
+              ...(['approved', 'rejected', 'withdrawn'] as const).map(
+                (state) => ({
+                  value: state,
+                  label: t(`approvals.status.${state}`),
+                  icon: statusIcon(state),
+                }),
+              ),
+              { value: 'all', label: t('approvals.status.all') },
+            ]
+          : APPROVAL_STATES.map((state) => ({
+              value: state,
+              label: t(`approvals.status.${state}`),
+              icon: statusIcon(state),
+            })),
+        value: queue
+          ? (status ?? null)
+          : status === 'all'
+            ? null
+            : (status ?? null),
+        onChange: (value) => changeParams({ status: value }),
+      },
+      // Without item view there is no item filter; items that failed to load leave it out unless one is applied.
+      ...(itemsDenied || (items.error && !itemId)
+        ? []
+        : [
+            {
+              key: 'itemId',
+              label: t('approvals.fields.item'),
+              options: itemOptions,
+              value: itemId ?? null,
+              valueLabel: itemId ? t('tickets.filters.unknown') : undefined,
+              onChange: (value: string | null) =>
+                changeParams({ itemId: value }),
+            },
+          ]),
+    ];
+
+    return filterDimensions;
+  }
+  const filterDimensions = approvalFilters();
   const filterKeyword = {
     applied: search,
     inputProps,
@@ -519,99 +593,100 @@ function ApprovalList({
     sortKey(sort),
   );
 
+  function renderToolbar() {
+    return (
+      <div
+        className={cn(
+          '-mx-4 sm:-mx-6 flex flex-wrap items-center gap-x-6 gap-y-2 px-4 sm:px-6 pb-3 md:-mx-8 md:px-8',
+          // With filters applied their row follows straight on, the one rule under it closing the header.
+          !filtersApplied && 'border-b',
+        )}
+      >
+        <PageHeader title={t('approvals.title')} />
+        {views.length > 1 ? (
+          <nav aria-label={t('approvals.views.label')} className={TAB_ROW_NAV}>
+            {views.map((tab) => {
+              const Icon = VIEW_ICONS[tab];
+              const count = counts[tab];
+              return (
+                <NavLink
+                  key={tab}
+                  className={tabLinkClassName('default', 'gap-2')}
+                  to={tabTarget(tab)}
+                >
+                  <Icon
+                    aria-hidden='true'
+                    className='size-4 shrink-0 text-primary'
+                  />
+                  {t(`approvals.views.${tab}`)}
+                  {count !== undefined ? (
+                    <span className='font-normal text-muted-foreground tabular-nums'>
+                      {count}
+                    </span>
+                  ) : null}
+                </NavLink>
+              );
+            })}
+          </nav>
+        ) : null}
+        <div className='ml-auto flex flex-wrap items-center gap-1'>
+          {loading && rows !== undefined ? (
+            <Spinner className='text-muted-foreground' />
+          ) : null}
+          <FilterMenu
+            dimensions={filterDimensions}
+            keyword={filterKeyword}
+            onClear={clearFilters}
+          />
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant='ghost'
+                  aria-label={t('approvals.sorts.label')}
+                  className='aria-expanded:bg-tint'
+                />
+              }
+            >
+              <ArrowDownUpIcon data-icon='inline-start' />
+              {/* On a phone the icon alone, as the tasks list's: the menu says which is chosen. */}
+              <span className='max-md:hidden'>
+                {sortOffered
+                  ? t(`approvals.sorts.${sortKey(sort)}`)
+                  : t('approvals.sorts.label')}
+              </span>
+              <ChevronDownIcon
+                data-icon='inline-end'
+                className='max-md:hidden'
+              />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align='end' className='w-auto min-w-40'>
+              <DropdownMenuRadioGroup
+                value={sortKey(sort)}
+                onValueChange={(value: string) => {
+                  const [id = '', order = ''] = value.split(':');
+                  tableState.onSortingChange([{ id, desc: order === 'desc' }]);
+                }}
+              >
+                {APPROVAL_SORTS.map((key) => (
+                  <DropdownMenuRadioItem key={key} value={key} closeOnClick>
+                    {t(`approvals.sorts.${key}`)}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <PageContainer>
       <div className='flex flex-col @container'>
         {/* As the tasks list: the tabs right after the title and the list's tools at the far end, wrapping as they must
             on a narrow screen. Its rule crosses the whole content area, undoing the page's padding. */}
-        <div
-          className={cn(
-            '-mx-4 sm:-mx-6 flex flex-wrap items-center gap-x-6 gap-y-2 px-4 sm:px-6 pb-3 md:-mx-8 md:px-8',
-            // With filters applied their row follows straight on, the one rule under it closing the header.
-            !filtersApplied && 'border-b',
-          )}
-        >
-          <PageHeader title={t('approvals.title')} />
-          {views.length > 1 ? (
-            <nav
-              aria-label={t('approvals.views.label')}
-              className={TAB_ROW_NAV}
-            >
-              {views.map((tab) => {
-                const Icon = VIEW_ICONS[tab];
-                const count = counts[tab];
-                return (
-                  <NavLink
-                    key={tab}
-                    className={tabLinkClassName('default', 'gap-2')}
-                    to={tabTarget(tab)}
-                  >
-                    <Icon
-                      aria-hidden='true'
-                      className='size-4 shrink-0 text-primary'
-                    />
-                    {t(`approvals.views.${tab}`)}
-                    {count !== undefined ? (
-                      <span className='font-normal text-muted-foreground tabular-nums'>
-                        {count}
-                      </span>
-                    ) : null}
-                  </NavLink>
-                );
-              })}
-            </nav>
-          ) : null}
-          <div className='ml-auto flex flex-wrap items-center gap-1'>
-            {loading && rows !== undefined ? (
-              <Spinner className='text-muted-foreground' />
-            ) : null}
-            <FilterMenu
-              dimensions={filterDimensions}
-              keyword={filterKeyword}
-              onClear={clearFilters}
-            />
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    variant='ghost'
-                    aria-label={t('approvals.sorts.label')}
-                    className='aria-expanded:bg-tint'
-                  />
-                }
-              >
-                <ArrowDownUpIcon data-icon='inline-start' />
-                {/* On a phone the icon alone, as the tasks list's: the menu says which is chosen. */}
-                <span className='max-md:hidden'>
-                  {sortOffered
-                    ? t(`approvals.sorts.${sortKey(sort)}`)
-                    : t('approvals.sorts.label')}
-                </span>
-                <ChevronDownIcon
-                  data-icon='inline-end'
-                  className='max-md:hidden'
-                />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align='end' className='w-auto min-w-40'>
-                <DropdownMenuRadioGroup
-                  value={sortKey(sort)}
-                  onValueChange={(value: string) => {
-                    const [id = '', order = ''] = value.split(':');
-                    tableState.onSortingChange([
-                      { id, desc: order === 'desc' },
-                    ]);
-                  }}
-                >
-                  {APPROVAL_SORTS.map((key) => (
-                    <DropdownMenuRadioItem key={key} value={key} closeOnClick>
-                      {t(`approvals.sorts.${key}`)}
-                    </DropdownMenuRadioItem>
-                  ))}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </div>
+        {renderToolbar()}
         {/* The filters applied, at the top of the list from its left: a row of their own, ruled as the rows are. */}
         {filtersApplied ? (
           <div className='-mx-4 sm:-mx-6 flex flex-wrap items-center gap-1.5 border-b px-4 sm:px-6 pb-2 md:-mx-8 md:px-8'>
