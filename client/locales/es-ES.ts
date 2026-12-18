@@ -5481,6 +5481,8 @@ const esES: AppResource = {
     editor: {
       toolbar: 'Formato',
       mentionList: 'Compañeros a los que mencionar',
+      loadFailed: 'No se ha podido cargar el editor.',
+      loadAgain: 'Reintentar',
       uploading: 'Subiendo…',
       bold: 'Negrita',
       italic: 'Cursiva',

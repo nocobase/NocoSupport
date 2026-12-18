@@ -5088,6 +5088,8 @@ const zhTW: AppResource = {
     editor: {
       toolbar: '格式',
       mentionList: '可以提及的同事',
+      loadFailed: '編輯器未能載入。',
+      loadAgain: '重試',
       uploading: '正在上傳…',
       bold: '粗體',
       italic: '斜體',

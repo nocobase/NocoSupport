@@ -5308,6 +5308,8 @@ const koKR: AppResource = {
     editor: {
       toolbar: '서식',
       mentionList: '멘션할 동료',
+      loadFailed: '편집기를 불러오지 못했습니다.',
+      loadAgain: '다시 시도',
       uploading: '업로드 중…',
       bold: '굵게',
       italic: '기울임꼴',

@@ -5418,6 +5418,8 @@ const enUS = {
     editor: {
       toolbar: 'Formatting',
       mentionList: 'Colleagues to mention',
+      loadFailed: 'The editor did not load.',
+      loadAgain: 'Try again',
       uploading: 'Uploading…',
       bold: 'Bold',
       italic: 'Italic',

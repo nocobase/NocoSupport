@@ -13,7 +13,10 @@ export const loadDescriptionEditor = (): Promise<EditorModule> =>
 /** The editor's module when it has loaded, so a box opened later shows the editor at once. */
 export const loadedDescriptionEditor = (): EditorModule | undefined => loaded;
 
-/** Starts loading the editor before it is shown, as when the person is about to open what holds it. */
+/**
+ * Starts loading the editor before it is shown, as when the person is about to open what holds it. A failure here is
+ * left to the box once shown, which loads it again and says so if it still fails.
+ */
 export const preloadDescriptionEditor = (): void => {
-  void loadDescriptionEditor();
+  loadDescriptionEditor().catch(() => undefined);
 };

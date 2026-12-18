@@ -5377,6 +5377,8 @@ const viVN: AppResource = {
     editor: {
       toolbar: 'Định dạng',
       mentionList: 'Đồng nghiệp để nhắc đến',
+      loadFailed: 'Không tải được trình soạn thảo.',
+      loadAgain: 'Thử lại',
       uploading: 'Đang tải lên…',
       bold: 'In đậm',
       italic: 'In nghiêng',

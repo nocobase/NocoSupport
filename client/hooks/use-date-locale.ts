@@ -20,6 +20,10 @@ const LOADERS: Readonly<Record<string, () => Promise<Locale>>> = {
 
 const loaded = new Map<string, Locale>([['en-US', enUS]]);
 
+// How often, and from how long after, a date locale that failed to download is asked for again.
+const RETRIES = 3;
+const RETRY_MS = 2_000;
+
 /** The locale if already loaded, else English. */
 export const dateLocaleOf = (locale: string): Locale =>
   loaded.get(locale) ?? enUS;
@@ -45,11 +49,24 @@ export function useDateLocale(locale: string): Locale {
   useEffect(() => {
     if (loaded.has(locale) || !LOADERS[locale]) return;
     let live = true;
-    void loadDateLocale(locale).then(() => {
-      if (live) setVersion((version) => version + 1);
-    });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // A failed download (the connection dropped, or a new release replaced the file) keeps English and tries again a
+    // few times, further apart each time; the next page that asks tries again too.
+    const attempt = (tries: number) => {
+      loadDateLocale(locale).then(
+        () => {
+          if (live) setVersion((version) => version + 1);
+        },
+        () => {
+          if (live && tries < RETRIES)
+            timer = setTimeout(() => attempt(tries + 1), RETRY_MS * 2 ** tries);
+        },
+      );
+    };
+    attempt(0);
     return () => {
       live = false;
+      clearTimeout(timer);
     };
   }, [locale]);
   return current;
