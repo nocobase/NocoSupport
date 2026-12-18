@@ -4,6 +4,10 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  dragSecondBeforeFirst,
+  visibleOrder,
+} from '../helpers/list-reorder.js';
 import enUS from '../../client/locales/en-US.js';
 import ServiceCatalogPage from '../../client/pages/support/service-catalog/index.js';
 import {
@@ -221,6 +225,22 @@ describe('catalog order', () => {
         name: enUS.support.actions.more.replace('{{name}}', name),
       }),
     );
+
+  it('cancels a card drag without saving and accepts the next drop', async () => {
+    saveAnswer = vi.fn(() => ({ data: [premium, standard] }));
+    await render('/settings/services');
+    const transfer = await dragSecondBeforeFirst(true);
+    expect(transfer).toHaveBeenCalledWith(
+      'application/x-nocosupport-service',
+      premium.id,
+    );
+    expect(saveAnswer).not.toHaveBeenCalled();
+    const original = visibleOrder();
+    expect(original[0]).toContain(standard.name);
+    await dragSecondBeforeFirst();
+    await waitFor(() => expect(saveAnswer).toHaveBeenCalledTimes(1));
+    expect(visibleOrder()).toEqual(original.reverse());
+  });
 
   it('offers a drag handle on each card', async () => {
     await render('/settings/services');
