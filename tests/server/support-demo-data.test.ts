@@ -37,6 +37,27 @@ import { demoAgentBackground } from '../../server/support/demo/content/agent-bac
 // files run beside it.
 vi.setConfig({ testTimeout: 120_000 });
 
+// Only the setup import for the account reactivation test needs a smaller story.
+// The concurrent import and the reimport after removal both use the full dataset.
+const story = vi.hoisted(() => ({ accountsOnly: false }));
+vi.mock('../../server/support/demo/content/index.js', async (original) => {
+  const actual =
+    await original<
+      typeof import('../../server/support/demo/content/index.js')
+    >();
+  const { accountStory } = await import('./fixtures/demo-account-story.js');
+  return {
+    ...actual,
+    demoContent: {
+      ...actual.demoContent,
+      get 'zh-CN'() {
+        const content = actual.demoContent['zh-CN'];
+        return story.accountsOnly ? accountStory(content) : content;
+      },
+    },
+  };
+});
+
 const test = createAppTest({
   createServer: createStandaloneServer,
   config: {
@@ -2121,8 +2142,13 @@ test('reimport enables the same demo accounts after removal', async ({
   const demo = app.container.resolve(supportDemoToken);
   const query = () =>
     app.container.resolve(databaseManagerToken).connection().query;
-  await demo.generate({ actorId: lead.user.id, language: 'zh-CN' });
-  await demo.idle();
+  story.accountsOnly = true;
+  try {
+    await demo.generate({ actorId: lead.user.id, language: 'zh-CN' });
+    await demo.idle();
+  } finally {
+    story.accountsOnly = false;
+  }
   const initial = await demo.status(true);
   expect(initial.error).toBeNull();
   expect(initial.status).toBe('present');
