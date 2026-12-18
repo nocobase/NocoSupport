@@ -474,7 +474,7 @@ export function companyRoutes(
         ...apiErrorResponses,
         '400': apiErrorResponse(
           400,
-          'A field is invalid (`OWNER_INVALID`, `COUNTRY_INVALID`, `STATE_INVALID`). The resulting state must belong to the country and revenue requires a currency (`CURRENCY_REQUIRED`).',
+          'A field is invalid (`OWNER_INVALID`, `COUNTRY_INVALID`, `STATE_INVALID`). When either field in a pair changes, the state must belong to the country and revenue requires a currency (`CURRENCY_REQUIRED`).',
         ),
         '404': apiErrorResponse(
           404,
@@ -497,13 +497,19 @@ export function companyRoutes(
       const companies = database.repository('companies').withPolicy(policy);
       const current = await companies.findOne({ filter: { id: companyId } });
       if (!current) throw companyNotFound(companyId);
-      checkCompanyFields({
-        country: text(current.country),
-        state: text(current.state),
-        annualRevenue: revenueText(current.annualRevenue),
-        currency: text(current.currency),
-        ...input,
-      });
+      // Leave untouched pairs alone: older companies may have free-text provinces.
+      const location =
+        input.country !== undefined || input.state !== undefined
+          ? { country: text(current.country), state: text(current.state) }
+          : {};
+      const revenue =
+        input.annualRevenue !== undefined || input.currency !== undefined
+          ? {
+              annualRevenue: revenueText(current.annualRevenue),
+              currency: text(current.currency),
+            }
+          : {};
+      checkCompanyFields({ ...location, ...revenue, ...input });
       const values = presentValues(input, [
         'name',
         'shortName',

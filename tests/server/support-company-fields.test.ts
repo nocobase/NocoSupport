@@ -42,6 +42,37 @@ async function send(
   };
 }
 
+test('renaming a company preserves a legacy free-text province', async ({
+  testApp,
+  connection,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const created = await send(admin, 'POST', '/companies', {
+    name: 'Acme',
+    country: 'CN',
+    ownerId: admin.user.id,
+  });
+  const { id, version } = created.body!.data;
+  // Companies used to store province names before the selector required codes.
+  await connection.query
+    .updateTable('companies')
+    .set({ state: 'Jiangsu' })
+    .where('id', '=', id)
+    .execute();
+  const renamed = await send(admin, 'PATCH', `/companies/${id}`, {
+    version,
+    name: 'Acme Robotics',
+  });
+  expect(renamed.status).toBe(200);
+  expect(
+    (await send(admin, 'GET', `/companies/${id}`)).body!.data,
+  ).toMatchObject({
+    name: 'Acme Robotics',
+    country: 'CN',
+    state: 'Jiangsu',
+  });
+});
+
 test("a company's LinkedIn page and annual revenue", async ({ testApp }) => {
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
   expect(

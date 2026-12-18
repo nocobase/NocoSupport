@@ -15,6 +15,11 @@ function: Companies and contacts
     "expected": "The latest saved details survive a conflicting edit."
   },
   {
+    "key": "customers.rename-legacy",
+    "title": "Rename a company with a province saved as free text",
+    "expected": "The company shows the new name and retains the original province text."
+  },
+  {
     "key": "customers.linkedin",
     "title": "Set a company’s LinkedIn page",
     "expected": "The page is saved as https://www.linkedin.com/company/<name> and opens from the card; an address with another scheme, a user name before the host, or one too long once saved is refused with an invalid LinkedIn message."
