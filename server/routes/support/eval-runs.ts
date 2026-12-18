@@ -33,6 +33,8 @@ import {
 import {
   CUSTOMER_FACING_SKILLS,
   CUSTOMER_VOICE,
+  readSkills,
+  type Skill,
 } from '../../providers/support-agents/skills.js';
 import { AGENT_SETTINGS } from '../../support/resources.js';
 import { parseJson, toDate } from '../../support/ticket-rows.js';
@@ -333,9 +335,9 @@ export function evalRunRoutes(
       startedBy: personOf(names, startedById),
     }));
   };
-  const infoOf = async (name: string) => {
+  const infoOf = async (name: string, skill?: Skill) => {
     const entry = evalSetNamed(name)!;
-    const loaded = await entry.load(EVAL_ROOT_DIR, agents(), root());
+    const loaded = await entry.load(EVAL_ROOT_DIR, agents(), root(), skill);
     return {
       loaded,
       info: {
@@ -542,12 +544,21 @@ export function evalRunRoutes(
         ...apiErrorResponses,
       },
     }),
-    async (c) =>
-      c.json({
+    async (c) => {
+      // Every set's skill read together, rather than each set reading its own.
+      const skills = await readSkills(
+        EVAL_SETS.map((entry) => entry.skill),
+        { library: agents().skills, connection: root() },
+      );
+      return c.json({
         data: await Promise.all(
-          EVAL_SETS.map(async (entry) => (await infoOf(entry.name)).info),
+          EVAL_SETS.map(
+            async (entry) =>
+              (await infoOf(entry.name, skills.get(entry.skill))).info,
+          ),
         ),
-      }),
+      });
+    },
   );
 
   routes.get(

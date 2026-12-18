@@ -12,6 +12,7 @@ import {
   buildReport,
   REPORT_DIMENSIONS,
   REPORT_GRANULARITIES,
+  reportSince,
 } from '../../support/report.js';
 import { IN_GROUP } from '../../support/agent-runs.js';
 import { AGENT_SETTINGS } from '../../support/resources.js';
@@ -182,6 +183,10 @@ export function reportRoutes(
     ),
     async (c) => {
       const { days, granularity, timeZone } = c.req.valid('query');
+      const now = new Date();
+      // Only what the period can count: tickets still open, whenever they came in, and those that came in or were
+      // finished since its earliest possible start; reopenings and tags likewise.
+      const since = reportSince(now, Number(days));
       const rows = await root()
         .query.selectFrom('tickets')
         .select([
@@ -203,35 +208,53 @@ export function reportRoutes(
           'pausedMinutes',
         ])
         .where('mergedIntoId', 'is', null)
+        .where((eb) =>
+          eb.or([
+            eb('status', '!=', 'done'),
+            eb('createdAt', '>=', since),
+            eb('completedAt', '>=', since),
+          ]),
+        )
         .execute();
-      const kept = new Set(rows.map((row) => str(row.id)));
       // A finished ticket opened again: its status changed from finished, by the customer writing or a colleague. The
       // changes are read here, not matched with LIKE: PostgreSQL refuses LIKE on a JSON column, and writes its text
       // with spaces SQLite's has not.
       const reopens = (
         await root()
           .query.selectFrom('ticketEntries')
-          .select(['ticketId', 'at', 'changes'])
-          .where('action', '=', 'statusChanged')
+          .innerJoin('tickets', 'tickets.id', 'ticketEntries.ticketId')
+          .select([
+            'ticketEntries.at as at',
+            'ticketEntries.changes as changes',
+          ])
+          .where('ticketEntries.action', '=', 'statusChanged')
+          .where('ticketEntries.at', '>=', since)
+          .where('tickets.mergedIntoId', 'is', null)
           .execute()
       ).flatMap((entry) =>
-        kept.has(str(entry.ticketId)) &&
         parseJson<readonly { field?: unknown; from?: unknown }[]>(
           entry.changes,
         )?.some((change) => change.field === 'status' && change.from === 'done')
           ? [toDate(entry.at)!]
           : [],
       );
+      // Tags are counted for the tickets that came in over the period alone.
       const tagRows = await root()
         .query.selectFrom('ticketTags')
-        .select(['ticketId', 'tagId'])
+        .innerJoin('tickets', 'tickets.id', 'ticketTags.ticketId')
+        .select([
+          'ticketTags.ticketId as ticketId',
+          'ticketTags.tagId as tagId',
+        ])
+        .where('tickets.mergedIntoId', 'is', null)
+        .where('tickets.createdAt', '>=', since)
         .execute();
       const tagsOf = new Map<string, string[]>();
-      for (const row of tagRows)
-        tagsOf.set(str(row.ticketId), [
-          ...(tagsOf.get(str(row.ticketId)) ?? []),
-          str(row.tagId),
-        ]);
+      for (const row of tagRows) {
+        const ticketTags = tagsOf.get(str(row.ticketId));
+        if (ticketTags) ticketTags.push(str(row.tagId));
+        else tagsOf.set(str(row.ticketId), [str(row.tagId)]);
+      }
       const report = buildReport({
         tickets: rows.map((row) => ({
           id: str(row.id),
@@ -252,7 +275,7 @@ export function reportRoutes(
           pausedMinutes: Number(row.pausedMinutes ?? 0),
           tagIds: tagsOf.get(str(row.id)) ?? [],
         })),
-        now: new Date(),
+        now,
         days: Number(days),
         granularity,
         timeZone: timeZoneOf(timeZone) ?? 'UTC',

@@ -81,16 +81,20 @@ export async function loadCaseEvaluation(
   definition: CaseEvalDefinition,
   agents: Agents,
   connection: DatabaseConnection,
+  /** The skill as `readSkill` reads it, when already read. */
+  preread?: Skill,
 ) {
   const contents = await readFile(
     join(rootDir, 'ai/evals', definition.file),
     'utf8',
   );
   const set = JSON.parse(contents) as CaseSet;
-  const skill = await readSkill(definition.skill, {
-    library: agents.skills,
-    connection,
-  });
+  const skill =
+    preread ??
+    (await readSkill(definition.skill, {
+      library: agents.skills,
+      connection,
+    }));
   return {
     set,
     skill,
