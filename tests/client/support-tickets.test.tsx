@@ -1303,6 +1303,216 @@ describe('ticket page', () => {
     },
   );
 
+  it.each([
+    ['/tickets/all/t-1', 'saved here'],
+    ['/tickets/all/t-1', 'renamed by a colleague'],
+    ['/my-tickets/t-1', 'saved here'],
+    ['/my-tickets/t-1', 'renamed by a colleague'],
+  ] as const)(
+    'at %s, translates the new title when it is %s while the timeline is still on its way, not showing the old one’s',
+    async (route, how) => {
+      const renamedTitle = 'Console blank after login';
+      // The timeline's first read is held back: the reply box reads the translations first, the old title's among them.
+      const late = held<void>();
+      const answerEntries = entriesAnswer;
+      let entryReads = 0;
+      entriesAnswer = () => {
+        entryReads += 1;
+        return entryReads === 1
+          ? late.promise.then(answerEntries)
+          : answerEntries();
+      };
+      const meta = {
+        enabled: true,
+        teamLanguage: 'zh-CN',
+        customerLanguage: 'en-US',
+        customerLanguageSource: 'detected',
+      };
+      // Renaming takes the old title's translation away, as the server does.
+      let renamed = false;
+      translationsAnswer = () => ({
+        data: renamed
+          ? []
+          : [
+              {
+                sourceKey: 'title',
+                targetLanguage: 'zh-CN',
+                state: 'ready',
+                language: 'en',
+                title: null,
+                text: '旧标题的译文',
+              },
+            ],
+        meta,
+      });
+      const renamedDetail = {
+        data: { ...detail, title: renamedTitle, version: 4 },
+      };
+      patchTicket = vi.fn(() => {
+        renamed = true;
+        return renamedDetail;
+      });
+      const translate = vi.fn(() => ({
+        data: { sourceKey: 'title', state: 'pending' },
+      }));
+      const answer = api.getMockImplementation();
+      api.mockImplementation((call: ApiCall) =>
+        call.method === 'POST' && call.path === 'tickets/t-1/translations/title'
+          ? translate()
+          : answer?.(call),
+      );
+      const watches: {
+        topic: string;
+        onEvent?: (event: { payload: unknown }) => void;
+      }[] = [];
+      await renderSupport(<Pages />, {
+        route,
+        grants: handler,
+        api,
+        services: (app) => {
+          const realtime = app.container.resolve(realtimeClientToken);
+          vi.spyOn(realtime, 'watch').mockImplementation((topic, options) => {
+            watches.push({ topic, ...(options as object) });
+            return { close: vi.fn() } as never;
+          });
+        },
+      });
+      await waitFor(() => expect(getsOf('tickets/t-1/translations')).toBe(1));
+      await settle();
+      if (how === 'saved here') {
+        const heading = await screen.findByRole('heading', {
+          level: 1,
+          name: new RegExp(detail.title),
+        });
+        // The timeline not read yet, nothing is offered to translate: the pencil after the title.
+        await userEvent.click(
+          await within(heading).findByTitle(enUS.tickets.detail.editTitle),
+        );
+        const box = await screen.findByRole('textbox', {
+          name: new RegExp(enUS.tickets.fields.title),
+        });
+        await userEvent.clear(box);
+        await userEvent.type(box, `${renamedTitle}{Enter}`);
+        await waitFor(() => expect(patchTicket).toHaveBeenCalled());
+      } else {
+        renamed = true;
+        detailAnswer = () => renamedDetail;
+        await act(() => {
+          for (const watch of watches)
+            if (watch.topic === 'support:tickets')
+              watch.onEvent?.({ payload: { ids: ['t-1'] } });
+        });
+      }
+      const heading = await screen.findByRole('heading', {
+        level: 1,
+        name: new RegExp(renamedTitle),
+      });
+      // The timeline arrives after the rename.
+      late.release();
+      await settle();
+      await userEvent.click(
+        await within(heading).findByRole('button', {
+          name: enUS.tickets.translation.translate,
+        }),
+      );
+      await userEvent.click(
+        await screen.findByRole('menuitem', { name: /Chinese \(Simplified\)/ }),
+      );
+      // The new title is sent to be translated; the old one's translation is not shown under it.
+      await waitFor(() => expect(translate).toHaveBeenCalledTimes(1));
+      expect(screen.queryByText('旧标题的译文')).not.toBeInTheDocument();
+    },
+  );
+
+  it('drops the old title’s translation it shows when a colleague renames the ticket, and translates the new title', async () => {
+    const renamedTitle = 'Console blank after login';
+    let renamed = false;
+    translationsAnswer = () => ({
+      data: renamed
+        ? []
+        : [
+            {
+              sourceKey: 'title',
+              targetLanguage: 'zh-CN',
+              state: 'ready',
+              language: 'en',
+              title: null,
+              text: '旧标题的译文',
+            },
+          ],
+      meta: {
+        enabled: true,
+        teamLanguage: 'zh-CN',
+        customerLanguage: 'en-US',
+        customerLanguageSource: 'detected',
+      },
+    });
+    const translate = vi.fn(() => ({
+      data: { sourceKey: 'title', state: 'pending' },
+    }));
+    const answer = api.getMockImplementation();
+    api.mockImplementation((call: ApiCall) =>
+      call.method === 'POST' && call.path === 'tickets/t-1/translations/title'
+        ? translate()
+        : answer?.(call),
+    );
+    const watches: {
+      topic: string;
+      onEvent?: (event: { payload: unknown }) => void;
+    }[] = [];
+    await renderSupport(<Pages />, {
+      route: '/tickets/all/t-1',
+      grants: handler,
+      api,
+      services: (app) => {
+        const realtime = app.container.resolve(realtimeClientToken);
+        vi.spyOn(realtime, 'watch').mockImplementation((topic, options) => {
+          watches.push({ topic, ...(options as object) });
+          return { close: vi.fn() } as never;
+        });
+      },
+    });
+    const chooseChinese = async (heading: HTMLElement) => {
+      await userEvent.click(
+        await within(heading).findByRole('button', {
+          name: enUS.tickets.translation.translate,
+        }),
+      );
+      await userEvent.click(
+        await screen.findByRole('menuitem', { name: /Chinese \(Simplified\)/ }),
+      );
+    };
+    // Kept from before: shown with no model call.
+    await chooseChinese(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: new RegExp(detail.title),
+      }),
+    );
+    expect(await screen.findByText('旧标题的译文')).toBeInTheDocument();
+    expect(translate).not.toHaveBeenCalled();
+    // A colleague renames it: the old title's translation goes with the old title.
+    renamed = true;
+    detailAnswer = () => ({
+      data: { ...detail, title: renamedTitle, version: 4 },
+    });
+    await act(() => {
+      for (const watch of watches)
+        if (watch.topic === 'support:tickets')
+          watch.onEvent?.({ payload: { ids: ['t-1'] } });
+    });
+    const heading = await screen.findByRole('heading', {
+      level: 1,
+      name: new RegExp(renamedTitle),
+    });
+    await waitFor(() =>
+      expect(screen.queryByText('旧标题的译文')).not.toBeInTheDocument(),
+    );
+    await settle();
+    await chooseChinese(heading);
+    await waitFor(() => expect(translate).toHaveBeenCalledTimes(1));
+  });
+
   it('keeps the translations a write brought when the first read answers late', async () => {
     const meta = (enabled: boolean) => ({
       enabled,

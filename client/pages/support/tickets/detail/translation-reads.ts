@@ -6,6 +6,8 @@ type ApiClient = ReturnType<typeof useApiClient>;
 interface Read {
   /** What it was read again for (the timeline's entries), when anything. */
   readonly revision: unknown;
+  /** The ticket's title when it was started (`retitle`): a read from before a rename is never joined after it. */
+  readonly generation: number;
   readonly answer: Promise<unknown>;
   readonly controller: AbortController;
   readers: number;
@@ -22,9 +24,13 @@ interface Read {
  *   the same change, else is a request of its own, and the newest from then on.
  * - Whatever answers, a newer read started meanwhile answers instead: an older answer arriving late does not stand over
  *   what a write since brought.
+ * - Only while the title stays as it was (`retitle`): a rename, saved here or by a colleague, takes the title's
+ *   translations away, so no read from before it is joined after it.
  */
 export interface TranslationReads {
   readonly ticketId: string;
+  /** The ticket's title as the page shows it; a change from the last one leaves every read before it behind. */
+  retitle(title: string): void;
   read<T>(
     options: { readonly first: boolean; readonly revision?: unknown },
     signal: AbortSignal,
@@ -37,12 +43,15 @@ export function createTranslationReads(
 ): TranslationReads {
   const path = `tickets/${encodeURIComponent(ticketId)}/translations`;
   let latest: Read | null = null;
+  let title: string | null = null;
+  let generation = 0;
 
   const start = (revision: unknown): Read => {
     const controller = new AbortController();
     const answer = api.request<unknown>({ path, signal: controller.signal });
     const started: Read = {
       revision,
+      generation,
       answer,
       controller,
       readers: 0,
@@ -76,6 +85,10 @@ export function createTranslationReads(
 
   return {
     ticketId,
+    retitle(next) {
+      if (title !== null && title !== next) generation += 1;
+      title = next;
+    },
     async read<T>(
       { first, revision }: { first: boolean; revision?: unknown },
       signal: AbortSignal,
@@ -84,6 +97,7 @@ export function createTranslationReads(
       const joined =
         current &&
         !current.failed &&
+        current.generation === generation &&
         (first || (!current.done && current.revision === revision))
           ? current
           : start(revision);

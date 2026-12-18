@@ -86,3 +86,42 @@ it('reads again after a failed read, and cancels a read nobody waits for', async
   void reads.read({ first: true }, open());
   expect(request).toHaveBeenCalledTimes(3);
 });
+
+it('leaves every read from before a rename behind, and hands a late one the newer answer', async () => {
+  const { api, request, sent } = client();
+  const reads = createTranslationReads(api, 't-1');
+  reads.retitle('Console shows a blank page');
+  // The reply box reads before the timeline arrives; the title has not changed: a part opening now takes that read.
+  const box = reads.read({ first: true }, open());
+  sent[0]!.answer({ data: 'old title' });
+  await expect(box).resolves.toEqual({ data: 'old title' });
+  reads.retitle('Console shows a blank page');
+  await expect(reads.read({ first: true }, open())).resolves.toEqual({
+    data: 'old title',
+  });
+  expect(request).toHaveBeenCalledTimes(1);
+  // Renamed: the title's and the timeline's first reads are one new request, not the answer from before.
+  reads.retitle('Console blank after login');
+  const entries = [{ id: 'e-1' }];
+  const title = reads.read({ first: true, revision: entries }, open());
+  const timeline = reads.read({ first: true, revision: entries }, open());
+  expect(request).toHaveBeenCalledTimes(2);
+  sent[1]!.answer({ data: 'renamed' });
+  await expect(title).resolves.toEqual({ data: 'renamed' });
+  await expect(timeline).resolves.toEqual({ data: 'renamed' });
+});
+
+it('hands a read under way at a rename the answer read after it', async () => {
+  const { api, request, sent } = client();
+  const reads = createTranslationReads(api, 't-1');
+  reads.retitle('Before');
+  const old = reads.read({ first: true }, open());
+  reads.retitle('After');
+  const renamed = reads.read({ first: true }, open());
+  expect(request).toHaveBeenCalledTimes(2);
+  sent[1]!.answer({ data: 'after' });
+  await expect(renamed).resolves.toEqual({ data: 'after' });
+  // The read from before the rename answers late: whoever waited for it gets the newer answer.
+  sent[0]!.answer({ data: 'before' });
+  await expect(old).resolves.toEqual({ data: 'after' });
+});

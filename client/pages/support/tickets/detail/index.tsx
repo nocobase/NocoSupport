@@ -30,6 +30,7 @@ import {
   type ReactElement,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -307,10 +308,17 @@ function TicketPageContent({
     () => createTranslationReads(api, ticketId),
     [api, ticketId],
   );
+  // The title they are read for, known as soon as the ticket is, before any part reads (layout effects run first): a
+  // rename while the timeline is still on its way leaves behind what the reply box read before it.
+  const shownTitle = ticket?.title;
+  useLayoutEffect(() => {
+    if (shownTitle !== undefined) translationReads.retitle(shownTitle);
+  }, [translationReads, shownTitle]);
   const titleTranslations = useTicketTranslationState(
     ticketId,
     timeline.entries,
     translationReads,
+    shownTitle,
   );
   const titlePiece = titleTranslations.items.get(TITLE);
   const opening = titleTranslations.items.get(OPENING);

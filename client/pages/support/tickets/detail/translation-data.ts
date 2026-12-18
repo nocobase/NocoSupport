@@ -49,6 +49,11 @@ export function useTicketTranslationState(
   revision: unknown,
   /** The page's reads, for the page itself, which provides them to its parts (`TranslationReadsContext`). */
   pageReads?: TranslationReads,
+  /**
+   * The ticket's title as shown: renamed (saved here or by a colleague), the old title's translation is dropped and the
+   * translations read again, none read before the rename taken for after it.
+   */
+  title?: string,
 ): {
   /** What this viewer reads of each piece. */
   readonly items: ReadonlyMap<string, Translation>;
@@ -77,7 +82,9 @@ export function useTicketTranslationState(
     readonly all: ReadonlyMap<string, Translation>;
     readonly meta: TranslationMeta | null;
     readonly reads: number;
-  }>(() => ({ all: new Map(), meta: null, reads: 0 }));
+    /** Renames seen: each reads the translations again. */
+    readonly renames: number;
+  }>(() => ({ all: new Map(), meta: null, reads: 0, renames: 0 }));
   // What this viewer asked to have translated, until it is done: one that needed no translation says so to them once,
   // in passing, rather than under the message for everyone from then on.
   const askedRef = useRef(new Set<string>());
@@ -109,7 +116,36 @@ export function useTicketTranslationState(
   // Shared with the page's other parts (the title, the timeline, the reply box): its first read and its reads again for
   // the same move of the timeline are one request between them (`translation-reads`).
   const reads = useTranslationReads(api, ticketId, pageReads);
-  // The ticket last read, and the count of reads asked for then: a poll or a translation asked for reads anew.
+  // A rename (saved here or by a colleague): what was translated of the old title is neither shown under the new one
+  // nor offered as kept, and the translations are read again, none read before the rename taken for after it.
+  const titleRef = useRef(title);
+  useEffect(() => {
+    if (title === undefined) return;
+    reads.retitle(title);
+    const before = titleRef.current;
+    titleRef.current = title;
+    if (before === undefined || before === title) return;
+    setState((current) => ({
+      ...current,
+      all: new Map(
+        [...current.all]
+          .filter(([, item]) => item.sourceKey !== TITLE)
+          .map(([key, item]) => [
+            key,
+            item.sourceKey === OPENING ? { ...item, title: null } : item,
+          ]),
+      ),
+      renames: current.renames + 1,
+    }));
+    setShown((current) => {
+      if (!current.has(TITLE)) return current;
+      const next = new Map(current);
+      next.delete(TITLE);
+      return next;
+    });
+  }, [reads, title]);
+  // The ticket last read, and the count of reads asked for then: a poll or a translation asked for reads anew. A rename
+  // reads again for the same timeline, which the page's other parts join.
   const readRef = useRef<{ ticketId: string; reads: number } | null>(null);
   useEffect(() => {
     // Read with the timeline, not before it: the read it moves would only be sent again once it arrives.
@@ -149,7 +185,7 @@ export function useTicketTranslationState(
         () => undefined,
       );
     return () => controller.abort();
-  }, [reads, ticketId, revision, state.reads]);
+  }, [reads, ticketId, revision, state.reads, state.renames]);
 
   // Their interface's language, not the agents' working language: each colleague may read in their own.
   const language = useViewerLanguage();

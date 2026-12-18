@@ -146,7 +146,7 @@ export function Timeline({
     translated,
     meta: translationMeta,
     translate,
-  } = useTicketTranslationState(ticket.id, entries);
+  } = useTicketTranslationState(ticket.id, entries, undefined, ticket.title);
   // Asking for a translation is a colleague's who handles the ticket, as translating a reply is.
   const canTranslate = ticket.can.handle === true;
   // Nothing is translated until asked, while translating is on. The way to ask stands beside the message's More button
