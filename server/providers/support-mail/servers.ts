@@ -3,6 +3,9 @@ import type { Application } from '@nocobase/app-server/application';
 import type { DatabaseManager } from '@nocobase/db';
 import type { ImapSmtpMailProviderConfig } from '@nocobase/app-plugin-mail/server';
 
+import { mailError } from './service.js';
+import { isBlockedMailTarget, MAIL_TARGET_BLOCKED } from './target.js';
+
 export interface MailServerRow {
   readonly id: string;
   readonly key: string;
@@ -29,7 +32,27 @@ export class SupportMailServers {
   constructor(
     private readonly database: DatabaseManager,
     private readonly config: Application['config'],
+    private readonly resolveHost: (host: string) => Promise<string>,
   ) {}
+
+  /** Run DNS outside the receipt transaction. Mail checks the effective configuration again when dialing. */
+  async validateTargets({
+    imapHost,
+    smtpHost,
+  }: Pick<MailServerRow, 'imapHost' | 'smtpHost'>) {
+    try {
+      await Promise.all(
+        [...new Set([imapHost, smtpHost])].map(this.resolveHost),
+      );
+    } catch (error) {
+      throw mailError(
+        isBlockedMailTarget(error)
+          ? MAIL_TARGET_BLOCKED
+          : 'MAIL_SERVER_HOST_NOT_FOUND',
+        'INVALID_ARGUMENT',
+      );
+    }
+  }
 
   async list(): Promise<readonly MailServerRow[]> {
     const rows = await this.database

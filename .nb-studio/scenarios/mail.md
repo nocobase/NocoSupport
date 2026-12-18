@@ -23,6 +23,18 @@ function: Support mailboxes
     "permission": true
   },
   {
+    "key": "mail.restricted-server",
+    "title": "Save a mail server with a restricted incoming or outgoing address",
+    "expected": "The server is rejected and the saved settings stay unchanged.",
+    "permission": true
+  },
+  {
+    "key": "mail.restricted-connection",
+    "title": "Connect a mailbox after a saved server name starts resolving to a restricted address",
+    "expected": "The connection is refused without revealing a port or TLS diagnostic, and no account is added.",
+    "permission": true
+  },
+  {
     "key": "mail.remove-server",
     "title": "Remove an unused mail server",
     "expected": "The server disappears from the configuration list.",

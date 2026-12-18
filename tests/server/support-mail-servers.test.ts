@@ -1,3 +1,6 @@
+import tls from 'node:tls';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import {
   DEFAULT_ADMIN_CREDENTIALS,
@@ -7,10 +10,26 @@ import { mailServiceToken } from '@nocobase/app-plugin-mail/server';
 import { findUndeclaredApiRoutes } from '@nocobase/app-server/router';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
-import { expect, vi } from 'vitest';
+import { beforeEach, expect, vi } from 'vitest';
 import { supportMailServersToken } from '../../server/providers/support-mail.js';
 import { createSupportTestServer } from '../helpers/support-test-server.js';
 import { send } from '../helpers/support-mail-world.js';
+
+const lookup = vi.hoisted(() => vi.fn());
+vi.mock('node:dns/promises', async (original) => ({
+  ...(await original<typeof import('node:dns/promises')>()),
+  lookup,
+}));
+
+const incoming = '93.184.216.34';
+const outgoing = '93.184.216.35';
+beforeEach(() => {
+  lookup
+    .mockReset()
+    .mockImplementation(async (host: string) => [
+      { address: host.startsWith('imap') ? incoming : outgoing, family: 4 },
+    ]);
+});
 
 const test = createAppTest({
   createServer: createSupportTestServer,
@@ -67,6 +86,7 @@ test('only those allowed to connect mailboxes reach mail servers', async ({
   for (const [method, path] of [
     ['GET', '/supportMailServers'],
     ['POST', '/supportMailServers'],
+    ['POST', '/supportMailboxes/connect'],
     ['PUT', '/supportMailServers/missing'],
     ['DELETE', '/supportMailServers/missing'],
     ['GET', '/supportMailboxes/detect?domain=gmail.com'],
@@ -328,4 +348,169 @@ test('finds a known service from the domain alone', async ({ testApp }) => {
     name: 'Gmail',
     server: { imapHost: 'imap.gmail.com', smtpPort: 465 },
   });
+});
+
+test('rejects restricted addresses before writing any server, including inline setup', async ({
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const user = await send(admin, 'POST', '/supportMailboxes/serviceUsers', {
+    name: 'Restricted',
+  });
+  const created = await send(admin, 'POST', '/supportMailServers', input);
+  const id = created.body.data.id;
+  const servers = () =>
+    testApp.application.container.resolve(supportMailServersToken).list();
+  const before = await servers();
+  const blocked = { ...input, imapHost: '127.0.0.1', allowPrivateRelays: true };
+  expect(
+    (await send(admin, 'POST', '/supportMailServers', blocked)).status,
+  ).toBe(400);
+  expect(
+    (
+      await send(admin, 'PUT', `/supportMailServers/${id}`, {
+        ...input,
+        smtpHost: 'fd00::1',
+        allowPrivateRelays: true,
+      })
+    ).status,
+  ).toBe(400);
+  lookup.mockResolvedValue([
+    { address: incoming, family: 4 },
+    { address: 'fe80::1', family: 6 },
+  ]);
+  const inline = await send(admin, 'POST', '/supportMailboxes/connect', {
+    serviceUserId: user.body.data.id,
+    server: { ...input, smtpHost: 'mixed.test' },
+    address: 'test@mixed.test',
+    password: randomUUID(),
+  });
+  expect(inline.status).toBe(400);
+  expect(JSON.stringify(inline.body)).toContain('MAIL_SERVER_ADDRESS_BLOCKED');
+  expect(await servers()).toEqual(before);
+  await remove(admin, id);
+});
+
+// Stub only the two protocol handshakes, leaving Mail's provider resolution, client
+// construction, error mapping and the application's real routes in the test.
+test('checks both effective endpoints again before either handshake and preserves public TLS names and diagnostics', async ({
+  testApp,
+  onTestFinished,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const user = await send(admin, 'POST', '/supportMailboxes/serviceUsers', {
+    name: 'Target check',
+  });
+  const created = await send(admin, 'POST', '/supportMailServers', input);
+  const { key } = created.body.data;
+  const connect = () =>
+    send(admin, 'POST', '/supportMailboxes/connect', {
+      serviceUserId: user.body.data.id,
+      provider: { type: 'imap-smtp', name: key },
+      address: 'mailbox@example.test',
+      password: randomUUID(),
+    });
+  const requireMail = createRequire(
+    createRequire(import.meta.url).resolve(
+      '@nocobase/app-plugin-mail/package.json',
+    ),
+  );
+  const { ImapFlow } = await import(
+    new URL(
+      './dist/esm/imap-flow.js',
+      pathToFileURL(requireMail.resolve('imapflow/package.json')),
+    ).href
+  );
+  const { default: nodemailer } = await import(
+    new URL(
+      './dist/esm/nodemailer.js',
+      pathToFileURL(requireMail.resolve('nodemailer/package.json')),
+    ).href
+  );
+  const socket = vi.spyOn(tls, 'connect').mockImplementation(() => {
+    throw new Error('Unexpected socket');
+  });
+  onTestFinished(() => socket.mockRestore());
+  const imap = vi
+    .spyOn(ImapFlow.prototype, 'connect')
+    .mockResolvedValue(undefined);
+  const logout = vi
+    .spyOn(ImapFlow.prototype, 'logout')
+    .mockResolvedValue(undefined);
+  const verify = vi
+    .fn()
+    .mockRejectedValue(
+      Object.assign(new Error('TLS failed'), { code: 'ETLS' }),
+    );
+  const smtp = vi
+    .spyOn(nodemailer, 'createTransport')
+    .mockReturnValue({ verify, close: vi.fn() });
+  onTestFinished(() => {
+    imap.mockRestore();
+    logout.mockRestore();
+    smtp.mockRestore();
+  });
+
+  for (const host of [input.imapHost, input.smtpHost]) {
+    lookup.mockImplementation(async (name: string) =>
+      name === host
+        ? [
+            { address: incoming, family: 4 },
+            { address: '169.254.169.254', family: 4 },
+          ]
+        : [{ address: outgoing, family: 4 }],
+    );
+    const result = await connect();
+    expect(result.status).toBe(400);
+    expect(JSON.stringify(result.body)).toContain(
+      'MAIL_SERVER_ADDRESS_BLOCKED',
+    );
+    expect(JSON.stringify(result.body)).not.toMatch(
+      /169\.254|ConnectionRefused|TlsFailed/,
+    );
+  }
+  lookup.mockRejectedValue(
+    Object.assign(new Error('Unknown host'), { code: 'ENOTFOUND' }),
+  );
+  const unknown = await connect();
+  expect(unknown.status).toBe(503);
+  expect(JSON.stringify(unknown.body)).toContain('imapHostNotFound');
+  expect(imap).not.toHaveBeenCalled();
+  expect(smtp).not.toHaveBeenCalled();
+
+  lookup.mockImplementation(async (name: string) => [
+    { address: name === input.imapHost ? incoming : outgoing, family: 4 },
+  ]);
+  const result = await connect();
+  expect(imap.mock.contexts[0]).toMatchObject({
+    host: incoming,
+    servername: input.imapHost,
+    port: 993,
+  });
+  expect(smtp).toHaveBeenCalledWith(
+    expect.objectContaining({
+      host: outgoing,
+      servername: input.smtpHost,
+      port: 465,
+    }),
+  );
+  expect(verify).toHaveBeenCalledOnce();
+  expect(socket).not.toHaveBeenCalled();
+  expect(JSON.stringify(result.body)).toContain('smtpTlsFailed');
+
+  // Let verification succeed, then deny any new sockets opened by the initial background sync.
+  verify.mockImplementationOnce(async () => {
+    lookup.mockResolvedValue([{ address: '127.0.0.1', family: 4 }]);
+    return true;
+  });
+  const connected = await connect();
+  expect(connected.status).toBe(200);
+  expect(connected.body.data.provider).toMatchObject({
+    type: 'imap-smtp',
+    name: key,
+  });
+  expect(socket).not.toHaveBeenCalled();
+  await testApp.application.container
+    .resolve(mailServiceToken)
+    .removeAccount({ actorId: user.body.data.id }, connected.body.data.id);
 });
