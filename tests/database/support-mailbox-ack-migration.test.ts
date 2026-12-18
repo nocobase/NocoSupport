@@ -1,7 +1,8 @@
 import path from 'node:path';
 
 import { describeMigration } from '@nocobase/app-testing/server';
-import type { MigrationSource } from '@nocobase/db';
+import type { DatabaseConnection, MigrationSource } from '@nocobase/db';
+import type { Knex } from 'knex';
 import { expect } from 'vitest';
 
 const sources: readonly MigrationSource[] = [
@@ -32,6 +33,32 @@ const mailbox = (id: string, locale: string) => ({
   updatedAt: new Date(),
 });
 
+async function checkMail(connection: DatabaseConnection) {
+  const message = await connection.query
+    .selectFrom('supportMailMessages')
+    .select(['id', 'mailboxId', 'messageId'])
+    .execute();
+  expect(message).toEqual([
+    { id: 'mail-1', mailboxId: 'box-zh', messageId: 'message-1' },
+  ]);
+  if (connection.dialect === 'sqlite') {
+    const client = await connection.client<Knex>();
+    expect(await client.raw('PRAGMA foreign_keys')).toEqual([
+      { foreign_keys: 1 },
+    ]);
+    expect(await client.raw('PRAGMA foreign_key_check')).toEqual([]);
+    expect(
+      await client.raw('PRAGMA foreign_key_list(support_mail_messages)'),
+    ).toContainEqual(
+      expect.objectContaining({
+        table: 'support_mailboxes',
+        from: 'mailbox_id',
+        to: 'id',
+      }),
+    );
+  }
+}
+
 describeMigration('202611070070_merge_support_mailbox_ack', {
   sources,
   before: async ({ connection }) => {
@@ -39,8 +66,21 @@ describeMigration('202611070070_merge_support_mailbox_ack', {
       .insertInto('supportMailboxes')
       .values([mailbox('box-en', 'en-US'), mailbox('box-zh', 'zh-CN')])
       .execute();
+    await connection.query
+      .insertInto('supportMailMessages')
+      .values({
+        id: 'mail-1',
+        mailboxId: 'box-zh',
+        dedupKey: 'key-1',
+        messageId: 'message-1',
+        state: 'pending',
+        snapshot: JSON.stringify({}),
+        createdAt: new Date(),
+      })
+      .execute();
   },
   up: async ({ connection }) => {
+    await checkMail(connection);
     // Each mailbox keeps the text it was sending.
     const rows = await connection.query
       .selectFrom('supportMailboxes')
@@ -59,6 +99,7 @@ describeMigration('202611070070_merge_support_mailbox_ack', {
     ).rejects.toThrow();
   },
   down: async ({ connection }) => {
+    await checkMail(connection);
     const rows = await connection.query
       .selectFrom('supportMailboxes')
       .select(['id', 'ackEn', 'ackZh', 'locale'])

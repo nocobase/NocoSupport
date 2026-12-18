@@ -1,0 +1,29 @@
+diff --git a/lib/dialects/sqlite3/schema/sqlite-tablecompiler.js b/lib/dialects/sqlite3/schema/sqlite-tablecompiler.js
+index 2e571f98e040bb7ea13d266ecae4288e4ccdd372..48463f6ded50b543929cf166a878cd3e9b281a20 100644
+--- a/lib/dialects/sqlite3/schema/sqlite-tablecompiler.js
++++ b/lib/dialects/sqlite3/schema/sqlite-tablecompiler.js
+@@ -350,6 +350,24 @@ class TableCompiler_SQLite3 extends TableCompiler {
+       this.client.customWrapIdentifier(column, identity)
+     );
++
++    // The shipped mailbox migration runs in a transaction. Rebuilding its
++    // parent table would violate existing mail references. SQLite can drop
++    // these unindexed columns directly, including on rollback.
++    if (
++      this.client.transacting &&
++      this.tableNameRaw === 'support_mailboxes' &&
++      columnsWrapped.every((name) =>
++        ['ack_en', 'ack_zh', 'locale', 'ack'].includes(name)
++      )
++    ) {
++      for (const name of columnsWrapped) {
++        this.pushQuery({
++          sql: `alter table ${this.tableName()} drop column ${this.client.wrapIdentifierImpl(name)}`,
++        });
++      }
++      return;
++    }
+
+     this.pushQuery({
+       sql: `PRAGMA table_info(${this.tableName()})`,
+       output(pragma) {
