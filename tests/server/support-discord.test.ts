@@ -520,6 +520,10 @@ test('only who may manage it connects Discord; the token is checked, kept sealed
 
   // Disconnecting deletes the connection: the page asks for everything again, and only who may manage it does it.
   expect((await send(w.agent, 'DELETE', '/supportDiscord')).status).toBe(403);
+  const channelAccount = () =>
+    app.container.resolve(supportDiscordToken).serviceUserId();
+  const originalAccount = await channelAccount();
+  expect(originalAccount).toBeTruthy();
   const disconnected = await send(w.lead, 'DELETE', '/supportDiscord');
   expect(disconnected.status).toBe(200);
   expect(disconnected.body.data).toMatchObject({
@@ -531,11 +535,22 @@ test('only who may manage it connects Discord; the token is checked, kept sealed
   ).toMatchObject({
     configured: false,
   });
-  // Support keeps its id for the next connection; the bot and its service account go.
+  // Support keeps its id for the next connection; the bot goes but the account stays.
   expect(
     await connection.query.selectFrom('connections').select('id').execute(),
   ).toEqual([]);
-  expect(await support.serviceUserId()).toBeNull();
+
+  expect(await channelAccount()).toBe(originalAccount);
+  expect(
+    (
+      await send(w.lead, 'PUT', '/supportDiscord', {
+        botToken: GOOD_TOKEN,
+        staffRoleIds: [STAFF_ROLE],
+        enabled: true,
+      })
+    ).status,
+  ).toBe(200);
+  expect(await channelAccount()).toBe(originalAccount);
 });
 
 test('a mention waits for a binding, then opens a ticket and a thread on that message; chatter is not stored', async ({

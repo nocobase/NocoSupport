@@ -215,7 +215,7 @@ export class SupportChannelConnection {
     }
   }
 
-  /** The service account tickets from this platform are created by; null while disconnected. */
+  /** The service account tickets from this platform are created by; kept across disconnects. */
   async serviceUserId(): Promise<string | null> {
     const row = await this.database
       .connection()
@@ -228,7 +228,7 @@ export class SupportChannelConnection {
       : null;
   }
 
-  async setServiceUserId(serviceUserId: string | null): Promise<void> {
+  async setServiceUserId(serviceUserId: string): Promise<void> {
     await this.database
       .connection()
       .query.updateTable(this.spec.table)

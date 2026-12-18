@@ -183,11 +183,7 @@ export function feishuRoutes(deps: FeishuRouteDeps): Hono<SupportEnv> {
           metadata: { code: error.code },
         });
       }
-      // Tickets need someone to have created them: the channel's own account, made once and kept across disconnecting.
-      if (!(await support.serviceUserId()))
-        await support.setServiceUserId(
-          (await accounts.createServiceAccount({ name: 'Feishu' })).id,
-        );
+      await support.ensureAccount(accounts, 'Feishu');
       const values = {
         name: bot.name,
         enabled: input.enabled,
@@ -195,14 +191,7 @@ export function feishuRoutes(deps: FeishuRouteDeps): Hono<SupportEnv> {
         ...(input.appSecret ? { secrets: { appSecret: input.appSecret } } : {}),
       };
       // Saving opens the long connection (the connection's `start`).
-      if (existing) await connections.update(id, values);
-      else
-        await connections.create({
-          id,
-          platform: 'feishu',
-          ...values,
-          secrets: { appSecret },
-        });
+      await support.saveConnection(existing, values, { appSecret });
       // The bot as it was just checked: who mentions it.
       await connections.test(id);
       return c.json({ data: await appView(await support.record()) });

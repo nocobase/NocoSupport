@@ -194,11 +194,7 @@ export function discordRoutes(deps: DiscordRouteDeps): Hono<SupportEnv> {
           domain: SUPPORT_DOMAIN,
           message: 'Turn on the Message Content intent for this bot.',
         });
-      // Tickets need someone to have created them: the channel's own account, made once per connection.
-      if (!(await support.serviceUserId()))
-        await support.setServiceUserId(
-          (await accounts.createServiceAccount({ name: 'Discord' })).id,
-        );
+      await support.ensureAccount(accounts, 'Discord');
       const values = {
         name: bot.name,
         enabled: input.enabled,
@@ -206,14 +202,7 @@ export function discordRoutes(deps: DiscordRouteDeps): Hono<SupportEnv> {
         ...(input.botToken ? { secrets: { botToken: input.botToken } } : {}),
       };
       // Saving opens the Gateway connection (the connection's `start`).
-      if (existing) await connections.update(id, values);
-      else
-        await connections.create({
-          id,
-          platform: 'discord',
-          ...values,
-          secrets: { botToken },
-        });
+      await support.saveConnection(existing, values, { botToken });
       // The bot as it was just checked: who mentions it, and its invite link.
       await connections.test(id);
       return c.json({ data: appView(await support.record()) });
@@ -236,9 +225,8 @@ export function discordRoutes(deps: DiscordRouteDeps): Hono<SupportEnv> {
     async (c) => {
       const support = discord();
       // Removing it closes the Gateway connection (the connection's `stop`); support keeps its id for the next one.
-      await deps.connections().remove(support.connectionId);
+      await support.remove();
       support.channel().disconnect();
-      await support.setServiceUserId(null);
       return c.json({ data: appView(undefined) });
     },
   );

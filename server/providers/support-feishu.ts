@@ -1,3 +1,4 @@
+import { ImConnection } from './support-im/connection.js';
 import {
   connectionsToken,
   type ConnectionsService,
@@ -19,7 +20,6 @@ import {
   ServiceProvider,
 } from '@nocobase/service-provider';
 
-import { SupportChannelConnection } from '../support/channel-connection.js';
 import { UPLOAD_POLICY } from '../support/files.js';
 import { imReply, scriptLanguage } from '../support/im-auto-replies.js';
 import { imCopy, IM_TOPIC_CLOSED } from '../support/im-outbox.js';
@@ -36,7 +36,7 @@ import {
 // be sent or were not kept, which files may be kept, and that the demo's secret never reaches Feishu.
 
 /** Support's Feishu connection and its messaging channel. */
-export class SupportFeishu extends SupportChannelConnection {
+export class SupportFeishu extends ImConnection {
   constructor(
     database: DatabaseManager,
     private readonly feishu: () => FeishuService,
@@ -71,20 +71,10 @@ export class SupportFeishu extends SupportChannelConnection {
     readonly serviceUserId: string;
     readonly botName: string;
   }): Promise<string | null> {
-    if (!this.canSeal || (await this.record())) return null;
-    const id = this.connectionId;
-    await this.setServiceUserId(input.serviceUserId);
-    await this.connections().create({
-      id,
-      platform: 'feishu',
-      name: input.botName,
-      enabled: true,
+    return this.connectDemo(input, {
       settings: { appId: DEMO_FEISHU_APP_ID, domain: 'feishu' },
       secrets: { appSecret: DEMO_FEISHU_SECRET },
     });
-    // Its bot, as the demo's gateway says, without asking Feishu.
-    await this.connections().test(id);
-    return id;
   }
 }
 

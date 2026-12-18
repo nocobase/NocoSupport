@@ -339,11 +339,7 @@ export function whatsappRoutes(deps: WhatsappRouteDeps): Hono<SupportEnv> {
           metadata: { code: error.reason },
         });
       }
-      // Tickets need someone to have created them: the channel's own account, made once per connection.
-      if (!(await support.serviceUserId()))
-        await support.setServiceUserId(
-          (await accounts.createServiceAccount({ name: 'WhatsApp' })).id,
-        );
+      await support.ensureAccount(accounts, 'WhatsApp');
       const values = {
         name: standing.displayName || existing?.name || 'WhatsApp',
         enabled: input.enabled,
@@ -360,14 +356,11 @@ export function whatsappRoutes(deps: WhatsappRouteDeps): Hono<SupportEnv> {
             : { verifyToken: deps.plugin().newVerifyToken() }),
         },
       };
-      if (existing) await connections.update(id, values);
-      else
-        await connections.create({
-          id,
-          platform: 'whatsapp',
-          ...values,
-          secrets: { ...values.secrets, accessToken, appSecret },
-        });
+      await support.saveConnection(existing, values, {
+        ...values.secrets,
+        accessToken,
+        appSecret,
+      });
       if (input.locale) await support.setLocale(input.locale);
       // The number as it was just read, kept as the connection's identity.
       await connections.test(id);
@@ -473,7 +466,6 @@ export function whatsappRoutes(deps: WhatsappRouteDeps): Hono<SupportEnv> {
       const support = whatsapp();
       // Removing it drops its templates (`@nocobase/app-plugin-whatsapp`); support keeps its id for the next one.
       await support.remove();
-      await support.setServiceUserId(null);
       return c.json({ data: await appView(support) });
     },
   );

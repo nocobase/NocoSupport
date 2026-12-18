@@ -1,3 +1,4 @@
+import { ImConnection } from './support-im/connection.js';
 import {
   connectionsToken,
   type ConnectionsService,
@@ -23,10 +24,7 @@ import {
 } from '@nocobase/service-provider';
 
 import { reopenUntil } from '../lifecycles/tickets.js';
-import {
-  SUPPORT_CHANNEL_CONNECTIONS,
-  SupportChannelConnection,
-} from '../support/channel-connection.js';
+import { SUPPORT_CHANNEL_CONNECTIONS } from '../support/channel-connection.js';
 import { imReply, scriptLanguage } from '../support/im-auto-replies.js';
 import { imCopy } from '../support/im-outbox.js';
 import { reopenWithinDays } from '../support/tickets.js';
@@ -49,7 +47,7 @@ import {
 // that the demo's token never reaches Meta.
 
 /** Support's WhatsApp connection and its messaging channel. */
-export class SupportWhatsapp extends SupportChannelConnection {
+export class SupportWhatsapp extends ImConnection {
   /** The locale new conversations are kept with, as saved (older clients still send it). */
   private locale = 'en-US';
 
@@ -97,25 +95,20 @@ export class SupportWhatsapp extends SupportChannelConnection {
     readonly serviceUserId: string;
     readonly botName: string;
   }): Promise<string | null> {
-    if (!this.canSeal || (await this.record())) return null;
-    const id = this.connectionId;
-    await this.setServiceUserId(input.serviceUserId);
-    this.demoDisplayName = input.botName;
-    await this.connections().create({
-      id,
-      platform: 'whatsapp',
-      name: input.botName,
-      enabled: true,
-      settings: { phoneNumberId: DEMO_WHATSAPP_PHONE_NUMBER_ID },
-      secrets: {
-        accessToken: DEMO_WHATSAPP_ACCESS_TOKEN,
-        appSecret: DEMO_WHATSAPP_APP_SECRET,
-        verifyToken: DEMO_WHATSAPP_VERIFY_TOKEN,
+    return this.connectDemo(
+      input,
+      {
+        settings: { phoneNumberId: DEMO_WHATSAPP_PHONE_NUMBER_ID },
+        secrets: {
+          accessToken: DEMO_WHATSAPP_ACCESS_TOKEN,
+          appSecret: DEMO_WHATSAPP_APP_SECRET,
+          verifyToken: DEMO_WHATSAPP_VERIFY_TOKEN,
+        },
       },
-    });
-    // Its display name and number, as the demo's client says, without asking Meta.
-    await this.connections().test(id);
-    return id;
+      () => {
+        this.demoDisplayName = input.botName;
+      },
+    );
   }
 
   /** When the demo's conversations were last written in, as a delivery from Meta would have said. */

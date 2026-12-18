@@ -1,3 +1,4 @@
+import { SUPPORT_CHANNEL_CONNECTIONS } from '../../server/support/channel-connection.js';
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -2152,6 +2153,21 @@ test('reimport enables the same demo accounts after removal', async ({
   const initial = await demo.status(true);
   expect(initial.error).toBeNull();
   expect(initial.status).toBe('present');
+  const channelAccounts = () =>
+    Promise.all(
+      Object.values(SUPPORT_CHANNEL_CONNECTIONS).map(
+        async (table) =>
+          (
+            await query()
+              .selectFrom(table)
+              .select('serviceUserId')
+              .executeTakeFirstOrThrow()
+          ).serviceUserId,
+      ),
+    );
+  const originalAccounts = await channelAccounts();
+  expect(originalAccounts).toEqual(Array(6).fill(expect.any(String)));
+  expect(new Set(originalAccounts).size).toBe(6);
   // The articles, in each space, as the dataset has them.
   const docs = app.container.resolve(knowledgeToken).docs;
   const articlesIn = async (space: typeof HELP_SPACE | typeof INTERNAL_SPACE) =>
@@ -2291,6 +2307,7 @@ test('reimport enables the same demo accounts after removal', async ({
   expect(reimported.accounts.map((a: Body) => a.userId).sort()).toEqual(
     demoUsers.map((u) => String(u.id)).sort(),
   );
+  expect(await channelAccounts()).toEqual(originalAccounts);
   // Removal left the demo's Feishu connection disconnected: the next import connects it again, as the same account.
   expect((await send(admin, 'GET', '/supportFeishu')).body.data).toMatchObject({
     configured: true,

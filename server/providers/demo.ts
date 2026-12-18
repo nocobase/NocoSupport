@@ -14,7 +14,7 @@ import {
   type ServiceToken,
 } from '@nocobase/service-provider';
 
-import type { SupportChannelConnection } from '../support/channel-connection.js';
+import type { ImConnection } from './support-im/connection.js';
 import type { DemoChatConnection } from '../support/demo/import.js';
 import { SupportDemo } from '../support/demo/service.js';
 import { EVAL_ROOT_DIR, EVAL_SETS } from './support-agents/eval-sets.js';
@@ -40,21 +40,17 @@ import { newWebhookSecret } from './support-webhooks/service.js';
  * connection itself (`createDemoConnection`), only where support has none.
  */
 function demoChatConnection(
-  support: () => SupportChannelConnection & {
+  support: () => ImConnection & {
     createDemoConnection(input: {
       readonly serviceUserId: string;
       readonly botName: string;
     }): Promise<string | null>;
   },
-  createAccount: () => Promise<string>,
+  account: DemoChatConnection['account'],
   heard?: (at: Date) => Promise<void>,
 ): DemoChatConnection {
   return {
-    account: async () => {
-      const channel = support();
-      if (!channel.canSeal || (await channel.record())) return null;
-      return (await channel.serviceUserId()) ?? (await createAccount());
-    },
+    account,
     connect: (input) => support().createDemoConnection(input),
     ...(heard ? { heard } : {}),
   };
@@ -72,12 +68,15 @@ export default class DemoProvider extends ServiceProvider<Application> {
   override register(): void {
     this.app.container.singleton(supportDemoToken, () => {
       const container = this.app.container;
-      const serviceAccount = (name: string) => async () =>
-        (
-          await container
-            .resolve(userAdministrationServiceToken)
-            .createServiceAccount({ name })
-        ).id;
+      const demoAccount =
+        (resolve: () => ImConnection, name: string) => async () => {
+          const channel = resolve();
+          if (!channel.canSeal || (await channel.record())) return null;
+          return channel.ensureAccount(
+            container.resolve(userAdministrationServiceToken),
+            name,
+          );
+        };
       this.demo ??= new SupportDemo({
         database: container.resolve(databaseManagerToken),
         appName: this.app.appName,
@@ -139,16 +138,10 @@ export default class DemoProvider extends ServiceProvider<Application> {
         githubConnection: () =>
           container.resolve(supportGithubToken).createDemoConnection(),
         // The channel's own account, as connecting an app makes it: a disconnected app's is used again.
-        feishuAccount: async () => {
-          const feishu = container.resolve(supportFeishuToken);
-          if (!feishu.canSeal || (await feishu.record())) return null;
-          const kept = await feishu.serviceUserId();
-          if (kept) return kept;
-          const account = await container
-            .resolve(userAdministrationServiceToken)
-            .createServiceAccount({ name: 'Feishu' });
-          return account.id;
-        },
+        feishuAccount: demoAccount(
+          () => container.resolve(supportFeishuToken),
+          'Feishu',
+        ),
         feishuConnection: (_connection, input) =>
           container.resolve(supportFeishuToken).createDemoConnection(input),
         // A demo API access's key, issued as Settings → API access issues one; its secret is dropped here.
@@ -167,43 +160,36 @@ export default class DemoProvider extends ServiceProvider<Application> {
             ? webhooks.seal(clientId, newWebhookSecret())
             : null;
         },
-        discordAccount: async () => {
-          const discord = container.resolve(supportDiscordToken);
-          if (!discord.canSeal || (await discord.record())) return null;
-          return (
-            await container
-              .resolve(userAdministrationServiceToken)
-              .createServiceAccount({ name: 'Discord' })
-          ).id;
-        },
+        discordAccount: demoAccount(
+          () => container.resolve(supportDiscordToken),
+          'Discord',
+        ),
         discordConnection: (_connection, input) =>
           container.resolve(supportDiscordToken).createDemoConnection(input),
-        slackAccount: async () => {
-          const slack = container.resolve(supportSlackToken);
-          if (!slack.canSeal || (await slack.record())) return null;
-          return (
-            await container
-              .resolve(userAdministrationServiceToken)
-              .createServiceAccount({ name: 'Slack' })
-          ).id;
-        },
+        slackAccount: demoAccount(
+          () => container.resolve(supportSlackToken),
+          'Slack',
+        ),
         slackConnection: (_connection, input) =>
           container.resolve(supportSlackToken).createDemoConnection(input),
         // Teams, WeCom and WhatsApp, as connecting one makes it: its own account, a disconnected one's used again.
         chatConnections: {
           teams: demoChatConnection(
             () => container.resolve(supportTeamsToken),
-            serviceAccount('Teams'),
+            demoAccount(() => container.resolve(supportTeamsToken), 'Teams'),
             (at) => container.resolve(supportTeamsToken).markDemoActivity(at),
           ),
           wechat: demoChatConnection(
             () => container.resolve(supportWechatToken),
-            serviceAccount('WeChat'),
+            demoAccount(() => container.resolve(supportWechatToken), 'WeChat'),
             (at) => container.resolve(supportWechatToken).markDemoCallback(at),
           ),
           whatsapp: demoChatConnection(
             () => container.resolve(supportWhatsappToken),
-            serviceAccount('WhatsApp'),
+            demoAccount(
+              () => container.resolve(supportWhatsappToken),
+              'WhatsApp',
+            ),
             (at) => container.resolve(supportWhatsappToken).markDemoWebhook(at),
           ),
         },

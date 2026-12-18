@@ -182,29 +182,18 @@ export function slackRoutes(deps: SlackRouteDeps): Hono<SupportEnv> {
       } catch (error) {
         throw refused(error);
       }
-      // Tickets need someone to have created them: the channel's own account, made once per connection.
-      if (!(await support.serviceUserId()))
-        await support.setServiceUserId(
-          (await accounts.createServiceAccount({ name: 'Slack' })).id,
-        );
+      await support.ensureAccount(accounts, 'Slack');
       const secrets = {
         ...(input.botToken ? { botToken: input.botToken } : {}),
         ...(input.appToken ? { appToken: input.appToken } : {}),
       };
       const values = { name: bot.name, enabled: input.enabled, settings: {} };
       // Saving opens the Socket Mode connection (the connection's `start`).
-      if (existing)
-        await connections.update(id, {
-          ...values,
-          ...(Object.keys(secrets).length ? { secrets } : {}),
-        });
-      else
-        await connections.create({
-          id,
-          platform: 'slack',
-          ...values,
-          secrets: { botToken, appToken },
-        });
+      await support.saveConnection(
+        existing,
+        { ...values, ...(Object.keys(secrets).length ? { secrets } : {}) },
+        { botToken, appToken },
+      );
       // The bot and workspace as they were just checked: whose mentions count, and who is a colleague.
       await connections.test(id);
       return c.json({ data: appView(await support.record()) });
@@ -229,7 +218,6 @@ export function slackRoutes(deps: SlackRouteDeps): Hono<SupportEnv> {
       // Removing it closes the Socket Mode connection (the connection's `stop`); support keeps its id for the next one.
       await support.remove();
       support.channel().disconnect();
-      await support.setServiceUserId(null);
       return c.json({ data: appView(undefined) });
     },
   );

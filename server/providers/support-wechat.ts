@@ -1,3 +1,4 @@
+import { ImConnection } from './support-im/connection.js';
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -23,10 +24,7 @@ import {
 } from '@nocobase/service-provider';
 
 import { reopenUntil } from '../lifecycles/tickets.js';
-import {
-  SUPPORT_CHANNEL_CONNECTIONS,
-  SupportChannelConnection,
-} from '../support/channel-connection.js';
+import { SUPPORT_CHANNEL_CONNECTIONS } from '../support/channel-connection.js';
 import { imReply, scriptLanguage } from '../support/im-auto-replies.js';
 import { reopenWithinDays } from '../support/tickets.js';
 import { lifecycleRuntimeToken } from './lifecycles.js';
@@ -46,7 +44,7 @@ import {
 export const SUPPORT_WECHAT_CONNECTIONS: string = 'supportWechatConnections';
 
 /** Support's WeCom connection and its messaging channel. */
-export class SupportWechat extends SupportChannelConnection {
+export class SupportWechat extends ImConnection {
   /** The demo's customer service account's name, until its first test keeps the count as the connection's identity. */
   demoAccountName: string | null = null;
 
@@ -88,21 +86,16 @@ export class SupportWechat extends SupportChannelConnection {
     readonly serviceUserId: string;
     readonly botName: string;
   }): Promise<string | null> {
-    if (!this.canSeal || (await this.record())) return null;
-    const id = this.connectionId;
-    await this.setServiceUserId(input.serviceUserId);
-    this.demoAccountName = input.botName;
-    await this.connections().create({
-      id,
-      platform: 'wechat',
-      name: input.botName,
-      enabled: true,
-      settings: { corpId: DEMO_WECHAT_CORP_ID },
-      secrets: { appSecret: DEMO_WECHAT_SECRET },
-    });
-    // Signed in and its accounts counted, as the demo's gateway says, without asking WeCom.
-    await this.connections().test(id);
-    return id;
+    return this.connectDemo(
+      input,
+      {
+        settings: { corpId: DEMO_WECHAT_CORP_ID },
+        secrets: { appSecret: DEMO_WECHAT_SECRET },
+      },
+      () => {
+        this.demoAccountName = input.botName;
+      },
+    );
   }
 
   /**
