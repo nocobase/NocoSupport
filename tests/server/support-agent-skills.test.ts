@@ -8,7 +8,7 @@ import {
 } from '@nocobase/app-plugin-authentication/testing';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
-import { afterAll, beforeAll, expect } from 'vitest';
+import { afterAll, beforeAll, expect, vi } from 'vitest';
 
 import { supportAgentsToken } from '../../server/providers/support-agents.js';
 import {
@@ -532,6 +532,60 @@ test('skills read together read as each would alone, through edits and deletion'
   expect(
     (await readSkills(['reply-draft'], from)).get('reply-draft')?.text,
   ).toMatch(/Edited customer-voice\.$/u);
+
+  // However many are asked for, read before or not: one query, and none through the library's reads one at a time.
+  let queries = 0;
+  const counted = {
+    library: {
+      ...library,
+      get: vi.fn(library.get),
+      list: vi.fn(library.list),
+    },
+    connection: new Proxy(connection, {
+      get: (target, key) =>
+        key === 'query'
+          ? new Proxy(target.query, {
+              get: (query, name) =>
+                name === 'selectFrom'
+                  ? (...args: unknown[]) => {
+                      queries++;
+                      return (query.selectFrom as (...a: unknown[]) => unknown)(
+                        ...args,
+                      );
+                    }
+                  : Reflect.get(query, name),
+            })
+          : Reflect.get(target, key),
+    }),
+  } as typeof from;
+  expect(await readSkills(names, counted)).toEqual(
+    await readSkills(names, from),
+  );
+  expect(queries).toBe(1);
+  expect(counted.library!.get).not.toHaveBeenCalled();
+  expect(counted.library!.list).not.toHaveBeenCalled();
+
+  // Should the skill tables not be read together, each is read through the library, alike.
+  const unjoined = {
+    library,
+    connection: new Proxy(connection, {
+      get: (target, key) =>
+        key === 'query'
+          ? new Proxy(target.query, {
+              get: (query, name) =>
+                name === 'selectFrom'
+                  ? (table: string) => {
+                      if (table.includes(' as ')) throw new Error('No join');
+                      return query.selectFrom(table as never);
+                    }
+                  : Reflect.get(query, name),
+            })
+          : Reflect.get(target, key),
+    }),
+  } as typeof from;
+  expect(await readSkills(names, unjoined)).toEqual(
+    await readSkills(names, from),
+  );
 
   // Deleted from the library, it is read as shipped.
   await library.remove((await rowOf(app, 'ticket-triage'))!.skillId);
