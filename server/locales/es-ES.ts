@@ -2,6 +2,10 @@
 import type { AppServerResource } from './en-US.js';
 
 const esES: AppServerResource = {
+  accounts: {
+    chatServiceAccount:
+      'No puedes eliminar la cuenta de servicio de este canal de chat. El canal la conserva al desconectarse para volver a usarla cuando se conecte de nuevo.',
+  },
   mail: {
     providerUnavailable:
       'El proveedor de correo seleccionado no está configurado o está deshabilitado.',

@@ -2,6 +2,10 @@
 import type { AppServerResource } from './en-US.js';
 
 const koKR: AppServerResource = {
+  accounts: {
+    chatServiceAccount:
+      '이 채팅 채널의 서비스 계정은 삭제할 수 없습니다. 다시 연결할 때 같은 계정을 사용할 수 있도록 연결을 끊은 후에도 계정이 유지됩니다.',
+  },
   mail: {
     providerUnavailable:
       '선택한 메일 서비스가 설정되지 않았거나 비활성화되어 있습니다.',

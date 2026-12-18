@@ -244,6 +244,7 @@ test('declares every route; only who may manage access sees it, and a key is sho
   app,
   testApp,
   request,
+  connection,
 }) => {
   expect(findUndeclaredApiRoutes(app)).toEqual([]);
   expect((await request('/integration/tickets')).status).toBe(401);
@@ -279,6 +280,22 @@ test('declares every route; only who may manage access sees it, and a key is sho
     name: 'ERP',
     company: { id: w.company.id },
     revokedAt: null,
+  });
+
+  const account = await connection.query
+    .selectFrom('supportApiClients')
+    .select('serviceUserId')
+    .where('id', '=', client.id)
+    .executeTakeFirstOrThrow();
+  const refused = await send(
+    w.admin,
+    'DELETE',
+    `/users/${account.serviceUserId}?confirm=true`,
+  );
+  expect(refused.body.error).toMatchObject({
+    reason: 'SERVICE_ACCOUNT_IN_USE',
+    message:
+      'This account is how a connected integration acts: remove the integration instead.',
   });
 
   // Repeating the request finds the access and has no secret to answer; the list never shows one.

@@ -2,6 +2,10 @@
 import type { AppServerResource } from './en-US.js';
 
 const deDE: AppServerResource = {
+  accounts: {
+    chatServiceAccount:
+      'Sie können das Dienstkonto dieses Chatkanals nicht löschen. Der Kanal behält das Konto nach dem Trennen der Verbindung bei und verwendet es beim erneuten Verbinden wieder.',
+  },
   mail: {
     providerUnavailable:
       'Der ausgewählte E-Mail-Anbieter ist nicht konfiguriert oder deaktiviert.',

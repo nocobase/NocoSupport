@@ -2,6 +2,10 @@
 import type { AppServerResource } from './en-US.js';
 
 const idID: AppServerResource = {
+  accounts: {
+    chatServiceAccount:
+      'Anda tidak dapat menghapus akun layanan saluran obrolan ini. Saluran tetap menyimpan akun setelah koneksi terputus agar dapat menggunakannya lagi saat terhubung kembali.',
+  },
   mail: {
     providerUnavailable:
       'Layanan email yang dipilih belum dikonfigurasi atau dinonaktifkan.',

@@ -1,6 +1,10 @@
 import type { AppServerResource } from './en-US.js';
 
 const zhCN: AppServerResource = {
+  accounts: {
+    chatServiceAccount:
+      '无法删除此聊天渠道的服务账号。断开连接后，渠道仍会保留此账号，重新连接时继续使用。',
+  },
   mail: {
     providerUnavailable: '所选邮件服务未配置或已停用。',
   },
