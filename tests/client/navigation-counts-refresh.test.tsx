@@ -1,5 +1,9 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -245,5 +249,28 @@ describe('the sidebar counts read again over time', () => {
     await releaseOldest();
     expect(screen.getByText('Tasks · 3')).toBeVisible();
     expect(shownTasks).toEqual([1, 3]);
+  });
+
+  it('reads the tasks’ count once more when a task changes after the whole read on reconnecting was asked', async () => {
+    await renderSidebar();
+    server.slow = true;
+    // Counts no longer fresh, then back online: the library reads everything again, asked while Tasks is 1, and answers slowly.
+    await pass(11_000);
+    act(() => onlineManager.setOnline(false));
+    act(() => onlineManager.setOnline(true));
+    await pass(0);
+    expect(fullReads()).toHaveLength(2);
+    // A task changes meanwhile: the read under way was asked before it.
+    await changeTasks(2);
+    await pass(100);
+    expect(server.waiting).toHaveLength(1);
+    await releaseOldest();
+    expect(screen.getByText('Tasks · 1')).toBeVisible();
+    expect(partialReads().map((read) => read.names)).toEqual([['tasks']]);
+    await releaseOldest();
+    expect(screen.getByText('Tasks · 2')).toBeVisible();
+    expect(fullReads()).toHaveLength(2);
+    expect(partialReads()).toHaveLength(1);
+    expect(shownTasks).toEqual([1, 2]);
   });
 });

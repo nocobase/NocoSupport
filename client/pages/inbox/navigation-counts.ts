@@ -100,6 +100,10 @@ async function drain(queryClient: QueryClient, queue: Queue): Promise<void> {
       const names = new Set(queue.names);
       queue.all = false;
       queue.names.clear();
+      // A full read already under way (the library's on reconnecting or regaining focus, or the first) was asked
+      // before these changes, so it answers none of them: it is waited for first and only reads asked from here on
+      // count as answering them.
+      await settleReads(queryClient);
       const readBefore = new Map(
         countsQueries(queryClient).map((query) => [
           query,
@@ -107,7 +111,7 @@ async function drain(queryClient: QueryClient, queue: Queue): Promise<void> {
         ]),
       );
       if (all) await readAllDue(queryClient);
-      // A count the full read just answered needs no second read.
+      // A count read whole since the changes needs no second read.
       if (names.size && queue.request)
         await readAgain(queryClient, queue.request, names, (query) =>
           readBefore.has(query)
@@ -124,6 +128,17 @@ function countsQueries(queryClient: QueryClient): CountsQuery[] {
   return queryClient
     .getQueryCache()
     .findAll({ queryKey: NAVIGATION_COUNTS_KEY }) as unknown as CountsQuery[];
+}
+
+/** Waits for the counts' reads under way, without asking again. */
+function settleReads(queryClient: QueryClient): Promise<void> {
+  return queryClient.refetchQueries(
+    {
+      queryKey: NAVIGATION_COUNTS_KEY,
+      predicate: (query) => query.state.fetchStatus === 'fetching',
+    },
+    { cancelRefetch: false },
+  );
 }
 
 /** Reads again, whole, every sidebar's counts read more than FRESH_MS ago; a read already under way is joined. */
@@ -164,15 +179,9 @@ async function readAgain(
         !answered(query) &&
         shownOf(query.queryKey).length > 0,
     );
-  // A full read under way (the first, or one the library started) is waited for: asked before this read, its answer is
-  // older and must not land after it.
-  await queryClient.refetchQueries(
-    {
-      queryKey: NAVIGATION_COUNTS_KEY,
-      predicate: (query) => query.state.fetchStatus === 'fetching',
-    },
-    { cancelRefetch: false },
-  );
+  // A full read the library started since is waited for: asked before this read, its answer is older and must not land
+  // after it.
+  await settleReads(queryClient);
   const queries = shownQueries();
   const asked = [
     ...new Set(queries.flatMap((query) => shownOf(query.queryKey))),
