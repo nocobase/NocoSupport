@@ -1250,6 +1250,31 @@ describe('ticket page', () => {
     expect(within(message).queryByText(/portal/iu)).toBeNull();
   });
 
+  it('reads what its parts share once as it opens: the agents’ insights, the translations, the tags', async () => {
+    for (const route of ['/tickets/all/t-1', '/my-tickets/t-1']) {
+      api.mockClear();
+      const view = await render(route);
+      expect(
+        await screen.findByText('The console is', { exact: false }),
+      ).toBeInTheDocument();
+      await waitFor(() =>
+        expect(
+          api.mock.calls.some(
+            ([call]) => call.path === 'tickets/t-1/translations',
+          ),
+        ).toBe(true),
+      );
+      const reads = (path: string) =>
+        api.mock.calls.filter(
+          ([call]) => (call.method ?? 'GET') === 'GET' && call.path === path,
+        ).length;
+      expect(reads('tickets/t-1/agentInsights')).toBe(1);
+      expect(reads('tickets/t-1/translations')).toBe(1);
+      expect(reads('ticketOptions')).toBe(1);
+      view.unmount();
+    }
+  });
+
   it('translates a ticket’s title only when asked, by itself', async () => {
     let asked = false;
     detailAnswer = () => ({
@@ -1290,7 +1315,8 @@ describe('ticket page', () => {
     const heading = (
       await screen.findByText('The console stays blank after signing in')
     ).closest('h1')!;
-    const translateTitle = within(heading).getByRole('button', {
+    // Once the timeline is read, with which the translations are read.
+    const translateTitle = await within(heading).findByRole('button', {
       name: enUS.tickets.translation.translate,
     });
     await userEvent.click(translateTitle);

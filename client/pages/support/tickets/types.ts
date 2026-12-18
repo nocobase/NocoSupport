@@ -439,6 +439,16 @@ export interface TicketsOutletContext {
   readonly queueTools?: QueueTools;
   /** Set by a list of tickets: the queue's next tickets. */
   readonly queueMore?: QueueMore;
+  /** Set by a list of tickets: the tags and sub-statuses it read (`useTicketOptions`), so the ticket does not read them again. */
+  readonly ticketOptions?: TicketOptionsState;
+}
+
+/** The tags and sub-statuses as `useTicketOptions` reads them. */
+export interface TicketOptionsState {
+  readonly options: TicketOptions | undefined;
+  readonly loading: boolean;
+  readonly error: unknown;
+  readonly reload: () => void;
 }
 
 /**

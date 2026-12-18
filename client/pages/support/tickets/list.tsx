@@ -729,6 +729,7 @@ export function TicketList({
   };
   const outletContext: TicketsOutletContext = {
     reload,
+    ticketOptions,
     queue,
     queueMore,
     queueTools: {

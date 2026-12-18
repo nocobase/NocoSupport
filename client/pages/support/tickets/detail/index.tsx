@@ -121,7 +121,7 @@ import { TicketSlaBadge } from './sla-badge.js';
 import { TicketStatusButton } from './status-field.js';
 import { TicketStepper } from './stepper.js';
 import { DetailsToggle, RecordPhoneBar } from '../../record-phone-bar.js';
-import { TicketQueue } from './queue.js';
+import { QueueSkeleton, TicketQueue } from './queue.js';
 import { Timeline } from './timeline.js';
 import {
   TicketTitleMenu,
@@ -158,12 +158,15 @@ export default function TicketPage({
   const { ticketId = '' } = useParams();
   const parent = useOutletContext<Partial<TicketsOutletContext> | undefined>();
   const queue = parent?.queue;
+  // Opened from a list of tickets, whose tools it hands over from the start: the list's column is laid out at once, with
+  // placeholder rows until its tickets are read, so the ticket does not move aside when they arrive.
+  const besideList = queue !== undefined || parent?.queueTools !== undefined;
   // Beside the list, the side column shows from xl up and is folded away below it, where three columns left the
   // conversation narrow; the bar's Details toggle shows or folds it either way, for every ticket opened from the list.
   const xl = useMediaQuery('(min-width: 80rem)');
   const [sideChoice, setSideChoice] = useState<boolean | null>(null);
   const sideOpen = sideChoice ?? xl;
-  const side = queue
+  const side = besideList
     ? { open: sideOpen, toggle: () => setSideChoice(!sideOpen) }
     : undefined;
   // A row of the list changed an owner: the list reads again, and so does this ticket if it was the one.
@@ -183,7 +186,7 @@ export default function TicketPage({
             the list's tickets beside both. Without the bar, as while the ticket loads, the first row is empty. */}
         <div
           className={cn(
-            queue
+            besideList
               ? sideOpen
                 ? QUEUE_COLUMNS
                 : QUEUE_COLUMNS_NO_SIDE
@@ -193,18 +196,22 @@ export default function TicketPage({
           )}
         >
           {/* Outside the key: another ticket opens beside the same list, which keeps its place and the focus. */}
-          {queue ? (
+          {besideList ? (
             <div
               className={cn(
                 QUEUE,
                 'min-[74rem]:col-start-1 min-[74rem]:row-span-2 min-[74rem]:row-start-1',
               )}
             >
-              <TicketQueue
-                tickets={queue}
-                currentId={ticketId}
-                onOwnerChanged={onOwnerChanged}
-              />
+              {queue ? (
+                <TicketQueue
+                  tickets={queue}
+                  currentId={ticketId}
+                  onOwnerChanged={onOwnerChanged}
+                />
+              ) : (
+                <QueueSkeleton />
+              )}
             </div>
           ) : null}
           <TicketPageContent
@@ -244,7 +251,8 @@ function TicketPageContent({
   const reloadList = parent?.reload;
   // Opened over a task page: its Tasks card's titles read as plain text (one level of nesting, tasks design §3.1).
   const nested = parent?.nested === true;
-  const queue = parent?.queue;
+  // Beside a list of tickets, read or still being read (`TicketPage`).
+  const queue = parent?.queue !== undefined || parent?.queueTools !== undefined;
   const [focusTaskId, setFocusTaskId] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [customerOnly, setCustomerOnly] = useState(false);
@@ -327,7 +335,9 @@ function TicketPageContent({
     reloadTicket();
     reloadNewest();
   }, [ownerRevision, reloadTicket, reloadNewest]);
-  const ticketOptions = useTicketOptions();
+  // Opened from a list, the tags and sub-statuses it read; read here only when nothing behind has them.
+  const ownTicketOptions = useTicketOptions(!parent?.ticketOptions);
+  const ticketOptions = parent?.ticketOptions ?? ownTicketOptions;
   const lifecycle = useTicketLifecycle(TICKET_LIFECYCLE, ticketId);
 
   useEffect(() => {
@@ -364,9 +374,29 @@ function TicketPageContent({
   }, []);
   // What the panel read of the investigation: the More menu offers the first look.
   const investigation = useInvestigationFreshness(ticketId);
-  // The side column waits for the assistant panel's first read (or a moment at most), so nothing in it jumps.
-  const [asideReady, setAsideReady] = useState(false);
-  const showAside = useCallback(() => setAsideReady(true), []);
+  // The side column waits for the first reads of its cards that read their own data — the assistant panel, the tasks
+  // and the approvals (or a moment at most) — so nothing in it jumps when one arrives.
+  const [asideTimedOut, setAsideTimedOut] = useState(false);
+  const [asideSettled, setAsideSettled] = useState({
+    assistant: false,
+    tasks: false,
+    approvals: false,
+  });
+  const asideReady =
+    asideTimedOut || Object.values(asideSettled).every(Boolean);
+  const showAside = useCallback(() => setAsideTimedOut(true), []);
+  const assistantSettled = useCallback(
+    () => setAsideSettled((old) => ({ ...old, assistant: true })),
+    [],
+  );
+  const tasksSettled = useCallback(
+    () => setAsideSettled((old) => ({ ...old, tasks: true })),
+    [],
+  );
+  const approvalsSettled = useCallback(
+    () => setAsideSettled((old) => ({ ...old, approvals: true })),
+    [],
+  );
   // The assistant's conversation, at the conversation's foot beside Reply and Note while the agents and the assistant
   // are on (as the assistant panel reads it).
   const [assistantOn, setAssistantOn] = useState(false);
@@ -1296,7 +1326,7 @@ function TicketPageContent({
             <TicketAssistantPanel
               ticket={ticket}
               revision={request.revision}
-              onSettled={showAside}
+              onSettled={assistantSettled}
               onAssistantChange={setAssistantOn}
               summaryTarget={summarySlot}
             />
@@ -1310,6 +1340,7 @@ function TicketPageContent({
               focusTaskId={focusTaskId}
               onFocused={clearFocusTask}
               onChanged={tasksChanged}
+              onSettled={tasksSettled}
             />
             <TicketApprovalsCard
               ticketId={ticket.id}
@@ -1319,6 +1350,7 @@ function TicketPageContent({
               revision={request.revision}
               focusApprovalId={focusApprovalId}
               onFocused={clearFocusApproval}
+              onSettled={approvalsSettled}
             />
             <SlaCard ticket={ticket} />
           </div>

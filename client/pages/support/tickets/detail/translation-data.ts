@@ -2,6 +2,8 @@ import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { sharedFirstRead } from '#hooks/shared-read';
+
 import { demoRefused, reasonOf } from '../../errors.js';
 import { useLanguageName, useViewerLanguage } from '../../languages.js';
 
@@ -100,36 +102,48 @@ export function useTicketTranslationState(
     saidRef.current = saidNoneNeeded;
   }, [saidNoneNeeded]);
 
+  // The ticket whose translations were last read: its first read is shared with the reply box's (`reply-language-data`).
+  const readTicketRef = useRef<string | null>(null);
   useEffect(() => {
+    // Read with the timeline, not before it: the read it moves would only be sent again once it arrives.
+    if (revision === undefined) return;
     const controller = new AbortController();
-    api
-      .request<{ data: Translation[]; meta: TranslationMeta }>({
-        path: `tickets/${encodeURIComponent(ticketId)}/translations`,
-        signal: controller.signal,
-      })
-      .then(
-        (body) => {
-          if (controller.signal.aborted) return;
-          for (const item of body.data) {
-            const key = keyOf(item.sourceKey, item.targetLanguage);
-            if (item.state !== 'ready' || !askedRef.current.has(key)) continue;
-            askedRef.current.delete(key);
-            if (!item.text) saidRef.current(item);
-          }
-          setState((current) => ({
-            ...current,
-            all: new Map(
-              body.data.map((item) => [
-                keyOf(item.sourceKey, item.targetLanguage),
-                item,
-              ]),
-            ),
-            meta: body.meta,
-          }));
-        },
-        // The original reads well without it.
-        () => undefined,
-      );
+    const path = `tickets/${encodeURIComponent(ticketId)}/translations`;
+    const first = readTicketRef.current !== ticketId;
+    readTicketRef.current = ticketId;
+    (first
+      ? sharedFirstRead<{ data: Translation[]; meta: TranslationMeta }>(
+          api,
+          path,
+          controller.signal,
+        )
+      : api.request<{ data: Translation[]; meta: TranslationMeta }>({
+          path,
+          signal: controller.signal,
+        })
+    ).then(
+      (body) => {
+        if (controller.signal.aborted) return;
+        for (const item of body.data) {
+          const key = keyOf(item.sourceKey, item.targetLanguage);
+          if (item.state !== 'ready' || !askedRef.current.has(key)) continue;
+          askedRef.current.delete(key);
+          if (!item.text) saidRef.current(item);
+        }
+        setState((current) => ({
+          ...current,
+          all: new Map(
+            body.data.map((item) => [
+              keyOf(item.sourceKey, item.targetLanguage),
+              item,
+            ]),
+          ),
+          meta: body.meta,
+        }));
+      },
+      // The original reads well without it.
+      () => undefined,
+    );
     return () => controller.abort();
   }, [api, ticketId, revision, state.reads]);
 

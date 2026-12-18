@@ -6,10 +6,10 @@ import {
 
 import { useListData } from '#hooks/use-list-data';
 
-import type { TicketOptions } from './types.js';
+import type { TicketOptions, TicketOptionsState } from './types.js';
 
 /** The enabled tags and sub-statuses ticket forms and filters offer (`GET /ticketOptions`). */
-export function useTicketOptions(enabled = true) {
+export function useTicketOptions(enabled = true): TicketOptionsState {
   const request = useListData<{ data: TicketOptions }>('ticketOptions', {
     active: enabled,
   });
