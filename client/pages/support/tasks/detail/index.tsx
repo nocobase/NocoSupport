@@ -129,23 +129,7 @@ export default function TaskPage(): ReactElement {
   return <TaskPageContent key={taskId} taskId={taskId} />;
 }
 
-function TaskPageContent({
-  taskId,
-}: {
-  readonly taskId: string;
-}): ReactElement {
-  const { t } = useTranslation();
-  const api = useApiClient();
-  const toaster = useToaster();
-  const location = useLocation();
-  const navigate = useNavigate();
-  const now = useNow();
-  const resolvedTask = useResolvedPath('.');
-  const parent = useOutletContext<Partial<TasksOutletContext> | undefined>();
-  const reloadView = parent?.reload;
-  const focusAfterDelete = parent?.focusAfterDelete;
-  const nested = parent?.nested === true;
-
+function useTaskDetail(taskId: string, reloadView: (() => void) | undefined) {
   const request = useListData<{ data: TaskDetail }>(
     `tasks/${encodeURIComponent(taskId)}`,
   );
@@ -215,6 +199,62 @@ function TaskPageContent({
       refreshAll();
   }, [polledVersion, shownVersion, refreshAll]);
 
+  return {
+    task,
+    request,
+    gone,
+    replaceData,
+    lifecycle,
+    notFound,
+    reloadTask,
+    externalCopy,
+    timeline,
+    waited,
+    reloadNewest,
+    append,
+    refreshAll,
+    toggling,
+    toggle,
+    onSaved,
+    onNotFound,
+  };
+}
+function TaskPageContent({
+  taskId,
+}: {
+  readonly taskId: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const now = useNow();
+  const resolvedTask = useResolvedPath('.');
+  const parent = useOutletContext<Partial<TasksOutletContext> | undefined>();
+  const reloadView = parent?.reload;
+  const focusAfterDelete = parent?.focusAfterDelete;
+  const nested = parent?.nested === true;
+
+  const {
+    task,
+    request,
+    gone,
+    replaceData,
+    lifecycle,
+    notFound,
+    reloadTask,
+    externalCopy,
+    timeline,
+    waited,
+    reloadNewest,
+    append,
+    refreshAll,
+    toggling,
+    toggle,
+    onSaved,
+    onNotFound,
+  } = useTaskDetail(taskId, reloadView);
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleElement, setTitleElement] = useState<HTMLSpanElement | null>(
     null,
@@ -340,47 +380,54 @@ function TaskPageContent({
 
   // The page's parts, laid out as a ticket's page from lg up (`../../tickets/detail/layout.ts`) and as two columns in
   // the drawer over a ticket.
-  const descriptionSection = task ? (
-    <TaskDescription
-      task={task}
-      editable={editable}
-      onSaved={onSaved}
-      onNotFound={onNotFound}
-    />
-  ) : null;
-  const composer = task ? (
-    <>
-      {task.can.handle ? (
-        <TaskComposer
-          task={task}
-          onPosted={onPosted}
-          onRefresh={refreshAll}
-          onForbidden={reloadTask}
-          onNotFound={onNotFound}
-        />
-      ) : (
-        <p className='rounded-lg border border-dashed p-4 text-sm text-muted-foreground'>
-          {t('tasks.detail.readOnly')}
-        </p>
-      )}
-    </>
-  ) : null;
+
+  function renderDescriptionSection(task: TaskDetail) {
+    return (
+      <TaskDescription
+        task={task}
+        editable={editable}
+        onSaved={onSaved}
+        onNotFound={onNotFound}
+      />
+    );
+  }
+
+  function renderComposer(task: TaskDetail) {
+    return (
+      <>
+        {task.can.handle ? (
+          <TaskComposer
+            task={task}
+            onPosted={onPosted}
+            onRefresh={refreshAll}
+            onForbidden={reloadTask}
+            onNotFound={onNotFound}
+          />
+        ) : (
+          <p className='rounded-lg border border-dashed p-4 text-sm text-muted-foreground'>
+            {t('tasks.detail.readOnly')}
+          </p>
+        )}
+      </>
+    );
+  }
+
   /** Properties, the issue it follows, its tickets: unframed in the page's side column, as a ticket's are. */
-  const sideCards = (framed: boolean): ReactElement | null =>
-    task ? (
+  function renderSideCards(task: TaskDetail) {
+    return (
       <>
         <TaskPropertiesCard
           task={task}
-          framed={framed}
+          framed={false}
           client={lifecycle.client}
           onSaved={onSaved}
           onChanged={refreshAll}
           onNotFound={onNotFound}
         />
-        <TaskExternalCard task={task} framed={framed} onChanged={refreshAll} />
+        <TaskExternalCard task={task} framed={false} onChanged={refreshAll} />
         <TaskTicketsCard
           task={task}
-          framed={framed}
+          framed={false}
           nested={nested}
           onChanged={linksChanged}
           onNotFound={onNotFound}
@@ -388,11 +435,11 @@ function TaskPageContent({
           onFocused={clearFocusTicket}
         />
       </>
-    ) : null;
+    );
+  }
 
-  let body: ReactElement;
-  if (notFound || (request.error && !task)) {
-    body = (
+  function renderLoadError() {
+    return (
       <LoadError
         ref={notFoundRef}
         error={notFound ? undefined : request.error}
@@ -416,38 +463,6 @@ function TaskPageContent({
           </Button>
         }
       />
-    );
-  } else if (!task) {
-    body = (
-      <div className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]'>
-        <div
-          role='status'
-          aria-label={t('status.loading')}
-          className='flex flex-col gap-3'
-        >
-          <Skeleton className='h-24 w-full' />
-          <Skeleton className='h-5 w-2/3' />
-          <Skeleton className='h-24 w-full' />
-        </div>
-        <div className='rounded-lg border p-4'>
-          <DetailSkeleton />
-        </div>
-      </div>
-    );
-  } else {
-    body = (
-      <div className='grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]'>
-        <div className='flex min-w-0 flex-col gap-4'>
-          {descriptionSection}
-          {/* A rule between the parts, as on an approval's page. */}
-          <Separator />
-          <TaskTimeline timeline={timeline} />
-          {composer}
-          <div ref={endRef} />
-        </div>
-        {/* Below the history on a narrow screen, beside it from lg up (design §3.4). */}
-        <div className='flex min-w-0 flex-col gap-4'>{sideCards(true)}</div>
-      </div>
     );
   }
 
@@ -475,376 +490,367 @@ function TaskPageContent({
       )}
     </span>
   );
-  const pageActions = task ? (
-    <>
-      {/* No Refresh: the page reads the task again whenever it changes (`useTasksChanged`), as a ticket's does. */}
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <Button
-              variant='ghost'
-              size='icon-sm'
-              className='-mr-1.5'
-              aria-label={t('support.actions.moreActions')}
-            />
-          }
-        >
-          <MoreHorizontalIcon />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align='end' className='w-auto min-w-40'>
-          <DropdownMenuGroup>
-            {/* An issue on GitHub says what it is called and what it says. */}
-            {task.can.handle && !task.external ? (
-              <DropdownMenuItem
-                onClick={() =>
-                  void navigate({
-                    pathname: 'edit',
-                    search: location.search,
-                  })
-                }
-              >
-                <PencilIcon />
-                {t('support.actions.edit')}
-              </DropdownMenuItem>
-            ) : null}
-            <DropdownMenuItem
-              onClick={() => {
-                void copyText(window.location.href).then((copied) =>
-                  toaster.show(
-                    copied
-                      ? {
-                          type: 'success',
-                          title: t('tickets.tasks.linkCopied'),
-                        }
-                      : {
-                          type: 'error',
-                          title: t('support.copyFailed'),
-                        },
-                  ),
-                );
-              }}
-            >
-              <LinkIcon />
-              {t('tickets.tasks.copyLink')}
-            </DropdownMenuItem>
-          </DropdownMenuGroup>
-          {task.can.delete ? (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuGroup>
+
+  function renderPageActions() {
+    return task ? (
+      <>
+        {/* No Refresh: the page reads the task again whenever it changes (`useTasksChanged`), as a ticket's does. */}
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                variant='ghost'
+                size='icon-sm'
+                className='-mr-1.5'
+                aria-label={t('support.actions.moreActions')}
+              />
+            }
+          >
+            <MoreHorizontalIcon />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align='end' className='w-auto min-w-40'>
+            <DropdownMenuGroup>
+              {/* An issue on GitHub says what it is called and what it says. */}
+              {task.can.handle && !task.external ? (
                 <DropdownMenuItem
-                  variant='destructive'
-                  onClick={() => {
-                    setDeleteError(undefined);
-                    setDeleting('confirm');
-                  }}
+                  onClick={() =>
+                    void navigate({
+                      pathname: 'edit',
+                      search: location.search,
+                    })
+                  }
                 >
-                  <Trash2Icon />
-                  {t('support.actions.delete')}
+                  <PencilIcon />
+                  {t('support.actions.edit')}
                 </DropdownMenuItem>
-              </DropdownMenuGroup>
-            </>
-          ) : null}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </>
-  ) : undefined;
+              ) : null}
+              <DropdownMenuItem
+                onClick={() => {
+                  void copyText(window.location.href).then((copied) =>
+                    toaster.show(
+                      copied
+                        ? {
+                            type: 'success',
+                            title: t('tickets.tasks.linkCopied'),
+                          }
+                        : {
+                            type: 'error',
+                            title: t('support.copyFailed'),
+                          },
+                    ),
+                  );
+                }}
+              >
+                <LinkIcon />
+                {t('tickets.tasks.copyLink')}
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+            {task.can.delete ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuItem
+                    variant='destructive'
+                    onClick={() => {
+                      setDeleteError(undefined);
+                      setDeleting('confirm');
+                    }}
+                  >
+                    <Trash2Icon />
+                    {t('support.actions.delete')}
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </>
+            ) : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </>
+    ) : undefined;
+  }
 
   // The page's header: the round mark before the title, and the number in the title's own type so the two share a
   // baseline; the heading's name stays the title alone, the number and the state said beside it for screen readers.
-  const headerMark = task ? (
-    // As tall as the title's line below the header's media offset (-my-1), so the mark sits on the line's middle.
-    <span className='flex h-10 items-center'>
-      {/* Ticked here as in the lists: done, or back to do, with Undo in the toast. An issue elsewhere says when it is
+
+  function renderHeaderMark() {
+    if (!task) return undefined;
+    const done = task.status === 'done';
+    return (
+      // As tall as the title's line below the header's media offset (-my-1), so the mark sits on the line's middle.
+      <span className='flex h-10 items-center'>
+        {/* Ticked here as in the lists: done, or back to do, with Undo in the toast. An issue elsewhere says when it is
           done, and whoever cannot handle the task sees the mark alone. */}
-      {task.can.handle && !task.external ? (
-        // Says what a press does, as the lists' marks do.
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Checkbox
-                className={cn(TASK_CHECKBOX, 'size-5')}
-                checked={task.status === 'done'}
-                disabled={toggling !== null}
-                aria-label={t(
-                  task.status === 'done'
-                    ? 'tickets.tasks.markNotDone'
-                    : 'tickets.tasks.markDone',
-                  { title: task.title },
-                )}
-                onCheckedChange={() => toggle(task)}
-              />
+        {task.can.handle && !task.external ? (
+          // Says what a press does, as the lists' marks do.
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Checkbox
+                  className={cn(TASK_CHECKBOX, 'size-5')}
+                  checked={done}
+                  disabled={toggling !== null}
+                  aria-label={t(
+                    done
+                      ? 'tickets.tasks.markNotDone'
+                      : 'tickets.tasks.markDone',
+                    { title: task.title },
+                  )}
+                  onCheckedChange={() => toggle(task)}
+                />
+              }
+            />
+            <TooltipContent align='start'>
+              {t(
+                done
+                  ? 'tickets.tasks.reopenHint'
+                  : 'tickets.tasks.completeHint',
+              )}
+            </TooltipContent>
+          </Tooltip>
+        ) : (
+          <TaskMark
+            done={done}
+            tone={
+              task.external
+                ? task.external.syncStatus === 'failed'
+                  ? 'failed'
+                  : 'external'
+                : undefined
             }
+            className='size-5'
           />
-          <TooltipContent align='start'>
-            {t(
-              task.status === 'done'
-                ? 'tickets.tasks.reopenHint'
-                : 'tickets.tasks.completeHint',
-            )}
-          </TooltipContent>
-        </Tooltip>
-      ) : (
-        <TaskMark
-          done={task.status === 'done'}
-          tone={
-            task.external
-              ? task.external.syncStatus === 'failed'
-                ? 'failed'
-                : 'external'
-              : undefined
-          }
-          className='size-5'
-        />
-      )}
-      <span className='sr-only'>
-        {t('tasks.numberLabel', { number: task.number })}{' '}
-        {t(`tasks.status.${task.status}`)}
-        {task.dueAt && isOverdue(task, now)
-          ? ` ${t('tasks.due.overdue')}`
-          : null}
+        )}
+        <span className='sr-only'>
+          {t('tasks.numberLabel', { number: task.number })}{' '}
+          {t(`tasks.status.${task.status}`)}
+          {task.dueAt && isOverdue(task, now)
+            ? ` ${t('tasks.due.overdue')}`
+            : null}
+        </span>
       </span>
-    </span>
-  ) : undefined;
-  const headerTitle = task ? (
-    <span className={cn(editingTitle && 'flex items-start')}>
-      {/* Not on its page below lg, where the bar above it already says the number. */}
-      {nested || wide ? (
-        <span
-          aria-hidden='true'
-          className='mr-2 shrink-0 font-normal text-muted-foreground tabular-nums'
-        >
-          {t('tasks.numberLabel', { number: task.number })}
-        </span>
-      ) : null}
-      {/* Edited in place, through the pencil after it. */}
-      <TaskTitleText
-        ref={setTitleElement}
-        task={task}
-        editing={editingTitle}
-        onEditingChange={setEditingTitle}
-        onSaved={onSaved}
-        onNotFound={onNotFound}
-      />
-      {/* Left out of the heading's name: the mark before it says overdue to screen readers, with the status. */}
-      {editingTitle ? null : overdue ? (
-        <span aria-hidden='true' className='ml-1.5'>
-          {overdue}
-        </span>
-      ) : null}
-      {/* At the end of the title's last line, not out at the header's edge. */}
-      {editable && !editingTitle ? (
-        <TaskTitlePencil onEdit={() => setEditingTitle(true)} />
-      ) : null}
-    </span>
-  ) : (
-    pageTitle
-  );
-  const paged = !nested && task !== undefined;
-  const details = paged && pane === 'details';
-  const history = paged && pane === 'history';
-  // The details toggle before the menu, as on a ticket's page.
-  const actions = (
-    <>
-      {paged && !wide ? (
-        <DetailsToggle
-          shown={pane === 'details'}
-          onToggle={() =>
-            setPane((shown) => (shown === 'details' ? 'history' : 'details'))
-          }
-        />
-      ) : null}
-      {pageActions}
-    </>
-  );
-  const phoneBar =
-    paged && !wide && task ? (
-      <RecordPhoneBar
-        back={<BackButton />}
-        lead={
-          <span className='shrink-0 tabular-nums'>
+    );
+  }
+
+  function renderHeaderTitle() {
+    return task ? (
+      <span className={cn(editingTitle && 'flex items-start')}>
+        {/* Not on its page below lg, where the bar above it already says the number. */}
+        {nested || wide ? (
+          <span
+            aria-hidden='true'
+            className='mr-2 shrink-0 font-normal text-muted-foreground tabular-nums'
+          >
             {t('tasks.numberLabel', { number: task.number })}
           </span>
-        }
-        actions={actions}
-        title={task.title}
-        titleAway={titleAway}
-      />
-    ) : null;
-  const header = (
-    <PageHeader
-      // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button"); a drawer
-      // closes instead, and below lg the bar at the top holds it, with the actions.
-      back={nested || phoneBar ? undefined : <BackButton />}
-      compact
-      media={headerMark}
-      title={headerTitle}
-      titleActions={phoneBar ? undefined : actions}
-    />
-  );
-
-  const deleteDialog = task ? (
-    <AlertDialog
-      open={deleting !== null}
-      onOpenChange={(open) => {
-        if (!open && deleting !== 'busy') setDeleting(null);
-      }}
-    >
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>
-            {t('tasks.delete.title', { title: task.title })}
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            {t('tasks.delete.description')}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        {deleteError ? (
-          <p role='alert' className='text-sm text-destructive'>
-            {deleteError}
-          </p>
         ) : null}
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={deleting === 'busy'}>
-            {t('actions.cancel')}
-          </AlertDialogCancel>
-          <Button
-            variant='destructive'
-            disabled={deleting === 'busy'}
-            onClick={() => void remove()}
-          >
-            {deleting === 'busy' ? <Spinner data-icon='inline-start' /> : null}
-            {t('support.actions.delete')}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  ) : null;
+        {/* Edited in place, through the pencil after it. */}
+        <TaskTitleText
+          ref={setTitleElement}
+          task={task}
+          editing={editingTitle}
+          onEditingChange={setEditingTitle}
+          onSaved={onSaved}
+          onNotFound={onNotFound}
+        />
+        {/* Left out of the heading's name: the mark before it says overdue to screen readers, with the status. */}
+        {editingTitle ? null : overdue ? (
+          <span aria-hidden='true' className='ml-1.5'>
+            {overdue}
+          </span>
+        ) : null}
+        {/* At the end of the title's last line, not out at the header's edge. */}
+        {editable && !editingTitle ? (
+          <TaskTitlePencil onEdit={() => setEditingTitle(true)} />
+        ) : null}
+      </span>
+    ) : (
+      pageTitle
+    );
+  }
 
-  // A task on GitHub has no page (`.agents/rules/external-tasks.md`): GitHub shows what it says, and its route — from a
-  // row's menu, a notice, a link kept from before — is a dialog over the view for what stays here, its owner and due
-  // time, and for stopping following the issue, after which it is ours again and its page shows.
-  const taskPath = resolvedTask.pathname.replace(/\/+$/u, '');
-  const external = task
-    ? Boolean(task.external)
-    : (location.state as Partial<typeof EXTERNAL_TASK_STATE> | null)
-        ?.externalTask === true;
-  // A linked ticket opened from the dialog is a page of its own (`tickets/:ticketId` under this route): the dialog,
-  // modal, would cover it, so it steps aside until the ticket's back button returns here.
-  const ticketOpen = location.pathname
-    .slice(taskPath.length)
-    .startsWith('/tickets/');
-  // Held back until the task (and, for its page or drawer, its history) has come, or a moment has passed.
-  const shown =
-    waited ||
-    notFound ||
-    Boolean(request.error) ||
-    (Boolean(task) &&
-      (external ||
-        timeline.entries !== undefined ||
-        timeline.error !== undefined));
-  if (!shown) return <></>;
-  if (external && ticketOpen)
-    return outletContext ? <Outlet context={outletContext} /> : <></>;
-  if (external)
+  function renderHeader() {
+    const paged = !nested && task !== undefined;
+    const details = paged && pane === 'details';
+    const history = paged && pane === 'history';
+    // The details toggle before the menu, as on a ticket's page.
+    const actions = (
+      <>
+        {paged && !wide ? (
+          <DetailsToggle
+            shown={pane === 'details'}
+            onToggle={() =>
+              setPane((shown) => (shown === 'details' ? 'history' : 'details'))
+            }
+          />
+        ) : null}
+        {renderPageActions()}
+      </>
+    );
+    const phoneBar =
+      paged && !wide && task ? (
+        <RecordPhoneBar
+          back={<BackButton />}
+          lead={
+            <span className='shrink-0 tabular-nums'>
+              {t('tasks.numberLabel', { number: task.number })}
+            </span>
+          }
+          actions={actions}
+          title={task.title}
+          titleAway={titleAway}
+        />
+      ) : null;
+    const header = (
+      <PageHeader
+        // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button"); a drawer
+        // closes instead, and below lg the bar at the top holds it, with the actions.
+        back={nested || phoneBar ? undefined : <BackButton />}
+        compact
+        media={renderHeaderMark()}
+        title={renderHeaderTitle()}
+        titleActions={phoneBar ? undefined : actions}
+      />
+    );
+
+    return { phoneBar, header, details, history };
+  }
+
+  function renderDeleteDialog() {
+    return task ? (
+      <AlertDialog
+        open={deleting !== null}
+        onOpenChange={(open) => {
+          if (!open && deleting !== 'busy') setDeleting(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t('tasks.delete.title', { title: task.title })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('tasks.delete.description')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {deleteError ? (
+            <p role='alert' className='text-sm text-destructive'>
+              {deleteError}
+            </p>
+          ) : null}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting === 'busy'}>
+              {t('actions.cancel')}
+            </AlertDialogCancel>
+            <Button
+              variant='destructive'
+              disabled={deleting === 'busy'}
+              onClick={() => void remove()}
+            >
+              {deleting === 'busy' ? (
+                <Spinner data-icon='inline-start' />
+              ) : null}
+              {t('support.actions.delete')}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    ) : null;
+  }
+
+  function renderExternalTitle() {
+    return task ? (
+      <span className='flex items-start gap-2.5'>
+        {/* Grey, as the platform says when it is done: what that means, under the pointer, as on the lists. */}
+        <Tooltip>
+          <TooltipTrigger render={<span className='mt-1 flex shrink-0' />}>
+            <TaskMark
+              done={task.status === 'done'}
+              tone={
+                task.external?.syncStatus === 'failed' ? 'failed' : 'external'
+              }
+              className='size-[1.1em]'
+            />
+          </TooltipTrigger>
+          {task.external ? (
+            <TooltipContent align='start' className='max-w-72'>
+              <ExternalStatusText external={task.external} />
+            </TooltipContent>
+          ) : null}
+        </Tooltip>
+        <span className='sr-only'>{t(`tasks.status.${task.status}`)}</span>
+        <span className='min-w-0'>
+          <span className='mr-2 font-normal text-muted-foreground tabular-nums'>
+            {t('tasks.numberLabel', { number: task.number })}
+          </span>
+          {/* Where its issue is, as the lists show it between the number and the title. */}
+          <TaskSource
+            external={task.external}
+            className='mr-2 align-[-0.1em]'
+            markClassName='size-[0.9em]'
+          />
+          {pageTitle}
+          {overdue ? <span className='ml-1.5'>{overdue}</span> : null}
+        </span>
+      </span>
+    ) : (
+      pageTitle
+    );
+  }
+  function renderExternalFooter() {
+    return task?.external ? (
+      // One row inside the footer: its buttons are then not the footer's own, which styles.css sizes as a
+      // form's (taller, padded), and the row trims the footer's padding, for a bar as low as the dialog's rows.
+      <div className='-my-1 flex w-full flex-wrap items-center gap-2'>
+        {/* Delete and Stop following at the far end from Open on the platform, as a page keeps them apart from
+                    what opens, pulled back by their padding so the first icon meets the content's edge. */}
+        <div className='mr-auto -ml-2 flex flex-wrap items-center gap-1'>
+          {task.can.delete ? (
+            <Button
+              variant='ghost'
+              className='text-destructive hover:text-destructive'
+              onClick={() => {
+                setDeleteError(undefined);
+                setDeleting('confirm');
+              }}
+            >
+              <Trash2Icon data-icon='inline-start' />
+              {t('support.actions.delete')}
+            </Button>
+          ) : null}
+          {task.can.handle ? (
+            <UnlinkTaskButton
+              task={task}
+              onChanged={refreshAll}
+              size='default'
+              className='text-muted-foreground'
+            />
+          ) : null}
+        </div>
+        <Button
+          variant='outline'
+          nativeButton={false}
+          render={
+            <a
+              href={task.external.url}
+              target='_blank'
+              rel='noreferrer noopener'
+            />
+          }
+        >
+          <ExternalLinkIcon data-icon='inline-start' />
+          {externalCopy.openOn}
+        </Button>
+      </div>
+    ) : undefined;
+  }
+  function renderExternalDialog() {
     return (
       <>
         <RouteDialog
           className='sm:max-w-4xl'
           // The round mark, then the number set in the title's own size, so both read as one line and a long title
           // wraps under the number rather than under the mark.
-          title={
-            task ? (
-              <span className='flex items-start gap-2.5'>
-                {/* Grey, as the platform says when it is done: what that means, under the pointer, as on the lists. */}
-                <Tooltip>
-                  <TooltipTrigger
-                    render={<span className='mt-1 flex shrink-0' />}
-                  >
-                    <TaskMark
-                      done={task.status === 'done'}
-                      tone={
-                        task.external?.syncStatus === 'failed'
-                          ? 'failed'
-                          : 'external'
-                      }
-                      className='size-[1.1em]'
-                    />
-                  </TooltipTrigger>
-                  {task.external ? (
-                    <TooltipContent align='start' className='max-w-72'>
-                      <ExternalStatusText external={task.external} />
-                    </TooltipContent>
-                  ) : null}
-                </Tooltip>
-                <span className='sr-only'>
-                  {t(`tasks.status.${task.status}`)}
-                </span>
-                <span className='min-w-0'>
-                  <span className='mr-2 font-normal text-muted-foreground tabular-nums'>
-                    {t('tasks.numberLabel', { number: task.number })}
-                  </span>
-                  {/* Where its issue is, as the lists show it between the number and the title. */}
-                  <TaskSource
-                    external={task.external}
-                    className='mr-2 align-[-0.1em]'
-                    markClassName='size-[0.9em]'
-                  />
-                  {pageTitle}
-                  {overdue ? <span className='ml-1.5'>{overdue}</span> : null}
-                </span>
-              </span>
-            ) : (
-              pageTitle
-            )
-          }
-          footer={
-            task?.external ? (
-              // One row inside the footer: its buttons are then not the footer's own, which styles.css sizes as a
-              // form's (taller, padded), and the row trims the footer's padding, for a bar as low as the dialog's rows.
-              <div className='-my-1 flex w-full flex-wrap items-center gap-2'>
-                {/* Delete and Stop following at the far end from Open on the platform, as a page keeps them apart from
-                    what opens, pulled back by their padding so the first icon meets the content's edge. */}
-                <div className='mr-auto -ml-2 flex flex-wrap items-center gap-1'>
-                  {task.can.delete ? (
-                    <Button
-                      variant='ghost'
-                      className='text-destructive hover:text-destructive'
-                      onClick={() => {
-                        setDeleteError(undefined);
-                        setDeleting('confirm');
-                      }}
-                    >
-                      <Trash2Icon data-icon='inline-start' />
-                      {t('support.actions.delete')}
-                    </Button>
-                  ) : null}
-                  {task.can.handle ? (
-                    <UnlinkTaskButton
-                      task={task}
-                      onChanged={refreshAll}
-                      size='default'
-                      className='text-muted-foreground'
-                    />
-                  ) : null}
-                </div>
-                <Button
-                  variant='outline'
-                  nativeButton={false}
-                  render={
-                    <a
-                      href={task.external.url}
-                      target='_blank'
-                      rel='noreferrer noopener'
-                    />
-                  }
-                >
-                  <ExternalLinkIcon data-icon='inline-start' />
-                  {externalCopy.openOn}
-                </Button>
-              </div>
-            ) : undefined
-          }
+          title={renderExternalTitle()}
+          footer={renderExternalFooter()}
         >
           {task ? (
             // What the issue says, then the issue itself; then what stays here. Indented to the number in the title,
@@ -887,122 +893,157 @@ function TaskPageContent({
               />
             </div>
           ) : notFound || request.error ? (
-            body
+            renderLoadError()
           ) : (
             <DetailSkeleton />
           )}
         </RouteDialog>
-        {deleteDialog}
+        {renderDeleteDialog()}
         {outletContext ? <Outlet context={outletContext} /> : null}
       </>
     );
-
-  /**
-   * The page's columns, in its own page or, opened from a ticket, in a drawer over the ticket that shows the same page
-   * (`.agents/rules/shell.md`): from lg up the history scrolls under its header with the comment box at its foot, and
-   * the side column runs the height against the right edge.
-   */
-  const columns = (className: string): ReactElement => (
-    <div className={className}>
-      {task ? (
-        <>
-          {phoneBar}
-          <div className={cn(MIDDLE, !nested && !details && PINNED_GROW)}>
-            <div
-              className={cn(CONVERSATION, !nested && PINNED_GROW, MIDDLE_EDGES)}
-            >
+  }
+  function renderPage() {
+    const { phoneBar, header, details, history } = renderHeader();
+    /**
+     * The page's columns, in its own page or, opened from a ticket, in a drawer over the ticket that shows the same page
+     * (`.agents/rules/shell.md`): from lg up the history scrolls under its header with the comment box at its foot, and
+     * the side column runs the height against the right edge.
+     */
+    const columns = (className: string): ReactElement => (
+      <div className={className}>
+        {task ? (
+          <>
+            {phoneBar}
+            <div className={cn(MIDDLE, !nested && !details && PINNED_GROW)}>
               <div
-                ref={headRef}
-                className={cn(CONVERSATION_HEAD, MIDDLE_EDGES)}
+                className={cn(
+                  CONVERSATION,
+                  !nested && PINNED_GROW,
+                  MIDDLE_EDGES,
+                )}
               >
-                {header}
-              </div>
-              {/* The history and its comment box, which Details replaces below lg. */}
-              <div className={cn('contents', details && 'max-lg:hidden')}>
-                {descriptionSection}
-                {/* A rule between the parts, as on an approval's page. */}
-                <Separator />
-                <TaskTimeline timeline={timeline} />
                 <div
-                  className={cn(
-                    COMPOSER_FOOT,
-                    !nested && COMPOSER_FOOT_PINNED,
-                    MIDDLE_EDGES,
-                  )}
+                  ref={headRef}
+                  className={cn(CONVERSATION_HEAD, MIDDLE_EDGES)}
                 >
-                  {composer}
+                  {header}
                 </div>
-                {/* After the foot: scrolling here shows the newest entry above it. */}
-                <div ref={endRef} className='-mt-4' />
+                {/* The history and its comment box, which Details replaces below lg. */}
+                <div className={cn('contents', details && 'max-lg:hidden')}>
+                  {renderDescriptionSection(task)}
+                  {/* A rule between the parts, as on an approval's page. */}
+                  <Separator />
+                  <TaskTimeline timeline={timeline} />
+                  <div
+                    className={cn(
+                      COMPOSER_FOOT,
+                      !nested && COMPOSER_FOOT_PINNED,
+                      MIDDLE_EDGES,
+                    )}
+                  >
+                    {renderComposer(task)}
+                  </div>
+                  {/* After the foot: scrolling here shows the newest entry above it. */}
+                  <div ref={endRef} className='-mt-4' />
+                </div>
               </div>
             </div>
+            <aside className={cn(ASIDE, history && 'max-lg:hidden')}>
+              {renderSideCards(task)}
+            </aside>
+          </>
+        ) : notFound || request.error ? (
+          // The padding is what the fixed page's columns take back from the page.
+          <div className='flex min-w-0 flex-col gap-6 lg:col-span-2 lg:min-h-0 lg:py-8'>
+            {notFound ? null : header}
+            {renderLoadError()}
           </div>
-          <aside className={cn(ASIDE, history && 'max-lg:hidden')}>
-            {sideCards(false)}
-          </aside>
-        </>
-      ) : notFound || request.error ? (
-        // The padding is what the fixed page's columns take back from the page.
-        <div className='flex min-w-0 flex-col gap-6 lg:col-span-2 lg:min-h-0 lg:py-8'>
-          {notFound ? null : header}
-          {body}
-        </div>
-      ) : (
-        <>
-          <div className={MIDDLE}>
-            <div className={cn(CONVERSATION, MIDDLE_EDGES)}>
-              <div className={cn(CONVERSATION_HEAD, MIDDLE_EDGES)}>
-                {header}
-              </div>
-              <div
-                role='status'
-                aria-label={t('status.loading')}
-                className='flex flex-col gap-3'
-              >
-                <Skeleton className='h-24 w-full' />
-                <Skeleton className='h-5 w-2/3' />
-                <Skeleton className='h-24 w-full' />
+        ) : (
+          <>
+            <div className={MIDDLE}>
+              <div className={cn(CONVERSATION, MIDDLE_EDGES)}>
+                <div className={cn(CONVERSATION_HEAD, MIDDLE_EDGES)}>
+                  {header}
+                </div>
+                <div
+                  role='status'
+                  aria-label={t('status.loading')}
+                  className='flex flex-col gap-3'
+                >
+                  <Skeleton className='h-24 w-full' />
+                  <Skeleton className='h-5 w-2/3' />
+                  <Skeleton className='h-24 w-full' />
+                </div>
               </div>
             </div>
-          </div>
-          <div className={ASIDE}>
-            <DetailSkeleton />
-          </div>
-        </>
-      )}
-    </div>
-  );
+            <div className={ASIDE}>
+              <DetailSkeleton />
+            </div>
+          </>
+        )}
+      </div>
+    );
 
-  return (
-    <>
-      {/* Opened from a ticket it is a drawer over the ticket, showing what the task's own page shows. */}
-      {nested ? (
-        <RouteDrawer
-          className='sm:max-w-6xl'
-          pageTo={`/tasks/all/${encodeURIComponent(taskId)}`}
-          title={pageTitle}
-          asPage
-        >
-          {columns(COLUMNS_IN_DRAWER)}
-        </RouteDrawer>
-      ) : (
-        <RouteChildPage>
-          <PageContainer className={PINNED_PAGE}>
-            {/* Laid out as a ticket's page: from lg up the history scrolls under its header with the comment box at its
+    return (
+      <>
+        {/* Opened from a ticket it is a drawer over the ticket, showing what the task's own page shows. */}
+        {nested ? (
+          <RouteDrawer
+            className='sm:max-w-6xl'
+            pageTo={`/tasks/all/${encodeURIComponent(taskId)}`}
+            title={pageTitle}
+            asPage
+          >
+            {columns(COLUMNS_IN_DRAWER)}
+          </RouteDrawer>
+        ) : (
+          <RouteChildPage>
+            <PageContainer className={PINNED_PAGE}>
+              {/* Laid out as a ticket's page: from lg up the history scrolls under its header with the comment box at its
                 foot, and the side column runs the page's height against its right edge. */}
-            {columns(cn(COLUMNS, PINNED_COLUMNS))}
-          </PageContainer>
-        </RouteChildPage>
-      )}
-      {deleteDialog}
-      {/* The edit and link dialogs, and a linked ticket's page, stack on this page (I9). Out of the flow, as a ticket's
+              {columns(cn(COLUMNS, PINNED_COLUMNS))}
+            </PageContainer>
+          </RouteChildPage>
+        )}
+        {renderDeleteDialog()}
+        {/* The edit and link dialogs, and a linked ticket's page, stack on this page (I9). Out of the flow, as a ticket's
           are: a route's loading placeholder would otherwise lengthen the page for a moment, and its scrollbar would
           move everything left. */}
-      {outletContext ? (
-        <div className={OVER_PAGE_OUTLET}>
-          <Outlet context={outletContext} />
-        </div>
-      ) : null}
-    </>
-  );
+        {outletContext ? (
+          <div className={OVER_PAGE_OUTLET}>
+            <Outlet context={outletContext} />
+          </div>
+        ) : null}
+      </>
+    );
+  }
+
+  // A task on GitHub has no page (`.agents/rules/external-tasks.md`): GitHub shows what it says, and its route — from a
+  // row's menu, a notice, a link kept from before — is a dialog over the view for what stays here, its owner and due
+  // time, and for stopping following the issue, after which it is ours again and its page shows.
+  const taskPath = resolvedTask.pathname.replace(/\/+$/u, '');
+  const external = task
+    ? Boolean(task.external)
+    : (location.state as Partial<typeof EXTERNAL_TASK_STATE> | null)
+        ?.externalTask === true;
+  // A linked ticket opened from the dialog is a page of its own (`tickets/:ticketId` under this route): the dialog,
+  // modal, would cover it, so it steps aside until the ticket's back button returns here.
+  const ticketOpen = location.pathname
+    .slice(taskPath.length)
+    .startsWith('/tickets/');
+  // Held back until the task (and, for its page or drawer, its history) has come, or a moment has passed.
+  const shown =
+    waited ||
+    notFound ||
+    Boolean(request.error) ||
+    (Boolean(task) &&
+      (external ||
+        timeline.entries !== undefined ||
+        timeline.error !== undefined));
+  if (!shown) return <></>;
+  if (external && ticketOpen)
+    return outletContext ? <Outlet context={outletContext} /> : <></>;
+  if (external) return renderExternalDialog();
+  return renderPage();
 }

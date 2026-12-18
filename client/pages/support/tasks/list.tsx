@@ -175,23 +175,7 @@ function useTaskTabCounts(active: boolean): TaskTabCounts {
   };
 }
 
-function TaskList({
-  view,
-  counts,
-}: {
-  readonly view: TaskView;
-  readonly counts: TaskTabCounts;
-}): ReactElement {
-  const { t } = useTranslation();
-  const location = useLocation();
-  const listsPath = useResolvedPath('..', { relative: 'path' }).pathname;
-  const { active } = useListLocation();
-  const canViewAll = counts.viewAll;
-  const createPermission = useCan({
-    resource: { type: 'composite', id: 'support.tasks' },
-    action: 'create',
-  });
-  const canCreate = createPermission.can;
+function useTaskQuery(view: TaskView) {
   const { searchParams, search, inputProps, updateParams, clear } =
     useUrlSearch({
       resetParams: ['page'],
@@ -227,23 +211,6 @@ function TaskList({
     });
   }
 
-  // The people the owner filter offers (All only): the first ones by name, narrowed on the server by the menu's
-  // search box a moment after typing stops.
-  const [ownerQuery, setOwnerQuery] = useState('');
-  const [ownerSearch, setOwnerSearch] = useState('');
-  useEffect(() => {
-    const timer = window.setTimeout(
-      () => setOwnerSearch(ownerQuery.trim()),
-      250,
-    );
-    return () => window.clearTimeout(timer);
-  }, [ownerQuery]);
-  const owners = useListData<{ data: Named[] }>(
-    ownerSearch
-      ? `supportAssignees?${new URLSearchParams({ q: ownerSearch })}`
-      : 'supportAssignees',
-    { active: view === 'all', keepPreviousData: true },
-  );
   function clearFilters(): void {
     clear((params) => {
       for (const name of FILTERS) params.delete(name);
@@ -263,6 +230,27 @@ function TaskList({
     sort: sort.id,
     order: sort.desc ? 'desc' : 'asc',
   });
+
+  return {
+    remote,
+    options,
+    onlyDone,
+    ownerId,
+    due,
+    platform,
+    sort,
+    changeParams,
+    clearFilters,
+    search,
+    inputProps,
+    clear,
+  };
+}
+function useTaskRows(
+  view: TaskView,
+  active: boolean,
+  { remote, options }: ReturnType<typeof useTaskQuery>,
+) {
   const request = useListData<ListBody<TaskSummary>>(`tasks?${remote}`, {
     active,
     keepPreviousData: true,
@@ -291,6 +279,107 @@ function TaskList({
       shownQuery.get('view') === view,
   });
   const error = tableState.error ?? request.error ?? probe.error;
+
+  return {
+    request,
+    tableState,
+    loading,
+    rows,
+    total,
+    rowsFiltered,
+    probe,
+    error,
+  };
+}
+function useOwnerFilter(
+  view: TaskView,
+  ownerId: string | undefined,
+  rows: readonly TaskSummary[] | undefined,
+) {
+  const { t } = useTranslation();
+  // The people the owner filter offers (All only): the first ones by name, narrowed on the server by the menu's
+  // search box a moment after typing stops.
+  const [ownerQuery, setOwnerQuery] = useState('');
+  const [ownerSearch, setOwnerSearch] = useState('');
+  useEffect(() => {
+    const timer = window.setTimeout(
+      () => setOwnerSearch(ownerQuery.trim()),
+      250,
+    );
+    return () => window.clearTimeout(timer);
+  }, [ownerQuery]);
+  const owners = useListData<{ data: Named[] }>(
+    ownerSearch
+      ? `supportAssignees?${new URLSearchParams({ q: ownerSearch })}`
+      : 'supportAssignees',
+    { active: view === 'all', keepPreviousData: true },
+  );
+
+  // An owner restored from the URL beyond the offered people is named from the people list or the rows, never left
+  // blank (guideline T1.2).
+  const ownerOffered = owners.data?.data.some(
+    (person) => person.id === ownerId,
+  );
+  const ownerInRows = rows?.find((row) => row.ownerId === ownerId)?.owner;
+  const people = useListData<{ data: Named[] }>('supportAssignees?limit=500', {
+    active: Boolean(ownerId && !ownerOffered && !ownerInRows),
+  });
+  const ownerName = ownerId
+    ? ([
+        ownerInRows,
+        people.data?.data.find((person) => person.id === ownerId),
+      ].find((item) => item?.id === ownerId && item.name)?.name ??
+      t('tickets.filters.unknown'))
+    : undefined;
+
+  return { ownerQuery, setOwnerQuery, owners, ownerName };
+}
+function TaskList({
+  view,
+  counts,
+}: {
+  readonly view: TaskView;
+  readonly counts: TaskTabCounts;
+}): ReactElement {
+  const { t } = useTranslation();
+  const location = useLocation();
+  const listsPath = useResolvedPath('..', { relative: 'path' }).pathname;
+  const { active } = useListLocation();
+  const canViewAll = counts.viewAll;
+  const createPermission = useCan({
+    resource: { type: 'composite', id: 'support.tasks' },
+    action: 'create',
+  });
+  const canCreate = createPermission.can;
+
+  const query = useTaskQuery(view);
+  const {
+    onlyDone,
+    ownerId,
+    due,
+    platform,
+    sort,
+    changeParams,
+    clearFilters,
+    search,
+    inputProps,
+    clear,
+  } = query;
+  const {
+    request,
+    tableState,
+    loading,
+    rows,
+    total,
+    rowsFiltered,
+    probe,
+    error,
+  } = useTaskRows(view, active, query);
+  const { ownerQuery, setOwnerQuery, owners, ownerName } = useOwnerFilter(
+    view,
+    ownerId,
+    rows,
+  );
   const { reload: reloadRows } = request;
   const { reload: reloadProbe } = probe;
   const { reload: reloadCounts } = counts;
@@ -312,23 +401,6 @@ function TaskList({
   const { toggling, toggle } = useToggleTask({ settled: reload });
   // Tasks change on their own too, as GitHub closes an issue one follows: the list, its probe and the counts read again.
   useTasksChanged(reload);
-
-  // An owner restored from the URL beyond the offered people is named from the people list or the rows, never left
-  // blank (guideline T1.2).
-  const ownerOffered = owners.data?.data.some(
-    (person) => person.id === ownerId,
-  );
-  const ownerInRows = rows?.find((row) => row.ownerId === ownerId)?.owner;
-  const people = useListData<{ data: Named[] }>('supportAssignees?limit=500', {
-    active: Boolean(ownerId && !ownerOffered && !ownerInRows),
-  });
-  const ownerName = ownerId
-    ? ([
-        ownerInRows,
-        people.data?.data.find((person) => person.id === ownerId),
-      ].find((item) => item?.id === ownerId && item.name)?.name ??
-      t('tickets.filters.unknown'))
-    : undefined;
 
   // Without a search box, a task page closing hands focus back to its row only (useFocusOnReturn).
   const focusNothing = useCallback(() => undefined, []);
@@ -387,17 +459,9 @@ function TaskList({
     onPaginationChange: tableState.onPaginationChange,
   });
 
-  let content: ReactElement;
-  // The rows begin right under the toolbar; anything else in their place (an empty state, a failure) stands clear of it.
-  let standsClear = true;
-  if (error) {
-    content = <LoadError error={error} onRetry={reload} />;
-  } else if (deciding) {
-    standsClear = false;
-    content = <TaskRowsSkeleton />;
-  } else if (total === 0 && !rowsFiltered && probe.any === false) {
-    content =
-      view === 'all' ? (
+  function renderEmpty() {
+    if (probe.any === false)
+      return view === 'all' ? (
         <TasksEmpty
           title={t('tasks.empty.title')}
           description={
@@ -413,30 +477,32 @@ function TaskList({
           description={t('tasks.empty.mineDescription')}
         />
       );
-  } else if (total === 0 && !rowsFiltered && onlyDone) {
-    content = (
-      <TasksEmpty
-        title={t('tasks.empty.doneTitle')}
-        description={t('tasks.empty.doneDescription')}
-      />
-    );
-  } else if (total === 0 && !rowsFiltered && view === 'mine') {
-    content = (
-      <TasksEmpty
-        title={t('tasks.empty.todoTitle')}
-        description={t('tasks.empty.mineTodoDescription')}
-        action={
-          <Button
-            variant='outline'
-            onClick={() => changeParams({ status: 'done' })}
-          >
-            {t('tasks.empty.showDone')}
-          </Button>
-        }
-      />
-    );
-  } else if (total === 0 && !rowsFiltered) {
-    content = (
+
+    if (onlyDone)
+      return (
+        <TasksEmpty
+          title={t('tasks.empty.doneTitle')}
+          description={t('tasks.empty.doneDescription')}
+        />
+      );
+
+    if (view === 'mine')
+      return (
+        <TasksEmpty
+          title={t('tasks.empty.todoTitle')}
+          description={t('tasks.empty.mineTodoDescription')}
+          action={
+            <Button
+              variant='outline'
+              onClick={() => changeParams({ status: 'done' })}
+            >
+              {t('tasks.empty.showDone')}
+            </Button>
+          }
+        />
+      );
+
+    return (
       <TasksEmpty
         title={t('tasks.empty.todoTitle')}
         description={t('tasks.empty.allTodoDescription')}
@@ -452,126 +518,143 @@ function TaskList({
         }
       />
     );
-  } else if ((rows ?? []).length === 0) {
-    content = (
-      <div className='flex min-h-32 flex-col items-center justify-center gap-2 rounded-lg border border-dashed text-sm text-muted-foreground'>
-        <span>{t('listFeedback.noResults')}</span>
-        <Button variant='link' size='sm' onClick={clearFilters}>
-          {t('listFeedback.clear')}
-        </Button>
-      </div>
-    );
-  } else {
-    standsClear = false;
-    content = (
-      <div className='flex flex-col gap-4'>
-        <ul
-          aria-label={t('tasks.title')}
-          className={cn(
-            ROW_STACK,
-            'transition-opacity',
-            loading && 'opacity-60',
-          )}
-        >
-          {(rows ?? []).map((task) => (
-            <TaskRow
-              key={task.id}
-              task={task}
-              now={now}
-              busy={toggling !== null}
-              onToggle={handle.can ? toggle : undefined}
-              onDelete={deletePermission.can ? setDeleting : undefined}
-              to={{
-                pathname: encodeURIComponent(task.id),
-                search: location.search,
-              }}
-            />
-          ))}
-        </ul>
-        <DataTablePagination
-          table={pager}
-          pageSizeOptions={PAGE_SIZES}
-          showSelectedCount={false}
-          disabled={loading}
-        />
-      </div>
-    );
   }
+  function renderContent() {
+    let content: ReactElement;
+    // The rows begin right under the toolbar; anything else in their place (an empty state, a failure) stands clear of it.
+    let standsClear = true;
+    if (error) {
+      content = <LoadError error={error} onRetry={reload} />;
+    } else if (deciding) {
+      standsClear = false;
+      content = <TaskRowsSkeleton />;
+    } else if (total === 0 && !rowsFiltered) {
+      content = renderEmpty();
+    } else if ((rows ?? []).length === 0) {
+      content = (
+        <div className='flex min-h-32 flex-col items-center justify-center gap-2 rounded-lg border border-dashed text-sm text-muted-foreground'>
+          <span>{t('listFeedback.noResults')}</span>
+          <Button variant='link' size='sm' onClick={clearFilters}>
+            {t('listFeedback.clear')}
+          </Button>
+        </div>
+      );
+    } else {
+      standsClear = false;
+      content = (
+        <div className='flex flex-col gap-4'>
+          <ul
+            aria-label={t('tasks.title')}
+            className={cn(
+              ROW_STACK,
+              'transition-opacity',
+              loading && 'opacity-60',
+            )}
+          >
+            {(rows ?? []).map((task) => (
+              <TaskRow
+                key={task.id}
+                task={task}
+                now={now}
+                busy={toggling !== null}
+                onToggle={handle.can ? toggle : undefined}
+                onDelete={deletePermission.can ? setDeleting : undefined}
+                to={{
+                  pathname: encodeURIComponent(task.id),
+                  search: location.search,
+                }}
+              />
+            ))}
+          </ul>
+          <DataTablePagination
+            table={pager}
+            pageSizeOptions={PAGE_SIZES}
+            showSelectedCount={false}
+            disabled={loading}
+          />
+        </div>
+      );
+    }
 
-  // The filters, a menu in the header (the keyword in its search box at the top). The status is the tabs', so it is not
-  // here; the due time is asked of what is still to do, so the Done tab goes without it.
-  const filterDimensions: FilterDimension[] = [
-    ...(onlyDone
-      ? []
-      : [
-          {
-            key: 'due',
-            label: t('tasks.fields.dueAt'),
-            options: DUE_FILTERS.map((value) => ({
-              value,
-              label: t(`tasks.due.${value}`),
-              // Past due wears the clock the rows show by an overdue task; the others have no mark of their own.
-              icon:
-                value === 'overdue' ? (
-                  <ClockAlertIcon
-                    aria-hidden='true'
-                    className='size-3.5 shrink-0 text-destructive'
-                  />
-                ) : undefined,
-            })),
-            value: due ?? null,
-            onChange: (value: string | null) => changeParams({ due: value }),
-          },
-        ]),
-    ...(view === 'all'
-      ? [
-          {
-            key: 'ownerId',
-            label: t('tasks.fields.owner'),
-            options: (owners.data?.data ?? []).map((person) => ({
-              value: person.id,
-              label: person.name,
-              // Each person as their avatar shows them on the rows, so the eye finds them by it.
-              icon: (
-                <InitialAvatar
-                  id={person.id}
-                  name={person.name}
-                  size='sm'
-                  className='data-[size=sm]:size-5'
-                />
-              ),
-            })),
-            value: ownerId ?? null,
-            valueLabel: ownerName,
-            onChange: (value: string | null) =>
-              changeParams({ ownerId: value }),
-            search: {
-              value: ownerQuery,
-              onChange: setOwnerQuery,
-              placeholder: t('tasks.owner.placeholder'),
+    return { content, standsClear };
+  }
+  const { content, standsClear } = renderContent();
+  function taskFilters(): FilterDimension[] {
+    // The filters, a menu in the header (the keyword in its search box at the top). The status is the tabs', so it is not
+    // here; the due time is asked of what is still to do, so the Done tab goes without it.
+    return [
+      ...(onlyDone
+        ? []
+        : [
+            {
+              key: 'due',
+              label: t('tasks.fields.dueAt'),
+              options: DUE_FILTERS.map((value) => ({
+                value,
+                label: t(`tasks.due.${value}`),
+                // Past due wears the clock the rows show by an overdue task; the others have no mark of their own.
+                icon:
+                  value === 'overdue' ? (
+                    <ClockAlertIcon
+                      aria-hidden='true'
+                      className='size-3.5 shrink-0 text-destructive'
+                    />
+                  ) : undefined,
+              })),
+              value: due ?? null,
+              onChange: (value: string | null) => changeParams({ due: value }),
             },
-          },
-        ]
-      : []),
-    {
-      key: 'platform',
-      label: t('tasks.fields.integration'),
-      options: PLATFORM_FILTERS.map((value) => ({
-        value,
-        label:
-          value === 'internal'
-            ? t('tasks.integration.none')
-            : t(platformCopyKey(value, 'name')),
-        icon:
-          value === 'internal' ? undefined : (
-            <PlatformMark platform={value} className='size-4 shrink-0' />
-          ),
-      })),
-      value: platform ?? null,
-      onChange: (value: string | null) => changeParams({ platform: value }),
-    },
-  ];
-
+          ]),
+      ...(view === 'all'
+        ? [
+            {
+              key: 'ownerId',
+              label: t('tasks.fields.owner'),
+              options: (owners.data?.data ?? []).map((person) => ({
+                value: person.id,
+                label: person.name,
+                // Each person as their avatar shows them on the rows, so the eye finds them by it.
+                icon: (
+                  <InitialAvatar
+                    id={person.id}
+                    name={person.name}
+                    size='sm'
+                    className='data-[size=sm]:size-5'
+                  />
+                ),
+              })),
+              value: ownerId ?? null,
+              valueLabel: ownerName,
+              onChange: (value: string | null) =>
+                changeParams({ ownerId: value }),
+              search: {
+                value: ownerQuery,
+                onChange: setOwnerQuery,
+                placeholder: t('tasks.owner.placeholder'),
+              },
+            },
+          ]
+        : []),
+      {
+        key: 'platform',
+        label: t('tasks.fields.integration'),
+        options: PLATFORM_FILTERS.map((value) => ({
+          value,
+          label:
+            value === 'internal'
+              ? t('tasks.integration.none')
+              : t(platformCopyKey(value, 'name')),
+          icon:
+            value === 'internal' ? undefined : (
+              <PlatformMark platform={value} className='size-4 shrink-0' />
+            ),
+        })),
+        value: platform ?? null,
+        onChange: (value: string | null) => changeParams({ platform: value }),
+      },
+    ];
+  }
+  const filterDimensions = taskFilters();
   const filterKeyword = {
     applied: search,
     inputProps,
@@ -587,99 +670,103 @@ function TaskList({
 
   const sortOffered = (TASK_SORTS as readonly string[]).includes(sortKey(sort));
 
+  function renderToolbar() {
+    return (
+      <div
+        className={cn(
+          '-mx-4 sm:-mx-6 flex flex-wrap items-center gap-x-6 gap-y-2 px-4 sm:px-6 pb-3 md:-mx-8 md:px-8',
+          // With filters applied their row follows straight on, the one rule under it closing the header.
+          !filtersApplied && 'border-b',
+        )}
+      >
+        <PageHeader title={t('tasks.title')} />
+        <nav aria-label={t('tasks.views.label')} className={TAB_ROW_NAV}>
+          {tabs.map(({ tab, total }) => {
+            const target = tabTarget(tab);
+            const current = tab === shownTab;
+            return (
+              <Link
+                key={tab}
+                aria-current={current ? 'page' : undefined}
+                className={tabLinkClassName('default', 'gap-2')}
+                to={target}
+              >
+                {tab === 'mine' ? (
+                  <CircleUserRoundIcon
+                    aria-hidden='true'
+                    className='size-4 shrink-0 text-primary'
+                  />
+                ) : (
+                  <TaskMark done={tab === 'done'} />
+                )}
+                {t(`tasks.views.${tab}`)}
+                {total !== undefined ? (
+                  <span className='font-normal text-muted-foreground tabular-nums'>
+                    {total}
+                  </span>
+                ) : null}
+              </Link>
+            );
+          })}
+        </nav>
+        <div className='ml-auto flex flex-wrap items-center gap-1'>
+          {loading && rows !== undefined ? (
+            <Spinner className='text-muted-foreground' />
+          ) : null}
+          <FilterMenu
+            dimensions={filterDimensions}
+            keyword={filterKeyword}
+            onClear={clearFilters}
+          />
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant='ghost'
+                  aria-label={t('tasks.sorts.label')}
+                  className='aria-expanded:bg-tint'
+                />
+              }
+            >
+              <ArrowDownUpIcon data-icon='inline-start' />
+              {/* On a phone the icon alone, so the tools stay on the title's line; the menu says which is chosen. */}
+              <span className='max-md:hidden'>
+                {sortOffered
+                  ? t(`tasks.sorts.${sortKey(sort)}`)
+                  : t('tasks.sorts.label')}
+              </span>
+              <ChevronDownIcon
+                data-icon='inline-end'
+                className='max-md:hidden'
+              />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align='end' className='w-auto min-w-40'>
+              <DropdownMenuRadioGroup
+                value={sortKey(sort)}
+                onValueChange={(value: string) => {
+                  const [id = '', order = ''] = value.split(':');
+                  tableState.onSortingChange([{ id, desc: order === 'desc' }]);
+                }}
+              >
+                {TASK_SORTS.map((key) => (
+                  <DropdownMenuRadioItem key={key} value={key} closeOnClick>
+                    {t(`tasks.sorts.${key}`)}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </div>
+    );
+  }
   return (
     <PageContainer>
       <div className='flex flex-col @container'>
         {/* The tabs right after the title and the list's tools at the far end, wrapping as they must on a narrow screen. Its rule
             crosses the whole content area, undoing the page's padding. */}
-        <div
-          className={cn(
-            '-mx-4 sm:-mx-6 flex flex-wrap items-center gap-x-6 gap-y-2 px-4 sm:px-6 pb-3 md:-mx-8 md:px-8',
-            // With filters applied their row follows straight on, the one rule under it closing the header.
-            !filtersApplied && 'border-b',
-          )}
-        >
-          <PageHeader title={t('tasks.title')} />
-          <nav aria-label={t('tasks.views.label')} className={TAB_ROW_NAV}>
-            {tabs.map(({ tab, total }) => {
-              const target = tabTarget(tab);
-              const current = tab === shownTab;
-              return (
-                <Link
-                  key={tab}
-                  aria-current={current ? 'page' : undefined}
-                  className={tabLinkClassName('default', 'gap-2')}
-                  to={target}
-                >
-                  {tab === 'mine' ? (
-                    <CircleUserRoundIcon
-                      aria-hidden='true'
-                      className='size-4 shrink-0 text-primary'
-                    />
-                  ) : (
-                    <TaskMark done={tab === 'done'} />
-                  )}
-                  {t(`tasks.views.${tab}`)}
-                  {total !== undefined ? (
-                    <span className='font-normal text-muted-foreground tabular-nums'>
-                      {total}
-                    </span>
-                  ) : null}
-                </Link>
-              );
-            })}
-          </nav>
-          <div className='ml-auto flex flex-wrap items-center gap-1'>
-            {loading && rows !== undefined ? (
-              <Spinner className='text-muted-foreground' />
-            ) : null}
-            <FilterMenu
-              dimensions={filterDimensions}
-              keyword={filterKeyword}
-              onClear={clearFilters}
-            />
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    variant='ghost'
-                    aria-label={t('tasks.sorts.label')}
-                    className='aria-expanded:bg-tint'
-                  />
-                }
-              >
-                <ArrowDownUpIcon data-icon='inline-start' />
-                {/* On a phone the icon alone, so the tools stay on the title's line; the menu says which is chosen. */}
-                <span className='max-md:hidden'>
-                  {sortOffered
-                    ? t(`tasks.sorts.${sortKey(sort)}`)
-                    : t('tasks.sorts.label')}
-                </span>
-                <ChevronDownIcon
-                  data-icon='inline-end'
-                  className='max-md:hidden'
-                />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align='end' className='w-auto min-w-40'>
-                <DropdownMenuRadioGroup
-                  value={sortKey(sort)}
-                  onValueChange={(value: string) => {
-                    const [id = '', order = ''] = value.split(':');
-                    tableState.onSortingChange([
-                      { id, desc: order === 'desc' },
-                    ]);
-                  }}
-                >
-                  {TASK_SORTS.map((key) => (
-                    <DropdownMenuRadioItem key={key} value={key} closeOnClick>
-                      {t(`tasks.sorts.${key}`)}
-                    </DropdownMenuRadioItem>
-                  ))}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </div>
+
+        {renderToolbar()}
         {/* The filters applied, at the top of the list from its left, as on the other lists: a row of their own, ruled
             as the list's rows are. */}
         {filtersApplied ? (

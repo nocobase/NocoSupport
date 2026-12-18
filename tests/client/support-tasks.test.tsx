@@ -756,7 +756,6 @@ describe('tasks list', () => {
         {
           externalUrl: 'noco/app#60',
           externalPlatform: 'github',
-          externalPlatform: 'github',
           ownerId: expect.any(String),
           dueAt: null,
         },
@@ -917,12 +916,39 @@ describe('tasks list', () => {
           description: null,
           externalRepo: 'noco/app',
           externalPlatform: 'github',
-          externalPlatform: 'github',
           ownerId: expect.any(String),
           dueAt: null,
         },
       ]),
     );
+  });
+
+  it('keeps a rejected quick task editable and retries with the corrected title', async () => {
+    const sent: unknown[] = [];
+    createTask = ({ json }) => {
+      sent.push(json);
+      return sent.length === 1
+        ? apiError(400, 'INVALID_INPUT')
+        : { data: summary };
+    };
+    await render('/tasks/mine');
+    await userEvent.click(
+      await screen.findByRole('button', { name: enUS.tasks.new }),
+    );
+    const title = await screen.findByRole('textbox', {
+      name: enUS.tasks.fields.title,
+    });
+    await userEvent.type(title, 'Call{Enter}');
+    await screen.findByText(enUS.tasks.form.createFailed);
+    expect(title).toHaveValue('Call');
+    await userEvent.type(title, ' back{Enter}');
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]).toMatchObject({
+      title: 'Call back',
+      description: null,
+      dueAt: null,
+    });
+    expect(sent[1]).not.toHaveProperty('externalPlatform');
   });
 
   it('creates a task in place from the head of the list, ready for the next, and Escape leaves it', async () => {
@@ -2684,10 +2710,10 @@ describe('an unknown result (5xx) on a task write', () => {
   });
 
   it('creates a task by sending the same request again with the same key', async () => {
-    let calls = 0;
-    createTask = () => {
-      calls += 1;
-      return calls === 1 ? apiError(500) : { data: detail };
+    const sent: unknown[] = [];
+    createTask = ({ json }) => {
+      sent.push(json);
+      return sent.length === 1 ? apiError(500) : { data: detail };
     };
     await render('/tasks/mine/new');
     const dialog = await screen.findByRole('dialog');
@@ -2708,6 +2734,7 @@ describe('an unknown result (5xx) on a task write', () => {
     const creates = keys.filter((item) => item.path === 'tasks');
     expect(creates).toHaveLength(2);
     expect(creates[1]?.key).toBe(creates[0]?.key);
+    expect(sent[1]).toEqual(sent[0]);
   });
 });
 
