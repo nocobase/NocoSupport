@@ -33,6 +33,8 @@ export class WechatProvider extends ServiceProvider<AppPluginApplication> {
   public readonly name: string = '@nocobase/app-plugin-wechat';
   private schedule: { shutdown(): Promise<void> } | undefined;
 
+  private unsubscribe: (() => void) | undefined;
+
   public override register(): void {
     const { container, config } = this.app;
     container.singleton(wechatInternalToken, (resolver) => {
@@ -67,10 +69,14 @@ export class WechatProvider extends ServiceProvider<AppPluginApplication> {
   public override async start(): Promise<void> {
     // Every WeCom connection's channel is added, so what waits in a disabled one is kept and sent once it is on.
     const service = this.app.container.resolve(wechatInternalToken);
-    for (const connection of await this.app.container
-      .resolve(connectionsToken)
-      .list(WECHAT_PLATFORM))
+    const connections = this.app.container.resolve(connectionsToken);
+    for (const connection of await connections.list(WECHAT_PLATFORM))
       service.channel(connection.id);
+    this.unsubscribe = connections.onChange((change) => {
+      if (change.platform !== WECHAT_PLATFORM) return;
+      if (change.type === 'created') service.channel(change.id);
+      if (change.type === 'deleted') service.removeChannel(change.id);
+    });
     if ((this.app.config.get<WechatConfig>('wechat') ?? {}).schedule === false)
       return;
     const schedule = this.app.container
@@ -87,6 +93,8 @@ export class WechatProvider extends ServiceProvider<AppPluginApplication> {
   }
 
   public override async shutdown(): Promise<void> {
+    this.unsubscribe?.();
+    this.unsubscribe = undefined;
     await this.schedule?.shutdown();
     this.schedule = undefined;
   }

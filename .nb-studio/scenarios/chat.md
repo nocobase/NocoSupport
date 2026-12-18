@@ -99,6 +99,12 @@ function: Chat intake
     "requires": ["device"]
   },
   {
+    "key": "chat.new-connection",
+    "title": "Send the first outbound message through a new WhatsApp, Teams, or WeCom connection",
+    "expected": "The recipient sees the message exactly once without an application restart or an incoming message to activate the connection.",
+    "requires": ["device"]
+  },
+  {
     "key": "chat.real",
     "title": "Deliver a chat response to a customer",
     "expected": "The customer sees the reply in the originating chat.",

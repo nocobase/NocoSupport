@@ -28,6 +28,8 @@ export const teamsInternalToken: ServiceToken<DefaultTeamsService> =
 export class TeamsProvider extends ServiceProvider<AppPluginApplication> {
   public readonly name: string = '@nocobase/app-plugin-teams';
 
+  private unsubscribe: (() => void) | undefined;
+
   public override register(): void {
     const { container, config } = this.app;
     container.singleton(teamsInternalToken, (resolver) => {
@@ -64,9 +66,19 @@ export class TeamsProvider extends ServiceProvider<AppPluginApplication> {
   public override async start(): Promise<void> {
     // Every Teams connection's channel is added, so what waits in a disabled one is kept and sent once it is on.
     const service = this.app.container.resolve(teamsInternalToken);
-    for (const connection of await this.app.container
-      .resolve(connectionsToken)
-      .list(TEAMS_PLATFORM))
+    const connections = this.app.container.resolve(connectionsToken);
+    for (const connection of await connections.list(TEAMS_PLATFORM))
       service.channel(connection.id);
+    this.unsubscribe = connections.onChange((change) => {
+      if (change.platform !== TEAMS_PLATFORM) return;
+      if (change.type === 'created') service.channel(change.id);
+      if (change.type === 'deleted') service.removeChannel(change.id);
+    });
+  }
+
+  public override shutdown(): Promise<void> {
+    this.unsubscribe?.();
+    this.unsubscribe = undefined;
+    return Promise.resolve();
   }
 }

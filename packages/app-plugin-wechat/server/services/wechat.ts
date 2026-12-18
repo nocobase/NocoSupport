@@ -98,6 +98,11 @@ export class DefaultWechatService implements WechatService {
     await this.gatewayFor({ connectionId: null, ...input }).signIn(true);
   }
 
+  removeChannel(connectionId: string): void {
+    this.made.delete(connectionId);
+    this.deps.messaging().removeChannel(WECHAT_PLATFORM, connectionId);
+  }
+
   channel(connectionId: string): WechatChannel {
     let channel = this.made.get(connectionId);
     if (!channel) {

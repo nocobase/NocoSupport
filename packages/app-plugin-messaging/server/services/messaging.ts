@@ -63,6 +63,10 @@ export class DefaultMessagingService implements MessagingService {
     this.registered.set(key(channel.platform, channel.connectionId), channel);
   }
 
+  removeChannel(platform: string, connectionId: string): void {
+    this.registered.delete(key(platform, connectionId));
+  }
+
   channel(
     platform: string,
     connectionId: string,
