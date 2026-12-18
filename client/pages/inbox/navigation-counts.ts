@@ -1,6 +1,10 @@
 import { useApiClient, useRealtimeTopic } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  type QueryClient,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router';
 
@@ -15,7 +19,8 @@ import {
 
 /**
  * Every count the staff sidebar shows, read in one request (`GET /supportNavigationCounts`), each its list's total
- * under that list's own permissions. Read again on the events below, on moving to another page and every minute.
+ * under that list's own permissions. A live event reads again only the counts it touches; all are read again on moving
+ * to another page once no longer fresh, and every minute.
  */
 export const NAVIGATION_COUNTS_KEY = ['support', 'navigationCounts'] as const;
 
@@ -36,6 +41,99 @@ const TICKET_VIEWS = [
   'tickets-breached',
   'tickets-warning',
 ] as const;
+
+/** The counts a change to tickets can move. */
+const TICKET_COUNTS = ['myTickets', ...TICKET_VIEWS] as const;
+
+// Events that come together (a change announced on two topics, several tickets moved at once) read their counts in
+// one request.
+const BATCH_MS = 50;
+
+type CountsAnswer = { data?: Record<string, number> };
+type Request = (options: {
+  path: string;
+  query: Record<string, string>;
+}) => Promise<CountsAnswer>;
+
+/** Counts waiting to be read again, by query client, with the timer that reads them. */
+const pendingByClient = new WeakMap<
+  QueryClient,
+  { names: Set<string>; timer: ReturnType<typeof setTimeout> }
+>();
+
+/**
+ * Reads again only `names` of the counts each sidebar holds, and keeps the others as they were: a task changing reads
+ * the tasks' count, not the tickets'. A count the answer leaves out (no longer readable, or failed) is dropped, as a
+ * full read would. Their time read stays the full read's, so moving to another page still reads all once it is old.
+ */
+function refreshCounts(
+  queryClient: QueryClient,
+  request: Request,
+  names: readonly string[],
+): void {
+  const pending = pendingByClient.get(queryClient);
+  if (pending) {
+    for (const name of names) pending.names.add(name);
+    return;
+  }
+  const batch = {
+    names: new Set(names),
+    timer: setTimeout(() => {
+      pendingByClient.delete(queryClient);
+      void readAgain(queryClient, request, batch.names);
+    }, BATCH_MS),
+  };
+  pendingByClient.set(queryClient, batch);
+}
+
+async function readAgain(
+  queryClient: QueryClient,
+  request: Request,
+  changed: ReadonlySet<string>,
+): Promise<void> {
+  // Each sidebar's query is keyed by the counts it shows; only those it shows are read.
+  const queries = queryClient
+    .getQueryCache()
+    .findAll({ queryKey: NAVIGATION_COUNTS_KEY })
+    .filter((query) => query.state.data !== undefined);
+  const shownOf = (key: readonly unknown[]) =>
+    String(key[NAVIGATION_COUNTS_KEY.length] ?? '')
+      .split(',')
+      .filter((name) => changed.has(name));
+  const asked = [
+    ...new Set(queries.flatMap((query) => shownOf(query.queryKey))),
+  ];
+  if (!asked.length) return;
+  let fresh: Record<string, number>;
+  try {
+    fresh =
+      (
+        await request({
+          path: 'supportNavigationCounts',
+          query: { names: asked.join(',') },
+        })
+      ).data ?? {};
+  } catch {
+    void queryClient.invalidateQueries({ queryKey: NAVIGATION_COUNTS_KEY });
+    return;
+  }
+  for (const query of queries) {
+    const own = shownOf(query.queryKey);
+    if (!own.length) continue;
+    queryClient.setQueryData<CountsAnswer>(
+      query.queryKey,
+      (old) => {
+        const data = { ...old?.data };
+        for (const name of own) {
+          if (name in fresh) data[name] = fresh[name]!;
+          else delete data[name];
+        }
+        return { ...old, data };
+      },
+      { updatedAt: query.state.dataUpdatedAt },
+    );
+  }
+}
 
 /**
  * The counts the viewer may see, by the grant of the page or list each counts, as each entry shows only to who may
@@ -110,12 +208,23 @@ export function useNavigationCounts(): Readonly<Record<string, number>> {
 
 const NONE: Readonly<Record<string, number>> = Object.freeze({});
 
-/** Reads the counts again, as when an item on a counted list was dealt with on its page. */
-export function useRefreshNavigationCounts(): () => void {
+/**
+ * Reads again the counts named, keeping the others, as when an item on a counted list was dealt with on its page.
+ * `names` is read once, when first called.
+ */
+export function useRefreshNavigationCounts(
+  names: readonly string[],
+): () => void {
+  const api = useApiClient();
   const queryClient = useQueryClient();
+  const namesRef = useRef(names);
   return useCallback(() => {
-    void queryClient.invalidateQueries({ queryKey: NAVIGATION_COUNTS_KEY });
-  }, [queryClient]);
+    refreshCounts(
+      queryClient,
+      (options) => api.request<CountsAnswer>(options),
+      namesRef.current,
+    );
+  }, [api, queryClient]);
 }
 
 /**
@@ -124,18 +233,24 @@ export function useRefreshNavigationCounts(): () => void {
  * on a page that did not announce it shows on the next one.
  */
 export function useNavigationCountsLive(): void {
-  const refresh = useRefreshNavigationCounts();
+  // Each event reads again only the counts it can move.
+  const refreshTickets = useRefreshNavigationCounts(TICKET_COUNTS);
+  const refreshTasks = useRefreshNavigationCounts(['tasks']);
+  const refreshMail = useRefreshNavigationCounts(['pendingMail']);
+  const refreshForms = useRefreshNavigationCounts(['formRequests']);
+  const refreshGaps = useRefreshNavigationCounts(['knowledgeGaps']);
+  const refreshApprovals = useRefreshNavigationCounts(['approvals']);
   // Each topic watched only by who may see what it counts, as the server tells no one else on it.
   const names = useCountNames() ?? [];
   useTicketsChanged(
-    refresh,
+    refreshTickets,
     names.some((name) => name === 'myTickets' || name.startsWith('tickets-')),
   );
-  useTasksChanged(refresh, names.includes('tasks'));
-  useIntakeChanged('mail', refresh, names.includes('pendingMail'));
-  useIntakeChanged('forms', refresh, names.includes('formRequests'));
-  useDataChange(['knowledgeGaps'], refresh);
-  useRealtimeTopic(SUPPORT_INBOX_TOPIC, refresh);
+  useTasksChanged(refreshTasks, names.includes('tasks'));
+  useIntakeChanged('mail', refreshMail, names.includes('pendingMail'));
+  useIntakeChanged('forms', refreshForms, names.includes('formRequests'));
+  useDataChange(['knowledgeGaps'], refreshGaps);
+  useRealtimeTopic(SUPPORT_INBOX_TOPIC, refreshApprovals);
   const queryClient = useQueryClient();
   const { pathname } = useLocation();
   const shownPathRef = useRef(pathname);

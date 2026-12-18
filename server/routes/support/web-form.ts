@@ -30,6 +30,7 @@ import {
 import { readSetting } from '../../support/settings.js';
 import { RECORD_NAME_MAX, TICKET_TITLE_WIDTH } from '../../support/values.js';
 import {
+  CountOnly,
   Page,
   NameWithin,
   PageSize,
@@ -484,6 +485,7 @@ export const supportWebFormRoutes: AppApiRouteContribution<Application> =
         z.object({
           page: Page,
           pageSize: PageSize,
+          countOnly: CountOnly,
           // What waits for a person, what became a ticket, or what was ignored.
           view: z.enum(STATES).default('pending'),
           // Words of the subject, or of the name, address or company the person typed.
@@ -491,7 +493,7 @@ export const supportWebFormRoutes: AppApiRouteContribution<Application> =
         }),
       ),
       async (c) => {
-        const { page, pageSize, view, q } = c.req.valid('query');
+        const { page, pageSize, countOnly, view, q } = c.req.valid('query');
         const repository = root().repository('supportFormRequests');
         const filter: Condition = (f) =>
           f.and([
@@ -508,6 +510,8 @@ export const supportWebFormRoutes: AppApiRouteContribution<Application> =
               : []),
           ]);
         const total = await repository.count({ filter });
+        if (countOnly === 'true')
+          return c.json({ data: [], meta: { total, page, pageSize } });
         const rows = await repository.findMany({
           filter,
           sort: (s) =>

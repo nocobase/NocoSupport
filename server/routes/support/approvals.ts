@@ -369,6 +369,15 @@ export function approvalRoutes(deps: ApprovalRouteDeps): Hono<SupportEnv> {
               s.field(query.sort)[query.order]().nullsLast(),
               s.field('id').asc(),
             ];
+      if (query.countOnly === 'true')
+        return c.json({
+          data: [],
+          meta: {
+            page: query.page,
+            pageSize: query.pageSize,
+            total: await approvals.count(where),
+          },
+        });
       const [rows, total] = await Promise.all([
         approvals.findMany({
           ...where,

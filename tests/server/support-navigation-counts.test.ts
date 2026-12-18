@@ -130,6 +130,20 @@ test("the sidebar's counts are each list's own total, under that list's permissi
     (await send(nobody, 'GET', '/supportNavigationCounts')).body.data,
   ).toEqual({});
 
+  // A list asked for its total alone reads no rows, and totals the same in any order.
+  for (const sort of ['updatedAt', 'attention']) {
+    const full = await send(agent, 'GET', `/tickets?view=mine&sort=${sort}`);
+    const counted = await send(
+      agent,
+      'GET',
+      `/tickets?view=mine&sort=${sort}&countOnly=true`,
+    );
+    expect(counted.status).toBe(200);
+    expect(counted.body.data).toEqual([]);
+    expect(counted.body.meta.total).toBe(full.body.meta.total);
+    expect(full.body.data).toHaveLength(2);
+  }
+
   // Only the counts asked for; a name it does not know is no count.
   expect(
     (

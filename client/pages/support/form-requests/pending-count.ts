@@ -54,4 +54,6 @@ export function useRefreshFormChannelOn(): () => void {
 }
 
 /** Reads the count again, as when a request on the list was made a ticket or set aside. */
-export const useRefreshFormRequestsCount = useRefreshNavigationCounts;
+export function useRefreshFormRequestsCount(): () => void {
+  return useRefreshNavigationCounts(['formRequests']);
+}

@@ -16,6 +16,7 @@ import {
 import { CompanyLogo } from './schemas.js';
 import {
   NameWithin,
+  CountOnly,
   Page,
   PageSize,
   RequestText,
@@ -317,6 +318,7 @@ export const ListTicketsQuery = z.object({
   }),
   page: Page,
   pageSize: PageSize,
+  countOnly: CountOnly,
   sort: z
     .enum([
       'number',

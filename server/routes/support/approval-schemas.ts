@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { APPROVAL_STATES } from '../../lifecycles/approvals.js';
 import { TICKET_STATES } from '../../support/values.js';
 import { CompanyLogo } from './schemas.js';
-import { Page, PageSize, RequestText, Search } from './shared.js';
+import { CountOnly, Page, PageSize, RequestText, Search } from './shared.js';
 import {
   AvailableTransition,
   FileIds,
@@ -218,6 +218,7 @@ export const ListApprovalsQuery = z.object({
   }),
   page: Page,
   pageSize: PageSize,
+  countOnly: CountOnly,
   sort: z
     .enum(['updatedAt', 'submittedAt', 'amount', 'number', 'status'])
     .default('updatedAt')

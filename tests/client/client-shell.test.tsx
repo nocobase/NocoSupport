@@ -303,6 +303,44 @@ describe('application shell', () => {
     await waitFor(() => expect(countReads()).toBe(2));
   });
 
+  it('reads again only the counts a change touches: a task changing reads no ticket count', async () => {
+    const request = renderApplication('/', true, [
+      createRoute(
+        'myTickets',
+        '/my-tickets',
+        'required',
+        HomePage,
+        'application',
+        'My tickets',
+      ),
+    ]);
+    const countReads = () =>
+      request.mock.calls
+        .map(([options]) => options as { path: string; query?: any })
+        .filter((options) => options.path === 'supportNavigationCounts')
+        .map((options) => String(options.query?.names));
+    await screen.findByRole('link', { name: 'My tickets · 7' });
+    expect(countReads()).toHaveLength(1);
+
+    await request.announce('support:tasks', { ids: ['task-1'] });
+    await waitFor(() => expect(countReads()).toHaveLength(2));
+    expect(countReads()[1]).toBe('tasks');
+    // The tickets' counts stay as they were read.
+    expect(screen.getByRole('link', { name: 'My tickets · 7' })).toBeVisible();
+
+    await request.announce('support:tickets', { ids: ['ticket-1'] });
+    await waitFor(() => expect(countReads()).toHaveLength(3));
+    expect(countReads()[2]!.split(',').sort()).toEqual(
+      [
+        'myTickets',
+        'tickets-awaitingReply',
+        'tickets-breached',
+        'tickets-unassigned',
+        'tickets-warning',
+      ].sort(),
+    );
+  });
+
   it('counts the open knowledge gaps beside their own entry', async () => {
     renderApplication('/', true, [
       createRoute(
@@ -721,8 +759,20 @@ function renderApplication(
       ),
   };
   // The inbox count's refresh subscribes to realtime; no connection in this shell test.
+  const watchers = new Map<
+    string,
+    { onEvent: (event: { payload: unknown }) => void }
+  >();
   const realtimeClient = {
-    watch: vi.fn(() => ({ close: vi.fn() })),
+    watch: vi.fn(
+      (
+        topic: string,
+        watcher: { onEvent: (event: { payload: unknown }) => void },
+      ) => {
+        watchers.set(topic, watcher);
+        return { close: vi.fn() };
+      },
+    ),
     subscribe: vi.fn(() => vi.fn()),
     onOpen: vi.fn(() => vi.fn()),
   };
@@ -766,7 +816,11 @@ function renderApplication(
       </QueryClientProvider>
     </ClientApplicationContext.Provider>,
   );
-  return apiClient.request;
+  // The API's requests, and a way to announce a change on a realtime topic as the server does.
+  return Object.assign(apiClient.request, {
+    announce: (topic: string, payload: unknown) =>
+      act(() => watchers.get(topic)?.onEvent({ payload })),
+  });
 }
 
 function createTestAuthClient(authenticated: boolean) {

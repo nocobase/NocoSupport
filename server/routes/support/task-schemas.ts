@@ -2,7 +2,14 @@ import { z } from 'zod';
 
 import { TASK_STATES } from '../../lifecycles/tasks.js';
 import { TICKET_STATES, TICKET_TITLE_WIDTH } from '../../support/values.js';
-import { NameWithin, Page, PageSize, RequestText, Search } from './shared.js';
+import {
+  CountOnly,
+  NameWithin,
+  Page,
+  PageSize,
+  RequestText,
+  Search,
+} from './shared.js';
 import { CompanyLogo } from './schemas.js';
 import {
   AvailableTransition,
@@ -142,6 +149,7 @@ export const ListTasksQuery = z.object({
   }),
   page: Page,
   pageSize: PageSize,
+  countOnly: CountOnly,
   sort: z
     .enum(['dueAt', 'status', 'updatedAt', 'createdAt'])
     .default('dueAt')

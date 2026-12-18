@@ -426,6 +426,15 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
       if (!policy)
         throw denied('TASK_VIEW_DENIED', 'Viewing tasks is not allowed.');
       const tasks = database.repository('tasks').withPolicy(policy);
+      if (query.countOnly === 'true')
+        return c.json({
+          data: [],
+          meta: {
+            page: query.page,
+            pageSize: query.pageSize,
+            total: await tasks.count(where),
+          },
+        });
       const [rows, total] = await Promise.all([
         tasks.findMany({
           ...where,

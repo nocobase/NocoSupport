@@ -56,4 +56,6 @@ export function useRefreshMailChannelOn(): () => void {
 }
 
 /** Reads the count again, as when mail on the list was claimed, ignored or retried. */
-export const useRefreshPendingMailCount = useRefreshNavigationCounts;
+export function useRefreshPendingMailCount(): () => void {
+  return useRefreshNavigationCounts(['pendingMail']);
+}

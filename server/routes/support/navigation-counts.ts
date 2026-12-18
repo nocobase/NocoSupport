@@ -79,8 +79,8 @@ export function navigationCountRoutes(
           const target = new URL(`${base}${path}`, url);
           for (const [key, value] of Object.entries({
             ...query,
-            page: '1',
-            pageSize: '1',
+            // Only the total: the list counts under its own permissions and filters, and reads no rows.
+            countOnly: 'true',
           }))
             target.searchParams.set(key, value);
           try {

@@ -76,6 +76,7 @@ import { CompanyLogo } from './schemas.js';
 import { SubstatusRef } from './ticket-schemas.js';
 import { PRIORITIES } from '../../support/values.js';
 import {
+  CountOnly,
   Page,
   PageSize,
   requireAction,
@@ -4427,11 +4428,12 @@ export function agentRunRoutes(
       z.object({
         page: Page,
         pageSize: PageSize,
+        countOnly: CountOnly,
         status: z.enum(['open', 'resolved']).default('open'),
       }),
     ),
     async (c) => {
-      const { page, pageSize, status } = c.req.valid('query');
+      const { page, pageSize, countOnly, status } = c.req.valid('query');
       const repository = root().repository('supportKnowledgeGaps');
       const filter = { status };
       const [total, open, resolved] = await Promise.all([
@@ -4439,6 +4441,11 @@ export function agentRunRoutes(
         repository.count({ filter: { status: 'open' } }),
         repository.count({ filter: { status: 'resolved' } }),
       ]);
+      if (countOnly === 'true')
+        return c.json({
+          data: [],
+          meta: { total, page, pageSize, counts: { open, resolved } },
+        });
       const rows = await repository.findMany({
         filter,
         sort: (s) =>
