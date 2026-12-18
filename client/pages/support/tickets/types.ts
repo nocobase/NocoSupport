@@ -439,6 +439,8 @@ export interface TicketsOutletContext {
   readonly queueTools?: QueueTools;
   /** Set by a list of tickets: the queue's next tickets. */
   readonly queueMore?: QueueMore;
+  /** Set by a list of tickets whose read failed (and is not being read again): the queue says so, offering `reload`. */
+  readonly queueError?: unknown;
   /** Set by a list of tickets: the tags and sub-statuses it read (`useTicketOptions`), so the ticket does not read them again. */
   readonly ticketOptions?: TicketOptionsState;
 }

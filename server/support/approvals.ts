@@ -135,7 +135,8 @@ export async function approvalDecidingSets(
 
 /**
  * Of `userIds`, those who may decide approvals: a permission set assigned to them, or to every signed-in person,
- * grants it, or they hold the unrestricted one. Two reads for any number of people. Read from the stored permission
+ * grants it, or they hold the unrestricted one. Three reads for any number of people (two when a deciding set is
+ * given to everyone signed in), each set's grants included. Read from the stored permission
  * sets through `connection`, so it answers inside the transaction that asks (the authorization service would wait for
  * another connection).
  */

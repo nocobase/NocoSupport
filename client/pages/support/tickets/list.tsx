@@ -732,6 +732,8 @@ export function TicketList({
     ticketOptions,
     queue,
     queueMore,
+    // While it is read again, the queue shows its placeholder rows rather than the error it is retrying.
+    queueError: loading ? undefined : error,
     queueTools: {
       view: ownView ?? view,
       ownOnly,

@@ -27,6 +27,7 @@ import type {
 import { useLiveSummarySla } from './live-sla.js';
 import { QueueBar, QueueFoot } from './queue-bar.js';
 import { QueueOwner, QueueOwnerPicker } from './queue-owner.js';
+import { LoadError } from '../../load-error.js';
 import { RelativeTime } from '../../relative-time.js';
 import { Hint } from '#components/hint';
 import {
@@ -191,6 +192,21 @@ export function QueueSkeleton(): ReactElement {
           <Skeleton className='h-4 w-2/3' />
         </div>
       ))}
+    </div>
+  );
+}
+
+/** The queue's tickets could not be read: said in the queue's own column, with a retry, the ticket staying put. */
+export function QueueError({
+  error,
+  onRetry,
+}: {
+  readonly error: unknown;
+  readonly onRetry: () => void;
+}): ReactElement {
+  return (
+    <div className='p-3'>
+      <LoadError error={error} onRetry={onRetry} />
     </div>
   );
 }

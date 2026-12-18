@@ -1250,29 +1250,128 @@ describe('ticket page', () => {
     expect(within(message).queryByText(/portal/iu)).toBeNull();
   });
 
-  it('reads what its parts share once as it opens: the agents’ insights, the translations, the tags', async () => {
-    for (const route of ['/tickets/all/t-1', '/my-tickets/t-1']) {
-      api.mockClear();
-      const view = await render(route);
+  const getsOf = (path: string) =>
+    api.mock.calls.filter(
+      ([call]) => (call.method ?? 'GET') === 'GET' && call.path === path,
+    ).length;
+  /** A promise and what settles it, for an answer held back until a test lets it go. */
+  function held<T>(): { promise: Promise<T>; release: (value: T) => void } {
+    let release!: (value: T) => void;
+    const promise = new Promise<T>((resolve) => {
+      release = resolve;
+    });
+    return { promise, release };
+  }
+  /** Lets every answer under way arrive and what it starts run, a few rounds over. */
+  const settle = () =>
+    act(() => new Promise<void>((resolve) => setTimeout(resolve, 80)));
+
+  it.each([
+    ['/tickets/all/t-1', 'ticket'],
+    ['/tickets/all/t-1', 'timeline'],
+    ['/my-tickets/t-1', 'ticket'],
+    ['/my-tickets/t-1', 'timeline'],
+  ] as const)(
+    'reads what its parts share once as it opens at %s, its %s arriving last: the agents’ insights, the translations, the tags',
+    async (route, last) => {
+      const late = held<void>();
+      if (last === 'ticket') {
+        const answer = detailAnswer;
+        detailAnswer = () => late.promise.then(answer);
+      } else {
+        const answer = entriesAnswer;
+        entriesAnswer = () => late.promise.then(answer);
+      }
+      await render(route);
+      // Whichever part arrived first reads the translations: the title with the timeline, the reply box with the ticket.
+      await waitFor(() => expect(getsOf('tickets/t-1/translations')).toBe(1));
+      await settle();
+      late.release();
+      // Every part shows, each having read: the title, the timeline, the reply box.
       expect(
         await screen.findByText('The console is', { exact: false }),
       ).toBeInTheDocument();
-      await waitFor(() =>
-        expect(
-          api.mock.calls.some(
-            ([call]) => call.path === 'tickets/t-1/translations',
-          ),
-        ).toBe(true),
-      );
-      const reads = (path: string) =>
-        api.mock.calls.filter(
-          ([call]) => (call.method ?? 'GET') === 'GET' && call.path === path,
-        ).length;
-      expect(reads('tickets/t-1/agentInsights')).toBe(1);
-      expect(reads('tickets/t-1/translations')).toBe(1);
-      expect(reads('ticketOptions')).toBe(1);
-      view.unmount();
-    }
+      expect(
+        await screen.findByRole('region', {
+          name: enUS.tickets.composer.label,
+        }),
+      ).toBeInTheDocument();
+      await settle();
+      expect(getsOf('tickets/t-1/agentInsights')).toBe(1);
+      expect(getsOf('tickets/t-1/translations')).toBe(1);
+      expect(getsOf('ticketOptions')).toBe(1);
+    },
+  );
+
+  it('keeps the translations a write brought when the first read answers late', async () => {
+    const meta = (enabled: boolean) => ({
+      enabled,
+      teamLanguage: 'zh-CN',
+      customerLanguage: 'en-US',
+      customerLanguageSource: 'detected',
+    });
+    // The first read, from before the reply, says translating is off; every read after it says it is on.
+    const first = held<void>();
+    let read = 0;
+    translationsAnswer = () => {
+      read += 1;
+      return read === 1
+        ? first.promise.then(() => ({ data: [], meta: meta(false) }))
+        : { data: [], meta: meta(true) };
+    };
+    postEntry = vi.fn(() => ({
+      data: { entries: [], ticket: { ...detail, version: 5 } },
+    }));
+    await render('/tickets/all/t-1');
+    const heading = await screen.findByRole('heading', {
+      level: 1,
+      name: new RegExp(detail.title),
+    });
+    await waitFor(() => expect(getsOf('tickets/t-1/translations')).toBe(1));
+    const composer = await openComposer();
+    await userEvent.type(within(composer).getByRole('textbox'), 'Fixed.');
+    await userEvent.keyboard('{Meta>}{Enter}{/Meta}');
+    await waitFor(() => expect(postEntry).toHaveBeenCalled());
+    // Read again after the reply, which says translating is on: the title offers it.
+    await waitFor(() =>
+      expect(getsOf('tickets/t-1/translations')).toBeGreaterThan(1),
+    );
+    expect(
+      await within(heading).findByRole('button', {
+        name: enUS.tickets.translation.translate,
+      }),
+    ).toBeInTheDocument();
+    // The read from before the reply answers at last, and changes nothing.
+    first.release();
+    await settle();
+    expect(
+      within(heading).getByRole('button', {
+        name: enUS.tickets.translation.translate,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('says in the list’s column when the tickets beside a ticket could not be read, and reads them again there', async () => {
+    let failing = true;
+    const rows = listAnswer;
+    listAnswer = (call) => (failing ? apiError(500) : rows(call));
+    await render('/tickets/all/t-1');
+    expect(
+      await screen.findByText('The console is', { exact: false }),
+    ).toBeInTheDocument();
+    // In the column the list keeps beside the ticket, in place of its placeholder rows.
+    const column = (
+      await screen.findByText(enUS.support.error.requestFailed)
+    ).closest<HTMLElement>('[role="alert"]')!.parentElement!.parentElement!;
+    expect(within(column).queryByRole('status')).not.toBeInTheDocument();
+    failing = false;
+    await userEvent.click(
+      within(column).getByRole('button', { name: 'Retry' }),
+    );
+    expect(await within(column).findByText(summary.title)).toBeInTheDocument();
+    expect(
+      screen.queryByText(enUS.support.error.requestFailed),
+    ).not.toBeInTheDocument();
   });
 
   it('translates a ticket’s title only when asked, by itself', async () => {

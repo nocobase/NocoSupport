@@ -2,10 +2,12 @@ import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { sharedFirstRead } from '#hooks/shared-read';
-
 import { demoRefused, reasonOf } from '../../errors.js';
 import { useLanguageName, useViewerLanguage } from '../../languages.js';
+import {
+  type TranslationReads,
+  useTranslationReads,
+} from './translation-reads.js';
 
 /** The key of a ticket's opening among its translations; a message's is its entry's id. */
 export const OPENING = 'ticket';
@@ -45,6 +47,8 @@ export interface TranslationMeta {
 export function useTicketTranslationState(
   ticketId: string,
   revision: unknown,
+  /** The page's reads, for the page itself, which provides them to its parts (`TranslationReadsContext`). */
+  pageReads?: TranslationReads,
 ): {
   /** What this viewer reads of each piece. */
   readonly items: ReadonlyMap<string, Translation>;
@@ -102,50 +106,50 @@ export function useTicketTranslationState(
     saidRef.current = saidNoneNeeded;
   }, [saidNoneNeeded]);
 
-  // The ticket whose translations were last read: its first read is shared with the reply box's (`reply-language-data`).
-  const readTicketRef = useRef<string | null>(null);
+  // Shared with the page's other parts (the title, the timeline, the reply box): its first read and its reads again for
+  // the same move of the timeline are one request between them (`translation-reads`).
+  const reads = useTranslationReads(api, ticketId, pageReads);
+  // The ticket last read, and the count of reads asked for then: a poll or a translation asked for reads anew.
+  const readRef = useRef<{ ticketId: string; reads: number } | null>(null);
   useEffect(() => {
     // Read with the timeline, not before it: the read it moves would only be sent again once it arrives.
     if (revision === undefined) return;
     const controller = new AbortController();
-    const path = `tickets/${encodeURIComponent(ticketId)}/translations`;
-    const first = readTicketRef.current !== ticketId;
-    readTicketRef.current = ticketId;
-    (first
-      ? sharedFirstRead<{ data: Translation[]; meta: TranslationMeta }>(
-          api,
-          path,
-          controller.signal,
-        )
-      : api.request<{ data: Translation[]; meta: TranslationMeta }>({
-          path,
-          signal: controller.signal,
-        })
-    ).then(
-      (body) => {
-        if (controller.signal.aborted) return;
-        for (const item of body.data) {
-          const key = keyOf(item.sourceKey, item.targetLanguage);
-          if (item.state !== 'ready' || !askedRef.current.has(key)) continue;
-          askedRef.current.delete(key);
-          if (!item.text) saidRef.current(item);
-        }
-        setState((current) => ({
-          ...current,
-          all: new Map(
-            body.data.map((item) => [
-              keyOf(item.sourceKey, item.targetLanguage),
-              item,
-            ]),
-          ),
-          meta: body.meta,
-        }));
-      },
-      // The original reads well without it.
-      () => undefined,
-    );
+    const last = readRef.current;
+    const first = last?.ticketId !== ticketId;
+    const asked = last !== null && !first && last.reads !== state.reads;
+    readRef.current = { ticketId, reads: state.reads };
+    reads
+      .read<{ data: Translation[]; meta: TranslationMeta }>(
+        // A read asked for after a poll or a translation joins none started before it.
+        { first, revision: asked ? {} : revision },
+        controller.signal,
+      )
+      .then(
+        (body) => {
+          if (controller.signal.aborted) return;
+          for (const item of body.data) {
+            const key = keyOf(item.sourceKey, item.targetLanguage);
+            if (item.state !== 'ready' || !askedRef.current.has(key)) continue;
+            askedRef.current.delete(key);
+            if (!item.text) saidRef.current(item);
+          }
+          setState((current) => ({
+            ...current,
+            all: new Map(
+              body.data.map((item) => [
+                keyOf(item.sourceKey, item.targetLanguage),
+                item,
+              ]),
+            ),
+            meta: body.meta,
+          }));
+        },
+        // The original reads well without it.
+        () => undefined,
+      );
     return () => controller.abort();
-  }, [api, ticketId, revision, state.reads]);
+  }, [reads, ticketId, revision, state.reads]);
 
   // Their interface's language, not the agents' working language: each colleague may read in their own.
   const language = useViewerLanguage();

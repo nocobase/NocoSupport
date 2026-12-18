@@ -11,7 +11,7 @@ import {
   MailRecipientsContext,
   useMailRecipientsState,
 } from '../../mail/recipients.js';
-import { copyText, useToaster } from '@nocobase/app-client';
+import { copyText, useApiClient, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
@@ -121,7 +121,7 @@ import { TicketSlaBadge } from './sla-badge.js';
 import { TicketStatusButton } from './status-field.js';
 import { TicketStepper } from './stepper.js';
 import { DetailsToggle, RecordPhoneBar } from '../../record-phone-bar.js';
-import { QueueSkeleton, TicketQueue } from './queue.js';
+import { QueueError, QueueSkeleton, TicketQueue } from './queue.js';
 import { Timeline } from './timeline.js';
 import {
   TicketTitleMenu,
@@ -135,6 +135,10 @@ import {
   TITLE,
   useTicketTranslationState,
 } from './translation-data.js';
+import {
+  createTranslationReads,
+  TranslationReadsContext,
+} from './translation-reads.js';
 import { TranslateControl, TranslateIn } from './translation.js';
 import { useLanguageName } from '../../languages.js';
 import { useTicketsChanged } from '../../live.js';
@@ -209,6 +213,8 @@ export default function TicketPage({
                   currentId={ticketId}
                   onOwnerChanged={onOwnerChanged}
                 />
+              ) : parent?.queueError !== undefined && reloadList ? (
+                <QueueError error={parent.queueError} onRetry={reloadList} />
               ) : (
                 <QueueSkeleton />
               )}
@@ -243,6 +249,7 @@ function TicketPageContent({
   const { t } = useTranslation();
   const location = useLocation();
   const toaster = useToaster();
+  const api = useApiClient();
   // The ticket's own address, without a drawer opened over it or the list's filters: what a colleague is sent to.
   const ticketHref = useHref('.');
   const navigate = useNavigate();
@@ -294,9 +301,16 @@ function TicketPageContent({
   // The title translated when a colleague asked for it, by itself as each message is, under the title as the customer
   // wrote it; translations from before carried it with the description. Read again with the timeline, as its
   // translations are.
+  // The page's reads of the ticket's translations, shared by the title, the timeline and the reply box: one request for
+  // what they open with, whichever reads first.
+  const translationReads = useMemo(
+    () => createTranslationReads(api, ticketId),
+    [api, ticketId],
+  );
   const titleTranslations = useTicketTranslationState(
     ticketId,
     timeline.entries,
+    translationReads,
   );
   const titlePiece = titleTranslations.items.get(TITLE);
   const opening = titleTranslations.items.get(OPENING);
@@ -1370,7 +1384,9 @@ function TicketPageContent({
           refresh: keptText.reload,
         }}
       >
-        {body}
+        <TranslationReadsContext value={translationReads}>
+          {body}
+        </TranslationReadsContext>
       </AgentWordsTranslationContext>
       <DeleteDialog
         open={deleteOpen}
