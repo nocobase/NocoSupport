@@ -70,8 +70,8 @@ import { sendBlockedReason } from '../../attachments/drop.js';
 import {
   DescriptionEditor,
   type DescriptionEditorHandle,
-  preloadDescriptionEditor,
 } from '../../attachments/lazy-description-editor.js';
+import { preloadDescriptionEditor } from '../../attachments/description-editor-loader.js';
 import { withoutFiles } from '../../attachments/inline-files.js';
 import {
   freshFiles,

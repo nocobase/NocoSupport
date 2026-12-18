@@ -4,8 +4,10 @@ import {
   type ReactElement,
   Suspense,
   useCallback,
+  useEffect,
   useImperativeHandle,
   useRef,
+  useState,
 } from 'react';
 
 import { Skeleton } from '#components/ui/skeleton';
@@ -16,19 +18,15 @@ import type {
   DescriptionEditorHandle,
 } from './description-editor.js';
 
+import { loadDescriptionEditor } from './description-editor-loader.js';
+
 export type { DescriptionEditorHandle } from './description-editor.js';
 
-// The rich text editor (Tiptap and ProseMirror) is the largest part of any page that shows it, and most pages show it
-// only once a form or a reply box is opened: it loads then, not with the page.
-const load = () => import('./description-editor.js');
 const LoadedEditor = lazy(() =>
-  load().then((module) => ({ default: module.DescriptionEditor })),
+  loadDescriptionEditor().then((module) => ({
+    default: module.DescriptionEditor,
+  })),
 );
-
-/** Starts loading the editor before it is shown, as when the person is about to open what holds it. */
-export const preloadDescriptionEditor = (): void => {
-  void load();
-};
 
 /**
  * `DescriptionEditor`, loaded when first shown. While it loads, a placeholder of its height stands in its place, and a
@@ -38,7 +36,10 @@ export function DescriptionEditor({
   ref,
   ...props
 }: ComponentProps<typeof Editor>): ReactElement {
+  // The loaded editor's handle, set by React as it attaches the editor. That happens before Tiptap has mounted its
+  // view, when a focus would throw, so a focus kept for the editor is handed over in an effect, which runs after.
   const loadedRef = useRef<DescriptionEditorHandle | null>(null);
+  const [mounted, setMounted] = useState(false);
   const focusWantedRef = useRef(false);
   useImperativeHandle(
     ref,
@@ -52,11 +53,13 @@ export function DescriptionEditor({
   );
   const attach = useCallback((handle: DescriptionEditorHandle | null) => {
     loadedRef.current = handle;
-    if (handle && focusWantedRef.current) {
-      focusWantedRef.current = false;
-      handle.focus();
-    }
+    setMounted(handle !== null);
   }, []);
+  useEffect(() => {
+    if (!mounted || !focusWantedRef.current) return;
+    focusWantedRef.current = false;
+    loadedRef.current?.focus();
+  }, [mounted]);
   return (
     <Suspense
       fallback={
