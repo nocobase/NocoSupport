@@ -17,6 +17,16 @@ function: System settings
     "permission": true
   },
   {
+    "key": "settings.role-business-operations",
+    "title": "An administrator changes what a role may do with tickets and customers",
+    "expected": "The role's Operations tab lists Tickets, Tasks, Approvals, Companies, Contacts and Customers' services, each action with a description. A changed action or data scope is still shown after saving and reopening the role."
+  },
+  {
+    "key": "settings.role-empty-page-warning",
+    "title": "An administrator sees which open pages a role cannot use",
+    "expected": "With View on Tickets turned off, My tickets and All tickets are marked Opens empty and a warning offers to turn View back on."
+  },
+  {
     "key": "settings.agent-settings",
     "title": "Switch automatic triage on or off",
     "expected": "Agent settings show whether incoming tickets will be tagged and prioritized automatically.",

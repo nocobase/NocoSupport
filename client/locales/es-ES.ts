@@ -3011,6 +3011,50 @@ const esES: AppResource = {
       assignmentRules: 'Reglas de asignación',
       channelNotifications: 'Avisos de tickets',
     },
+    // What each business action lets a role do, beside it in the role editor.
+    descriptions: {
+      tickets: {
+        view: 'Abrir los tickets del ámbito seleccionado, con su historial, etiquetas y participantes.',
+        create: 'Abrir tickets nuevos para los clientes.',
+        handle:
+          'Responder, editar, etiquetar y hacer avanzar los tickets del ámbito seleccionado.',
+        assign: 'Cambiar el responsable de un ticket.',
+        delete: 'Eliminar tickets.',
+      },
+      tasks: {
+        view: 'Abrir las tareas y ver a qué tickets están vinculadas. Abrir un ticket requiere Ver en Tickets.',
+        create: 'Crear tareas, sueltas o desde un ticket.',
+        handle:
+          'Editar tareas, cambiar su responsable y su estado, y añadir notas y vínculos, dentro del ámbito seleccionado.',
+        delete: 'Eliminar tareas.',
+      },
+      approvals: {
+        view: 'Abrir las aprobaciones y ver el número y el título del ticket de cada una. Abrir el ticket requiere Ver en Tickets.',
+        create:
+          'Iniciar aprobaciones, editar y enviar los borradores y aprobaciones retiradas propios, y retirar las aprobaciones propias pendientes de decisión.',
+        decide: 'Aprobar o rechazar las aprobaciones del ámbito seleccionado.',
+        delete:
+          'Eliminar borradores y aprobaciones retiradas del ámbito seleccionado.',
+      },
+      companies: {
+        view: 'Abrir las empresas y sus datos.',
+        create: 'Añadir empresas nuevas.',
+        edit: 'Cambiar los datos, el responsable y el logotipo de una empresa.',
+        delete: 'Eliminar empresas.',
+      },
+      contacts: {
+        view: 'Abrir los contactos y ver el nombre de la empresa de cada uno. Abrir la empresa requiere Ver en Empresas.',
+        create: 'Añadir contactos a empresas activas.',
+        edit: 'Cambiar los datos, el responsable y el acceso al portal de un contacto.',
+        delete: 'Eliminar contactos.',
+      },
+      companyServices: {
+        view: 'Ver qué servicios tiene cada empresa y sus fechas.',
+        create: 'Añadir un servicio a una empresa.',
+        edit: 'Cambiar el servicio de una empresa y sus fechas de inicio y fin.',
+        delete: 'Quitar un servicio de una empresa.',
+      },
+    },
     permissionSets: { agent: 'Agente', supervisor: 'Supervisor' },
   },
   support: {
