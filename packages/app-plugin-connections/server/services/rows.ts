@@ -1,5 +1,4 @@
-// Reading rows through the query adapter, which hands back what the driver gives: JSON as text on some dialects,
-// booleans as 0 and 1, and timestamps as strings or numbers.
+// Older rows may contain JSON strings where the query adapter now returns objects and arrays.
 
 export type Row = Record<string, unknown>;
 
@@ -11,10 +10,6 @@ export function jsonValue<T>(value: unknown): T | null {
   } catch {
     return null;
   }
-}
-
-export function jsonText(value: unknown): string | null {
-  return value === null || value === undefined ? null : JSON.stringify(value);
 }
 
 export function dateValue(value: unknown): Date | null {

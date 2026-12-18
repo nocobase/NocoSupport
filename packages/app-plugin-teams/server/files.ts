@@ -86,7 +86,7 @@ export function replyProgress(
   const save = async () => {
     await connection.query
       .updateTable('messagingOutbound')
-      .set({ payload: JSON.stringify({ ...payload, [key]: state }) })
+      .set({ payload: { ...payload, [key]: state } })
       .where('id', '=', outboundId)
       .execute();
   };

@@ -599,7 +599,7 @@ test('only who may manage it connects Teams; the sign-in is checked and the secr
     .where('platform', '=', 'teams')
     .executeTakeFirstOrThrow();
   expect(String(stored.secrets)).not.toContain(SECRET);
-  expect(String(stored.settings)).toContain(APP_ID);
+  expect(stored.settings).toMatchObject({ appId: APP_ID });
 
   // A single-tenant bot signs in through its own tenant, a multi-tenant one through Microsoft's.
   expect(signIns.at(-1)?.url).toBe(`/${TENANT}/oauth2/v2.0/token`);
@@ -1090,7 +1090,7 @@ test('Teams stores authenticated inline images, applies upload limits and never 
       .where('ownerId', '=', message.entryId)
       .execute(),
   ).toEqual([{ filename: 'photo.png' }]);
-  expect(JSON.parse(String(message.refusedFiles))).toEqual([
+  expect(message.refusedFiles).toEqual([
     { name: 'outside.png', reason: 'FILE_NOT_FETCHED' },
     { name: 'redirect.png', reason: 'FILE_NOT_FETCHED' },
     { name: 'gone.png', reason: 'FILE_NOT_FETCHED' },
@@ -1385,26 +1385,26 @@ test('Teams receives channel documents with selected-site access and rejects ina
   expect((await receive('fallback')).state).toBe('handled');
   sharesDenied = false;
   graphDenied = true;
-  expect(JSON.parse(String((await receive('denied')).refusedFiles))).toEqual([
+  expect((await receive('denied')).refusedFiles).toEqual([
     { name: 'customer.txt', reason: 'FILE_NOT_FETCHED' },
   ]);
   graphDenied = false;
   graphSize = 1024 * 1024 * 1024;
   const downloadsBefore = graphDownloadCount;
-  expect(JSON.parse(String((await receive('large')).refusedFiles))).toEqual([
+  expect((await receive('large')).refusedFiles).toEqual([
     { name: 'customer.txt', reason: 'FILE_TOO_LARGE' },
   ]);
   expect(graphDownloadCount).toBe(downloadsBefore);
   graphSize = 5;
   graphRedirect = 'https://untrusted.example.test/file';
-  expect(JSON.parse(String((await receive('redirect')).refusedFiles))).toEqual([
+  expect((await receive('redirect')).refusedFiles).toEqual([
     { name: 'customer.txt', reason: 'FILE_NOT_FETCHED' },
   ]);
   graphRedirect = `${origin}/download/again`;
   const outsideBefore = outsideRequests;
-  expect(
-    JSON.parse(String((await receive('second-redirect')).refusedFiles)),
-  ).toEqual([{ name: 'customer.txt', reason: 'FILE_NOT_FETCHED' }]);
+  expect((await receive('second-redirect')).refusedFiles).toEqual([
+    { name: 'customer.txt', reason: 'FILE_NOT_FETCHED' },
+  ]);
   expect(outsideRequests).toBe(outsideBefore);
 });
 
@@ -1495,12 +1495,20 @@ for (const stage of ['upload-response', 'link']) {
       .where('kind', '=', 'reply')
       .executeTakeFirstOrThrow();
     expect(pending).toMatchObject({ state: 'pending', attempts: 1 });
-    const progress = JSON.parse(String(pending.payload)).teamsProgress;
-    expect(progress).toMatchObject({ textDone: true, done: [] });
+    expect(pending.payload).toMatchObject({
+      fileIds: [fileId],
+      teamsProgress: { textDone: true, done: [] },
+    });
     if (stage === 'link')
-      expect(progress.uploaded[fileId]).toContain(
-        '/sites/support/files/NocoSupport-',
-      );
+      expect(pending.payload).toMatchObject({
+        teamsProgress: {
+          uploaded: {
+            [fileId]: expect.stringContaining(
+              '/sites/support/files/NocoSupport-',
+            ),
+          },
+        },
+      });
     expect(graphUploads.size).toBe(1);
     expect(uploadAttempts).toHaveLength(1);
     const callsBefore = graphCalls;
@@ -1601,7 +1609,7 @@ test('Teams retries a temporary Graph sign-in failure instead of counting the do
     state: 'pending',
     lastError: 'GRAPH_SIGN_IN_FAILED',
   });
-  expect(JSON.parse(String(pending.payload)).teamsProgress.refused).toEqual([]);
+  expect(pending.payload).toMatchObject({ teamsProgress: { refused: [] } });
   graphTokenError = false;
   await connection.query
     .updateTable('messagingOutbound')
@@ -1661,7 +1669,7 @@ for (const failure of ['sign-in 503', 'non-JSON sign-in 503', 'download 503']) {
       });
       expect(message.resultId).toBeTruthy();
       entries.push(String(message.resultId));
-      expect(JSON.parse(String(message.refusedFiles))).toEqual([
+      expect(message.refusedFiles).toEqual([
         {
           name: markerOnly ? 'file' : 'customer.txt',
           reason: 'FILE_NOT_FETCHED',
@@ -1775,7 +1783,7 @@ test('Teams opens a new ticket from customer text even when Graph sign-in is una
   expect(message.state).toBe('handled');
   expect(message.subjectId).toBeTruthy();
   expect(message.subjectId).not.toBe(previous.ticketId);
-  expect(JSON.parse(String(message.refusedFiles))).toEqual([
+  expect(message.refusedFiles).toEqual([
     { name: 'customer.txt', reason: 'FILE_NOT_FETCHED' },
   ]);
   const ticket = (await send(w.lead, 'GET', `/tickets/${message.subjectId}`))

@@ -324,22 +324,15 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
         throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');
       return row;
     }
-    type SnapshotAttachment = {
-      id: string;
-      fileName: string;
-      contentType: string;
-      size: number;
-    };
-    const attachmentsOf = (row: Record<string, unknown>) =>
-      (
-        (row.snapshot as { message?: { attachments?: SnapshotAttachment[] } })
-          ?.message?.attachments ?? []
-      ).filter((a) => a && typeof a.id === 'string');
     /** The message as recorded with the mail, stored as JSON. */
     const snapshotOf = (row: Record<string, unknown>): Partial<IncomingMail> =>
       ((typeof row.snapshot === 'string'
         ? JSON.parse(row.snapshot)
         : row.snapshot) ?? {}) as Partial<IncomingMail>;
+    const attachmentsOf = (snapshot: Partial<IncomingMail>) =>
+      (snapshot.message?.attachments ?? []).filter(
+        (a) => a && typeof a.id === 'string',
+      );
     /** A mail's whole text, shown in the browser as plain text that runs nothing. */
     const plainText = (c: Context, snapshot: Partial<IncomingMail>) => {
       c.header('Cache-Control', 'private, no-store');
@@ -1457,7 +1450,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
               ])
             ).get(str(match.companyId))
           : undefined;
-        const attachments = attachmentsOf(row);
+        const attachments = attachmentsOf(snapshot);
         const refused = refusedByPolicy(attachments, UPLOAD_POLICY);
         const files = attachments.map((a) => {
           const ext = extensionOf(a.fileName);
@@ -1644,7 +1637,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
         const { id, attachmentId } = c.req.valid('param');
         const row = await pendingMail(id, { processed: true });
         // Only what this message carries: its snapshot names the attachments a reader may open.
-        const attachment = attachmentsOf(row).find(
+        const attachment = attachmentsOf(snapshotOf(row)).find(
           (a) => a.id === attachmentId,
         );
         if (!attachment) throw mailError('MAIL_PENDING_NOT_FOUND', 'NOT_FOUND');
