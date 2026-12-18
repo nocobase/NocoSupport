@@ -90,6 +90,21 @@ function: Companies and contacts
     "key": "customers.tickets",
     "title": "Review a contact’s tickets",
     "expected": "The contact opens on the ticket list with a link to the company."
+  },
+  {
+    "key": "customers.revenue-currency",
+    "title": "Keep a currency assigned to annual revenue",
+    "expected": "Clearing the currency alone is rejected and the saved amount and currency remain unchanged."
+  },
+  {
+    "key": "customers.country-state",
+    "title": "Change the country on a company with a saved state",
+    "expected": "The company keeps its original location if the saved state does not belong to the new country."
+  },
+  {
+    "key": "customers.email-conflict",
+    "title": "Save two contacts with the same email at one company",
+    "expected": "Only one contact has the email and the other edit shows that the email is already in use."
   }
 ]
 ```

@@ -187,7 +187,7 @@ export const supportWebFormRoutes: AppApiRouteContribution<Application> =
           contactId,
         });
         // Decided by nobody: the list says it became a ticket by itself.
-        await connection.query
+        const claimed = await connection.query
           .updateTable('supportFormRequests')
           .set({
             state: 'converted',
@@ -198,6 +198,8 @@ export const supportWebFormRoutes: AppApiRouteContribution<Application> =
           .where('id', '=', id)
           .where('state', '=', 'pending')
           .execute();
+        // A manual decision may have won while the ticket was being opened. Roll back the ticket too.
+        if (claimed.updatedCount !== 1) throw notFound();
         return opened;
       });
       // The acknowledgement goes out after, as a claimed mail's does: a provider can take seconds to accept it, while the

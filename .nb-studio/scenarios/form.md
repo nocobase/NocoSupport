@@ -18,7 +18,7 @@ function: Web requests
   {
     "key": "form.known",
     "title": "Request support as an existing contact",
-    "expected": "The request becomes a ticket for the matched contact."
+    "expected": "The request produces exactly one ticket for the matched contact even when an agent converts it at the same time."
   },
   {
     "key": "form.accept",

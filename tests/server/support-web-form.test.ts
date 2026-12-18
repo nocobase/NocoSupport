@@ -282,6 +282,75 @@ test('how much comes in is bounded', async ({
     .execute();
 });
 
+test('automatic conversion rolls back the ticket when the request is no longer pending', async ({
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp);
+  await openForm(w.admin, w.mailbox.id as string);
+  const id = randomUUID();
+  const body = asking(w.customerEmail);
+  await connection.query
+    .insertInto('supportFormRequests')
+    .values({
+      ...body,
+      id,
+      state: 'ignored',
+      createdAt: new Date(),
+    })
+    .execute();
+  // Restore awaits the same conversion that runs after a public submission.
+  // Let a manual conversion win after the automatic one has read the pending request.
+  // SQLite has one writer, so simulate a lost claim inside its transaction instead.
+  const open = w.service.openFromForm.bind(w.service);
+  let winner: string | undefined;
+  let opened: string | undefined;
+  vi.spyOn(w.service, 'openFromForm').mockImplementationOnce(
+    async (tx, row, input) => {
+      if (tx.dialect === 'sqlite') {
+        await tx.query
+          .updateTable('supportFormRequests')
+          .set({ state: 'ignored' })
+          .where('id', '=', id)
+          .execute();
+      } else {
+        const manual = await send(
+          w.admin,
+          'POST',
+          `/formRequests/${id}/convert`,
+          { contactId: w.contact.id },
+        );
+        winner = manual.body.data.ticketId;
+      }
+      opened = await open(tx, row, input);
+      return opened;
+    },
+  );
+  const submitTicket = vi.spyOn(w.service, 'submitTicket');
+  const restored = await send(
+    w.admin,
+    'POST',
+    `/formRequests/${id}/restore`,
+    {},
+  );
+  expect(restored.status).toBe(200);
+  expect(opened).toBeTruthy();
+  expect(
+    await connection.repository('tickets').exists({ filter: { id: opened } }),
+  ).toBe(false);
+  expect(submitTicket).not.toHaveBeenCalledWith(opened);
+  if (connection.dialect !== 'sqlite') {
+    expect(winner).toBeTruthy();
+    expect(restored.body.data).toMatchObject({
+      state: 'converted',
+      ticketId: winner,
+    });
+    expect(submitTicket).toHaveBeenCalledExactlyOnceWith(winner);
+  } else {
+    expect(submitTicket).not.toHaveBeenCalled();
+  }
+});
+
 test('a known contact’s request becomes their ticket by itself, answered by email, and the customer’s answer finds it', async ({
   testApp,
   request,

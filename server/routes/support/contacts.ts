@@ -58,6 +58,7 @@ import {
   iso,
   ListMeta,
   notFound,
+  onDuplicate,
   ownerInvalid,
   policyOf,
   precondition,
@@ -717,8 +718,8 @@ export function contactRoutes(
         );
       const id = randomUUID();
       const now = new Date();
-      const { record, previous, password } = await database.transaction(
-        async (connection) => {
+      const { record, previous, password } = await database
+        .transaction(async (connection) => {
           let previous: { id: string; name: string } | null = null;
           if (input.primary) {
             const other = await connection.query
@@ -787,8 +788,8 @@ export function contactRoutes(
             previous,
             password: portal.password,
           };
-        },
-      );
+        })
+        .catch(onDuplicate(emailTaken));
       const view = await contactView(database, record, companiesPolicy);
       if (password)
         audit('Issued a customer portal password.', {
@@ -887,8 +888,8 @@ export function contactRoutes(
         );
       let password: string | undefined;
       try {
-        const { record, previous } = await database.transaction(
-          async (connection) => {
+        const { record, previous } = await database
+          .transaction(async (connection) => {
             let previous: { id: string; name: string } | null = null;
             if (input.primary === true && !current.primary) {
               const other = await connection.query
@@ -954,8 +955,8 @@ export function contactRoutes(
               };
             }
             return { record, previous };
-          },
-        );
+          })
+          .catch(onDuplicate(emailTaken));
         const view = await contactView(database, record, companiesPolicy);
         if (password)
           audit('Issued a customer portal password.', {

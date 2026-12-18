@@ -11,7 +11,11 @@ import {
   executeIdempotentMutation,
   listResponse,
 } from '@nocobase/app-server/router';
-import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import {
+  isUniqueConstraintViolation,
+  type DatabaseConnection,
+  type DatabaseManager,
+} from '@nocobase/db';
 import { LifecycleError, type LifecycleRuntime } from '@nocobase/lifecycle';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
@@ -1353,18 +1357,27 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
         .where('ticketId', '=', ticketId)
         .where('userId', '=', userId)
         .executeTakeFirst();
-      if (known)
-        await query
+      // Two tabs can both be the first to open the ticket. Never move a newer read marker back.
+      const advance = () =>
+        query
           .updateTable('portalTicketReads')
           .set({ readAt })
           .where('ticketId', '=', ticketId)
           .where('userId', '=', userId)
+          .where('readAt', '<', readAt)
           .execute();
-      else
-        await query
-          .insertInto('portalTicketReads')
-          .values({ ticketId, userId, readAt })
-          .execute();
+      if (known) await advance();
+      else {
+        try {
+          await query
+            .insertInto('portalTicketReads')
+            .values({ ticketId, userId, readAt })
+            .execute();
+        } catch (error) {
+          if (!isUniqueConstraintViolation(error)) throw error;
+          await advance();
+        }
+      }
       return c.json({ data: { readAt: readAt.toISOString() } });
     },
   );

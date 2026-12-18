@@ -42,6 +42,11 @@ function: Service catalog and response targets
     "key": "service.warning",
     "title": "Receive a reminder before a deadline",
     "expected": "A due event generates a single reminder until its deadline changes."
+  },
+  {
+    "key": "service.name-conflict",
+    "title": "Save the same service name in two sessions",
+    "expected": "The catalog contains one service with that name and the other session reports a name conflict."
   }
 ]
 ```

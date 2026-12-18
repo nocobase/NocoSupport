@@ -474,7 +474,7 @@ export function companyRoutes(
         ...apiErrorResponses,
         '400': apiErrorResponse(
           400,
-          'A field is invalid (`OWNER_INVALID`, `COUNTRY_INVALID`, `STATE_INVALID`). A `state` is sent with its `country`.',
+          'A field is invalid (`OWNER_INVALID`, `COUNTRY_INVALID`, `STATE_INVALID`). The resulting state must belong to the country and revenue requires a currency (`CURRENCY_REQUIRED`).',
         ),
         '404': apiErrorResponse(
           404,
@@ -493,11 +493,17 @@ export function companyRoutes(
       const input = c.req.valid('json');
       if (input.ownerId && !(await isActiveUser(database, input.ownerId)))
         throw ownerInvalid();
-      checkCompanyFields(input);
       const policy = policyOf(c, 'companies');
       const companies = database.repository('companies').withPolicy(policy);
-      if (!(await companies.exists({ filter: { id: companyId } })))
-        throw companyNotFound(companyId);
+      const current = await companies.findOne({ filter: { id: companyId } });
+      if (!current) throw companyNotFound(companyId);
+      checkCompanyFields({
+        country: text(current.country),
+        state: text(current.state),
+        annualRevenue: revenueText(current.annualRevenue),
+        currency: text(current.currency),
+        ...input,
+      });
       const values = presentValues(input, [
         'name',
         'shortName',
@@ -740,7 +746,7 @@ function checkCompanyFields(input: {
 }): void {
   if (input.country && !isCountryCode(input.country))
     throw fieldError('country', 'COUNTRY_INVALID', 'Unknown country code.');
-  // A province or state is one of the country's, chosen with it: it is sent with its country.
+  // A province or state is one of the country's, including when only one field changed.
   if (
     input.state &&
     !(input.country && isSubdivision(input.country, input.state))

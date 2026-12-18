@@ -1598,9 +1598,9 @@ test('a support reply is unread to each customer until they open the ticket', as
   // Reading the ticket alone changes nothing: opening it is said on purpose, and twice is the same.
   await send(customer, 'GET', `/portal/tickets/${id}`);
   expect(await unread()).toBe(true);
-  expect(
-    (await send(customer, 'POST', `/portal/tickets/${id}/read`)).status,
-  ).toBe(200);
+  const markRead = () => send(customer, 'POST', `/portal/tickets/${id}/read`);
+  const reads = await Promise.all([markRead(), markRead()]);
+  expect(reads.map((response) => response.status)).toEqual([200, 200]);
   expect(await unread()).toBe(false);
   expect(
     (await send(customer, 'POST', `/portal/tickets/${id}/read`)).status,

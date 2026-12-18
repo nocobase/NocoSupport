@@ -26,6 +26,7 @@ import {
   isVersionConflict,
   iso,
   notFound,
+  onDuplicate,
   precondition,
   presentValues,
   recordChanged,
@@ -241,23 +242,25 @@ export function ticketSettingsRoutes(
     apiValidator('json', CreateTagInput),
     async (c) => {
       const input = c.req.valid('json');
-      const record = await database.transaction(async (connection) => {
-        if (await nameTaken(connection, input.name)) throw tagNameTaken();
-        const now = new Date();
-        const { record } = await connection.repository('tags').createOne({
-          values: {
-            id: randomUUID(),
-            name: input.name,
-            color: input.color,
-            description: input.description || null,
-            sort: input.sort,
-            enabled: input.enabled,
-            createdAt: now,
-            updatedAt: now,
-          },
-        });
-        return record;
-      });
+      const record = await database
+        .transaction(async (connection) => {
+          if (await nameTaken(connection, input.name)) throw tagNameTaken();
+          const now = new Date();
+          const { record } = await connection.repository('tags').createOne({
+            values: {
+              id: randomUUID(),
+              name: input.name,
+              color: input.color,
+              description: input.description || null,
+              sort: input.sort,
+              enabled: input.enabled,
+              createdAt: now,
+              updatedAt: now,
+            },
+          });
+          return record;
+        })
+        .catch(onDuplicate(tagNameTaken));
       return c.json({ data: tagView(record, 0) }, 201);
     },
   );
@@ -291,27 +294,29 @@ export function ticketSettingsRoutes(
       const { tagId } = c.req.valid('param');
       const input = c.req.valid('json');
       try {
-        const record = await database.transaction(async (connection) => {
-          const tags = connection.repository('tags');
-          if (!(await tags.exists({ filter: { id: tagId } })))
-            throw tagNotFound(tagId);
-          if (input.name && (await nameTaken(connection, input.name, tagId)))
-            throw tagNameTaken();
-          const values = presentValues(input, [
-            'name',
-            'color',
-            'description',
-            'sort',
-            'enabled',
-          ]);
-          if (values.description === '') values.description = null;
-          const { record } = await tags.updateOne({
-            filter: { id: tagId },
-            ifVersion: input.version,
-            values: { ...values, updatedAt: new Date() },
-          });
-          return record;
-        });
+        const record = await database
+          .transaction(async (connection) => {
+            const tags = connection.repository('tags');
+            if (!(await tags.exists({ filter: { id: tagId } })))
+              throw tagNotFound(tagId);
+            if (input.name && (await nameTaken(connection, input.name, tagId)))
+              throw tagNameTaken();
+            const values = presentValues(input, [
+              'name',
+              'color',
+              'description',
+              'sort',
+              'enabled',
+            ]);
+            if (values.description === '') values.description = null;
+            const { record } = await tags.updateOne({
+              filter: { id: tagId },
+              ifVersion: input.version,
+              values: { ...values, updatedAt: new Date() },
+            });
+            return record;
+          })
+          .catch(onDuplicate(tagNameTaken));
         const used = await counts(root(), 'ticketTags', 'tagId', [tagId]);
         return c.json({ data: tagView(record, used.get(tagId) ?? 0) });
       } catch (error) {

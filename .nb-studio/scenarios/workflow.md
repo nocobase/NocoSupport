@@ -92,6 +92,11 @@ function: Workflows and routing
     "title": "Set the customer reopening window",
     "expected": "The new period is recorded as a version of the workflow parameters.",
     "permission": true
+  },
+  {
+    "key": "workflow.tag-conflict",
+    "title": "Save the same tag name in two sessions",
+    "expected": "Only one tag has the name and the other session reports that the name is taken."
   }
 ]
 ```
