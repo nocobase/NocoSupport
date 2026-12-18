@@ -5,6 +5,11 @@ function: Companies and contacts
 ```json
 [
   {
+    "key": "customers.filter-focus",
+    "title": "Resume filtering companies or contacts with the keyboard",
+    "expected": "After clearing an empty search or deleting a record, keyboard focus returns to the Filters button."
+  },
+  {
     "key": "customers.company",
     "title": "Add a company with a short name",
     "expected": "Searching by short name finds the saved company."

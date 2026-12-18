@@ -151,6 +151,19 @@ beforeEach(() => {
 let listAnswer: () => unknown;
 
 describe('contacts list, as the address book', () => {
+  it('returns keyboard focus to Filters after clearing an empty search', async () => {
+    listAnswer = () => ({
+      data: [],
+      meta: { page: 1, pageSize: 20, total: 0 },
+    });
+    await render('/contacts?q=missing');
+    await userEvent.click(
+      await screen.findByRole('button', { name: enUS.support.filters.clear }),
+    );
+    expect(
+      await screen.findByRole('button', { name: enUS.listToolbar.filters }),
+    ).toHaveFocus();
+  });
   it('marks who has left, not who can sign in to the portal, with their company by its short name', async () => {
     listAnswer = () => ({
       data: [

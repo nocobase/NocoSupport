@@ -5,6 +5,7 @@ import {
   type KeyboardEvent,
   type ReactElement,
   type ReactNode,
+  type Ref,
   useEffect,
   useRef,
   useState,
@@ -114,12 +115,14 @@ function keepTyping(event: KeyboardEvent<HTMLInputElement>): void {
  * opens with the caret in it, and `/` opens the menu there, as in Linear and GitHub.
  */
 export function FilterMenu({
+  triggerRef,
   dimensions,
   keyword,
   onClear,
   compact = false,
   edge = false,
 }: {
+  readonly triggerRef?: Ref<HTMLButtonElement>;
   readonly dimensions: readonly FilterDimension[];
   readonly keyword?: FilterKeyword;
   readonly onClear: () => void;
@@ -168,6 +171,7 @@ export function FilterMenu({
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger
+        ref={triggerRef}
         render={
           <Button
             variant='ghost'

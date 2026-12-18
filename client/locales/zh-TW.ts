@@ -4962,6 +4962,7 @@ const zhTW: AppResource = {
       recent: '最近動態',
       customerMessage: '客戶訊息',
       said: '{{actor}}：{{text}}',
+      missingSubject: '無法檢視關聯記錄。',
       gone: {
         ticket: '這張工單已被刪除。',
         task: '這個任務已被刪除。',

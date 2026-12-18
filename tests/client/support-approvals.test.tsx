@@ -248,6 +248,28 @@ beforeEach(() => {
 });
 
 describe('approvals list', () => {
+  it('keeps tab totals when switching approval views without requesting them again', async () => {
+    await render('/approvals/approver');
+    const mine = await screen.findByRole('link', {
+      name: /Created by me\s*1/u,
+    });
+    api.mockClear();
+    await userEvent.click(mine);
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/approvals/mine',
+      ),
+    );
+    expect(
+      screen.getByRole('link', { name: /Created by me\s*1/u }),
+    ).toHaveAttribute('aria-current', 'page');
+    expect(
+      api.mock.calls.some(
+        ([call]) =>
+          call.path === 'approvals' && String(call.query?.pageSize) === '1',
+      ),
+    ).toBe(false);
+  });
   it('opens 我审批的 on 审批中, oldest submitted first, and says nothing waits while it has decided ones', async () => {
     listAnswer = (call) =>
       call.query?.status === 'pending' ? page([]) : page([row]);

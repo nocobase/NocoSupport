@@ -88,6 +88,17 @@ function ObjectFailure({
   return <LoadError error={error} onRetry={onRetry} />;
 }
 
+function MissingSubject(): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <Alert>
+      <AlertDescription>
+        {t('supportInbox.body.missingSubject')}
+      </AlertDescription>
+    </Alert>
+  );
+}
+
 function BodySkeleton(): ReactElement {
   return (
     <div className='rounded-lg border p-4'>
@@ -172,6 +183,7 @@ export function TicketBody({
     { limit: 3 },
   );
   const message = entry.notice?.type === 'ticketCustomerMessage';
+  if (!id) return <MissingSubject />;
   if (ticket.error)
     return (
       <ObjectFailure
@@ -283,6 +295,7 @@ export function TaskBody({
     id,
     id ? `tasks/${encodeURIComponent(id)}` : null,
   );
+  if (!id) return <MissingSubject />;
   if (task.error)
     return (
       <ObjectFailure
@@ -358,8 +371,11 @@ export function ServiceBody({
   const terms = useObject<{ data: readonly CompanyService[] }>(
     'companyServices',
     companyId,
-    companyId ? `companies/${encodeURIComponent(companyId)}/services` : null,
+    companyId && termId
+      ? `companies/${encodeURIComponent(companyId)}/services`
+      : null,
   );
+  if (!companyId || !termId) return <MissingSubject />;
   if (terms.error)
     return (
       <ObjectFailure
@@ -516,6 +532,7 @@ export function ApprovalRequestedBody({
     id,
     id ? `approvals/${encodeURIComponent(id)}` : null,
   );
+  if (!id) return <MissingSubject />;
   if (approval.error)
     return (
       <ObjectFailure
@@ -558,6 +575,7 @@ export function ApprovalDecidedBody({
     id,
     id ? `approvals/${encodeURIComponent(id)}` : null,
   );
+  if (!id) return <MissingSubject />;
   if (approval.error)
     return (
       <ObjectFailure
@@ -589,6 +607,7 @@ export function ApprovalCommentedBody({
     id,
     id ? `approvals/${encodeURIComponent(id)}` : null,
   );
+  if (!id) return <MissingSubject />;
   if (approval.error)
     return (
       <ObjectFailure

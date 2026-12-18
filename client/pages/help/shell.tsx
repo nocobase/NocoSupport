@@ -1,6 +1,12 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { PanelLeftIcon, SearchIcon } from 'lucide-react';
-import { type ReactElement, type ReactNode, useEffect, useState } from 'react';
+import {
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useNavigate } from 'react-router';
 
 import { BrandWatermark } from '#components/brand-watermark';
@@ -118,7 +124,11 @@ function HeaderSearch(): ReactElement {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [text, setText] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (open) inputRef.current?.focus();
+  }, [open]);
   return (
     <>
       <form
@@ -146,7 +156,7 @@ function HeaderSearch(): ReactElement {
             placeholder={t('helpCenter.search')}
             value={text}
             // Opened by the icon below sm: ready to type in.
-            autoFocus={open}
+            ref={inputRef}
             onChange={(event) => setText(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === 'Escape') setOpen(false);

@@ -512,6 +512,9 @@ describe('companies list', () => {
     expect(
       await screen.findByRole('link', { name: company.name }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: enUS.listToolbar.filters }),
+    ).toHaveFocus();
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/companies$/u);
   });
 

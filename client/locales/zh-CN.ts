@@ -4987,6 +4987,7 @@ const zhCN: AppResource = {
       recent: '最近动态',
       customerMessage: '客户消息',
       said: '{{actor}}：{{text}}',
+      missingSubject: '无法查看关联记录。',
       gone: {
         ticket: '这个工单已被删除。',
         task: '这个任务已被删除。',

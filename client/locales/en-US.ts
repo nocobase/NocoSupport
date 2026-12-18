@@ -5284,6 +5284,7 @@ const enUS = {
       recent: 'Recent activity',
       customerMessage: 'Customer message',
       said: '{{actor}}: {{text}}',
+      missingSubject: 'The linked record is unavailable.',
       gone: {
         ticket: 'This ticket was deleted.',
         task: 'This task was deleted.',

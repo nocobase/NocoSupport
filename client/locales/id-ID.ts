@@ -5290,6 +5290,7 @@ const idID: AppResource = {
       recent: 'Aktivitas terbaru',
       customerMessage: 'Pesan pelanggan',
       said: '{{actor}}: {{text}}',
+      missingSubject: 'Data tertaut tidak tersedia.',
       gone: {
         ticket: 'Tiket ini sudah dihapus.',
         task: 'Tugas ini sudah dihapus.',

@@ -5,6 +5,11 @@ function: Approvals
 ```json
 [
   {
+    "key": "approvals.tab-totals",
+    "title": "Compare approval queues",
+    "expected": "Tab counts stay visible while a different approval list loads."
+  },
+  {
     "key": "approvals.draft",
     "title": "Save an approval for later",
     "expected": "The new draft shows the approvers configured for the item at creation and has no pending decision.",

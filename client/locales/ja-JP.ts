@@ -5261,6 +5261,7 @@ const jaJP: AppResource = {
       recent: '最近のアクティビティ',
       customerMessage: '顧客のメッセージ',
       said: '{{actor}}：{{text}}',
+      missingSubject: '関連するレコードを表示できません。',
       gone: {
         ticket: 'このチケットは削除されました。',
         task: 'このタスクは削除されました。',

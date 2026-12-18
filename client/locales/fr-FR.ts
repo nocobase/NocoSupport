@@ -5387,6 +5387,7 @@ const frFR: AppResource = {
       recent: 'Activité récente',
       customerMessage: 'Message du client',
       said: '{{actor}} : {{text}}',
+      missingSubject: 'L’enregistrement lié est indisponible.',
       gone: {
         ticket: 'Ce ticket a été supprimé.',
         task: 'Cette tâche a été supprimée.',

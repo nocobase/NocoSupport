@@ -5325,6 +5325,7 @@ const ptBR: AppResource = {
       recent: 'Atividade recente',
       customerMessage: 'Mensagem do cliente',
       said: '{{actor}}: {{text}}',
+      missingSubject: 'O registro vinculado não está disponível.',
       gone: {
         ticket: 'Este ticket foi excluído.',
         task: 'Esta tarefa foi excluída.',

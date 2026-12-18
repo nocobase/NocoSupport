@@ -129,6 +129,7 @@ export default function ApprovalListPage(): ReactElement {
   const { active } = useListLocation();
   const location = useLocation();
   const { views, pending } = useApprovalPermissions();
+  const totals = useApprovalCounts(views, active && !pending);
   const allowed = isOneOfValues(APPROVAL_VIEWS, viewParam)
     ? views.includes(viewParam)
     : false;
@@ -145,18 +146,53 @@ export default function ApprovalListPage(): ReactElement {
           to={{ pathname: `../${first}`, search: location.search }}
         />
       );
-    return <ApprovalList view={first} views={views} />;
+    return <ApprovalList view={first} views={views} {...totals} />;
   }
-  return <ApprovalList key={viewParam} view={viewParam} views={views} />;
+  return (
+    <ApprovalList key={viewParam} view={viewParam} views={views} {...totals} />
+  );
+}
+
+function useApprovalCounts(views: readonly ApprovalView[], active: boolean) {
+  // Each tab's count beside its name, as the tasks tabs have: Assigned to me counts what waits, the others everything.
+  const approverCount = useListData<ListBody<ApprovalSummary>>(
+    'approvals?view=approver&status=pending&pageSize=1',
+    { active: active && views.includes('approver') },
+  );
+  const mineCount = useListData<ListBody<ApprovalSummary>>(
+    'approvals?view=mine&pageSize=1',
+    { active: active && views.includes('mine') },
+  );
+  const allCount = useListData<ListBody<ApprovalSummary>>(
+    'approvals?view=all&pageSize=1',
+    { active: active && views.includes('all') },
+  );
+  const counts: Partial<Record<ApprovalView, number>> = {
+    approver: approverCount.data?.meta.total,
+    mine: mineCount.data?.meta.total,
+    all: allCount.data?.meta.total,
+  };
+  const { reload: reloadApproverCount } = approverCount;
+  const { reload: reloadMineCount } = mineCount;
+  const { reload: reloadAllCount } = allCount;
+  const reloadCounts = useCallback(() => {
+    reloadApproverCount();
+    reloadMineCount();
+    reloadAllCount();
+  }, [reloadApproverCount, reloadMineCount, reloadAllCount]);
+
+  return { counts, reloadCounts };
 }
 
 function ApprovalList({
+  counts,
+  reloadCounts,
   view,
   views,
 }: {
   readonly view: ApprovalView;
   readonly views: readonly ApprovalView[];
-}): ReactElement {
+} & ReturnType<typeof useApprovalCounts>): ReactElement {
   const { t } = useTranslation();
   const location = useLocation();
   const format = useApprovalFormat();
@@ -261,42 +297,13 @@ function ApprovalList({
     tableState.error ??
     request.error ??
     (probeNeeded && !probe.loading ? probe.error : undefined);
-  // Each tab's count beside its name, as the tasks tabs have: Assigned to me counts what waits, the others everything.
-  const approverCount = useListData<ListBody<ApprovalSummary>>(
-    'approvals?view=approver&status=pending&pageSize=1',
-    { active: active && views.includes('approver') },
-  );
-  const mineCount = useListData<ListBody<ApprovalSummary>>(
-    'approvals?view=mine&pageSize=1',
-    { active: active && views.includes('mine') },
-  );
-  const allCount = useListData<ListBody<ApprovalSummary>>(
-    'approvals?view=all&pageSize=1',
-    { active: active && views.includes('all') },
-  );
-  const counts: Partial<Record<ApprovalView, number>> = {
-    approver: approverCount.data?.meta.total,
-    mine: mineCount.data?.meta.total,
-    all: allCount.data?.meta.total,
-  };
   const { reload: reloadRows } = request;
   const { reload: reloadProbe } = probe;
-  const { reload: reloadApproverCount } = approverCount;
-  const { reload: reloadMineCount } = mineCount;
-  const { reload: reloadAllCount } = allCount;
   const reload = useCallback(() => {
     reloadRows();
     reloadProbe();
-    reloadApproverCount();
-    reloadMineCount();
-    reloadAllCount();
-  }, [
-    reloadRows,
-    reloadProbe,
-    reloadApproverCount,
-    reloadMineCount,
-    reloadAllCount,
-  ]);
+    reloadCounts();
+  }, [reloadRows, reloadProbe, reloadCounts]);
 
   // Changed anywhere, by anyone: the rows and the counts read again.
   useApprovalsChanged(() => reload(), active);
