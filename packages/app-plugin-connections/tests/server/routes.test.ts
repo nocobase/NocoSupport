@@ -287,6 +287,69 @@ describe('connections routes', () => {
     ).toBe(400);
   });
 
+  test('reject an oversized webhook as soon as its length is known', async ({
+    connection,
+  }) => {
+    const app = mount(createService(connection));
+    const limit = 1024 * 1024;
+    for (const declared of [true, false]) {
+      // No prefetch or end of stream. A read past the limit fails the test.
+      const body = new ReadableStream<Uint8Array>(
+        {
+          start(controller) {
+            if (!declared) {
+              controller.enqueue(new Uint8Array(limit));
+              controller.enqueue(new Uint8Array(1));
+            }
+          },
+          pull() {
+            throw new Error(
+              'The webhook body should already have been refused',
+            );
+          },
+        },
+        { highWaterMark: 0 },
+      );
+      const headers = new Headers();
+      if (declared) headers.set('content-length', String(limit + 1));
+      else headers.set('transfer-encoding', 'chunked');
+      const init = { method: 'POST', headers, body, duplex: 'half' } as const;
+      const response = await app.request(
+        '/api/connections/unknown/webhook',
+        init,
+      );
+      expect(response.status).toBe(413);
+      await expect(response.json()).resolves.toMatchObject({
+        error: {
+          status: 'RESOURCE_EXHAUSTED',
+          reason: 'WEBHOOK_TOO_LARGE',
+          domain: 'connections',
+          message: 'The webhook body is larger than 1 MiB.',
+        },
+      });
+    }
+  });
+
+  test('accept a signed webhook of exactly 1 MiB', async ({ connection }) => {
+    const fixture = createService(connection);
+    const app = mount(fixture);
+    const { id } = await fixture.service.create({
+      platform: 'fake',
+      enabled: true,
+      settings: { team: 'a' },
+      secrets: { signingSecret: 'sig' },
+    });
+    const response = await app.request(`/api/connections/${id}/webhook`, {
+      method: 'POST',
+      headers: { 'x-signature': 'sig', 'transfer-encoding': 'chunked' },
+      body: '{"event":1}'.padEnd(1024 * 1024),
+    });
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({
+      data: { received: true, duplicate: false },
+    });
+  });
+
   test('take a verified webhook publicly, store it once and refuse a bad signature', async ({
     connection,
   }) => {
