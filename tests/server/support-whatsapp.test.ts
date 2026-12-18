@@ -780,18 +780,15 @@ test('a customer’s file past the limit is refused, and its message still reach
   const ticket = (await send(w.lead, 'GET', `/tickets/${opened.ticketId}`)).body
     .data;
   expect(ticket.description).toBe('the printer manual, page 4');
+  // A JSON column: read back as the list it stores.
   const refusedOf = async (messageId: string) =>
-    JSON.parse(
-      String(
-        (
-          await connection.query
-            .selectFrom('messagingInbound')
-            .select('refusedFiles')
-            .where('messageId', '=', messageId)
-            .executeTakeFirstOrThrow()
-        ).refusedFiles,
-      ),
-    );
+    (
+      await connection.query
+        .selectFrom('messagingInbound')
+        .select('refusedFiles')
+        .where('messageId', '=', messageId)
+        .executeTakeFirstOrThrow()
+    ).refusedFiles;
   expect(await refusedOf(opening.id)).toEqual([
     { name: 'scan.pdf', reason: 'FILE_TOO_LARGE' },
   ]);
