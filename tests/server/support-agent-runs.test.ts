@@ -10,6 +10,7 @@ import {
 } from '@nocobase/app-plugin-authentication/testing';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 import { createAppTest } from '@nocobase/app-testing/server';
+import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
 import { databaseManagerToken } from '@nocobase/db';
 import { afterAll, beforeAll, beforeEach, expect, vi } from 'vitest';
 
@@ -53,6 +54,17 @@ const test = createAppTest({
 type TestApp = Parameters<typeof signIn>[0];
 type Session = Awaited<ReturnType<typeof signIn>>;
 type Body = Record<string, any>;
+
+// Each test takes up the runs it queued itself, with `service.drain(at)` at a time of its choosing. The schedule's own
+// pass, every ten seconds on the real clock, would take up some of them first: under a slow run it claimed a triage a
+// test was about to take, so the look waiting on it was held, or answered a model script meant for that test.
+test.beforeEach(async ({ app }) => {
+  const schedule = app.container
+    .resolve(jobExecutorServiceToken)
+    .getScheduleExecutor('app.support-agents');
+  await schedule.removeJob('drain');
+  await schedule.removeJob('insight');
+});
 
 const model = new FakeModel();
 beforeAll(() => model.start());

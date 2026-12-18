@@ -198,13 +198,15 @@ it('leads whoever may set up model services to them when there are none, and sho
     api: none,
     grants: { ...lead, 'settings:agents.services': ['read'] },
   });
-  const banner = await screen.findByRole('alert');
+  // The way to the model services shows once what the viewer may open has loaded, which can come after the banner
+  // itself: wait for it rather than reading the banner the moment it appears.
+  const configure = await screen.findByRole('button', {
+    name: copy.noModel.configure,
+  });
+  const banner = configure.closest<HTMLElement>('[role="alert"]');
+  if (!banner) throw new Error('The way to the model services is in no alert.');
   expect(within(banner).getByText(copy.noModel.add)).toBeTruthy();
-  expect(
-    within(banner)
-      .getByRole('button', { name: copy.noModel.configure })
-      .getAttribute('href'),
-  ).toMatch(/\/settings\/models$/u);
+  expect(configure.getAttribute('href')).toMatch(/\/settings\/models$/u);
   cleanup();
 
   await renderSupport(<AgentSettingsPage />, {
