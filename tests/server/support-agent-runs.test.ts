@@ -6711,3 +6711,111 @@ test('merging a ticket of a group takes it out, as deleting does: the others sta
       .execute(),
   ).toEqual([]);
 });
+
+test('numeric search and agent reports keep page totals on a large history', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, agent, newTicket } = await world(testApp);
+  const ticketId = await newTicket();
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  const ticket = await connection.query
+    .selectFrom('tickets')
+    .selectAll()
+    .where('id', '=', ticketId)
+    .executeTakeFirstOrThrow();
+  const now = new Date(Date.now() - 1000);
+  const groupId = randomUUID();
+  const runs = Array.from({ length: 1200 }, (_, i) => ({
+    id: randomUUID(),
+    ticketId,
+    capability: 'reply',
+    status: 'succeeded',
+    result: JSON.stringify({ mode: i % 3 ? 'auto' : 'test', text: 'ok' }),
+    settingVersion: 1,
+    trigger: 'ticketCreated',
+    attempts: 1,
+    nextAttemptAt: now,
+    createdAt: now,
+    finishedAt: now,
+  }));
+  const tickets = runs.map((_, i) => ({
+    ...ticket,
+    id: randomUUID(),
+    number: 70000 + i,
+    createdAt: new Date(now.getTime() - i * 86400000),
+  }));
+  for (let i = 0; i < runs.length; i += 10) {
+    await connection.query
+      .insertInto('tickets')
+      .values(tickets.slice(i, i + 10))
+      .execute();
+    await connection.query
+      .insertInto('supportAgentRuns')
+      .values(runs.slice(i, i + 10))
+      .execute();
+  }
+  await connection.query
+    .insertInto('supportAgentGroups')
+    .values({
+      id: groupId,
+      runId: runs[0]!.id,
+      theme: 'History',
+      reason: 'test',
+      taskId: null,
+      createdAt: now,
+    })
+    .execute();
+  for (let i = 0; i < runs.length; i += 50)
+    await connection.query
+      .insertInto('supportAgentSuggestions')
+      .values(
+        runs
+          .slice(i, i + 50)
+          .map((run, j) => ({
+            id: randomUUID(),
+            ticketId: tickets[i + j]!.id,
+            runId: run.id,
+            action: 'linkTask',
+            status: 'pending',
+            value: groupId,
+            reason: 'test',
+            createdAt: now,
+          })),
+      )
+      .execute();
+
+  const search = await send(agent, 'GET', '/tickets?q=700&pageSize=5');
+  expect(search.status).toBe(200);
+  expect(search.body.meta.total).toBe(101);
+  expect(search.body.data).toHaveLength(5);
+  const path = '/supportAgentRuns?grouped=true&mode=suggest&page=2&pageSize=5';
+  expect((await send(agent, 'GET', path)).status).toBe(403);
+  const history = await send(lead, 'GET', path);
+  expect(history.status).toBe(200);
+  expect(history.body.meta.total).toBeGreaterThanOrEqual(400);
+  const expected = runs
+    .filter((_, i) => i % 3 === 0)
+    .map((r) => r.id)
+    .sort()
+    .reverse()
+    .slice(5, 10);
+  expect(history.body.data.map((r: Body) => r.id)).toEqual(expected);
+  const top = await send(lead, 'GET', '/supportTopIssues');
+  expect(top.status).toBe(200);
+  const issue = top.body.data.find((r: Body) => r.id === groupId);
+  expect(issue).toMatchObject({
+    kind: 'group',
+    tickets: 1200,
+    open: 1200,
+    companies: 1,
+  });
+  expect(issue.sample.map((row: Body) => row.number)).toEqual([
+    70000, 70001, 70002, 70003, 70004,
+  ]);
+  const report = await send(lead, 'GET', '/supportReport');
+  expect(report.status).toBe(200);
+  expect(report.body.data.open).toBeGreaterThanOrEqual(1201);
+  expect(report.body.data.overall.tickets).toBeLessThan(1200);
+  expect((await send(agent, 'GET', '/supportTopIssues')).status).toBe(403);
+});

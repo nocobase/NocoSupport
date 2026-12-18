@@ -96,7 +96,7 @@ const DAY = 24 * 60 * MINUTE;
 const FINISHED = 'done';
 /** At most this many values a dimension lists, the rest left out: the report reads the largest. */
 const MOST_PER_DIMENSION = 10;
-const MOST_BREACHED = 10;
+export const MOST_BREACHED = 10;
 
 export function median(values: readonly number[]): number | null {
   if (!values.length) return null;
