@@ -23,6 +23,10 @@ export const NAVIGATION_COUNTS_KEY = ['support', 'navigationCounts'] as const;
 // schedule announce nothing.
 const REFRESH_MS = 60_000;
 
+// How long counts just read stay current when the viewer moves to another page: a redirect (Home to My tickets to its
+// first ticket) moves several times in a row and would otherwise read them once for each.
+const FRESH_MS = 10_000;
+
 /** The realtime topic the server tells an approver on when an approval enters or leaves their queue. */
 const SUPPORT_INBOX_TOPIC = 'support:inbox';
 
@@ -99,7 +103,7 @@ export function useNavigationCounts(): Readonly<Record<string, number>> {
     enabled: Boolean(names?.length),
     retry: false,
     refetchInterval: REFRESH_MS,
-    staleTime: 10_000,
+    staleTime: FRESH_MS,
   });
   return (names?.length && !query.error && query.data?.data) || NONE;
 }
@@ -116,8 +120,8 @@ export function useRefreshNavigationCounts(): () => void {
 
 /**
  * Mounted once above the staff shell: reads the counts again when tickets, tasks, intake, knowledge gaps or the
- * approval queue change, and on moving to another page, so a change made on a page that did not announce it shows on
- * the next one.
+ * approval queue change, and on moving to another page when they were read more than FRESH_MS ago, so a change made
+ * on a page that did not announce it shows on the next one.
  */
 export function useNavigationCountsLive(): void {
   const refresh = useRefreshNavigationCounts();
@@ -132,11 +136,16 @@ export function useNavigationCountsLive(): void {
   useIntakeChanged('forms', refresh, names.includes('formRequests'));
   useDataChange(['knowledgeGaps'], refresh);
   useRealtimeTopic(SUPPORT_INBOX_TOPIC, refresh);
+  const queryClient = useQueryClient();
   const { pathname } = useLocation();
   const shownPathRef = useRef(pathname);
   useEffect(() => {
     if (shownPathRef.current === pathname) return;
     shownPathRef.current = pathname;
-    refresh();
-  }, [pathname, refresh]);
+    // Only counts older than FRESH_MS: the live events above still read them again at once.
+    void queryClient.refetchQueries({
+      queryKey: NAVIGATION_COUNTS_KEY,
+      stale: true,
+    });
+  }, [pathname, queryClient]);
 }

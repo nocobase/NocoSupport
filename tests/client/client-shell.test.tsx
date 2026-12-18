@@ -268,6 +268,42 @@ describe('application shell', () => {
     ).toBeVisible();
   });
 
+  it('reads the counts again on moving to another page only once they are no longer fresh', async () => {
+    const request = renderApplication('/', true, [
+      createRoute(
+        'myTickets',
+        '/my-tickets',
+        'required',
+        HomePage,
+        'application',
+        'My tickets',
+      ),
+    ]);
+    const countReads = () =>
+      request.mock.calls.filter(
+        ([options]) =>
+          (options as { path: string }).path === 'supportNavigationCounts',
+      ).length;
+    const user = userEvent.setup();
+    const myTickets = await screen.findByRole('link', {
+      name: 'My tickets · 7',
+    });
+    expect(countReads()).toBe(1);
+    // Moving straight on, as a redirect does, reads nothing: the counts were just read.
+    await user.click(myTickets);
+    await screen.findByRole('heading', { name: 'App client is ready' });
+    expect(countReads()).toBe(1);
+    // Later, the next page reads them again.
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 11_000);
+    try {
+      await user.click(screen.getByRole('link', { name: 'Home' }));
+      await waitFor(() => expect(countReads()).toBe(2));
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it('counts the open knowledge gaps beside their own entry', async () => {
     renderApplication('/', true, [
       createRoute(
@@ -598,7 +634,7 @@ function renderApplication(
     /** Answers by path, ahead of the ones below. */
     readonly answers?: Readonly<Record<string, unknown>>;
   } = {},
-): void {
+): ReturnType<typeof vi.fn> {
   const clientRoutes = [
     createRoute('home', '/', 'required', HomePage, 'application'),
     ...routes,
@@ -731,6 +767,7 @@ function renderApplication(
       </QueryClientProvider>
     </ClientApplicationContext.Provider>,
   );
+  return apiClient.request;
 }
 
 function createTestAuthClient(authenticated: boolean) {
