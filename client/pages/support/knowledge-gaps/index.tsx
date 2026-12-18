@@ -25,7 +25,7 @@ import type { KnowledgeGap } from './types.js';
 
 /**
  * Route `/knowledge-gaps`: what a draft could not answer from the knowledge base, for a person to write down; an entry
- * of its own under Knowledge base, with the count of open gaps beside it (`useKnowledgeGapsBadge`). Each gap says in a
+ * of its own under Knowledge base, with the count of open gaps beside it (`useNavigationCounts`). Each gap says in a
  * line where its answer belongs, once someone has asked (`AdviceSummary`), and opens in a drawer with the whole advice
  * (`./advice.tsx`). Two tabs, each counted (2026-11-30): the open ones, and with `?status=resolved` the resolved ones,
  * saying who resolved each and when, with nothing to resolve.

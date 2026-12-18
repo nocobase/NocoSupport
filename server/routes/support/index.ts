@@ -30,6 +30,7 @@ import { approvalRoutes } from './approvals.js';
 import { assigneeRoutes } from './assignees.js';
 import { inboxRoutes } from './inbox.js';
 import { reportRoutes } from './report.js';
+import { navigationCountRoutes } from './navigation-counts.js';
 import { presetRoutes } from './presets.js';
 import { companyRoutes } from './companies.js';
 import { companyServiceRoutes } from './company-services.js';
@@ -447,6 +448,13 @@ export const supportRoutes: AppApiRouteContribution<Application> =
         parameters,
         authenticate,
         authorization,
+      ),
+    );
+    // The sidebar's counts, each read through its own list's route above, in-process.
+    router.route(
+      '/',
+      navigationCountRoutes(authenticate, (request, env) =>
+        app.fetch(request, env),
       ),
     );
     return router;

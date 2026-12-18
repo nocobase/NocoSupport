@@ -36,6 +36,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BackButton } from '#components/back-button';
 import { AppRouter } from '../../client/routing/app-router.tsx';
+import {
+  NAVIGATION_COUNTS,
+  type NavigationCountName,
+} from '../../server/support/navigation-counts.ts';
 import { AppThemeProvider } from '../../client/theme/index.ts';
 
 vi.mock('../../package.json', () => ({
@@ -606,6 +610,44 @@ function renderApplication(
   vi.spyOn(authorizationClient, 'can').mockImplementation(
     (request) => options.authorization?.can(request) ?? Promise.resolve(true),
   );
+  const answer = (
+    path: string,
+    query?: Readonly<Record<string, unknown>>,
+  ): unknown =>
+    options.answers && path in options.answers
+      ? options.answers[path]
+      : path === 'approvals'
+        ? { data: [], meta: { total: 0 } }
+        : // Pending mail's count, beside its entry in the sidebar.
+          path === 'pendingMail'
+          ? { data: [], meta: { total: 3 } }
+          : // The tickets' counts: my unfinished tickets, and All tickets' views of work.
+            path === 'tickets'
+            ? {
+                data: [],
+                meta: { total: query?.view === 'mine' ? 7 : 0 },
+              }
+            : // Tasks' count: my tasks still to do.
+              path === 'tasks'
+              ? { data: [], meta: { total: 0 } }
+              : // The group channels in use, each entry's count beside it: none here.
+                path === 'supportImGroups/channels'
+                ? { data: [] }
+                : // Web form requests waiting, beside its entry: none.
+                  path === 'formRequests'
+                  ? { data: [], meta: { total: 0 } }
+                  : path === 'portal/session'
+                    ? { data: { portal: options.customer ?? false } }
+                    : // What the knowledge base could not answer and nobody has settled, beside its entry.
+                      path === 'supportKnowledgeGaps'
+                      ? { data: [], meta: { total: 2 } }
+                      : {
+                          data: {
+                            fallback: false,
+                            locale: 'en-US',
+                            requestedLocale: 'en-US',
+                          },
+                        };
   const apiClient = {
     // Everything asked of the API here is the locale sync.
     request: vi
@@ -619,40 +661,27 @@ function renderApplication(
           query?: Readonly<Record<string, unknown>>;
         }) =>
           Promise.resolve(
-            options.answers && path in options.answers
-              ? options.answers[path]
-              : path === 'approvals'
-                ? { data: [], meta: { total: 0 } }
-                : // Pending mail's count, beside its entry in the sidebar.
-                  path === 'pendingMail'
-                  ? { data: [], meta: { total: 3 } }
-                  : // The tickets' counts: my unfinished tickets, and All tickets' views of work.
-                    path === 'tickets'
-                    ? {
-                        data: [],
-                        meta: { total: query?.view === 'mine' ? 7 : 0 },
-                      }
-                    : // Tasks' count: my tasks still to do.
-                      path === 'tasks'
-                      ? { data: [], meta: { total: 0 } }
-                      : // The group channels in use, each entry's count beside it: none here.
-                        path === 'supportImGroups/channels'
-                        ? { data: [] }
-                        : // Web form requests waiting, beside its entry: none.
-                          path === 'formRequests'
-                          ? { data: [], meta: { total: 0 } }
-                          : path === 'portal/session'
-                            ? { data: { portal: options.customer ?? false } }
-                            : // What the knowledge base could not answer and nobody has settled, beside its entry.
-                              path === 'supportKnowledgeGaps'
-                              ? { data: [], meta: { total: 2 } }
-                              : {
-                                  data: {
-                                    fallback: false,
-                                    locale: 'en-US',
-                                    requestedLocale: 'en-US',
-                                  },
-                                },
+            // The sidebar's counts, each answered as its own list, as the server reads them.
+            path === 'supportNavigationCounts' &&
+              !(options.answers && path in options.answers)
+              ? {
+                  data: Object.fromEntries(
+                    String(query?.names ?? '')
+                      .split(',')
+                      .filter(Boolean)
+                      .flatMap((name) => {
+                        const source =
+                          NAVIGATION_COUNTS[name as NavigationCountName];
+                        const total = (
+                          answer(source.path, source.query) as {
+                            meta?: { total?: unknown };
+                          }
+                        )?.meta?.total;
+                        return typeof total === 'number' ? [[name, total]] : [];
+                      }),
+                  ),
+                }
+              : answer(path, query),
           ),
       ),
   };

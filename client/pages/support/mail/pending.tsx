@@ -29,7 +29,7 @@ import { ChannelSettingsLink } from '../channel-settings-link.js';
 import { LoadError } from '../load-error.js';
 import { useIntakeChanged } from '../live.js';
 import {
-  usePendingMailBadge,
+  usePendingMailTotal,
   useRefreshPendingMailCount,
 } from './pending-count.js';
 import {
@@ -133,7 +133,7 @@ export default function PendingMailPage(): ReactElement {
     { keepPreviousData: true },
   );
   // How many each view holds, beside its name: waiting mail as the sidebar counts it, the others read for their total.
-  const waitingCount = usePendingMailBadge().pendingMail;
+  const waitingCount = usePendingMailTotal() ?? 0;
   const processedCount = useListData<{ meta: { total: number } }>(
     'pendingMail?view=processed&page=1&pageSize=1',
   );
