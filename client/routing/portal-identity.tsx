@@ -9,11 +9,12 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { Link, Navigate, Outlet } from 'react-router';
+import { Link, Navigate, Outlet, useLocation } from 'react-router';
 
 import { Loading } from '#components/loading';
 import { Button } from '#components/ui/button';
 
+import { isEmbeddedPublicPage } from './embedding.js';
 import {
   PORTAL_HOME,
   PortalIdentityContext,
@@ -142,10 +143,14 @@ function IdentityFailed({
 
 /**
  * The staff shell and every non-portal route (the optional `/device` included): a customer is sent to the portal
- * before anything of the staff shell mounts. Presentation only; staff endpoints refuse customers on the server.
+ * before anything of the staff shell mounts. Presentation only; staff endpoints refuse customers on the server. The web
+ * form embedded in another site's page is the exception: it stays the form for anyone, as the portal is not for
+ * another site's frame (`isEmbeddedPublicPage`); opened directly, a customer still goes to the portal.
  */
 export function StaffOnly(): ReactElement {
   const identity = usePortalIdentity();
+  const { pathname } = useLocation();
+  if (isEmbeddedPublicPage(pathname)) return <Outlet />;
   if (identity.status === 'loading' || identity.status === 'failed')
     return <Waiting />;
   if (identity.status === 'portal')

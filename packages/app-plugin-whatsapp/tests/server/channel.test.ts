@@ -414,6 +414,88 @@ test('a customer’s message is stored as its connection and handled; reactions 
   expect(inbound).toHaveLength(3);
 });
 
+test('a file past the limit is refused and the message goes in with its caption; a file alone goes in as the refusal', async ({
+  database,
+}) => {
+  const seen: { words: string; files: number; refused: unknown }[] = [];
+  const { deliver } = setup(database, {
+    subjectType: 'ticket',
+    onMessage: (context) => {
+      seen.push({
+        words: context.words,
+        files: context.files.length,
+        refused: context.refusedFiles,
+      });
+      return Promise.resolve({ subject: { type: 'ticket', id: 't-1' } });
+    },
+  });
+  const document = (caption?: string) => ({
+    id: `wamid.in.${++counter}`,
+    from: CUSTOMER,
+    timestamp: '1',
+    type: 'document',
+    document: {
+      id: 'media-big',
+      mime_type: 'application/pdf',
+      filename: 'manual.pdf',
+      ...(caption ? { caption } : {}),
+    },
+  });
+  await deliver(
+    delivery({
+      messages: [document('the manual, page 4'), document()],
+    }),
+  );
+  const refused = [{ name: 'manual.pdf', reason: 'FILE_TOO_LARGE' }];
+  expect(seen).toEqual([
+    { words: 'the manual, page 4', files: 0, refused },
+    { words: '', files: 0, refused },
+  ]);
+  const inbound = await database
+    .connection()
+    .query.selectFrom('messagingInbound')
+    .select(['state', 'attempts'])
+    .execute();
+  expect(inbound).toEqual([
+    { state: 'handled', attempts: 0 },
+    { state: 'handled', attempts: 0 },
+  ]);
+});
+
+test('a file Meta cannot hand over now keeps the whole message waiting to be tried again', async ({
+  database,
+}) => {
+  const seen: string[] = [];
+  const { deliver } = setup(database, {
+    subjectType: 'ticket',
+    onMessage: (context) => {
+      seen.push(context.words);
+      return Promise.resolve({ subject: { type: 'ticket', id: 't-1' } });
+    },
+  });
+  await deliver(
+    delivery({
+      messages: [
+        {
+          id: `wamid.in.${++counter}`,
+          from: CUSTOMER,
+          timestamp: '1',
+          type: 'image',
+          image: { id: 'media-down', mime_type: 'image/png', caption: 'look' },
+        },
+      ],
+    }),
+  );
+  expect(seen).toEqual([]);
+  const [row] = await database
+    .connection()
+    .query.selectFrom('messagingInbound')
+    .select(['state', 'attempts', 'nextAttemptAt'])
+    .execute();
+  expect(row).toMatchObject({ state: 'pending', attempts: 1 });
+  expect(row?.nextAttemptAt).not.toBeNull();
+});
+
 test('without a business hook every message starts its own thread; with one the business names it', async ({
   database,
 }) => {

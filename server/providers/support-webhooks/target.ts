@@ -23,20 +23,42 @@ for (const [address, prefix] of [
 for (const [address, prefix] of [
   ['::', 128],
   ['::1', 128],
+  // NAT64 (well-known and local-use), discard-only, 6to4, unique local, link-local, the deprecated site-local and
+  // multicast: each can lead back into a private network.
   ['64:ff9b::', 96],
+  ['64:ff9b:1::', 48],
+  ['100::', 64],
+  ['2002::', 16],
   ['fc00::', 7],
   ['fe80::', 10],
+  ['fec0::', 10],
   ['ff00::', 8],
 ] as const)
   blocked.addSubnet(address, prefix, 'ipv6');
 
+// IPv4-mapped IPv6 addresses (`::ffff:0:0/96`), refused whatever IPv4 address they carry: a name answering one is not
+// a public IPv6 host. Kept apart because a BlockList also checks every IPv4 address against its IPv6 rules as the mapped
+// form, so this rule in `blocked` would refuse all of IPv4.
+const mapped = new BlockList();
+mapped.addSubnet('::ffff:0:0', 96, 'ipv6');
+
 export const TARGET_BLOCKED = 'TARGET_BLOCKED';
 
-/** Whether an address is one this server must not call. IPv4-mapped IPv6 addresses count as their IPv4 address. */
+/** Whether an address is one this server must not call. Every IPv4-mapped IPv6 address is one. */
 export function isBlockedAddress(address: string): boolean {
   const family = isIP(address);
   if (family === 0) return true;
+  if (family === 6 && mapped.check(address, 'ipv6')) return true;
   return blocked.check(address, family === 4 ? 'ipv4' : 'ipv6');
+}
+
+/**
+ * Whether a hostname is `localhost` or a name below it, with or without the trailing dot of a fully qualified name
+ * (`localhost.`), in any case.
+ */
+export function isLocalhostName(hostname: string): boolean {
+  const name = hostname.toLowerCase().replace(/\.+$/u, '');
+  return name === 'localhost' || name.endsWith('.localhost');
 }
 
 /** The hostname of a URL as an address, without the brackets of an IPv6 literal; null when it is a name. */
@@ -66,8 +88,7 @@ export function targetProblem(
   if (url.protocol !== 'https:') return 'HTTPS_REQUIRED';
   const literal = literalAddress(url.hostname);
   if (literal && isBlockedAddress(literal)) return TARGET_BLOCKED;
-  if (url.hostname === 'localhost' || url.hostname.endsWith('.localhost'))
-    return TARGET_BLOCKED;
+  if (isLocalhostName(url.hostname)) return TARGET_BLOCKED;
   return null;
 }
 

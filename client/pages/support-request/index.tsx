@@ -21,6 +21,7 @@ import { Spinner } from '#components/ui/spinner';
 import { Textarea } from '#components/ui/textarea';
 import { useListData } from '#hooks/use-list-data';
 
+import { inFrame } from '../../routing/embedding.js';
 import { reasonOf, statusOf } from '../support/errors.js';
 import { NameCounter } from '../support/name-input.js';
 import {
@@ -51,19 +52,6 @@ const WIDTHS: Readonly<
 const EMPTY = { name: '', email: '', company: '', title: '', description: '' };
 type Values = typeof EMPTY;
 
-/**
- * Whether the page is shown inside another site's page (the embed code in the web form's settings): there it is that
- * site's, so it goes without NocoSupport's logo and the room around it. A frame from another origin may not be read,
- * which says it is one.
- */
-function inFrame(): boolean {
-  try {
-    return window.self !== window.top;
-  } catch {
-    return true;
-  }
-}
-
 /** Route `/support-request`: where someone without an account sends a request. */
 export default function SupportRequestPage(): ReactElement {
   const { t } = useTranslation();
@@ -72,6 +60,8 @@ export default function SupportRequestPage(): ReactElement {
   );
   const [sentTo, setSentTo] = useState<string | null>(null);
   const open = request.data?.data.open;
+  // Shown inside another site's page (the embed code in the web form's settings), it is that site's: it goes without
+  // NocoSupport's logo and the room around it.
   // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [framed] = useState(inFrame);
   const body =

@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 
 import {
   type OpenConnection,
@@ -270,10 +270,36 @@ describe('Jira as an issue tracker', () => {
       'x-hub-signature': sign('shh', body),
       'x-atlassian-webhook-identifier': 'w-1',
     };
+    // Deliveries are told apart by the signed body, so the same one under another identifier is still the same.
+    const digest = `sha256:${createHash('sha256').update(body).digest('hex')}`;
     await expect(
       webhook.verify({ headers, body, url: '/' }, open),
-    ).resolves.toEqual({ externalId: 'w-1' });
+    ).resolves.toEqual({ externalId: digest });
     expect(deliveries).toEqual(['c1']);
+    await expect(
+      webhook.verify(
+        {
+          headers: { ...headers, 'x-atlassian-webhook-identifier': 'w-again' },
+          body,
+          url: '/',
+        },
+        open,
+      ),
+    ).resolves.toEqual({ externalId: digest });
+    const other = JSON.stringify({
+      webhookEvent: 'jira:issue_updated',
+      issue: { id: '10043', key: 'SUP-43' },
+    });
+    await expect(
+      webhook.verify(
+        {
+          headers: { ...headers, 'x-hub-signature': sign('shh', other) },
+          body: other,
+          url: '/',
+        },
+        open,
+      ),
+    ).resolves.not.toEqual({ externalId: digest });
     await expect(
       webhook.verify(
         { headers: { 'x-hub-signature': sign('other', body) }, body, url: '/' },

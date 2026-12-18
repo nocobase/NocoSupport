@@ -213,6 +213,8 @@ export function githubRoutes(deps: GithubRouteDeps): Hono<SupportEnv> {
     }),
     async (c) => {
       const open = await github().open();
+      // The answer holds the secret in plain text: never kept by a browser or a shared cache.
+      c.header('Cache-Control', 'private, no-store');
       return c.json({
         data: open
           ? {

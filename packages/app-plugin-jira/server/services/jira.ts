@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 
 import {
   type ConnectionPlatform,
@@ -335,9 +335,11 @@ export class DefaultJiraService implements JiraService {
             !hasCapability(connection, 'issues')
           )
             return { skip: true };
+          // Deliveries are told apart by the digest of the signed body, not the unsigned
+          // `X-Atlassian-Webhook-Identifier`, so one sent again under another identifier is still the one already kept.
+          // Jira's own retries send the same body.
           return {
-            externalId:
-              request.headers['x-atlassian-webhook-identifier'] ?? null,
+            externalId: `sha256:${createHash('sha256').update(request.body).digest('hex')}`,
           };
         },
         handle: async (

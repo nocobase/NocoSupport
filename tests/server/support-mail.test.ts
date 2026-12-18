@@ -2082,6 +2082,12 @@ test('Cc contacts become followers; public replies send, notes do not; attachmen
       },
     ],
   });
+  // The attachment claims to be a web page: it is kept as bytes to download, never a page to render.
+  w.mock.getAttachment.mockImplementationOnce(async () => ({
+    fileName: 'page.html',
+    contentType: 'text/html',
+    stream: new Blob(['mail attachment']).stream(),
+  }));
   await w.poll();
   const [link] = await w.rows('supportMailMessages', {
     mailboxId: w.mailbox.id,
@@ -2103,6 +2109,10 @@ test('Cc contacts become followers; public replies send, notes do not; attachmen
     ownerId: String(link!.entryId),
   });
   expect(files).toHaveLength(1);
+  expect(files[0]).toMatchObject({
+    filename: 'page.html',
+    mimeType: 'application/octet-stream',
+  });
   const detail = (await send(w.admin, 'GET', `/tickets/${ticketId}`)).body.data;
   const entries = (await send(w.admin, 'GET', `/tickets/${ticketId}/entries`))
     .body.data;

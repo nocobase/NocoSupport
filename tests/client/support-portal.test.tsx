@@ -9,7 +9,7 @@ import {
 import userEvent from '@testing-library/user-event';
 import type { ReactElement, ReactNode } from 'react';
 import { Route, Routes } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import {
   PortalContext,
@@ -276,6 +276,81 @@ describe('portal shell', () => {
     });
     expect(await screen.findByText('Portal home')).toBeInTheDocument();
     expect(screen.queryByText('Staff home')).not.toBeInTheDocument();
+  });
+
+  describe('the web form', () => {
+    function Form({ identity }: { readonly identity: PortalIdentityState }) {
+      return (
+        <PortalIdentityContext.Provider value={identity}>
+          <Routes>
+            <Route element={<StaffOnly />}>
+              <Route path='/support-request' element={<p>Web form</p>} />
+            </Route>
+            <Route path='/portal/tickets/mine' element={<p>Portal home</p>} />
+          </Routes>
+        </PortalIdentityContext.Provider>
+      );
+    }
+    /** Shows the page inside another site's frame, whose window cannot be read from here. */
+    function framedByAnotherSite(): void {
+      const top = Object.getOwnPropertyDescriptor(window, 'top');
+      Object.defineProperty(window, 'top', {
+        configurable: true,
+        get: () => {
+          throw new DOMException(
+            'Blocked a cross-origin frame.',
+            'SecurityError',
+          );
+        },
+      });
+      onTestFinished(() => {
+        if (top) Object.defineProperty(window, 'top', top);
+      });
+    }
+
+    it.each(['/support-request', '/support-request/'])(
+      'stays the form at %s for a signed-in customer when another site embeds it',
+      async (route) => {
+        framedByAnotherSite();
+        await renderSupport(<Form identity={{ status: 'portal' }} />, {
+          route,
+          grants: {},
+          api,
+        });
+        expect(await screen.findByText('Web form')).toBeInTheDocument();
+        expect(screen.queryByText('Portal home')).not.toBeInTheDocument();
+      },
+    );
+
+    it('stays the form while the identity is still being checked inside a frame', async () => {
+      framedByAnotherSite();
+      await renderSupport(<Form identity={{ status: 'loading' }} />, {
+        route: '/support-request',
+        grants: {},
+        api,
+      });
+      expect(await screen.findByText('Web form')).toBeInTheDocument();
+    });
+
+    it('sends a signed-in customer opening it directly to the portal', async () => {
+      await renderSupport(<Form identity={{ status: 'portal' }} />, {
+        route: '/support-request',
+        grants: {},
+        api,
+      });
+      expect(await screen.findByText('Portal home')).toBeInTheDocument();
+      expect(screen.queryByText('Web form')).not.toBeInTheDocument();
+    });
+
+    it('still sends a framed customer away from any other staff route', async () => {
+      framedByAnotherSite();
+      await renderSupport(<Guarded identity={{ status: 'portal' }} />, {
+        route: '/',
+        grants: {},
+        api,
+      });
+      expect(await screen.findByText('Portal home')).toBeInTheDocument();
+    });
   });
 
   it('says the identity check failed, with retry and sign out, then retries', async () => {

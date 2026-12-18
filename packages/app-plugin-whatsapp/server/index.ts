@@ -4,6 +4,8 @@ export {
   ChannelError,
   cloudApiChannel,
   GRAPH_BASE,
+  isMediaUrl,
+  MEDIA_HOSTS,
   MEDIA_LIMIT,
   verifySignature,
   webhookEvents,

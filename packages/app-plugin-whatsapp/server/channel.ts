@@ -3,6 +3,7 @@ import {
   MessagingChannel,
   type MessagingChatDetails,
   type MessagingLogger,
+  type MessagingRefusedFile,
   type MessagingRow,
   type MessagingSendTarget,
 } from '@nocobase/app-plugin-messaging/server';
@@ -90,6 +91,11 @@ export class WhatsappChannel extends MessagingChannel {
   // The customer is the conversation: one person, not several told apart.
   override readonly byPerson: boolean = false;
   private api: { key: string; value: WhatsAppChannel } | null = null;
+  /** The file a message brought that was not downloaded, and why, until the message's change records it. */
+  private readonly notDownloaded = new WeakMap<
+    MessagingRow,
+    readonly MessagingRefusedFile[]
+  >();
 
   constructor(
     readonly connectionId: string,
@@ -260,15 +266,40 @@ export class WhatsappChannel extends MessagingChannel {
     message: MessagingRow,
   ): Promise<readonly File[]> {
     const { media, type } = this.contentOf(message);
+    this.notDownloaded.delete(message);
     if (!media) return [];
-    const downloaded = await (await this.cloudApiOf(app)).media(media);
-    const mimeType = downloaded.mimeType.split(';')[0].trim();
-    const filename =
+    const nameOf = (mimeType: string) =>
       media.filename ??
       `${type}-${str(message.messageId).slice(-8)}.${MIME_EXTENSIONS[mimeType] ?? 'bin'}`;
+    let downloaded;
+    try {
+      downloaded = await (await this.cloudApiOf(app)).media(media);
+    } catch (error) {
+      // A file past the limit stays too large however often it is fetched: it is refused, and the message goes in
+      // with its words and the refusal. Any other failure, a network one included, is tried again with the message.
+      if (error instanceof ChannelError && error.reason === 'size') {
+        this.notDownloaded.set(message, [
+          {
+            name: nameOf((media.mimeType ?? '').split(';')[0].trim()),
+            reason: 'FILE_TOO_LARGE',
+          },
+        ]);
+        return [];
+      }
+      throw error;
+    }
+    const mimeType = downloaded.mimeType.split(';')[0].trim();
     return [
-      new File([Buffer.from(downloaded.data)], filename, { type: mimeType }),
+      new File([Buffer.from(downloaded.data)], nameOf(mimeType), {
+        type: mimeType,
+      }),
     ];
+  }
+
+  protected override refusedOf(
+    message: MessagingRow,
+  ): readonly MessagingRefusedFile[] {
+    return this.notDownloaded.get(message) ?? [];
   }
 
   protected async send(

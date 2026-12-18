@@ -121,10 +121,15 @@ function inline(node: Node, base: string): string {
       const text = inner().trim();
       const href = element.getAttribute('href');
       if (!text) return '';
-      if (!href || href.startsWith('#') || href.startsWith('javascript:'))
-        return text;
+      const trimmed = href?.trim();
+      if (!trimmed || trimmed.startsWith('#')) return text;
+      // Only web links are kept: any other scheme (`javascript:` in any case or spacing, `data:`, `vbscript:`) is
+      // the text alone.
       try {
-        return `[${text}](${new URL(href, base).href})`;
+        const url = new URL(trimmed, base);
+        return url.protocol === 'http:' || url.protocol === 'https:'
+          ? `[${text}](${url.href})`
+          : text;
       } catch {
         return text;
       }

@@ -87,6 +87,12 @@ export async function startFakeMeta(): Promise<FakeMeta> {
         response.setHeader('content-type', 'application/json');
         response.end(JSON.stringify(body));
       };
+      if (path === '/big.bin') {
+        // Past the 20 MB limit by 1 MiB: refused from its content-length, before it is read.
+        response.setHeader('content-type', 'application/pdf');
+        response.end(Buffer.alloc(21 * 1024 * 1024));
+        return;
+      }
       if (path === '/file.png') {
         response.setHeader('content-type', 'image/png');
         response.end(PNG);
@@ -118,6 +124,17 @@ export async function startFakeMeta(): Promise<FakeMeta> {
                 paging: { cursors: { after: 'next' }, next: 'more' },
               },
         );
+        return;
+      }
+      if (path === '/media-big') {
+        answer(200, {
+          url: `${fake.base}/big.bin`,
+          mime_type: 'application/pdf',
+        });
+        return;
+      }
+      if (path === '/media-down') {
+        answer(503, { error: { code: 2 } });
         return;
       }
       if (path === '/media-1') {

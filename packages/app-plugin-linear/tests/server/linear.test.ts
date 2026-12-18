@@ -229,6 +229,32 @@ describe('Linear as an issue tracker', () => {
         open,
       ),
     ).rejects.toThrow(/LINEAR_DELIVERY_STALE/u);
+    // So is a signed delivery whose age cannot be told: no timestamp, or one that is not a JSON number, even
+    // when it would read as the current time.
+    for (const webhookTimestamp of [
+      undefined,
+      'soon',
+      null,
+      String(NOW),
+      [NOW],
+      true,
+    ]) {
+      const undated = JSON.stringify({
+        type: 'Issue',
+        data: { id: 'x' },
+        webhookTimestamp,
+      });
+      await expect(
+        webhook.verify(
+          {
+            headers: { 'linear-signature': sign('shh', undated) },
+            body: undated,
+            url: '/',
+          },
+          open,
+        ),
+      ).rejects.toThrow(/LINEAR_DELIVERY_STALE/u);
+    }
     // Anything but an issue is answered and not kept.
     const comment = JSON.stringify({ type: 'Comment', webhookTimestamp: NOW });
     await expect(

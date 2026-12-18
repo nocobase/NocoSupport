@@ -7,6 +7,7 @@ import {
   FILES_DISK,
   fileContents,
   filesRuntime,
+  servedMimeType,
   uploadRefusal,
   UPLOAD_POLICY,
 } from '../../support/files.js';
@@ -123,19 +124,18 @@ export async function storeImFiles(
         .catch(() => undefined);
       continue;
     }
+    // The type is the server's, from the extension, not what the channel said.
+    const mimeType = servedMimeType(str((record as unknown as Row).ext));
     await connection.repository(FILES_COLLECTION).updateOne({
       filter: { id: record.id },
       values: {
         ownerType: owner.type,
         ownerId: owner.id,
         attachedAt: new Date(),
+        mimeType,
       },
     });
-    stored.push({
-      file,
-      id: str(record.id),
-      mimeType: str((record as unknown as Row).mimeType),
-    });
+    stored.push({ file, id: str(record.id), mimeType });
   }
   return { stored, refused };
 }
