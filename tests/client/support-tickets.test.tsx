@@ -440,6 +440,26 @@ describe('tickets list', () => {
     );
   });
 
+  it('keeps the group and order on the ticket link and only requests the group when a mailbox is also present', async () => {
+    const search = '?q=Console&imGroup=g1&mailbox=m1&sort=updatedAt&order=asc';
+    await render('/tickets/everything' + search);
+    expect(await screen.findByRole('link', { name: /#1024/u })).toHaveAttribute(
+      'href',
+      '/tickets/everything/t-1' + search,
+    );
+    const query = api.mock.calls.find(([call]) => call.path === 'tickets')?.[0]
+      .query;
+    expect(query).toMatchObject({
+      view: 'all',
+      q: 'Console',
+      imGroupId: 'g1',
+      sort: 'updatedAt',
+      order: 'asc',
+      page: '1',
+    });
+    expect(query).not.toHaveProperty('mailboxId');
+  });
+
   it('drops the owner filter when moving to Unassigned, and keeps it for another view', async () => {
     const moveTo = async (name: string) => {
       await userEvent.click(

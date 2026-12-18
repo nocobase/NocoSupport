@@ -430,6 +430,29 @@ describe('portal list', () => {
     );
   });
 
+  it('keeps the company submitter, search, page and order when opening a ticket', async () => {
+    listAnswer = () => page([row], 30);
+    const search = '?contact=p-1&q=Export&page=2&sort=createdAt&order=desc';
+    await render('/portal/tickets/company' + search);
+    expect(
+      await screen.findByRole('link', { name: /Export fails/u }),
+    ).toHaveAttribute('href', '/portal/tickets/company/t-1' + search);
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: 'portal/tickets',
+        query: expect.objectContaining({
+          scope: 'company',
+          contactId: 'p-1',
+          q: 'Export',
+          page: '2',
+          sort: 'createdAt',
+          order: 'desc',
+          group: 'status',
+        }),
+      }),
+    );
+  });
+
   it('searches from a box in the header, with no filter menu beside it', async () => {
     await render('/portal/tickets/mine');
     await screen.findByRole('link', { name: /Export fails/u });

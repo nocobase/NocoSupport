@@ -205,31 +205,8 @@ function ListSkeleton(): ReactElement {
   );
 }
 
-function TicketList({
-  scope,
-  shared,
-}: {
-  readonly scope: PortalScope;
-  readonly shared: boolean;
-}): ReactElement {
-  const { t } = useTranslation();
-  const toaster = useToaster();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const format = useTicketFormat();
-  const { locale } = useLocale();
-  const dateFormat = useMemo(
-    () => new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }),
-    [locale],
-  );
-  const formatDay = (value: string): string => {
-    const date = fromDateOnly(value);
-    return date ? dateFormat.format(date) : value;
-  };
-  const { me, accessEnded, reloadMe } = usePortal();
+function usePortalQuery(scope: PortalScope) {
   const searchRef = useRef<HTMLInputElement>(null);
-  const listsPath = useResolvedPath('..', { relative: 'path' }).pathname;
-  const { active } = useListLocation();
   const { searchParams, search, inputProps, updateParams, clear } =
     useUrlSearch({
       resetParams: ['page'],
@@ -277,6 +254,24 @@ function TicketList({
     sort: sort ?? 'lastActivityAt',
     order: 'desc',
   });
+
+  return {
+    status,
+    contactId,
+    sort,
+    searchRef,
+    inputProps,
+    changeParams,
+    clearFilters,
+    remote,
+  };
+}
+
+function usePortalRows(
+  scope: PortalScope,
+  active: boolean,
+  { remote, status, contactId }: ReturnType<typeof usePortalQuery>,
+) {
   const request = useListData<ListBody<PortalTicketSummary>>(
     `portal/tickets?${remote}`,
     { active, keepPreviousData: true },
@@ -324,6 +319,64 @@ function TicketList({
   const error =
     tableState.error ?? (backgroundFailure ? undefined : request.error);
 
+  return {
+    rows,
+    total,
+    loading,
+    rowsFiltered,
+    reload,
+    summary,
+    error,
+    tableState,
+  };
+}
+
+function TicketList({
+  scope,
+  shared,
+}: {
+  readonly scope: PortalScope;
+  readonly shared: boolean;
+}): ReactElement {
+  const { t } = useTranslation();
+  const toaster = useToaster();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const format = useTicketFormat();
+  const { locale } = useLocale();
+  const dateFormat = useMemo(
+    () => new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }),
+    [locale],
+  );
+  const formatDay = (value: string): string => {
+    const date = fromDateOnly(value);
+    return date ? dateFormat.format(date) : value;
+  };
+  const { me, accessEnded, reloadMe } = usePortal();
+
+  const listsPath = useResolvedPath('..', { relative: 'path' }).pathname;
+  const { active } = useListLocation();
+
+  const query = usePortalQuery(scope);
+  const {
+    status,
+    contactId,
+    sort,
+    searchRef,
+    inputProps,
+    changeParams,
+    clearFilters,
+  } = query;
+  const {
+    rows,
+    total,
+    loading,
+    rowsFiltered,
+    reload,
+    summary,
+    error,
+    tableState,
+  } = usePortalRows(scope, active, query);
   // The portal refused: access ended for good, or the company stopped sharing (§3.2).
   useEffect(() => {
     if (isAccessDenied(error)) accessEnded();
@@ -366,133 +419,134 @@ function TicketList({
   const deciding = rows === undefined;
   const noTicketsAtAll = total === 0 && !rowsFiltered;
 
-  let content: ReactElement;
-  if (error && !isSharingOff(error) && !isAccessDenied(error)) {
-    content = <PortalLoadError error={error} onRetry={reload} />;
-  } else if (deciding) {
-    content = (
-      <div
-        role='status'
-        aria-label={t('status.loading')}
-        className='flex flex-col gap-2'
-      >
-        <Skeleton className='h-16 w-full' />
-        <Skeleton className='h-16 w-full' />
-        <Skeleton className='h-16 w-full' />
-      </div>
-    );
-  } else if (noTicketsAtAll) {
-    content = (
-      <Empty className='min-h-48 border border-dashed'>
-        <EmptyHeader>
-          <EmptyMedia variant='icon'>
-            <TicketIcon />
-          </EmptyMedia>
-          <EmptyTitle>{t('portal.list.empty.title')}</EmptyTitle>
-          <EmptyDescription>
-            {t('portal.list.empty.description')}
-          </EmptyDescription>
-        </EmptyHeader>
-        {/* While the customer has no ticket at all, the action is only here (L7). */}
-        <EmptyContent>{newButton}</EmptyContent>
-      </Empty>
-    );
-  } else if (total === 0) {
-    content = (
-      <div className='flex flex-col items-center gap-2 rounded-lg border p-8 text-sm text-muted-foreground'>
-        <span>{t('portal.list.noResults')}</span>
-        <Button variant='link' size='sm' onClick={clearFilters}>
-          {t('portal.list.clear')}
-        </Button>
-      </div>
-    );
-  } else {
-    content = (
-      <div className='flex flex-col gap-3'>
-        {/* In the order the server keeps across pages: what waits for the customer, what is under way, what has ended. */}
-        <ul
-          aria-busy={loading || undefined}
-          className='flex flex-col divide-y overflow-hidden rounded-lg border bg-card'
+  function renderContent() {
+    if (error && !isSharingOff(error) && !isAccessDenied(error)) {
+      return <PortalLoadError error={error} onRetry={reload} />;
+    } else if (deciding) {
+      return (
+        <div
+          role='status'
+          aria-label={t('status.loading')}
+          className='flex flex-col gap-2'
         >
-          {(rows ?? []).map((row) => {
-            return (
-              <li key={row.id}>
-                {/* ui-component-exception: An unread ticket is marked by a 3px bar of the primary colour inside its left edge, drawn as an inset shadow so the row's padding and rounded corners stay; the shadow scale has no inset bar. */}
-                <Link
-                  to={{
-                    pathname: encodeURIComponent(row.id),
-                    search: location.search,
-                  }}
-                  className={cn(
-                    'flex flex-col gap-1.5 px-5 py-4 outline-none transition-colors hover:bg-hover focus-visible:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset',
-                    // What the customer has to act on stands out from the rest of the list.
-                    row.customerStatus === 'waitingForYou' &&
-                      'bg-(--status-warning-background)/60 hover:bg-(--status-warning-background) focus-visible:bg-(--status-warning-background)',
-                    row.unread && 'shadow-[inset_3px_0_0_var(--primary)]',
-                  )}
-                >
-                  <span className='flex min-w-0 items-start gap-2'>
-                    <span className='shrink-0 text-muted-foreground tabular-nums'>
-                      {format.number(row.number)}
+          <Skeleton className='h-16 w-full' />
+          <Skeleton className='h-16 w-full' />
+          <Skeleton className='h-16 w-full' />
+        </div>
+      );
+    } else if (noTicketsAtAll) {
+      return (
+        <Empty className='min-h-48 border border-dashed'>
+          <EmptyHeader>
+            <EmptyMedia variant='icon'>
+              <TicketIcon />
+            </EmptyMedia>
+            <EmptyTitle>{t('portal.list.empty.title')}</EmptyTitle>
+            <EmptyDescription>
+              {t('portal.list.empty.description')}
+            </EmptyDescription>
+          </EmptyHeader>
+          {/* While the customer has no ticket at all, the action is only here (L7). */}
+          <EmptyContent>{newButton}</EmptyContent>
+        </Empty>
+      );
+    } else if (total === 0) {
+      return (
+        <div className='flex flex-col items-center gap-2 rounded-lg border p-8 text-sm text-muted-foreground'>
+          <span>{t('portal.list.noResults')}</span>
+          <Button variant='link' size='sm' onClick={clearFilters}>
+            {t('portal.list.clear')}
+          </Button>
+        </div>
+      );
+    } else {
+      return (
+        <div className='flex flex-col gap-3'>
+          {/* In the order the server keeps across pages: what waits for the customer, what is under way, what has ended. */}
+          <ul
+            aria-busy={loading || undefined}
+            className='flex flex-col divide-y overflow-hidden rounded-lg border bg-card'
+          >
+            {(rows ?? []).map((row) => {
+              return (
+                <li key={row.id}>
+                  {/* ui-component-exception: An unread ticket is marked by a 3px bar of the primary colour inside its left edge, drawn as an inset shadow so the row's padding and rounded corners stay; the shadow scale has no inset bar. */}
+                  <Link
+                    to={{
+                      pathname: encodeURIComponent(row.id),
+                      search: location.search,
+                    }}
+                    className={cn(
+                      'flex flex-col gap-1.5 px-5 py-4 outline-none transition-colors hover:bg-hover focus-visible:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset',
+                      // What the customer has to act on stands out from the rest of the list.
+                      row.customerStatus === 'waitingForYou' &&
+                        'bg-(--status-warning-background)/60 hover:bg-(--status-warning-background) focus-visible:bg-(--status-warning-background)',
+                      row.unread && 'shadow-[inset_3px_0_0_var(--primary)]',
+                    )}
+                  >
+                    <span className='flex min-w-0 items-start gap-2'>
+                      <span className='shrink-0 text-muted-foreground tabular-nums'>
+                        {format.number(row.number)}
+                      </span>
+                      <span
+                        className={cn(
+                          // A phone leaves a title little room beside its number and time: two lines there.
+                          'line-clamp-2 min-w-0 flex-1 sm:line-clamp-1',
+                          row.unread ? 'font-semibold' : 'font-medium',
+                        )}
+                      >
+                        {row.title}
+                        {row.unread ? (
+                          <span className='sr-only'>
+                            {t('portal.list.unread')}
+                          </span>
+                        ) : null}
+                      </span>
+                      {/* On the title's first line, whatever its height: the time, then whose it is. A phone keeps the avatar alone. */}
+                      <span className='flex h-[1lh] shrink-0 items-center gap-1.5'>
+                        <RelativeTime
+                          at={row.lastActivityAt}
+                          full={format.fullDateTime(row.lastActivityAt)}
+                          className='text-xs text-muted-foreground'
+                        />
+                        <InitialAvatar
+                          id={row.contact.name}
+                          name={row.contact.name}
+                          size='sm'
+                          className='ml-1 data-[size=sm]:size-5'
+                        />
+                        <span className='max-w-24 truncate text-xs text-muted-foreground max-sm:sr-only'>
+                          {row.contact.name}
+                        </span>
+                      </span>
                     </span>
-                    <span
-                      className={cn(
-                        // A phone leaves a title little room beside its number and time: two lines there.
-                        'line-clamp-2 min-w-0 flex-1 sm:line-clamp-1',
-                        row.unread ? 'font-semibold' : 'font-medium',
-                      )}
-                    >
-                      {row.title}
-                      {row.unread ? (
-                        <span className='sr-only'>
-                          {t('portal.list.unread')}
+                    <span className='flex min-w-0 items-center gap-2'>
+                      <span className='flex shrink-0'>
+                        <PortalStatusBadge
+                          status={row.customerStatus}
+                          size='sm'
+                        />
+                      </span>
+                      {row.preview ? (
+                        <span className='truncate text-sm text-muted-foreground'>
+                          {row.preview}
                         </span>
                       ) : null}
                     </span>
-                    {/* On the title's first line, whatever its height: the time, then whose it is. A phone keeps the avatar alone. */}
-                    <span className='flex h-[1lh] shrink-0 items-center gap-1.5'>
-                      <RelativeTime
-                        at={row.lastActivityAt}
-                        full={format.fullDateTime(row.lastActivityAt)}
-                        className='text-xs text-muted-foreground'
-                      />
-                      <InitialAvatar
-                        id={row.contact.name}
-                        name={row.contact.name}
-                        size='sm'
-                        className='ml-1 data-[size=sm]:size-5'
-                      />
-                      <span className='max-w-24 truncate text-xs text-muted-foreground max-sm:sr-only'>
-                        {row.contact.name}
-                      </span>
-                    </span>
-                  </span>
-                  <span className='flex min-w-0 items-center gap-2'>
-                    <span className='flex shrink-0'>
-                      <PortalStatusBadge
-                        status={row.customerStatus}
-                        size='sm'
-                      />
-                    </span>
-                    {row.preview ? (
-                      <span className='truncate text-sm text-muted-foreground'>
-                        {row.preview}
-                      </span>
-                    ) : null}
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-        <DataTablePagination
-          table={table}
-          pageSizeOptions={PAGE_SIZES}
-          showSelectedCount={false}
-          disabled={loading}
-        />
-      </div>
-    );
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+          <DataTablePagination
+            table={table}
+            pageSizeOptions={PAGE_SIZES}
+            showSelectedCount={false}
+            disabled={loading}
+          />
+        </div>
+      );
+    }
   }
 
   const tabClass = tabLinkClassName();
@@ -503,6 +557,117 @@ function TicketList({
     return { pathname: `${listsPath}/${tab}`, search: params.toString() };
   };
 
+  function renderOverview() {
+    if (!summary) return null;
+    return (
+      <aside className='flex min-w-0 flex-col gap-4'>
+        <SideCard title={t('portal.list.services.title')}>
+          {summary.services.length > 0 ? (
+            <ul className='flex flex-col gap-3'>
+              {summary.services.map((service) => (
+                <li
+                  key={service.id}
+                  className='flex min-w-0 items-center gap-3'
+                >
+                  <span className='flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary [&_svg]:size-4.5'>
+                    <ShieldCheckIcon aria-hidden='true' />
+                  </span>
+                  <span className='flex min-w-0 flex-col'>
+                    <span className='truncate text-sm font-medium'>
+                      {service.name}
+                    </span>
+                    <span className='flex items-center gap-1.5 text-xs text-muted-foreground'>
+                      {t(`companyServices.status.${service.status}`)}
+                      <span aria-hidden='true'>·</span>
+                      {service.status === 'notStarted'
+                        ? t('portal.list.services.from', {
+                            date: formatDay(service.startDate),
+                          })
+                        : t('portal.list.services.until', {
+                            date: formatDay(service.endDate),
+                          })}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className='text-sm text-muted-foreground'>
+              {t('portal.list.services.none')}
+            </p>
+          )}
+        </SideCard>
+        <SideCard
+          title={
+            scope === 'mine'
+              ? t('portal.list.overview')
+              : t('portal.list.overviewAll')
+          }
+        >
+          <ul className='flex flex-col gap-0.5'>
+            {(['all', ...CUSTOMER_STATUS_ORDER] as const).map((value) => {
+              const selected = value === 'all' ? !status : status === value;
+              const target = tabTarget(scope);
+              const params = new URLSearchParams(target.search);
+              // All is the list unfiltered, and a second click takes a status off again.
+              if (selected || value === 'all') params.delete('status');
+              else params.set('status', value);
+              return (
+                <li key={value}>
+                  <Link
+                    to={{ ...target, search: params.toString() }}
+                    aria-current={selected ? 'true' : undefined}
+                    className={cn(
+                      '-mx-2 flex items-center gap-2 rounded-md px-2 py-1 text-sm outline-none transition-colors hover:bg-tint focus-visible:ring-3 focus-visible:ring-ring/50',
+                      selected && 'bg-tint font-medium',
+                    )}
+                  >
+                    {value === 'all' ? (
+                      <InboxIcon
+                        aria-hidden='true'
+                        className='size-4 shrink-0 text-muted-foreground'
+                      />
+                    ) : (
+                      <StatusMark status={value} />
+                    )}
+                    <span className='min-w-0 flex-1 truncate'>
+                      {value === 'all'
+                        ? t('portal.list.status.all')
+                        : t(`portal.status.${value}`)}
+                    </span>
+                    <span className='font-medium tabular-nums'>
+                      {value === 'all'
+                        ? CUSTOMER_STATUS_ORDER.reduce(
+                            (sum, item) => sum + summary.counts[item],
+                            0,
+                          )
+                        : summary.counts[value]}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </SideCard>
+        {/* One's own are all one's own, so there is nobody to choose. */}
+        {scope === 'company' ? (
+          <SideCard title={t('portal.list.submitter.label')}>
+            <SubmitterFilter
+              submitters={summary.submitters}
+              value={contactId}
+              linkTo={(contact) => {
+                const target = tabTarget(scope);
+                const params = new URLSearchParams(target.search);
+                if (contact) params.set('contact', contact);
+                else params.delete('contact');
+                return { ...target, search: params.toString() };
+              }}
+            />
+          </SideCard>
+        ) : null}
+      </aside>
+    );
+  }
   return (
     <PageContainer className={PORTAL_PAGE}>
       {/* The welcome, on the page's corner gradient. */}
@@ -593,116 +758,9 @@ function TicketList({
               </DropdownMenu>
             </div>
           </div>
-          {content}
+          {renderContent()}
         </div>
-        {summary ? (
-          <aside className='flex min-w-0 flex-col gap-4'>
-            <SideCard title={t('portal.list.services.title')}>
-              {summary.services.length > 0 ? (
-                <ul className='flex flex-col gap-3'>
-                  {summary.services.map((service) => (
-                    <li
-                      key={service.id}
-                      className='flex min-w-0 items-center gap-3'
-                    >
-                      <span className='flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary [&_svg]:size-4.5'>
-                        <ShieldCheckIcon aria-hidden='true' />
-                      </span>
-                      <span className='flex min-w-0 flex-col'>
-                        <span className='truncate text-sm font-medium'>
-                          {service.name}
-                        </span>
-                        <span className='flex items-center gap-1.5 text-xs text-muted-foreground'>
-                          {t(`companyServices.status.${service.status}`)}
-                          <span aria-hidden='true'>·</span>
-                          {service.status === 'notStarted'
-                            ? t('portal.list.services.from', {
-                                date: formatDay(service.startDate),
-                              })
-                            : t('portal.list.services.until', {
-                                date: formatDay(service.endDate),
-                              })}
-                        </span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className='text-sm text-muted-foreground'>
-                  {t('portal.list.services.none')}
-                </p>
-              )}
-            </SideCard>
-            <SideCard
-              title={
-                scope === 'mine'
-                  ? t('portal.list.overview')
-                  : t('portal.list.overviewAll')
-              }
-            >
-              <ul className='flex flex-col gap-0.5'>
-                {(['all', ...CUSTOMER_STATUS_ORDER] as const).map((value) => {
-                  const selected = value === 'all' ? !status : status === value;
-                  const target = tabTarget(scope);
-                  const params = new URLSearchParams(target.search);
-                  // All is the list unfiltered, and a second click takes a status off again.
-                  if (selected || value === 'all') params.delete('status');
-                  else params.set('status', value);
-                  return (
-                    <li key={value}>
-                      <Link
-                        to={{ ...target, search: params.toString() }}
-                        aria-current={selected ? 'true' : undefined}
-                        className={cn(
-                          '-mx-2 flex items-center gap-2 rounded-md px-2 py-1 text-sm outline-none transition-colors hover:bg-tint focus-visible:ring-3 focus-visible:ring-ring/50',
-                          selected && 'bg-tint font-medium',
-                        )}
-                      >
-                        {value === 'all' ? (
-                          <InboxIcon
-                            aria-hidden='true'
-                            className='size-4 shrink-0 text-muted-foreground'
-                          />
-                        ) : (
-                          <StatusMark status={value} />
-                        )}
-                        <span className='min-w-0 flex-1 truncate'>
-                          {value === 'all'
-                            ? t('portal.list.status.all')
-                            : t(`portal.status.${value}`)}
-                        </span>
-                        <span className='font-medium tabular-nums'>
-                          {value === 'all'
-                            ? CUSTOMER_STATUS_ORDER.reduce(
-                                (sum, item) => sum + summary.counts[item],
-                                0,
-                              )
-                            : summary.counts[value]}
-                        </span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </SideCard>
-            {/* One's own are all one's own, so there is nobody to choose. */}
-            {scope === 'company' ? (
-              <SideCard title={t('portal.list.submitter.label')}>
-                <SubmitterFilter
-                  submitters={summary.submitters}
-                  value={contactId}
-                  linkTo={(contact) => {
-                    const target = tabTarget(scope);
-                    const params = new URLSearchParams(target.search);
-                    if (contact) params.set('contact', contact);
-                    else params.delete('contact');
-                    return { ...target, search: params.toString() };
-                  }}
-                />
-              </SideCard>
-            ) : null}
-          </aside>
-        ) : null}
+        {renderOverview()}
       </div>
       {/* The create dialog and a ticket's page open over the list and refresh it through its context. */}
       <Outlet context={outletContext} />
