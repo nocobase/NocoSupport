@@ -8,8 +8,9 @@ const migration: MigrationDefinition = defineMigration({
     const client = await connection.client<Knex>();
     // PostgreSQL before 16 has no input validation predicate. Keep the cast
     // and its error handler together so a bad legacy result affects only its row.
+    // A managed schema reset removes migration history but retains functions.
     await client.raw(`
-      create function support_parse_agent_result(json) returns jsonb
+      create or replace function support_parse_agent_result(json) returns jsonb
       language plpgsql immutable strict as $$
       begin
         return ($1 #>> '{}')::jsonb;
@@ -22,7 +23,7 @@ const migration: MigrationDefinition = defineMigration({
   async down({ connection }) {
     if (connection.dialect !== 'postgres') return;
     const client = await connection.client<Knex>();
-    await client.raw('drop function support_parse_agent_result(json)');
+    await client.raw('drop function if exists support_parse_agent_result(json)');
   },
 });
 export default migration;
