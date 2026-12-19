@@ -6,8 +6,10 @@ import path from 'node:path';
 
 import {
   collectSharedModules,
+  runtimeModules,
   createRuntimeModulesOutput,
 } from '@nocobase/dev-config/vite/runtime-modules';
+import { build } from 'vite';
 import { describe, expect, it } from 'vitest';
 
 const appRoot = path.resolve(import.meta.dirname, '../..');
@@ -65,4 +67,37 @@ describe('runtime modules', () => {
         shared: true,
       });
   }, 60_000);
+});
+
+it('keeps the shared component loaders behind one import in the production registry', async () => {
+  const result = await build({
+    root: appRoot,
+    configFile: false,
+    logLevel: 'silent',
+    plugins: [runtimeModules({ packages: ['react', 'cn'] })],
+    build: {
+      write: false,
+      lib: {
+        entry: '/@nocobase/runtime-modules/registry',
+        formats: ['es'],
+        fileName: 'registry',
+      },
+      rollupOptions: {
+        external: (id) => !id.startsWith('/') && !id.startsWith('\0'),
+      },
+    },
+  });
+  const chunks = [result]
+    .flat()
+    .flatMap((bundle) => bundle.output)
+    .filter((file) => file.type === 'chunk');
+  const entry = chunks.find((chunk) => chunk.isEntry)!;
+  expect(entry.code).toContain('__NB_SHARED__');
+  expect(entry.dynamicImports).toHaveLength(1);
+  const loaders = chunks.find(
+    (chunk) => chunk.fileName === entry.dynamicImports[0],
+  );
+  expect(loaders?.dynamicImports).toEqual(
+    expect.arrayContaining(['react', 'cn']),
+  );
 });

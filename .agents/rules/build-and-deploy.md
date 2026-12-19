@@ -74,6 +74,8 @@ Every push to main and every pull request runs `.github/workflows/ci.yml`: the c
 
 Keep the entry chunk free of what only one page or settings section needs. A registry entry a plugin fills at startup (a connection form, a connection page's section, a card) is registered as a `React.lazy` component, and the page that shows it wraps it in `Suspense`; the rich text editor is imported through `client/pages/support/attachments/lazy-description-editor.tsx`, and what other modules read of it lives in `client/components/rich-text-fullscreen.ts`; date-fns locales load per language through `useDateLocale`.
 
+Two pinned patches keep registration separate from first use. When upgrading Authorization, check that the stored rule link fallback can still read and build addresses without importing the role editor models. When upgrading dev-config, keep the synchronous shared module IDs and the asynchronous `load(id)` contract. The production registry imports the loader table on the first call, keeping its component preload lists out of ordinary pages. Verify concurrent React and component imports against the production build before retiring the patches.
+
 ## Client locale and language assets
 
 The production client build uses `scripts/locale-packs.ts` to evaluate the application's and plugins' client locale loaders. Keep these dictionaries serializable and free of browser-only side effects. Each language has one hashed JSON asset, with only the namespaces that supply that language. Authentication keeps its module loaders because the login error handler already imports its English fallback. Development uses the original loaders. Include the JSON files in CDN uploads and allow the application to fetch them from the CDN origin.

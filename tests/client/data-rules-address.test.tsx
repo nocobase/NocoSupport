@@ -75,3 +75,15 @@ it('keeps the address and its own read permission while the rule plugin is regis
   expect(await screen.findByText('Access denied')).toBeVisible();
   expect(screen.queryByRole('status', { name: 'Route' })).toBeNull();
 });
+
+it('recovers a removed custom rule link through a readable tab', async () => {
+  await mount({
+    route: '/settings/default-access?rule=removed',
+    grants: [readRoles],
+  });
+  await waitFor(() =>
+    expect(screen.getByRole('status', { name: 'Route' })).toHaveTextContent(
+      '/settings/roles',
+    ),
+  );
+});
