@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -65,7 +66,12 @@ async function person(testApp: TestApp, admin: Session, sets: string[]) {
   return signIn(testApp, { username, password });
 }
 
-/** The statements `run` sends to the main connection. */
+const counted = new AsyncLocalStorage<true>();
+
+/**
+ * The statements `run` sends to the main connection. The server also polls for work of its own on timers (Mail every
+ * second), which is told apart by not running in the context of `run`.
+ */
 async function statements(testApp: TestApp, run: () => Promise<unknown>) {
   const client = await testApp.application.container
     .resolve(databaseManagerToken)
@@ -76,11 +82,11 @@ async function statements(testApp: TestApp, run: () => Promise<unknown>) {
     }>();
   const sent: string[] = [];
   const observe = (query: { sql: string }) => {
-    sent.push(query.sql);
+    if (counted.getStore()) sent.push(query.sql);
   };
   client.on('query', observe);
   try {
-    await run();
+    await counted.run(true, run);
   } finally {
     client.off('query', observe);
   }
@@ -125,6 +131,7 @@ test('approver candidates cost the same statements however many colleagues there
     expect(listed).not.toContain(nobody.user.id);
     expect(listed).not.toContain(agent.user.id);
   }
+  expect(counts[0]).toBeGreaterThan(0);
   expect(counts[1]).toBe(counts[0]);
   // A limit applies in the read itself.
   const first = await send(agent, 'GET', '/approvalApprovers?limit=3');
