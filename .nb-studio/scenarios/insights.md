@@ -29,6 +29,18 @@ function: Reports and evaluations
     "permission": true
   },
   {
+    "key": "insights.reply-mode",
+    "title": "Filter reply history by mode",
+    "expected": "Only replies in the selected mode appear. Trial results include legacy test runs, and unreadable results are omitted.",
+    "permission": true
+  },
+  {
+    "key": "insights.direct-rejections",
+    "title": "Review why automatic replies were rejected",
+    "expected": "Each rejected direct reply counts once under its last recorded cause, either a staff flag or a customer request for a person.",
+    "permission": true
+  },
+  {
     "key": "insights.review",
     "title": "Review automatic triage decisions",
     "expected": "The results show which automatic changes the team retained.",

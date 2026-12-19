@@ -59,11 +59,9 @@ const historyFields = [
   'createdAt',
   'finishedAt',
 ];
-// A result can be an object, a string encoding an object, or plain text. Validate
-// the decoded string inside CASE so the optimizer cannot evaluate a partial cast
-// or JSON extraction on malformed input before a separate WHERE predicate.
-const postgresResult = `(case when pg_input_is_valid(payload #>> '{}', 'jsonb')
-  then cast(payload #>> '{}' as jsonb) end)`;
+// Results may be objects, string-encoded objects or plain text. The PostgreSQL
+// function guards both unquoting and conversion to jsonb, even for native JSON.
+const postgresResult = 'support_parse_agent_result(payload::json)';
 const mysqlResult = `case when json_valid(json_unquote(payload))
   then json_unquote(payload) end`;
 
