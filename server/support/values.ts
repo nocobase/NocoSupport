@@ -127,6 +127,11 @@ export function serviceTermStatus(
   return 'active';
 }
 
+// Maintain the lookup key alongside the stored phone, including unformatted mail and form input.
+export function contactPhoneFields(phone: string | null) {
+  return { phone, phoneDigits: phone?.replace(/\D/gu, '') || null };
+}
+
 // A phone number as the application keeps it, however it was written (the rule NocoCRM uses): a Chinese mobile as
 // its 11 digits (13800005217, without +86); a Chinese landline with its area code and a hyphen (0571-88888888,
 // 010-12345678, also from +86 571 8888 8888); a number abroad as + and its digits (+14155550134); an extension after

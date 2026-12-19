@@ -525,7 +525,12 @@ test('claiming for an existing contact adds what it lacks and never replaces its
   expect(claimed.status).toBe(200);
   expect(
     (await w.rows('contacts', { id: String(without.id) }))[0],
-  ).toMatchObject({ email: sender, phone: '+1 555 0100', jobTitle: 'Buyer' });
+  ).toMatchObject({
+    email: sender,
+    phone: '+1 555 0100',
+    phoneDigits: '15550100',
+    jobTitle: 'Buyer',
+  });
   expect(
     (await w.rows('supportMailMessages', { id: String(pending!.id) }))[0]!
       .state,

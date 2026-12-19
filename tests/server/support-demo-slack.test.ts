@@ -414,7 +414,7 @@ test('imports Slack demo connection, channels, timeline, attachments and transla
       .selectFrom('supportSlackConnections')
       .select('serviceUserId')
       .execute(),
-  ).toEqual([{ serviceUserId: null }]);
+  ).toEqual([{ serviceUserId: expect.any(String) }]);
   // Its push went with it, and what the push posted from the notification log.
   expect(
     await query()

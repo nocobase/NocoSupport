@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import enUS from '../../client/locales/en-US.js';
 import CompaniesPage from '../../client/pages/support/companies/index.js';
 import NewCompanyPage from '../../client/pages/support/companies/new.js';
+import { RevenueField } from '../../client/pages/support/companies/detail/revenue-field.js';
 import {
   agent,
   apiError,
@@ -512,6 +513,9 @@ describe('companies list', () => {
     expect(
       await screen.findByRole('link', { name: company.name }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: enUS.listToolbar.filters }),
+    ).toHaveFocus();
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/companies$/u);
   });
 
@@ -702,3 +706,34 @@ describe('new company dialog', () => {
     ]);
   });
 });
+
+it.each([
+  ['en-US', 'USD'],
+  ['zh-CN', 'CNY'],
+  ['ja-JP', 'USD'],
+] as const)(
+  'uses the same currency for new and unset revenue in %s',
+  async (locale, expected) => {
+    const options = { route: '/companies/new', grants: all, api, locale };
+    await renderSupport(<Pages />, options);
+    const currency = document.getElementById('company-new-form-currency');
+    expect(currency).toHaveTextContent(expected);
+    cleanup();
+
+    const user = userEvent.setup();
+    await renderSupport(
+      <RevenueField
+        id='edit'
+        label='Revenue'
+        editable
+        company={{ annualRevenue: null, currency: null }}
+        onSave={vi.fn()}
+      />,
+      options,
+    );
+    await user.click(screen.getByRole('button', { name: 'Revenue' }));
+    expect(document.getElementById('edit-currency')).toHaveTextContent(
+      expected,
+    );
+  },
+);

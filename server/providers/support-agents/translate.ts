@@ -113,7 +113,7 @@ export async function repeatedTranslation(
 
 /**
  * The language to answer the ticket's customer in, read from what every translation of what they wrote found: the
- * opening first, then their messages in the order their ids were written.
+ * title as a fallback, then the opening and their messages in the order their ids were written.
  */
 export async function foundCustomerLanguage(
   connection: DatabaseConnection,
@@ -126,6 +126,7 @@ export async function foundCustomerLanguage(
     .selectFrom('supportTranslations')
     .select(['sourceKey', 'language', 'requested'])
     .where('ticketId', '=', ticketId)
+    .orderBy('id', 'asc')
     .execute();
   // One sign per piece of what the customer wrote, whichever language it was translated into.
   const bySource = new Map<
@@ -137,9 +138,18 @@ export async function foundCustomerLanguage(
       language: languageTag(row.language),
       requested: languageTag(row.requested),
     });
-  const order = [...bySource.keys()].sort((a, b) =>
-    a === OPENING ? -1 : b === OPENING ? 1 : a.localeCompare(b),
+  const rank = (key: string) => (key === TITLE ? 0 : key === OPENING ? 1 : 2);
+  const order = [...bySource.keys()].sort(
+    (a, b) => rank(a) - rank(b) || a.localeCompare(b),
   );
+  // A translated title is not a turn in the conversation. Counting it as one could
+  // trigger the language-switching rule and bring the title's language back.
+  const title = bySource.get(TITLE);
+  if (
+    title &&
+    order.some((key) => key !== TITLE && bySource.get(key)?.language)
+  )
+    title.language = null;
   const found = customerLanguageOf(order.map((key) => bySource.get(key)!));
   return {
     customerLanguage: found?.language ?? null,

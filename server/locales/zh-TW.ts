@@ -2,6 +2,10 @@
 import type { AppServerResource } from './en-US.js';
 
 const zhTW: AppServerResource = {
+  accounts: {
+    chatServiceAccount:
+      '無法刪除此聊天管道的服務帳號。中斷連線後，管道仍會保留此帳號，以便重新連線時繼續使用。',
+  },
   mail: {
     providerUnavailable: '所選郵件服務尚未設定或已停用。',
   },

@@ -5,6 +5,16 @@ function: Web requests
 ```json
 [
   {
+    "key": "form.ack-language",
+    "title": "Edit the web form acknowledgment in the interface language",
+    "expected": "The editor opens the matching translation and preserves the text in other languages."
+  },
+  {
+    "key": "form.open-row",
+    "title": "Review a web request from its queue row",
+    "expected": "Selecting the row opens the corresponding request with its sender and message."
+  },
+  {
     "key": "form.enable",
     "title": "Open the public request form",
     "expected": "A manager can enable the form only with a mailbox configured.",
@@ -18,7 +28,7 @@ function: Web requests
   {
     "key": "form.known",
     "title": "Request support as an existing contact",
-    "expected": "The request becomes a ticket for the matched contact."
+    "expected": "The request produces exactly one ticket for the matched contact even when an agent converts it at the same time."
   },
   {
     "key": "form.accept",
@@ -47,6 +57,16 @@ function: Web requests
     "key": "form.frameProtected",
     "title": "Protected pages refuse to show inside another site",
     "expected": "Inside another site's page the sign-in page, the customer portal and the web form opened through an encoded address such as /support%2Drequest do not show, while the web form at its standard address still does, even for a signed-in customer."
+  },
+  {
+    "key": "form.repeat",
+    "title": "Send a support request while the first submission is still processing",
+    "expected": "Repeated submissions produce a single request and one confirmation."
+  },
+  {
+    "key": "form.uncertain",
+    "title": "Recover a request after losing the response",
+    "expected": "The form retains the message and warns about the unknown result before allowing another submission."
   }
 ]
 ```

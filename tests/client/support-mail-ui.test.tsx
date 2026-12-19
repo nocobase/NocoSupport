@@ -1308,6 +1308,9 @@ it('claims unknown mail while creating a matching contact, then refreshes the pe
   expect(claim).toHaveBeenCalledWith(
     expect.objectContaining({
       title: 'Export fails for large reports',
+      companyId: 'company-1',
+      name: 'Alex Rivera',
+      phone: '+1 555 0100',
       ownerId: agent.id,
     }),
   );

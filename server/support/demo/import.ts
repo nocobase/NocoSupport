@@ -85,7 +85,12 @@ import { customerStatus } from '../customer-status.js';
 import { readSetting } from '../settings.js';
 import { COMPANY_DAYS } from '../../providers/support-agents/investigation.js';
 import { HELP_SPACE, INTERNAL_SPACE } from '../knowledge-spaces.js';
-import { addDays, localDate, normalizePhone } from '../values.js';
+import {
+  addDays,
+  contactPhoneFields,
+  localDate,
+  normalizePhone,
+} from '../values.js';
 import type {
   DemoContent,
   DemoGrouping,
@@ -1514,7 +1519,9 @@ async function createCatalogAndContacts(
         id: randomUUID(),
         name: contact.name,
         companyId: str(company.id),
-        phone: contact.phone ? normalizePhone(contact.phone) : null,
+        ...contactPhoneFields(
+          contact.phone ? normalizePhone(contact.phone) : null,
+        ),
         email,
         jobTitle: contact.jobTitle,
         gender: contact.gender,

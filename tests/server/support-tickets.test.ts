@@ -11,13 +11,14 @@ import {
 } from '@nocobase/app-server/router';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import renameMigration from '../../database/main/migrations/202611050003_rename_ticket_pending_to_open.js';
 import { lifecycleSweepToken } from '../../server/providers/lifecycles.js';
 import { changes } from '../../server/providers/support-live.js';
 import { createSupportTestServer } from '../helpers/support-test-server.js';
 import { ticketsResource } from '../../server/support/resources.js';
+import * as tickets from '../../server/support/tickets.js';
 import { appendEntry } from '../../server/support/tickets.js';
 
 const test = createAppTest({
@@ -391,6 +392,83 @@ test('every agent handles every ticket, and who works on one they do not own tak
   expect(actions).toEqual(
     expect.arrayContaining(['created', 'participantsChanged', 'assigned']),
   );
+});
+
+test('a losing ticket edit returns the latest record without touching tags or participants', async ({
+  testApp,
+}) => {
+  const { lead, other, company, contact } = await world(testApp);
+  const tag = (
+    await send(lead, 'POST', '/tags', { name: 'Concurrent', color: 'red' })
+  ).body.data;
+  const ticket = (
+    await send(lead, 'POST', '/tickets', {
+      title: 'Original',
+      companyId: company.id,
+      contactId: contact.id,
+      ownerId: lead.user.id,
+    })
+  ).body.data;
+  const path = `/tickets/${ticket.id}`;
+  const saved = await send(lead, 'PATCH', path, {
+    version: ticket.version,
+    tagIds: [tag.id],
+    participantIds: [other.user.id],
+  });
+  expect(saved.status).toBe(200);
+  const version = saved.body.data.version;
+  const relations = { tags: [{ id: tag.id }], participantIds: [other.user.id] };
+  expect(saved.body.data).toMatchObject(relations);
+
+  // Interleave a competing save after validation. SQLite has one writer, so force a version miss there.
+  const update = tickets.updateTicketIf;
+  let winner = saved.body.data;
+  let beforeUpdate;
+  const spy = vi
+    .spyOn(tickets, 'updateTicketIf')
+    .mockImplementationOnce(async (tx, id, expected, values) => {
+      beforeUpdate = {
+        tags: await tx.query
+          .selectFrom('ticketTags')
+          .select('tagId')
+          .where('ticketId', '=', id)
+          .execute(),
+        participants: await tx.query
+          .selectFrom('ticketParticipants')
+          .select('userId')
+          .where('ticketId', '=', id)
+          .execute(),
+      };
+      if (tx.dialect === 'sqlite') return update(tx, id, expected + 1, values);
+      winner = (await send(lead, 'PATCH', path, { version, title: 'Winner' }))
+        .body.data;
+      return update(tx, id, expected, values);
+    });
+  try {
+    const lost = await send(lead, 'PATCH', path, {
+      version,
+      title: 'Loser',
+      tagIds: [],
+      participantIds: [],
+    });
+    expect(lost.status).toBe(409);
+    expect(beforeUpdate).toEqual({
+      tags: [{ tagId: tag.id }],
+      participants: [{ userId: other.user.id }],
+    });
+    const latest = {
+      ...relations,
+      title: winner.title,
+      version: winner.version,
+    };
+    expect(lost.body.error).toMatchObject({
+      reason: 'RECORD_CHANGED',
+      metadata: { record: latest },
+    });
+    expect((await send(lead, 'GET', path)).body.data).toMatchObject(latest);
+  } finally {
+    spy.mockRestore();
+  }
 });
 
 test('anyone who handles tickets may claim one nobody owns, and only that', async ({
@@ -1733,4 +1811,72 @@ test('on a ticket the customer cannot see, a note is the response', async ({
   });
   const after = (await send(agent, 'GET', `/tickets/${id}`)).body.data;
   expect(after.sla.timers.firstResponse.state).toBe('met');
+});
+
+test('company and contact pickers enforce access and filter the choices', async ({
+  testApp,
+  request,
+}) => {
+  const { admin, lead, nobody, company, contact } = await world(testApp);
+  const name = `000 Picker ${randomUUID()}`;
+  const other = (
+    await send(lead, 'POST', '/companies', { name, ownerId: lead.user.id })
+  ).body.data;
+  const created = await send(lead, 'POST', '/contacts', {
+    name: contact.name,
+    companyId: other.id,
+  });
+  expect(created.status).toBe(201);
+  const query = '?q=' + encodeURIComponent(name.toLowerCase());
+  const companies = '/companyOptions' + query;
+  const contacts = '/ticketOptions/contacts?companyId=' + company.id;
+  async function checkAccess(path: string) {
+    expect((await request(path)).status).toBe(401);
+    expect((await send(nobody, 'GET', path)).status).toBe(403);
+  }
+  await checkAccess(companies);
+  await checkAccess(contacts);
+  expect((await send(lead, 'GET', '/companyOptions')).body.data).toContainEqual(
+    expect.objectContaining({ id: other.id }),
+  );
+  expect(await send(admin, 'GET', companies)).toMatchObject({
+    status: 200,
+    body: { data: [{ id: other.id, name, owner: { id: lead.user.id } }] },
+  });
+  // Group bindings use the same two picker routes under each channel's own settings grant.
+  const channels = [
+    'supportFeishu',
+    'supportDiscord',
+    'supportSlack',
+    'supportTeams',
+    'supportWechat',
+    'supportWhatsapp',
+  ];
+  for (const base of ['supportApiClients', ...channels]) {
+    const path = `/${base}/companyOptions${query}`;
+    await checkAccess(path);
+    expect(await send(lead, 'GET', path)).toEqual({
+      status: 200,
+      body: { data: [{ id: other.id, name, logo: null }], meta: { total: 1 } },
+    });
+  }
+  for (const base of channels) {
+    const path = `/${base}/contactOptions?companyId=${company.id}`;
+    await checkAccess(path);
+    expect(await send(lead, 'GET', path)).toEqual({
+      status: 200,
+      body: {
+        data: [{ id: contact.id, name: contact.name }],
+        meta: { total: 1 },
+      },
+    });
+  }
+  expect(await send(lead, 'GET', contacts)).toMatchObject({
+    status: 200,
+    body: { data: [{ id: contact.id, name: contact.name }] },
+  });
+  expect(
+    (await send(lead, 'GET', contacts + '&q=unmatched')).body.data,
+  ).toEqual([]);
+  expect((await send(lead, 'GET', '/ticketOptions/contacts')).status).toBe(400);
 });

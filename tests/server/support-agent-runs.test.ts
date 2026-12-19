@@ -1,3 +1,4 @@
+import { sortableId } from '../../server/support/ticket-rows.js';
 import { draftSubject } from '../../server/providers/support-agents/draft.js';
 import { knowledgeToken } from '@nocobase/app-plugin-knowledge/server/tokens';
 import type { AuthorizationContext } from '@nocobase/app-plugin-authorization/server';
@@ -5431,7 +5432,7 @@ test('process endpoints enforce ticket visibility, binding and customer test iso
   )!;
   const path = `/tickets/${ticketId}/agentRuns/${run.id}`;
   expect((await request(path)).status).toBe(401);
-  expect((await send(stranger, 'GET', path)).status).toBe(404);
+  expect((await send(stranger, 'GET', path)).status).toBe(403);
   expect(
     (await send(agent, 'GET', `/tickets/${other}/agentRuns/${run.id}`)).status,
   ).toBe(404);
@@ -5458,7 +5459,7 @@ test('process endpoints enforce ticket visibility, binding and customer test iso
   expect((await send(agent, 'GET', path)).status).toBe(404);
   const assistantPath = `/tickets/${ticketId}/assistant/executions/nonexistent`;
   expect((await request(assistantPath)).status).toBe(401);
-  expect((await send(stranger, 'GET', assistantPath)).status).toBe(404);
+  expect((await send(stranger, 'GET', assistantPath)).status).toBe(403);
   expect((await send(agent, 'GET', assistantPath)).status).toBe(404);
 });
 
@@ -5826,6 +5827,21 @@ test('company ticket tools and drawer references apply the same record scope on 
   )) as Body;
   expect(output.tickets.map((row: Body) => row.id)).toContain(visibleId);
   expect(output.tickets.map((row: Body) => row.id)).not.toContain(hiddenId);
+  await database
+    .connection()
+    .query.updateTable('tickets')
+    .set({ title: 'Printer Jam' })
+    .where('id', 'in', [visibleId, hiddenId, ticketId])
+    .execute();
+  const search = async (q: string) =>
+    (await tool.execute!(
+      { q },
+      { context, toolCallId: 'search', messages: [] },
+    )) as Body;
+  expect(
+    (await search('  pRINter  ')).tickets.map((row: Body) => row.id),
+  ).toEqual([visibleId]);
+  expect((await search('scanner')).tickets).toEqual([]);
   const steps = await projectTrace(
     database,
     app.container.resolve(knowledgeToken),
@@ -6695,4 +6711,284 @@ test('merging a ticket of a group takes it out, as deleting does: the others sta
       .where('id', '=', made.groupId)
       .execute(),
   ).toEqual([]);
+});
+
+test('numeric search and agent reports keep page totals on a large history', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, agent, newTicket } = await world(testApp);
+  const ticketId = await newTicket();
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  const ticket = await connection.query
+    .selectFrom('tickets')
+    .selectAll()
+    .where('id', '=', ticketId)
+    .executeTakeFirstOrThrow();
+  const now = new Date(Date.now() - 1000);
+  const groupId = randomUUID();
+  const runs = Array.from({ length: 1200 }, (_, i) => ({
+    id: randomUUID(),
+    ticketId,
+    capability: 'reply',
+    status: 'succeeded',
+    result: JSON.stringify({ mode: i % 3 ? 'auto' : 'test', text: 'ok' }),
+    settingVersion: 1,
+    trigger: 'ticketCreated',
+    attempts: 1,
+    nextAttemptAt: now,
+    createdAt: now,
+    finishedAt: now,
+  }));
+  const tickets = runs.map((_, i) => ({
+    ...ticket,
+    id: randomUUID(),
+    number: 70000 + i,
+    createdAt: new Date(now.getTime() - i * 86400000),
+  }));
+  for (let i = 0; i < runs.length; i += 10) {
+    await connection.query
+      .insertInto('tickets')
+      .values(tickets.slice(i, i + 10))
+      .execute();
+    await connection.query
+      .insertInto('supportAgentRuns')
+      .values(runs.slice(i, i + 10))
+      .execute();
+  }
+  await connection.query
+    .insertInto('supportAgentGroups')
+    .values({
+      id: groupId,
+      runId: runs[0]!.id,
+      theme: 'History',
+      reason: 'test',
+      taskId: null,
+      createdAt: now,
+    })
+    .execute();
+  for (let i = 0; i < runs.length; i += 50)
+    await connection.query
+      .insertInto('supportAgentSuggestions')
+      .values(
+        runs.slice(i, i + 50).map((run, j) => ({
+          id: randomUUID(),
+          ticketId: tickets[i + j]!.id,
+          runId: run.id,
+          action: 'linkTask',
+          status: 'pending',
+          value: groupId,
+          reason: 'test',
+          createdAt: now,
+        })),
+      )
+      .execute();
+
+  const search = await send(agent, 'GET', '/tickets?q=700&pageSize=5');
+  expect(search.status).toBe(200);
+  expect(search.body.meta.total).toBe(101);
+  expect(search.body.data).toHaveLength(5);
+  const path = '/supportAgentRuns?grouped=true&mode=suggest&page=2&pageSize=5';
+  expect((await send(agent, 'GET', path)).status).toBe(403);
+  const history = await send(lead, 'GET', path);
+  expect(history.status).toBe(200);
+  expect(history.body.meta.total).toBeGreaterThanOrEqual(400);
+  const expected = runs
+    .filter((_, i) => i % 3 === 0)
+    .map((r) => r.id)
+    .sort()
+    .reverse()
+    .slice(5, 10);
+  expect(history.body.data.map((r: Body) => r.id)).toEqual(expected);
+  const detail = await insightsOf(agent, tickets[0]!.id);
+  expect(detail.groups[0].others).toBe(1199);
+  expect(detail.groups[0].tickets).toHaveLength(50);
+  expect(detail.groups[0].tickets[0].number).toBe(70001);
+  expect(detail.groups[0].tickets[49].number).toBe(70050);
+  const top = await send(lead, 'GET', '/supportTopIssues');
+  expect(top.status).toBe(200);
+  const issue = top.body.data.find((r: Body) => r.id === groupId);
+  expect(issue).toMatchObject({
+    kind: 'group',
+    tickets: 1200,
+    open: 1200,
+    companies: 1,
+  });
+  expect(issue.sample.map((row: Body) => row.number)).toEqual([
+    70000, 70001, 70002, 70003, 70004,
+  ]);
+  const report = await send(lead, 'GET', '/supportReport');
+  expect(report.status).toBe(200);
+  expect(report.body.data.open).toBeGreaterThanOrEqual(1201);
+  expect(report.body.data.overall.tickets).toBeLessThan(1200);
+  expect((await send(agent, 'GET', '/supportTopIssues')).status).toBe(403);
+});
+
+test('a sent reply with conflicting rejection records counts once under the last cause', async ({
+  app,
+  testApp,
+}) => {
+  const { lead, newTicket } = await world(testApp);
+  const ticketId = await newTicket();
+  const db = app.container.resolve(databaseManagerToken).connection();
+  const stats = async () => {
+    const response = await send(lead, 'GET', '/supportAgentStats');
+    expect(response.status).toBe(200);
+    return response.body.data.find(
+      (row: Body) => row.action === 'customerReply',
+    );
+  };
+  const before = await stats();
+  const now = new Date();
+  const cases = [
+    {
+      mode: 'auto',
+      sent: true,
+      people: [null, lead.user.id],
+      cause: 'flagged',
+    },
+    {
+      mode: 'auto',
+      sent: true,
+      people: [lead.user.id, null],
+      cause: 'handedOver',
+    },
+    { mode: 'suggest', sent: 'true', people: [lead.user.id], cause: null },
+    { mode: 'test', sent: 1, people: [null], cause: null },
+    { mode: null, raw: 'failed', people: [null], cause: null },
+    {
+      mode: null,
+      raw: '{"sent":true,"mode":"auto",',
+      people: [lead.user.id],
+      cause: null,
+    },
+  ].map((one) => ({ ...one, id: randomUUID() }));
+  for (const [index, one] of cases.entries()) {
+    const result = { mode: one.mode, sent: one.sent, text: 'Example' };
+    await db.query
+      .insertInto('supportAgentRuns')
+      .values({
+        id: one.id,
+        ticketId,
+        capability: 'reply',
+        status: 'succeeded',
+        result: one.raw ?? (index % 2 ? JSON.stringify(result) : result),
+        settingVersion: 1,
+        trigger: 'ticketCreated',
+        attempts: 1,
+        nextAttemptAt: now,
+        createdAt: now,
+        finishedAt: now,
+      })
+      .execute();
+    await db.query
+      .insertInto('supportAgentSuggestions')
+      .values(
+        one.people.map((decidedById) => ({
+          id: sortableId(),
+          ticketId,
+          runId: one.id,
+          action: 'customerReply',
+          value: one.id,
+          reason: '',
+          status: 'rejected',
+          createdAt: now,
+          decidedAt: now,
+          decidedById,
+        })),
+      )
+      .execute();
+    // Check the first run alone so reversing the order cannot produce the same totals.
+    if (index === 0) {
+      expect((await stats()).direct).toEqual({
+        flagged: before.direct.flagged + 1,
+        handedOver: before.direct.handedOver,
+      });
+    }
+  }
+  // Eight rejections, less two distinct direct sends. A string or number is not a JSON boolean.
+  expect(await stats()).toMatchObject({
+    rejected: before.rejected + 6,
+    direct: {
+      flagged: before.direct.flagged + 1,
+      handedOver: before.direct.handedOver + 1,
+    },
+  });
+  for (const mode of ['auto', 'suggest']) {
+    const listed = await send(
+      lead,
+      'GET',
+      '/supportAgentRuns?capability=reply&mode=' + mode + '&pageSize=100',
+    );
+    expect(listed.status).toBe(200);
+    for (const one of cases) {
+      const row = listed.body.data.find((r: Body) => r.id === one.id);
+      if (!one.mode || (one.mode === 'auto') !== (mode === 'auto'))
+        expect(row).toBeUndefined();
+      else {
+        expect(row.reply.cause).toBe(one.cause);
+        if (one.cause === 'flagged') expect(row.reply.decidedBy).toBeTruthy();
+        if (one.cause === 'handedOver') expect(row.reply.decidedBy).toBeNull();
+      }
+    }
+  }
+});
+
+test('only authorized staff can decide pending suggestions on the matching ticket, once', async ({
+  testApp,
+  request,
+  connection,
+}) => {
+  const { admin, agent, newTicket, turn } = await world(testApp);
+  await turn(false);
+  const nobody = await person(testApp, admin, 'noDecisions', []);
+  const ticketId = await newTicket();
+  const other = await newTicket();
+  for (const action of ['linkTask', 'draftReply', 'nextStep']) {
+    const id = randomUUID();
+    const runId = randomUUID();
+    await connection.query
+      .insertInto('supportAgentSuggestions')
+      .values({
+        id,
+        runId,
+        ticketId,
+        action,
+        value: 'test',
+        reason: '',
+        status: 'pending',
+        createdAt: new Date(),
+      })
+      .execute();
+    const decision = action === 'nextStep';
+    const suffix = decision
+      ? `agentNextStep/${id}/take`
+      : action === 'draftReply'
+        ? `agentDrafts/${runId}/reject`
+        : `agentSuggestions/${id}/reject`;
+    const field = decision ? 'decided' : 'rejected';
+    const path = `/tickets/${ticketId}/${suffix}`;
+    expect((await request(path, { method: 'POST' })).status).toBe(401);
+    expect((await send(nobody, 'POST', path)).status).toBe(403);
+    expect(
+      (await send(agent, 'POST', `/tickets/${other}/${suffix}`)).body.data,
+    ).toEqual({ [field]: false });
+    expect(await send(agent, 'POST', path)).toEqual({
+      status: 200,
+      body: { data: { [field]: true } },
+    });
+    expect((await send(agent, 'POST', path)).body.data).toEqual({
+      [field]: false,
+    });
+    expect(
+      await connection.query
+        .selectFrom('supportAgentSuggestions')
+        .select(['status', 'decidedById'])
+        .where('id', '=', id)
+        .executeTakeFirst(),
+    ).toEqual({
+      status: decision ? 'accepted' : 'rejected',
+      decidedById: agent.user.id,
+    });
+  }
 });

@@ -1,3 +1,4 @@
+import { useTicketInsights } from './ticket-insights.js';
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { SparklesIcon } from 'lucide-react';
@@ -144,16 +145,14 @@ export function AgentDraft({
   const api = useApiClient();
   const toaster = useToaster();
   const path = `tickets/${encodeURIComponent(ticketId)}`;
-  const insights = useListData<DraftInsights>(`${path}/agentInsights`, {
-    placeholderData: insightsData,
-  });
+  const insights = useTicketInsights(ticketId).data ?? insightsData;
   const [asked, setAsked] = useState<string>();
   // What was prepared without anyone asking waits here, the newer first, until a draft is asked for: the customer agent's
   // answer to what the customer wrote, or a follow-up once a task was done. Run ids sort in the order they were made.
-  const prepared = insights.data?.data.customerReply;
+  const prepared = insights?.data.customerReply;
   const waiting = [
     prepared?.waiting ? prepared.runId : undefined,
-    insights.data?.data.followUp?.runId,
+    insights?.data.followUp?.runId,
   ]
     .filter((id): id is string => Boolean(id))
     .sort()
@@ -166,26 +165,9 @@ export function AgentDraft({
   const [sendingDraft, setSendingDraft] = useState(false);
   // Whether what a draft rests on has gone out of date, as the assistant panel last read it.
   const investigationShown = useInvestigationFreshness(ticketId);
-  const run = useListData<{ data: DraftRun }>(
-    `${path}/agentDrafts/${encodeURIComponent(runId ?? '')}`,
-    {
-      active: Boolean(runId),
-      placeholderData:
-        preparedRun && preparedRun.data.id === runId ? preparedRun : undefined,
-    },
-  );
-  const current = runId ? run.data?.data : undefined;
-  const working =
-    Boolean(runId) &&
-    (!current || current.status === 'queued' || current.status === 'running');
-  const { reload } = run;
-  useEffect(() => {
-    if (!working) return;
-    const timer = window.setTimeout(reload, POLL_MS);
-    return () => window.clearTimeout(timer);
-  }, [working, reload, run.data]);
+  const { current, working } = useDraftRun(path, runId, preparedRun);
 
-  const enabled = insights.data?.data.enabled;
+  const enabled = insights?.data.enabled;
   // The draft translated, asked for from the translate icon on its title's line, as a message's is, whatever language
   // it is in: one already in the language chosen is said to need none.
   const draftWords = useAgentWordsTranslation(
@@ -245,12 +227,8 @@ export function AgentDraft({
       ? 'ticketAgent.replyTitleHeld'
       : 'ticketAgent.replyTitleTrial',
   );
-  if (
-    handoff &&
-    current.kind === 'reply' &&
-    current.id === prepared?.runId &&
-    current.status === 'succeeded'
-  )
+  const renderHandoff = () => {
+    if (!handoff) return null;
     return (
       <section
         aria-label={replyTitle}
@@ -307,6 +285,14 @@ export function AgentDraft({
             stays until someone answers the customer. */}
       </section>
     );
+  };
+  if (
+    handoff &&
+    current.kind === 'reply' &&
+    current.id === prepared?.runId &&
+    current.status === 'succeeded'
+  )
+    return renderHandoff();
   if (current.status !== 'succeeded' || !draft)
     return (
       <div className='flex flex-wrap items-center gap-2 text-xs text-muted-foreground'>
@@ -314,164 +300,237 @@ export function AgentDraft({
         <AgentSource source={current} target={{ runId: current.id }} />
       </div>
     );
+  const renderDraftActions = () => (
+    <div className='flex items-center gap-2 border-t border-dashed border-foreground/15 pt-3'>
+      {draft.text && !current.stale && onSend ? (
+        <Button
+          size='sm'
+          disabled={sendingDraft}
+          onClick={() => {
+            setSendingDraft(true);
+            void onSend(draft.text, current.id, () =>
+              setDismissed(true),
+            ).finally(() => setSendingDraft(false));
+          }}
+        >
+          {t('ticketAgent.draftSend')}
+        </Button>
+      ) : null}
+      {/* Send and Edit are a pair of buttons, Edit outlined on the card's own tint rather than white; Reject stands
+            apart at the far end as quiet words. */}
+      {draft.text && !current.stale ? (
+        <Button
+          variant='outline'
+          size='sm'
+          className='bg-transparent dark:bg-transparent'
+          onClick={() => {
+            onUse(draft.text, current.id);
+            setDismissed(true);
+          }}
+        >
+          {t('ticketAgent.draftUse')}
+        </Button>
+      ) : null}
+      <Button
+        variant='ghost'
+        size='sm'
+        className={`ml-auto ${QUIET_ACTION}`}
+        onClick={() => void reject(current.id)}
+      >
+        {t('ticketAgent.reject')}
+      </Button>
+    </div>
+  );
   return (
     <section
       aria-label={t('ticketAgent.draftTitle')}
       className='flex flex-col gap-2 rounded-md bg-tint p-3'
     >
-      <div className='flex items-center gap-2'>
-        <h3 className='flex min-w-0 flex-1 items-center gap-1.5 text-xs font-medium text-muted-foreground'>
-          <SparklesIcon className='size-3.5 shrink-0' aria-hidden />
-          {/* The title says what it is and opens how it was written, as an agent's name does on the timeline. */}
-          <ProcessName runId={current.id}>
-            {current.kind === 'reply'
-              ? replyTitle
-              : current.kind !== 'followUp'
-                ? t('ticketAgent.draftTitle')
-                : current.approval
-                  ? t(
-                      `ticketAgent.followUpApproval.${current.approval.status}`,
-                      { number: current.approval.number },
-                    )
-                  : t('ticketAgent.followUpTitle', {
-                      task: current.taskTitle ?? '',
-                    })}
-          </ProcessName>
-        </h3>
-        {/* Every draft's card says when it was written on the title's line; with no time yet, what started it. */}
-        {current.finishedAt ? (
-          <RelativeTime
-            at={current.finishedAt}
-            full={format.fullDateTime(current.finishedAt)}
-            className='shrink-0 text-xs whitespace-nowrap text-muted-foreground'
-          />
-        ) : (
-          <AgentSource source={current} />
-        )}
-        {draftWords.control ? (
-          // Sized to the title's line, as the title's icons are: the icon as large as the sparkles before the title,
-          // close after the time, its button's padding taken back so its edge meets the card's.
-          <span className='-my-1 -mr-1 -ml-1 flex shrink-0 text-muted-foreground [&_button]:size-6 [&_svg]:size-3.5!'>
-            {draftWords.control}
-          </span>
-        ) : null}
-      </div>
+      <DraftHeading
+        current={current}
+        replyTitle={replyTitle}
+        draftWords={draftWords}
+      />
       {/* What the draft says, what it rests on and its translation, whole, in one area that scrolls past a third of the
           screen: the card's title and actions, and the reply box and its buttons under it, stay in view. Its scroll
           stays its own at either end, not moving the conversation behind it. */}
-      <div className='-mr-3 flex max-h-[35dvh] min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain pr-3'>
-        {current.stale ? (
-          <p className='text-xs text-(--status-warning)'>
-            {t('ticketAgent.draftStale')}
-          </p>
-        ) : null}
-        {/* Why a reply of the customer agent waits for a person: while it sends, the figures or a person's reply held
-            it; on trial, only a draft from before replies its words keep were handed over says it would wait too. A
-            trial's other drafts are each one sending would send, so they say nothing. */}
-        {current.kind === 'reply' && current.level && current.held ? (
-          <p
-            data-reply-held={current.held}
-            className='text-xs text-muted-foreground'
-          >
-            {t(
-              current.level === 'suggest'
-                ? 'ticketAgent.replyWouldHold'
-                : 'ticketAgent.replyHeld',
-              { reason: t(`ticketAgent.heldReasons.${current.held}`) },
-            )}
-            {draft.gap ? ` ${t('ticketAgent.draftGapNoted')}` : ''}
-          </p>
-        ) : null}
-        {/* A follow-up rests on the task, not on the knowledge base. */}
-        {!draft.answerable &&
-        !draft.courtesy &&
-        !draft.asks &&
-        current.kind !== 'followUp' &&
-        !(current.kind === 'reply' && current.held) ? (
-          <p className='text-xs text-muted-foreground'>
-            {t('ticketAgent.draftNoSource')}
-            {draft.gap ? ` ${t('ticketAgent.draftGapNoted')}` : ''}
-          </p>
-        ) : null}
-        {draft.text ? (
-          <div className='flex flex-col gap-1'>
-            <div className='text-sm'>
-              <Markdown>{draft.text}</Markdown>
-            </div>
-          </div>
-        ) : null}
-        {draft.basis ? (
-          <p className='flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground'>
-            <span>{t('ticketAgent.draftBasis')}</span>
-            <AgentSource
-              source={{}}
-              target={{ runId: draft.basis.investigationRunId }}
-            />
-            {basisStale ? (
-              <span className='basis-full text-(--status-warning)'>
-                {t('ticketAgent.draftBasisStale')}
-              </span>
-            ) : null}
-          </p>
-        ) : null}
-        {draft.solvedBefore?.length ? (
-          // Drawn on, not cited: how the same problem was answered for others, each a click away.
-          <p className='flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground'>
-            <span>{t('ticketAgent.draftSolvedBefore')}</span>
-            {draft.solvedBefore.map((one) => (
-              <Link
-                key={one.id}
-                to={`/tickets/everything/${encodeURIComponent(one.id)}`}
-                className='tabular-nums hover:text-primary'
-              >
-                {format.number(one.number)}
-              </Link>
-            ))}
-          </p>
-        ) : null}
-        <Citations citations={draft.citations} />
-        {/* After what the draft rests on and cites, which are the draft's own: the translation is of its words alone. */}
-        {draftWords.block}
-      </div>
-      <div className='flex items-center gap-2 border-t border-dashed border-foreground/15 pt-3'>
-        {draft.text && !current.stale && onSend ? (
-          <Button
-            size='sm'
-            disabled={sendingDraft}
-            onClick={() => {
-              setSendingDraft(true);
-              void onSend(draft.text, current.id, () =>
-                setDismissed(true),
-              ).finally(() => setSendingDraft(false));
-            }}
-          >
-            {t('ticketAgent.draftSend')}
-          </Button>
-        ) : null}
-        {/* Send and Edit are a pair of buttons, Edit outlined on the card's own tint rather than white; Reject stands
-            apart at the far end as quiet words. */}
-        {draft.text && !current.stale ? (
-          <Button
-            variant='outline'
-            size='sm'
-            className='bg-transparent dark:bg-transparent'
-            onClick={() => {
-              onUse(draft.text, current.id);
-              setDismissed(true);
-            }}
-          >
-            {t('ticketAgent.draftUse')}
-          </Button>
-        ) : null}
-        <Button
-          variant='ghost'
-          size='sm'
-          className={`ml-auto ${QUIET_ACTION}`}
-          onClick={() => void reject(current.id)}
-        >
-          {t('ticketAgent.reject')}
-        </Button>
-      </div>
+      <DraftContent
+        current={current}
+        draft={draft}
+        basisStale={basisStale}
+        draftWords={draftWords}
+      />
+      {renderDraftActions()}
     </section>
   );
+}
+function DraftHeading({
+  current,
+  replyTitle,
+  draftWords,
+}: {
+  current: DraftRun;
+  replyTitle: string;
+  draftWords: ReturnType<typeof useAgentWordsTranslation>;
+}) {
+  const { t } = useTranslation();
+  const format = useTicketFormat();
+  return (
+    <div className='flex items-center gap-2'>
+      <h3 className='flex min-w-0 flex-1 items-center gap-1.5 text-xs font-medium text-muted-foreground'>
+        <SparklesIcon className='size-3.5 shrink-0' aria-hidden />
+        {/* The title says what it is and opens how it was written, as an agent's name does on the timeline. */}
+        <ProcessName runId={current.id}>
+          {current.kind === 'reply'
+            ? replyTitle
+            : current.kind !== 'followUp'
+              ? t('ticketAgent.draftTitle')
+              : current.approval
+                ? t(`ticketAgent.followUpApproval.${current.approval.status}`, {
+                    number: current.approval.number,
+                  })
+                : t('ticketAgent.followUpTitle', {
+                    task: current.taskTitle ?? '',
+                  })}
+        </ProcessName>
+      </h3>
+      {/* Every draft's card says when it was written on the title's line; with no time yet, what started it. */}
+      {current.finishedAt ? (
+        <RelativeTime
+          at={current.finishedAt}
+          full={format.fullDateTime(current.finishedAt)}
+          className='shrink-0 text-xs whitespace-nowrap text-muted-foreground'
+        />
+      ) : (
+        <AgentSource source={current} />
+      )}
+      {draftWords.control ? (
+        // Sized to the title's line, as the title's icons are: the icon as large as the sparkles before the title,
+        // close after the time, its button's padding taken back so its edge meets the card's.
+        <span className='-my-1 -mr-1 -ml-1 flex shrink-0 text-muted-foreground [&_button]:size-6 [&_svg]:size-3.5!'>
+          {draftWords.control}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+function DraftContent({
+  current,
+  draft,
+  basisStale,
+  draftWords,
+}: {
+  current: DraftRun;
+  draft: NonNullable<DraftRun['draft']>;
+  basisStale: boolean;
+  draftWords: ReturnType<typeof useAgentWordsTranslation>;
+}) {
+  const { t } = useTranslation();
+  const format = useTicketFormat();
+  const renderDraftWarnings = () => (
+    <>
+      {current.kind === 'reply' && current.level && current.held ? (
+        <p
+          data-reply-held={current.held}
+          className='text-xs text-muted-foreground'
+        >
+          {t(
+            current.level === 'suggest'
+              ? 'ticketAgent.replyWouldHold'
+              : 'ticketAgent.replyHeld',
+            { reason: t(`ticketAgent.heldReasons.${current.held}`) },
+          )}
+          {draft.gap ? ` ${t('ticketAgent.draftGapNoted')}` : ''}
+        </p>
+      ) : null}
+      {/* A follow-up rests on the task, not on the knowledge base. */}
+      {!draft.answerable &&
+      !draft.courtesy &&
+      !draft.asks &&
+      current.kind !== 'followUp' &&
+      !(current.kind === 'reply' && current.held) ? (
+        <p className='text-xs text-muted-foreground'>
+          {t('ticketAgent.draftNoSource')}
+          {draft.gap ? ` ${t('ticketAgent.draftGapNoted')}` : ''}
+        </p>
+      ) : null}
+    </>
+  );
+  return (
+    <div className='-mr-3 flex max-h-[35dvh] min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain pr-3'>
+      {current.stale ? (
+        <p className='text-xs text-(--status-warning)'>
+          {t('ticketAgent.draftStale')}
+        </p>
+      ) : null}
+      {/* Why a reply of the customer agent waits for a person: while it sends, the figures or a person's reply held
+            it; on trial, only a draft from before replies its words keep were handed over says it would wait too. A
+            trial's other drafts are each one sending would send, so they say nothing. */}
+      {renderDraftWarnings()}
+      {draft.text ? (
+        <div className='flex flex-col gap-1'>
+          <div className='text-sm'>
+            <Markdown>{draft.text}</Markdown>
+          </div>
+        </div>
+      ) : null}
+      {draft.basis ? (
+        <p className='flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground'>
+          <span>{t('ticketAgent.draftBasis')}</span>
+          <AgentSource
+            source={{}}
+            target={{ runId: draft.basis.investigationRunId }}
+          />
+          {basisStale ? (
+            <span className='basis-full text-(--status-warning)'>
+              {t('ticketAgent.draftBasisStale')}
+            </span>
+          ) : null}
+        </p>
+      ) : null}
+      {draft.solvedBefore?.length ? (
+        // Drawn on, not cited: how the same problem was answered for others, each a click away.
+        <p className='flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground'>
+          <span>{t('ticketAgent.draftSolvedBefore')}</span>
+          {draft.solvedBefore.map((one) => (
+            <Link
+              key={one.id}
+              to={`/tickets/everything/${encodeURIComponent(one.id)}`}
+              className='tabular-nums hover:text-primary'
+            >
+              {format.number(one.number)}
+            </Link>
+          ))}
+        </p>
+      ) : null}
+      <Citations citations={draft.citations} />
+      {/* After what the draft rests on and cites, which are the draft's own: the translation is of its words alone. */}
+      {draftWords.block}
+    </div>
+  );
+}
+function useDraftRun(
+  path: string,
+  runId: string | undefined,
+  preparedRun?: PreparedDraft,
+) {
+  const run = useListData<{ data: DraftRun }>(
+    `${path}/agentDrafts/${encodeURIComponent(runId ?? '')}`,
+    {
+      active: Boolean(runId),
+      placeholderData:
+        preparedRun && preparedRun.data.id === runId ? preparedRun : undefined,
+    },
+  );
+  const current = runId ? run.data?.data : undefined;
+  const working =
+    Boolean(runId) &&
+    (!current || current.status === 'queued' || current.status === 'running');
+  const { reload } = run;
+  useEffect(() => {
+    if (!working) return;
+    const timer = window.setTimeout(reload, POLL_MS);
+    return () => window.clearTimeout(timer);
+  }, [working, reload, run.data]);
+  return { current, working };
 }

@@ -1,3 +1,4 @@
+import { ImConnection } from './support-im/connection.js';
 import {
   connectionsToken,
   type ConnectionsService,
@@ -19,7 +20,6 @@ import {
   ServiceProvider,
 } from '@nocobase/service-provider';
 
-import { SupportChannelConnection } from '../support/channel-connection.js';
 import { imReply, scriptLanguage } from '../support/im-auto-replies.js';
 import { toDate } from '../support/ticket-rows.js';
 import { fetchChatFiles, replyFiles } from './support-im/files.js';
@@ -38,7 +38,7 @@ import {
 // never reaches Microsoft.
 
 /** Support's Teams connection and its messaging channel. */
-export class SupportTeams extends SupportChannelConnection {
+export class SupportTeams extends ImConnection {
   constructor(
     database: DatabaseManager,
     private readonly teams: () => TeamsService,
@@ -72,15 +72,7 @@ export class SupportTeams extends SupportChannelConnection {
     readonly serviceUserId: string;
     readonly botName: string;
   }): Promise<string | null> {
-    if (!this.canSeal || (await this.record())) return null;
-    const id = this.connectionId;
-    await this.setServiceUserId(input.serviceUserId);
-    await this.connections().create({
-      id,
-      platform: 'teams',
-      // Teams has no bot name to read: the connection's name is the bot's.
-      name: input.botName,
-      enabled: true,
+    return this.connectDemo(input, {
       settings: {
         appId: DEMO_TEAMS_APP_ID,
         tenantId: DEMO_TEAMS_TENANT_ID,
@@ -88,9 +80,6 @@ export class SupportTeams extends SupportChannelConnection {
       },
       secrets: { appSecret: DEMO_TEAMS_SECRET },
     });
-    // Signed in and its file consent read, as the demo's clients say, without asking Microsoft.
-    await this.connections().test(id);
-    return id;
   }
 
   /** When the demo's channels were last written in, as a signed activity would have said. */

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { Outlet, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { checkNameEdit } from '../helpers/record-detail.js';
 import enUS from '../../client/locales/en-US.js';
 import CompanyContactsTab from '../../client/pages/support/companies/detail/contacts.js';
 import CompanyPage from '../../client/pages/support/companies/detail/index.js';
@@ -226,6 +227,14 @@ describe('company page', () => {
     expect(
       screen.getAllByRole('button', { name: enUS.companyServices.add }),
     ).toHaveLength(1);
+  });
+
+  it('discards an inline name on Escape and keeps the detail editable after saving', async () => {
+    patchAnswer = vi.fn(() => ({
+      data: { id: company.id, name: 'New name', version: company.version + 1 },
+    }));
+    await render('/companies/c-1/contacts');
+    await checkNameEdit(enUS.companies, company.name, patchAnswer);
   });
 
   it('keeps a refused name in editing with the error under it', async () => {

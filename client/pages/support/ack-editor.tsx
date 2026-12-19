@@ -1,5 +1,5 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
-import { useLocale, useTranslation } from '@nocobase/i18n/client';
+import { useTranslation } from '@nocobase/i18n/client';
 import { SparklesIcon } from 'lucide-react';
 import { useId, useState, type ReactElement, type ReactNode } from 'react';
 
@@ -18,7 +18,11 @@ import { Spinner } from '#components/ui/spinner';
 import { Textarea } from '#components/ui/textarea';
 
 import { reasonOf } from './errors.js';
-import { TEAM_LANGUAGES, useLanguageName } from './languages.js';
+import {
+  TEAM_LANGUAGES,
+  useLanguageName,
+  useViewerLanguage,
+} from './languages.js';
 
 /** A new ticket's acknowledgement by language: each of the twelve a team can work in. */
 export type AckTexts = Readonly<Record<string, string>>;
@@ -65,7 +69,7 @@ export function AckEditor({
   const toaster = useToaster();
   const languageName = useLanguageName();
   const id = useId();
-  const [ownLanguage, setOwnLanguage] = useState(useOpeningLanguage());
+  const [ownLanguage, setOwnLanguage] = useState(useViewerLanguage());
   const language = shared ?? ownLanguage;
   // The languages changed here since the page opened: one of them may be made the source of the others.
   const [edited, setEdited] = useState<ReadonlySet<string>>(() => new Set());
@@ -222,10 +226,4 @@ export function AckLanguagePicker({
       </Select>
     </div>
   );
-}
-
-/** The language a text editor opens on: the reader's own, Chinese or else English. */
-function useOpeningLanguage(): string {
-  const { locale } = useLocale();
-  return locale.startsWith('zh') ? 'zh-CN' : 'en-US';
 }

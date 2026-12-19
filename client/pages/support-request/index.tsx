@@ -1,4 +1,4 @@
-import { useApiClient } from '@nocobase/app-client';
+import { useApiClient, useSubmission } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { CircleCheckIcon } from 'lucide-react';
 import {
@@ -142,7 +142,8 @@ function RequestForm({
   const [errors, setErrors] = useState<
     Partial<Record<keyof Values | 'root', string>>
   >({});
-  const [busy, setBusy] = useState(false);
+  const submission = useSubmission({ scope: 'publicForm/requests' });
+  const busy = submission.submitting;
 
   const set = (name: keyof Values, value: string) => {
     setValues((current) => ({ ...current, [name]: value }));
@@ -151,6 +152,7 @@ function RequestForm({
 
   async function submit(event: FormEvent): Promise<void> {
     event.preventDefault();
+    if (busy || submission.pending) return;
     const next: typeof errors = {};
     for (const name of [
       'name',
@@ -172,21 +174,26 @@ function RequestForm({
       return;
     }
     setErrors({});
-    setBusy(true);
+    const json = {
+      name: values.name.trim(),
+      email: values.email.trim(),
+      company: values.company.trim(),
+      title: values.title.trim(),
+      description: values.description.trim(),
+      ...(website ? { website } : {}),
+    };
     try {
-      await api.request({
-        path: 'publicForm/requests',
-        method: 'POST',
-        json: {
-          name: values.name.trim(),
-          email: values.email.trim(),
-          company: values.company.trim(),
-          title: values.title.trim(),
-          description: values.description.trim(),
-          ...(website ? { website } : {}),
-        },
+      const sent = await submission.run(json, async (key, signal) => {
+        await api.request({
+          path: 'publicForm/requests',
+          method: 'POST',
+          headers: { 'Idempotency-Key': key },
+          signal,
+          json,
+        });
+        return true;
       });
-      onSent(values.email.trim());
+      if (sent) onSent(json.email);
     } catch (failure: unknown) {
       const reason = reasonOf(failure);
       setErrors({
@@ -197,8 +204,6 @@ function RequestForm({
               ? t('supportRequest.closed')
               : t('supportRequest.failed'),
       });
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -291,10 +296,30 @@ function RequestForm({
               onChange={(event) => setWebsite(event.target.value)}
             />
           </div>
-          {errors.root ? (
+          {/* Anonymous requests have no receipt lookup. Never replay a lost response automatically. */}
+          {submission.pending && !busy ? (
+            <div role='alert' className='space-y-2 text-sm'>
+              <p>{t('support.unknownOutcome.message')}</p>
+              <Button
+                type='button'
+                variant='outline'
+                onClick={() => {
+                  submission.acknowledgeOutcome('not-committed');
+                  setErrors({});
+                }}
+              >
+                {t('support.unknownOutcome.discard')}
+              </Button>
+            </div>
+          ) : errors.root ? (
             <FieldError errors={[{ message: errors.root }]} />
           ) : null}
-          <Button type='submit' size='lg' className='w-full' disabled={busy}>
+          <Button
+            type='submit'
+            size='lg'
+            className='w-full'
+            disabled={busy || submission.pending}
+          >
             {busy ? <Spinner data-icon='inline-start' /> : null}
             {t('supportRequest.send')}
           </Button>

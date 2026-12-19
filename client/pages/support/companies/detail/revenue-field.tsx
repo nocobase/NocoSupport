@@ -22,6 +22,7 @@ import { EmptyValue } from '../../empty-value.js';
 import { RowError } from '../../inline-fields.js';
 import type { Company } from '../../types.js';
 import { CURRENCIES } from '../../values.js';
+import { useCompanyDefaults } from '../use-company-defaults.js';
 
 export interface RevenueValues {
   readonly annualRevenue: string | null;
@@ -52,6 +53,7 @@ export function RevenueField({
 }): ReactElement {
   const { t } = useTranslation();
   const { locale } = useLocale();
+  const defaults = useCompanyDefaults();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState({ amount: '', currency: '' });
   const [saving, setSaving] = useState(false);
@@ -125,14 +127,7 @@ export function RevenueField({
         if (next) {
           setDraft({
             amount: amount === null ? '' : String(Math.round(Number(amount))),
-            // A new amount starts in the reader's own currency when it is one the list has.
-            currency:
-              company.currency ??
-              (locale.startsWith('zh')
-                ? 'CNY'
-                : locale === 'en-US'
-                  ? 'USD'
-                  : ''),
+            currency: company.currency ?? defaults.currency,
           });
           setOpen(true);
           return;

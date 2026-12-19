@@ -1,5 +1,5 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
-import { useLocale, useTranslation } from '@nocobase/i18n/client';
+import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useState } from 'react';
 
 import { markFormSaved } from '#components/discard-guard';
@@ -12,6 +12,7 @@ import { useListData } from '#hooks/use-list-data';
 import { AckEditor, AckLanguagePicker, type AckTexts } from '../ack-editor.js';
 import { statusOf } from '../errors.js';
 import { LoadError } from '../load-error.js';
+import { useViewerLanguage } from '../languages.js';
 import { settingsCard } from '../settings-layout.js';
 import { TableSkeleton } from '../skeletons.js';
 
@@ -99,11 +100,8 @@ function AutoRepliesForm({
   const toaster = useToaster();
   const [ackEnabled, setAckEnabled] = useState(replies.ackEnabled);
   const [texts, setTexts] = useState(replies.texts);
-  // One language for every text, opened on the reader's own, Chinese or else English: they are one set, read together.
-  const { locale } = useLocale();
-  const [language, setLanguage] = useState(
-    locale.startsWith('zh') ? 'zh-CN' : 'en-US',
-  );
+  // Open all texts in the viewer's language and keep the shared selection while editing.
+  const [language, setLanguage] = useState(useViewerLanguage());
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const shown: readonly ReplyText[] = [

@@ -16,11 +16,7 @@ import {
   secretsServiceToken,
   type SecretsService,
 } from '@nocobase/app-server/secrets';
-import {
-  databaseManagerToken,
-  type DatabaseConnection,
-  type DatabaseManager,
-} from '@nocobase/db';
+import { databaseManagerToken, type DatabaseManager } from '@nocobase/db';
 import {
   createServiceToken,
   ServiceProvider,
@@ -61,6 +57,10 @@ export class SupportStudio extends SupportTracker {
       {
         platform: STUDIO_PLATFORM,
         title: 'NocoBase Studio',
+        demoNumbers: {
+          prefix: `${DEMO_STUDIO_PREFIX.toLowerCase()}-`,
+          floor: 1380,
+        },
         table: 'supportStudioConnections',
         // Sealed by `supportStudioApps`, moved by `202612011300_move_support_studio_to_connections`: the server and the
         // API key as one credential, which becomes the connection's server and token.
@@ -94,21 +94,6 @@ export class SupportStudio extends SupportTracker {
       secrets: { token: DEMO_STUDIO_TOKEN },
       row: {},
     };
-  }
-
-  /** The number a new issue in the made-up project takes: after every one the demo's tasks follow. */
-  async nextDemoNumber(connection: DatabaseConnection): Promise<number> {
-    const prefix = `${DEMO_STUDIO_PREFIX.toLowerCase()}-`;
-    const rows = await connection.query
-      .selectFrom('issueLinks')
-      .select('key')
-      .where('platform', '=', STUDIO_PLATFORM)
-      .where('key', 'like', `${prefix}%`)
-      .execute();
-    const numbers = rows.map((row) =>
-      Number(String(row.key).slice(prefix.length) || 0),
-    );
-    return Math.max(1380, ...numbers) + 1;
   }
 }
 

@@ -2,6 +2,10 @@
 import type { AppServerResource } from './en-US.js';
 
 const viVN: AppServerResource = {
+  accounts: {
+    chatServiceAccount:
+      'Bạn không thể xóa tài khoản dịch vụ của kênh trò chuyện này. Kênh vẫn giữ tài khoản sau khi ngắt kết nối để dùng lại khi kết nối lại.',
+  },
   mail: {
     providerUnavailable:
       'Dịch vụ email đã chọn chưa được cấu hình hoặc đã bị vô hiệu hóa.',

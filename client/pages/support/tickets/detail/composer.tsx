@@ -1,3 +1,4 @@
+import { useTicketInsights } from './ticket-insights.js';
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useListData } from '#hooks/use-list-data';
@@ -47,7 +48,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 
 import {
   AgentDraft,
-  type DraftInsights,
   type PreparedDraft,
   preparedRunOf,
 } from './agent-draft.js';
@@ -64,7 +64,7 @@ import {
   writtenLanguage,
 } from './reply-language-data.js';
 import { useComposerRequests } from './composer-requests.js';
-import { AttachFilesField } from '../../attachments/attach-files-field.js';
+import { ReplyFiles } from '../reply-files.js';
 import type { PendingFile } from '../../attachments/use-pending-files.js';
 import { sendBlockedReason } from '../../attachments/drop.js';
 import {
@@ -72,12 +72,8 @@ import {
   type DescriptionEditorHandle,
 } from '../../attachments/lazy-description-editor.js';
 import { preloadDescriptionEditor } from '../../attachments/description-editor-loader.js';
-import { withoutFiles } from '../../attachments/inline-files.js';
-import {
-  freshFiles,
-  usePendingFiles,
-} from '../../attachments/use-pending-files.js';
-import { reasonOf, statusOf, unattachableFiles } from '../../errors.js';
+import { useReplyDraft, matchesReply } from '../use-ticket-files.js';
+import { reasonOf, statusOf } from '../../errors.js';
 import { useMailRecipients } from '../../mail/recipients.js';
 import { IM_SOURCES } from '../../im-channel/use-im-acknowledgements.js';
 import { ReplyRecipients } from '../../mail/recipients-view.js';
@@ -87,12 +83,7 @@ import {
   recordedSince,
   usePendingOutcome,
 } from '../../use-pending-outcome.js';
-import {
-  readDraft,
-  readDraftExtras,
-  writeDraft,
-  writeDraftExtras,
-} from '../drafts.js';
+import { writeDraftExtras } from '../drafts.js';
 import { sendModifierKey, useTicketFormat } from '../format.js';
 import type { Entry, OptionSubstatus, TicketDetail } from '../types.js';
 import { Hint } from '#components/hint';
@@ -110,8 +101,6 @@ const MODE_COLORS: Readonly<Record<Mode, string>> = {
 };
 const MAX = 30000;
 const COUNT_FROM = 29000;
-/** The server keeps an unsent upload this long (`unattachedRetentionHours`); a restored draft drops older files. */
-const RETENTION_HOURS = 24;
 
 /** What a reply does besides replying. The one last chosen is the send button's, on this browser. */
 type ReplyAction = 'reply' | 'wait' | 'done' | 'close';
@@ -216,7 +205,7 @@ export interface ComposerProps {
  * switches it with the words kept, and sending or closing shuts it, what was written kept. Only a send still to settle
  * keeps it open.
  */
-export function Composer({
+function useComposer({
   ticket,
   pausedDefault,
   closedStatus,
@@ -228,90 +217,30 @@ export function Composer({
   actionsPending = false,
   replyShut = null,
   replyInstead,
-}: ComposerProps): ReactElement {
+}: ComposerProps) {
   const { t } = useTranslation();
-  // A ticket whose mail goes from a mailbox turned off takes no reply: it could not reach the customer.
-  const replyMailbox = useMailRecipients()?.data.mailbox;
-  const mailboxOff =
-    ticket.hasMailThread && replyMailbox ? !replyMailbox.enabled : false;
-  // A ticket from a group or chat that was since removed has no thread to answer in: removing a group forgets them.
-  const imSource = IM_SOURCES.has(ticket.source);
-  const imThread = useListData<{
-    data: { group: unknown; closed?: boolean };
-  }>(`tickets/${encodeURIComponent(ticket.id)}/imThread`, {
-    active: imSource,
-  });
-  const groupRemoved =
-    imSource &&
-    imThread.data !== undefined &&
-    imThread.data.data.group === null;
-  // Its thread closed in the chat (a Feishu topic): a reply would be refused there until it is opened again.
-  const threadClosed =
-    imSource && !groupRemoved && imThread.data?.data.closed === true;
-  // Why the chat cannot take a reply, said where Reply is unavailable and where a send is refused.
-  const chatGone = groupRemoved
-    ? t('tickets.composer.groupRemoved', {
-        channel: t(`imChannel.replyMark.channels.${ticket.source}`),
-      })
-    : threadClosed
-      ? t('tickets.composer.topicClosed', {
-          channel: t(`imChannel.replyMark.channels.${ticket.source}`),
-        })
-      : null;
-  // The ticket's channel turned off, with no mail thread to answer instead: a reply could not reach the customer.
-  const channelOff = ticket.replyChannelOff
-    ? ticket.replyChannelOff === 'api'
-      ? t('tickets.composer.apiRevoked')
-      : t('tickets.composer.channelOff', {
-          channel: t(`tickets.source.${ticket.replyChannelOff}`),
-        })
-    : null;
-  // Public replies reach the customer through the portal, email or their system's API. A merged source keeps internal notes only.
-  const canReply =
-    !mailboxOff &&
-    !channelOff &&
-    (ticket.portalVisible ||
-      ticket.hasMailThread ||
-      ticket.source === 'api' ||
-      (imSource && !chatGone && !replyShut)) &&
-    !ticket.mergedIntoId;
-  // Why Reply is unavailable, said on its tab.
-  const replyUnavailable = canReply
-    ? null
-    : mailboxOff
-      ? t('tickets.composer.mailboxDisabled', {
-          name: replyMailbox?.name ?? '',
-        })
-      : (channelOff ??
-        chatGone ??
-        replyShut ??
-        t('tickets.composer.replyUnavailable'));
+  const { replyMailbox, channelOff, canReply, replyUnavailable } =
+    useReplyAvailability(ticket, replyShut);
   const api = useApiClient();
   const toaster = useToaster();
   const languageName = useLanguageName();
   const format = useTicketFormat();
   const { session } = useAuthentication();
   const userId = session?.user.id;
-  // A draft comes back on the tab it was written in, with its files (attachments design §3.2): an internal note's
-  // draft never reopens as a reply. Files past the server's retention are gone and dropped here.
-  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
-  const [restored] = useState(() => {
-    const extras = readDraftExtras(userId, ticket.id);
-    const fresh = freshFiles(extras.files ?? [], RETENTION_HOURS);
-    return {
-      mode: MODES.find((item) => item === extras.mode) ?? 'reply',
-      files: fresh.kept,
-      expired: fresh.expired,
-    };
-  });
-  const [chosenMode, setChosenMode] = useState<Mode>(restored.mode);
-  const mode: Mode = canReply ? chosenMode : 'note';
-  // A reply's or note's files are listed under the text, never written into it, as every channel shows them: under a
-  // message in the timeline, the portal and mail, as files or messages of their own in a chat. A draft's files come
-  // back there too, taken out of its text should it still name them.
-  const [text, setText] = useState(() =>
-    withoutFiles(readDraft(userId, ticket.id), restored.files).trim(),
+  const [failure, setFailure] = useState<
+    'failed' | 'stateChanged' | 'sessionExpired'
+  >();
+  const outcome = usePendingOutcome<EntryInput>(
+    `${userId}:support:ticket-entry:${ticket.id}`,
   );
+  const { restored, text, setText, pending, handleFileError, clearSent } =
+    useReplyDraft('staff', userId, ticket.id, outcome.unknown, () =>
+      setFailure('sessionExpired'),
+    );
+  const [chosenMode, setChosenMode] = useState<Mode>(
+    () => MODES.find((item) => item === restored.mode) ?? 'reply',
+  );
+  const mode: Mode = canReply ? chosenMode : 'note';
   const [sending, setSending] = useState<boolean>(false);
   const [draftRunId, setDraftRunId] = useState<string>();
   // What the box held before a draft was put in it, which closing the box goes back to: a draft taken but not sent is
@@ -355,9 +284,6 @@ export function Composer({
   const [fieldError, setFieldError] = useState<string>();
   // Set by a failed send and cleared by a successful one; while set the text is checked as it changes (T3.3).
   const [checking, setChecking] = useState(false);
-  const [failure, setFailure] = useState<
-    'failed' | 'stateChanged' | 'sessionExpired'
-  >();
   // A draft from an earlier visit opens as it was left.
   const [opened, setOpened] = useState(
     () => text.trim() !== '' || restored.files.length > 0,
@@ -365,26 +291,7 @@ export function Composer({
   const focusOnOpenRef = useRef(false);
   const restingRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<DescriptionEditorHandle>(null);
-  const outcome = usePendingOutcome<EntryInput>(
-    `${userId}:support:ticket-entry:${ticket.id}`,
-  );
   const addId = useId();
-  const pending = usePendingFiles({
-    kind: 'staff',
-    initial: restored.files,
-    onSessionExpired: () => setFailure('sessionExpired'),
-    onChange: (files) => writeDraftExtras(userId, ticket.id, { files }),
-  });
-  const { setLocked } = pending;
-  // While a send's outcome is unknown its files stay as they were sent (design I-9).
-  useEffect(() => {
-    setLocked(outcome.unknown);
-  }, [outcome.unknown, setLocked]);
-
-  // A draft survives leaving the page; reloading the browser asks first (design §3.4).
-  useEffect(() => {
-    writeDraft(userId, ticket.id, text);
-  }, [userId, ticket.id, text]);
   // The tab goes with the draft (attachments design §3.2): written whenever there is a draft to keep it with, so a
   // tab chosen before anything was typed or attached is kept once something is. A draft of files alone exists only
   // once an upload is done, so the tab is written again whenever the uploaded files change.
@@ -492,17 +399,143 @@ export function Composer({
     requestAnimationFrame(() => focusBox());
   }
 
+  type DirectDraft = { content: string; runId: string; onSent: () => void };
+  function sendFailure(error: unknown, andThen: boolean) {
+    const status = statusOf(error);
+    if (status === 401) setFailure('sessionExpired');
+    else if (status === 403) onForbidden();
+    else if (status === 404 && reasonOf(error) === 'TICKET_NOT_FOUND')
+      onNotFound();
+    // File refusals first: on Reply & … they are 400s too, and they are about the files, not the ticket (B2).
+    else if (handleFileError(error, setFieldError)) return;
+    else if (
+      reasonOf(error) === 'IM_GROUP_REMOVED' ||
+      reasonOf(error) === 'IM_THREAD_CLOSED'
+    ) {
+      // Removed or closed since the page read it: nothing was written and the text stays, for a note.
+      setFieldError(
+        t(
+          reasonOf(error) === 'IM_GROUP_REMOVED'
+            ? 'tickets.composer.groupRemoved'
+            : 'tickets.composer.topicClosed',
+          { channel: t(`imChannel.replyMark.channels.${ticket.source}`) },
+        ),
+      );
+    } else if (reasonOf(error) === 'CHANNEL_OFF') {
+      // Turned off since the page read it: nothing was written and the text stays, for a note.
+      setFieldError(
+        channelOff ??
+          t('tickets.composer.channelOff', {
+            channel: t(`tickets.source.${ticket.source}`),
+          }),
+      );
+    } else if (reasonOf(error) === 'MAILBOX_DISABLED') {
+      // Turned off since the page read it: nothing was written and the text stays, for a note.
+      setFieldError(
+        t('tickets.composer.mailboxDisabled', {
+          name: replyMailbox?.name ?? '',
+        }),
+      );
+    } else if (
+      status === 409 ||
+      (andThen && status !== undefined && status >= 400 && status < 500)
+    ) {
+      // The ticket moved on, or its pause was refused: nothing was written and the text stays (C-10).
+      setFailure('stateChanged');
+      onStale();
+    } else if (status === 400) {
+      setChecking(true);
+      setFieldError(contentError(text) ?? t('tickets.form.contentRequired'));
+    } else setFailure('failed');
+  }
+  function replyTransition(action: ReplyAction): Pick<EntryInput, 'then'> {
+    if (action === 'wait' && pausedDefault)
+      return { then: { transition: 'pause', substatusId: pausedDefault.id } };
+    if (action === 'done') return { then: { transition: 'complete' } };
+    if (action === 'close' && closedStatus)
+      return { then: { transition: 'complete', substatusId: closedStatus.id } };
+    return {};
+  }
+  function entryInput(
+    replyAction: ReplyAction,
+    content: string,
+    direct?: DirectDraft,
+  ): EntryInput {
+    // Every file listed under the text.
+    const sentFiles = direct ? [] : pending.ids;
+    const sentMode = direct ? 'reply' : mode;
+    const sentDraft = direct?.runId ?? draftRunId;
+    return {
+      type: sentMode,
+      content,
+      ...(sentFiles.length > 0 ? { fileIds: sentFiles } : {}),
+      ...(sentMode === 'reply' && sentDraft
+        ? { agentDraftRunId: sentDraft }
+        : {}),
+      ...(sentMode === 'reply' && replyThroughId ? { replyThroughId } : {}),
+      ...(!direct && mode === 'reply' && original
+        ? {
+            original: {
+              content: original.content,
+              language: original.language,
+            },
+          }
+        : {}),
+      ...replyTransition(replyAction),
+    };
+  }
+  function sent(
+    replyAction: ReplyAction,
+    json: EntryInput,
+    result: { data: { entries: Entry[]; ticket: TicketDetail } },
+    again?: EntryInput,
+    direct?: DirectDraft,
+  ) {
+    setChecking(false);
+    // What the box holds is its own, untouched by a draft sent from its card.
+    const boxSent = !direct && (!again || text.trim() === json.content);
+    if (!direct) {
+      setDraftRunId(undefined);
+      beforeDraftRef.current = null;
+      setOriginal(null);
+      // The next reply starts from the customer's language again.
+      replyLanguage.reset();
+      clearSent(boxSent);
+    }
+    onPosted(result.data.entries, result.data.ticket);
+    direct?.onSent();
+    // A draft that went out waits no more: read what the agents say again, so the reply button's mark goes with it
+    // rather than at the next visit.
+    if (json.agentDraftRunId) insights.reload();
+    if (replyAction === 'done' || replyAction === 'close')
+      toaster.show({
+        type: 'success',
+        title: t(
+          replyAction === 'done'
+            ? 'tickets.composer.repliedAndCompleted'
+            : 'tickets.composer.repliedAndClosed',
+        ),
+      });
+    if (replyAction === 'wait' && pausedDefault)
+      toaster.show({
+        type: 'success',
+        title: t('tickets.composer.repliedAndPaused', {
+          name: format.substatusName(pausedDefault),
+        }),
+      });
+    // Back to the three actions, unless words written meanwhile keep the box open.
+    if (boxSent || (direct && !text.trim())) setOpened(false);
+    focusOnOpenRef.current = false;
+    requestAnimationFrame(() => {
+      if (!focusBox()) restingRef.current?.focus();
+    });
+  }
   async function send(
     replyAction: ReplyAction,
     again?: EntryInput,
     confirmed = false,
-    // An agent's draft sent as it is, from its card: its words alone, whatever the box holds, which stays.
-    direct?: {
-      readonly content: string;
-      readonly runId: string;
-      readonly onSent: () => void;
-    },
-  ): Promise<void> {
+    direct?: DirectDraft,
+  ) {
     const andThen = replyAction !== 'reply';
     if (sending || replyLanguage.translating) return;
     // Files still uploading or failed hold the send; the status beside the buttons says why (I7).
@@ -536,39 +569,7 @@ export function Composer({
     setFieldError(undefined);
     setFailure(undefined);
     setSending(true);
-    // Every file listed under the text.
-    const sentFiles = direct ? [] : pending.ids;
-    const sentMode = direct ? 'reply' : mode;
-    const sentDraft = direct?.runId ?? draftRunId;
-    const json: EntryInput = again ?? {
-      type: sentMode,
-      content,
-      ...(sentFiles.length > 0 ? { fileIds: sentFiles } : {}),
-      ...(sentMode === 'reply' && sentDraft
-        ? { agentDraftRunId: sentDraft }
-        : {}),
-      ...(sentMode === 'reply' && replyThroughId ? { replyThroughId } : {}),
-      ...(!direct && mode === 'reply' && original
-        ? {
-            original: {
-              content: original.content,
-              language: original.language,
-            },
-          }
-        : {}),
-      ...(replyAction === 'wait' && pausedDefault
-        ? { then: { transition: 'pause', substatusId: pausedDefault.id } }
-        : replyAction === 'done'
-          ? { then: { transition: 'complete' } }
-          : replyAction === 'close' && closedStatus
-            ? {
-                then: {
-                  transition: 'complete',
-                  substatusId: closedStatus.id,
-                },
-              }
-            : {}),
-    };
+    const json = again ?? entryInput(replyAction, content, direct);
     try {
       const result = await outcome.run(json, (key) =>
         api.request<{ data: { entries: Entry[]; ticket: TicketDetail } }>({
@@ -579,106 +580,9 @@ export function Composer({
         }),
       );
       if (!result) return;
-      setChecking(false);
-      // What the box holds is its own, untouched by a draft sent from its card.
-      const boxSent = !direct && (!again || text.trim() === json.content);
-      if (!direct) {
-        setDraftRunId(undefined);
-        beforeDraftRef.current = null;
-        setOriginal(null);
-        // The next reply starts from the customer's language again.
-        replyLanguage.reset();
-        // The files went with it.
-        pending.clear();
-        writeDraftExtras(userId, ticket.id, { files: [] });
-      }
-      // Sent again after an unknown result: text edited meanwhile stays for its own send.
-      if (boxSent) {
-        setText('');
-        writeDraft(userId, ticket.id, '');
-      }
-      onPosted(result.data.entries, result.data.ticket);
-      direct?.onSent();
-      // A draft that went out waits no more: read what the agents say again, so the reply button's mark goes with it
-      // rather than at the next visit.
-      if (json.agentDraftRunId) insights.reload();
-      if (replyAction === 'done' || replyAction === 'close')
-        toaster.show({
-          type: 'success',
-          title: t(
-            replyAction === 'done'
-              ? 'tickets.composer.repliedAndCompleted'
-              : 'tickets.composer.repliedAndClosed',
-          ),
-        });
-      if (replyAction === 'wait' && pausedDefault)
-        toaster.show({
-          type: 'success',
-          title: t('tickets.composer.repliedAndPaused', {
-            name: format.substatusName(pausedDefault),
-          }),
-        });
-      // Back to the three actions, unless words written meanwhile keep the box open.
-      if (boxSent || (direct && !text.trim())) setOpened(false);
-      focusOnOpenRef.current = false;
-      requestAnimationFrame(() => {
-        if (!focusBox()) restingRef.current?.focus();
-      });
+      sent(replyAction, json, result, again, direct);
     } catch (error: unknown) {
-      const status = statusOf(error);
-      if (status === 401) setFailure('sessionExpired');
-      else if (status === 403) onForbidden();
-      else if (status === 404 && reasonOf(error) === 'TICKET_NOT_FOUND')
-        onNotFound();
-      // File refusals first: on Reply & … they are 400s too, and they are about the files, not the ticket (B2).
-      else if (reasonOf(error) === 'FILE_NOT_ATTACHABLE') {
-        // Files that can no longer go with it (expired, not the caller's): marked, the rest kept (design §5).
-        pending.markNotAttachable(unattachableFiles(error));
-      } else if (reasonOf(error) === 'TOO_MANY_ATTACHMENTS') {
-        setFieldError(
-          t('attachments.tooManyOnSend', {
-            max: pending.policy?.maxFiles ?? pending.items.length,
-          }),
-        );
-      } else if (
-        reasonOf(error) === 'IM_GROUP_REMOVED' ||
-        reasonOf(error) === 'IM_THREAD_CLOSED'
-      ) {
-        // Removed or closed since the page read it: nothing was written and the text stays, for a note.
-        setFieldError(
-          t(
-            reasonOf(error) === 'IM_GROUP_REMOVED'
-              ? 'tickets.composer.groupRemoved'
-              : 'tickets.composer.topicClosed',
-            { channel: t(`imChannel.replyMark.channels.${ticket.source}`) },
-          ),
-        );
-      } else if (reasonOf(error) === 'CHANNEL_OFF') {
-        // Turned off since the page read it: nothing was written and the text stays, for a note.
-        setFieldError(
-          channelOff ??
-            t('tickets.composer.channelOff', {
-              channel: t(`tickets.source.${ticket.source}`),
-            }),
-        );
-      } else if (reasonOf(error) === 'MAILBOX_DISABLED') {
-        // Turned off since the page read it: nothing was written and the text stays, for a note.
-        setFieldError(
-          t('tickets.composer.mailboxDisabled', {
-            name: replyMailbox?.name ?? '',
-          }),
-        );
-      } else if (
-        status === 409 ||
-        (andThen && status !== undefined && status >= 400 && status < 500)
-      ) {
-        // The ticket moved on, or its pause was refused: nothing was written and the text stays (C-10).
-        setFailure('stateChanged');
-        onStale();
-      } else if (status === 400) {
-        setChecking(true);
-        setFieldError(contentError(text) ?? t('tickets.form.contentRequired'));
-      } else setFailure('failed');
+      sendFailure(error, andThen);
     } finally {
       setSending(false);
     }
@@ -695,24 +599,14 @@ export function Composer({
       query: { limit: '50' },
     });
     // With files, the entry is the one carrying those files (their ids are unique); without, the same words.
-    const sent = original.input.fileIds ?? [];
     const found = data.some(
       (entry) =>
         entry.type === original.input.type &&
         entry.actorId === userId &&
         recordedSince(entry.at, original) &&
-        (sent.length > 0
-          ? sent.every((id) => entry.files?.some((file) => file.id === id))
-          : entry.content === original.input.content),
+        matchesReply(original.input, entry),
     );
-    if (found && text.trim() === original.input.content) {
-      setText('');
-      writeDraft(userId, ticket.id, '');
-    }
-    if (found) {
-      pending.clear();
-      writeDraftExtras(userId, ticket.id, { files: [] });
-    }
+    if (found) clearSent(text.trim() === original.input.content);
     return found ? 'found' : 'notFound';
   }
 
@@ -721,37 +615,13 @@ export function Composer({
   const empty = text.trim() === '' && pending.ids.length === 0;
   const mustStayOpen = outcome.unknown || failure !== undefined;
   const open = opened || mustStayOpen;
-  // The automatic reply's draft waiting in the reply box, or its handover to a person, which shows there too
-  // (`agent-draft.tsx` reads the same, so this asks nothing more): while the box is closed, Reply carries a mark, so
-  // either is seen without opening the box to look.
-  const insights = useListData<DraftInsights>(
-    `tickets/${encodeURIComponent(ticket.id)}/agentInsights`,
-  );
-  // What that card shows, read while the box is closed, so it opens with the card in place rather than growing.
-  const preparedRunId = preparedRunOf(insights.data);
-  const preparedRun = useListData<PreparedDraft>(
-    `tickets/${encodeURIComponent(ticket.id)}/agentDrafts/${encodeURIComponent(preparedRunId ?? '')}`,
-    { active: Boolean(preparedRunId) && !open },
-  );
-  const draftWaiting = Boolean(
-    insights.data?.data.enabled && insights.data.data.customerReply?.waiting,
-  );
-  const handedOver = Boolean(
-    insights.data?.data.enabled && insights.data.data.customerReply?.handoff,
-  );
-  const waitingMark = draftWaiting
-    ? t('tickets.composer.draftWaiting')
-    : handedOver
-      ? t('tickets.composer.handoffWaiting')
-      : undefined;
+  const { insights, preparedRunId, preparedRun, waitingMark, agentsOn } =
+    usePreparedReply(ticket, open);
   // Something on the page asked for a draft: the draft below the box asks for one as it shows.
   const [draftWanted, setDraftWanted] = useState(false);
   // Whether a draft is being asked for or written, as the draft below the box says.
   const [drafting, setDrafting] = useState(false);
-  // Asking for a draft is offered while the agents and drafting are on; an older server says nothing of drafting.
-  const agentsOn = Boolean(
-    insights.data?.data.enabled && insights.data.data.draft !== false,
-  );
+
   // The assistant's box, in place of the reply and note box while it is open.
   const asked = assistant?.open === true;
   const rowRef = useRef<HTMLDivElement>(null);
@@ -826,6 +696,92 @@ export function Composer({
       ? t('tickets.composer.hint.note')
       : t('tickets.composer.hint.replyPortal');
 
+  return {
+    ticket,
+    assistant,
+    actionsPending,
+    replyInstead,
+    send,
+    t,
+    canReply,
+    replyUnavailable,
+    userId,
+    restored,
+    mode,
+    text,
+    sending,
+    setDraftRunId,
+    beforeDraftRef,
+    setReplyThroughId,
+    replyThrough,
+    throughSource,
+    original,
+    setOriginal,
+    replyLanguage,
+    writtenForCustomer,
+    untranslated,
+    setUntranslated,
+    setChosenAction,
+    failure,
+    setOpened,
+    focusOnOpenRef,
+    restingRef,
+    editorRef,
+    outcome,
+    addId,
+    pending,
+    canComplete,
+    replyActions,
+    action,
+    actionLabel,
+    focusBox,
+    changeText,
+    translateReply,
+    check,
+    blockedReason,
+    empty,
+    mustStayOpen,
+    open,
+    insights,
+    preparedRunId,
+    preparedRun,
+    waitingMark,
+    draftWanted,
+    setDraftWanted,
+    drafting,
+    setDrafting,
+    agentsOn,
+    asked,
+    rowRef,
+    crowded,
+    closeAssistant,
+    closeBox,
+    changeMode,
+    shownError,
+    ModeIcon,
+    heading,
+    effect,
+  };
+}
+export function Composer(props: ComposerProps) {
+  const model = useComposer(props);
+  const {
+    assistant,
+    send,
+    t,
+    mode,
+    original,
+    replyLanguage,
+    untranslated,
+    setUntranslated,
+    canComplete,
+
+    focusBox,
+    translateReply,
+    open,
+    asked,
+    closeAssistant,
+  } = model;
   return (
     <section
       aria-label={t('tickets.composer.label')}
@@ -847,427 +803,11 @@ export function Composer({
         }
       }}
     >
-      {asked ? assistant.box(closeAssistant) : null}
-      {open && !asked ? (
-        // A note is tinted, so what the customer will not see never reads as a reply while it is written.
-        <div
-          // Raised clearly off the timeline it stands over, by its shadow and a firmer edge than a card's.
-          className={`flex flex-col gap-3 rounded-lg border p-4 shadow-lg shadow-foreground/10 ${
-            mode === 'note'
-              ? 'border-(--note-border) bg-(--note)'
-              : 'border-foreground/15 bg-card'
-          }`}
-        >
-          <div className='flex items-center justify-between gap-2'>
-            {/* What is being written, and to whom. */}
-            <p className='flex max-w-full min-w-0 items-center gap-1.5 text-sm font-medium'>
-              <ModeIcon
-                aria-hidden='true'
-                className={`size-4 shrink-0 ${MODE_COLORS[mode]}`}
-              />
-              <span className='shrink-0'>{heading}</span>
-              <Hint
-                text={effect}
-                render={
-                  <span className='min-w-0 truncate text-xs font-normal text-muted-foreground' />
-                }
-              >
-                {effect}
-              </Hint>
-            </p>
-            {/* Nothing is lost by closing: what was written waits for the next action chosen. */}
-            {mustStayOpen ? null : (
-              <Button
-                variant='ghost'
-                size='icon-sm'
-                aria-label={t('tickets.composer.close')}
-                title={t('tickets.composer.close')}
-                onClick={closeBox}
-              >
-                <XIcon />
-              </Button>
-            )}
-          </div>
-          {/* The customer last wrote on a ticket merged into this one: the reply goes back there, through its channel,
-              and only there, which is said before it is sent. */}
-          {mode === 'reply' && ticket.mergedFrom?.length ? (
-            <ReplyDestination
-              ticket={ticket}
-              value={replyThrough}
-              onChange={setReplyThroughId}
-            />
-          ) : null}
-          {/* A reply by mail says whom it goes to and is copied to, under what it is; not when it goes back to a chat. */}
-          {mode === 'reply' &&
-          ticket.hasMailThread &&
-          // On a ticket others were merged into, only a reply that goes by mail has recipients: not one to a chat's
-          // group, nor one through the portal, which the server sends no mail for either (`writeTicketEntry`).
-          !(
-            ticket.mergedFrom?.length &&
-            (IM_SOURCES.has(throughSource) || throughSource === 'portal')
-          ) ? (
-            <div className='-mt-2'>
-              <ReplyRecipients />
-            </div>
-          ) : null}
-          <UnknownOutcome
-            outcome={outcome}
-            onResend={(input) =>
-              void send(
-                input.then?.transition === 'complete'
-                  ? input.then.substatusId
-                    ? 'close'
-                    : 'done'
-                  : input.then
-                    ? 'wait'
-                    : 'reply',
-                input,
-              )
-            }
-            check={check}
-            onReleased={() => focusBox()}
-          />
-          {failure === 'sessionExpired' ? (
-            <SessionExpiredAlert inline />
-          ) : failure && !(failure === 'failed' && outcome.unknown) ? (
-            <Alert variant='destructive'>
-              <AlertDescription>
-                {failure === 'stateChanged'
-                  ? t('tickets.composer.stateChanged')
-                  : t('tickets.composer.failed')}
-              </AlertDescription>
-            </Alert>
-          ) : null}
-          {mode === 'reply' ? (
-            <AgentDraft
-              ticketId={ticket.id}
-              insightsData={insights.data}
-              preparedRun={preparedRunId ? preparedRun.data : undefined}
-              askNow={draftWanted}
-              onAsked={() => setDraftWanted(false)}
-              onWorkingChange={setDrafting}
-              onUse={(words, runId) => {
-                beforeDraftRef.current = text;
-                setDraftRunId(runId);
-                // Beside what is already written, never over it.
-                changeText(text.trim() ? `${text}\n\n${words}` : words);
-              }}
-              onSend={(words, runId, onSent) =>
-                send('reply', undefined, false, {
-                  content: words,
-                  runId,
-                  onSent,
-                })
-              }
-            />
-          ) : null}
-          <Field data-invalid={shownError ? true : undefined}>
-            <DescriptionEditor
-              ref={editorRef}
-              id={`${addId}-text`}
-              label={t(`tickets.composer.modes.${mode}`)}
-              placeholder={t(`tickets.composer.placeholder.${mode}`)}
-              value={text}
-              onChange={changeText}
-              pending={pending}
-              filesBelow
-              invalid={Boolean(shownError)}
-              // Not written in while it is translated: the translation replaces it, and what was typed meanwhile would
-              // be lost.
-              disabled={sending || replyLanguage.translating}
-              onSubmit={() => void send(mode === 'reply' ? action : 'reply')}
-              onEscape={closeBox}
-              // Only the box around a note is tinted; where it is written stays as plain as a reply's.
-              className={mode === 'note' ? 'bg-card dark:bg-card' : undefined}
-              compact
-              // What was written, beside its translation: under it, or a column of its own in full screen.
-              aside={
-                mode === 'reply' && original ? (
-                  <OriginalInBox
-                    original={original.content}
-                    language={original.language}
-                    translatedTo={original.translatedTo}
-                    onRestore={() => {
-                      changeText(original.content);
-                      setOriginal(null);
-                      requestAnimationFrame(() => focusBox());
-                    }}
-                  />
-                ) : undefined
-              }
-              // The send button sits in the box, at the foot of what it sends.
-              footer={
-                <>
-                  {text.length >= COUNT_FROM ? (
-                    <span className='text-xs text-muted-foreground tabular-nums'>
-                      {t('tickets.composer.count', {
-                        count: text.length,
-                        max: MAX,
-                      })}
-                    </span>
-                  ) : null}
-                  <span className='mr-auto' />
-                  {blockedReason ? (
-                    <span className='text-sm text-muted-foreground'>
-                      {blockedReason}
-                    </span>
-                  ) : null}
-                  {/* Asking for a draft is the colleague's own tool: an icon in the theme colour beside Translate, named by its
-                      tooltip, apart from what the automatic reply prepared above the box. */}
-                  {mode === 'reply' && agentsOn ? (
-                    <Tooltip>
-                      <TooltipTrigger
-                        render={
-                          <Button
-                            type='button'
-                            variant='ghost'
-                            size='icon-sm'
-                            aria-label={
-                              drafting
-                                ? t('ticketAgent.drafting')
-                                : t('ticketAgent.draft')
-                            }
-                            disabled={drafting || sending}
-                            className='text-primary hover:text-primary'
-                            onClick={() => setDraftWanted(true)}
-                          />
-                        }
-                      >
-                        {drafting ? <Spinner /> : <SparklesIcon />}
-                      </TooltipTrigger>
-                      <TooltipContent>
-                        {drafting
-                          ? t('ticketAgent.drafting')
-                          : t('ticketAgent.draft')}
-                      </TooltipContent>
-                    </Tooltip>
-                  ) : null}
-                  {mode === 'reply' ? (
-                    <ReplyLanguageControls
-                      state={replyLanguage}
-                      canTranslate={!empty}
-                      translatedTo={
-                        original?.translatedTo ??
-                        (writtenForCustomer ? replyLanguage.customer : null)
-                      }
-                      disabled={sending}
-                      onTranslate={(language) => void translateReply(language)}
-                    />
-                  ) : null}
-                  <div className='flex items-stretch'>
-                    <Button
-                      size='sm'
-                      disabled={
-                        sending ||
-                        empty ||
-                        blockedReason !== null ||
-                        replyLanguage.translating
-                      }
-                      focusableWhenDisabled
-                      aria-label={
-                        mode === 'reply'
-                          ? actionLabel(action)
-                          : t(`tickets.composer.send.${mode}`)
-                      }
-                      className={
-                        mode === 'reply' && replyActions.length > 1
-                          ? 'rounded-r-none border-r-0'
-                          : undefined
-                      }
-                      onClick={() =>
-                        void send(mode === 'reply' ? action : 'reply')
-                      }
-                    >
-                      {sending ? <Spinner data-icon='inline-start' /> : null}
-                      {mode === 'reply'
-                        ? actionLabel(action)
-                        : t(`tickets.composer.send.${mode}`)}
-                      <kbd
-                        aria-hidden='true'
-                        className='rounded-sm bg-primary-foreground/15 px-1 font-sans text-xs'
-                      >
-                        {sendModifierKey()} ↵
-                      </kbd>
-                    </Button>
-                    {mode === 'reply' && replyActions.length > 1 ? (
-                      <DropdownMenu>
-                        {/* A hair between the two, as one button with two ends. */}
-                        <span
-                          aria-hidden='true'
-                          className='my-px w-px bg-primary/70'
-                        />
-                        <DropdownMenuTrigger
-                          render={
-                            <Button
-                              size='icon-sm'
-                              disabled={sending}
-                              aria-label={t('tickets.composer.send.more')}
-                              title={t('tickets.composer.send.more')}
-                              className='rounded-l-none border-l-0'
-                            />
-                          }
-                        >
-                          <ChevronUpIcon />
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent
-                          side='top'
-                          align='end'
-                          className='w-auto'
-                        >
-                          {replyActions.map((item) => (
-                            <DropdownMenuItem
-                              key={item}
-                              // Chooses what the button does; the send stays a click of its own.
-                              onClick={() => {
-                                setChosenAction(item);
-                                writeReplyAction(userId, item);
-                                requestAnimationFrame(() => focusBox());
-                              }}
-                            >
-                              <ReplyIcon
-                                aria-hidden='true'
-                                className={REPLY_ACTION_ICON[item]}
-                              />
-                              {actionLabel(item)}
-                              {item === action ? (
-                                <CheckIcon
-                                  aria-hidden='true'
-                                  className='ml-auto size-4 pl-1'
-                                />
-                              ) : item === 'done' ? (
-                                <span className='ml-auto pl-3 text-xs text-muted-foreground'>
-                                  {sendModifierKey()} ⇧ ↵
-                                </span>
-                              ) : null}
-                            </DropdownMenuItem>
-                          ))}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    ) : null}
-                  </div>
-                </>
-              }
-            />
-            {shownError ? <FieldError>{shownError}</FieldError> : null}
-          </Field>
-          {restored.expired > 0 ? (
-            <p className='text-sm text-muted-foreground'>
-              {t('attachments.expiredDropped', { count: restored.expired })}
-            </p>
-          ) : null}
-          {/* The files the reply or note sends, each removable; switching between the two keeps them. */}
-          <AttachFilesField pending={pending} hideButton />
-          {/* Said before sending, rather than told the customer afterwards: what a chat does not take stays here, and the
-              customer sees the words and a count of what did not come. */}
-          {mode === 'reply' && pending.items.length > 0 ? (
-            <ChatFileHints source={ticket.source} items={pending.items} />
-          ) : null}
-        </div>
-      ) : null}
+      {asked && assistant ? assistant.box(closeAssistant) : null}
+      {open && !asked ? <ComposerBox model={model} /> : null}
       {/* What to write: always here, so one can change it. The one open is marked. */}
       {/* Reply, Note and the assistant in one row: they are the three things to do here. */}
-      <div
-        ref={rowRef}
-        // About to open the box: the editor starts loading now rather than on the click.
-        onPointerEnter={preloadDescriptionEditor}
-        onFocus={preloadDescriptionEditor}
-        className={cn(
-          'flex items-center justify-center gap-2',
-          actionsPending && 'invisible',
-        )}
-      >
-        <div
-          ref={restingRef}
-          role='tablist'
-          tabIndex={-1}
-          aria-label={t('tickets.composer.label')}
-          className='flex min-w-0 items-center gap-2 outline-none'
-        >
-          {MODES.map((item) => {
-            if (item === 'reply' && replyInstead && !canReply)
-              return <Fragment key={item}>{replyInstead}</Fragment>;
-            const Icon = MODE_ICONS[item];
-            const selected = open && !asked && item === mode;
-            const unavailable = item === 'reply' && !canReply;
-            const marked =
-              item === 'reply' &&
-              waitingMark !== undefined &&
-              !open &&
-              !unavailable;
-            const button = (
-              <Button
-                key={item}
-                role='tab'
-                aria-selected={selected}
-                variant='outline'
-                disabled={unavailable}
-                aria-label={
-                  marked
-                    ? `${t(`tickets.composer.modes.${item}`)}, ${waitingMark}`
-                    : t(`tickets.composer.modes.${item}`)
-                }
-                title={marked ? waitingMark : undefined}
-                // In one row however narrow: the words give way before the icons do.
-                className='relative min-w-0 shrink shadow-md shadow-foreground/5 aria-selected:bg-tint'
-                onClick={() => {
-                  // Pressed again while its box is open, it closes the box, as the box's own close does: what was
-                  // written waits. Not while a send is still to settle.
-                  if (selected) {
-                    if (!mustStayOpen) closeBox();
-                    return;
-                  }
-                  closeAssistant();
-                  changeMode(item);
-                  if (open && !asked) {
-                    requestAnimationFrame(() => focusBox());
-                    return;
-                  }
-                  focusOnOpenRef.current = true;
-                  setOpened(true);
-                }}
-              >
-                <Icon data-icon='inline-start' className={MODE_COLORS[item]} />
-                <span data-row-label='' className='truncate'>
-                  {t(`tickets.composer.modes.${item}`)}
-                </span>
-                {marked ? (
-                  <span
-                    data-draft-waiting=''
-                    aria-hidden='true'
-                    className='absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-primary ring-2 ring-background'
-                  />
-                ) : null}
-              </Button>
-            );
-            // Says why: a disabled button takes no pointer, so what it stands in holds the tooltip.
-            return unavailable ? (
-              <Tooltip key={item}>
-                <TooltipTrigger render={<span tabIndex={0} />}>
-                  {button}
-                </TooltipTrigger>
-                <TooltipContent className='max-w-64'>
-                  {replyUnavailable}
-                </TooltipContent>
-              </Tooltip>
-            ) : (
-              button
-            );
-          })}
-        </div>
-        {assistant?.button(
-          asked,
-          () => {
-            if (asked) {
-              closeAssistant();
-              return;
-            }
-            // Set aside, what was written kept, unless a send is still to settle.
-            if (!mustStayOpen) setOpened(false);
-            assistant.onOpenChange(true);
-          },
-          crowded,
-        )}
-      </div>
+      <ComposerModes model={model} />
       {replyLanguage.customer ? (
         <UntranslatedReplyQuestion
           open={untranslated !== null}
@@ -1289,6 +829,460 @@ export function Composer({
         />
       ) : null}
     </section>
+  );
+}
+
+function ComposerSendControls({
+  model,
+}: {
+  model: ReturnType<typeof useComposer>;
+}) {
+  const {
+    send,
+    t,
+    userId,
+    mode,
+    text,
+    sending,
+    original,
+    replyLanguage,
+    writtenForCustomer,
+    setChosenAction,
+    replyActions,
+    action,
+    actionLabel,
+    focusBox,
+    translateReply,
+    blockedReason,
+    empty,
+  } = model;
+  return (
+    <>
+      {text.length >= COUNT_FROM ? (
+        <span className='text-xs text-muted-foreground tabular-nums'>
+          {t('tickets.composer.count', {
+            count: text.length,
+            max: MAX,
+          })}
+        </span>
+      ) : null}
+      <span className='mr-auto' />
+      {blockedReason ? (
+        <span className='text-sm text-muted-foreground'>{blockedReason}</span>
+      ) : null}
+      {/* Asking for a draft is the colleague's own tool: an icon in the theme colour beside Translate, named by its
+                      tooltip, apart from what the automatic reply prepared above the box. */}
+      <DraftButton model={model} />
+      {mode === 'reply' ? (
+        <ReplyLanguageControls
+          state={replyLanguage}
+          canTranslate={!empty}
+          translatedTo={
+            original?.translatedTo ??
+            (writtenForCustomer ? replyLanguage.customer : null)
+          }
+          disabled={sending}
+          onTranslate={(language) => void translateReply(language)}
+        />
+      ) : null}
+      <div className='flex items-stretch'>
+        <Button
+          size='sm'
+          disabled={
+            sending ||
+            empty ||
+            blockedReason !== null ||
+            replyLanguage.translating
+          }
+          focusableWhenDisabled
+          aria-label={
+            mode === 'reply'
+              ? actionLabel(action)
+              : t(`tickets.composer.send.${mode}`)
+          }
+          className={
+            mode === 'reply' && replyActions.length > 1
+              ? 'rounded-r-none border-r-0'
+              : undefined
+          }
+          onClick={() => void send(mode === 'reply' ? action : 'reply')}
+        >
+          {sending ? <Spinner data-icon='inline-start' /> : null}
+          {mode === 'reply'
+            ? actionLabel(action)
+            : t(`tickets.composer.send.${mode}`)}
+          <kbd
+            aria-hidden='true'
+            className='rounded-sm bg-primary-foreground/15 px-1 font-sans text-xs'
+          >
+            {sendModifierKey()} ↵
+          </kbd>
+        </Button>
+        {mode === 'reply' && replyActions.length > 1 ? (
+          <DropdownMenu>
+            {/* A hair between the two, as one button with two ends. */}
+            <span aria-hidden='true' className='my-px w-px bg-primary/70' />
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  size='icon-sm'
+                  disabled={sending}
+                  aria-label={t('tickets.composer.send.more')}
+                  title={t('tickets.composer.send.more')}
+                  className='rounded-l-none border-l-0'
+                />
+              }
+            >
+              <ChevronUpIcon />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side='top' align='end' className='w-auto'>
+              {replyActions.map((item) => (
+                <DropdownMenuItem
+                  key={item}
+                  // Chooses what the button does; the send stays a click of its own.
+                  onClick={() => {
+                    setChosenAction(item);
+                    writeReplyAction(userId, item);
+                    requestAnimationFrame(() => focusBox());
+                  }}
+                >
+                  <ReplyIcon
+                    aria-hidden='true'
+                    className={REPLY_ACTION_ICON[item]}
+                  />
+                  {actionLabel(item)}
+                  {item === action ? (
+                    <CheckIcon
+                      aria-hidden='true'
+                      className='ml-auto size-4 pl-1'
+                    />
+                  ) : item === 'done' ? (
+                    <span className='ml-auto pl-3 text-xs text-muted-foreground'>
+                      {sendModifierKey()} ⇧ ↵
+                    </span>
+                  ) : null}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
+      </div>
+    </>
+  );
+}
+
+function ComposerEditor({ model }: { model: ReturnType<typeof useComposer> }) {
+  const {
+    send,
+    t,
+    mode,
+    text,
+    sending,
+    original,
+    setOriginal,
+    replyLanguage,
+    editorRef,
+    addId,
+    pending,
+    action,
+    focusBox,
+    changeText,
+    closeBox,
+    shownError,
+  } = model;
+  return (
+    <Field data-invalid={shownError ? true : undefined}>
+      <DescriptionEditor
+        ref={editorRef}
+        id={`${addId}-text`}
+        label={t(`tickets.composer.modes.${mode}`)}
+        placeholder={t(`tickets.composer.placeholder.${mode}`)}
+        value={text}
+        onChange={changeText}
+        pending={pending}
+        filesBelow
+        invalid={Boolean(shownError)}
+        // Not written in while it is translated: the translation replaces it, and what was typed meanwhile would
+        // be lost.
+        disabled={sending || replyLanguage.translating}
+        onSubmit={() => void send(mode === 'reply' ? action : 'reply')}
+        onEscape={closeBox}
+        // Only the box around a note is tinted; where it is written stays as plain as a reply's.
+        className={mode === 'note' ? 'bg-card dark:bg-card' : undefined}
+        compact
+        // What was written, beside its translation: under it, or a column of its own in full screen.
+        aside={
+          mode === 'reply' && original ? (
+            <OriginalInBox
+              original={original.content}
+              language={original.language}
+              translatedTo={original.translatedTo}
+              onRestore={() => {
+                changeText(original.content);
+                setOriginal(null);
+                requestAnimationFrame(() => focusBox());
+              }}
+            />
+          ) : undefined
+        }
+        // The send button sits in the box, at the foot of what it sends.
+        footer={<ComposerSendControls model={model} />}
+      />
+      {shownError ? <FieldError>{shownError}</FieldError> : null}
+    </Field>
+  );
+}
+
+function ComposerBox({ model }: { model: ReturnType<typeof useComposer> }) {
+  const {
+    ticket,
+    send,
+    t,
+    restored,
+    mode,
+    text,
+    setDraftRunId,
+    beforeDraftRef,
+    setReplyThroughId,
+    replyThrough,
+    throughSource,
+    pending,
+    changeText,
+    mustStayOpen,
+    insights,
+    preparedRunId,
+    preparedRun,
+    draftWanted,
+    setDraftWanted,
+    setDrafting,
+    closeBox,
+    ModeIcon,
+    heading,
+    effect,
+  } = model;
+  return (
+    // A note is tinted, so what the customer will not see never reads as a reply while it is written.
+    <div
+      // Raised clearly off the timeline it stands over, by its shadow and a firmer edge than a card's.
+      className={`flex flex-col gap-3 rounded-lg border p-4 shadow-lg shadow-foreground/10 ${
+        mode === 'note'
+          ? 'border-(--note-border) bg-(--note)'
+          : 'border-foreground/15 bg-card'
+      }`}
+    >
+      <div className='flex items-center justify-between gap-2'>
+        {/* What is being written, and to whom. */}
+        <p className='flex max-w-full min-w-0 items-center gap-1.5 text-sm font-medium'>
+          <ModeIcon
+            aria-hidden='true'
+            className={`size-4 shrink-0 ${MODE_COLORS[mode]}`}
+          />
+          <span className='shrink-0'>{heading}</span>
+          <Hint
+            text={effect}
+            render={
+              <span className='min-w-0 truncate text-xs font-normal text-muted-foreground' />
+            }
+          >
+            {effect}
+          </Hint>
+        </p>
+        {/* Nothing is lost by closing: what was written waits for the next action chosen. */}
+        {mustStayOpen ? null : (
+          <Button
+            variant='ghost'
+            size='icon-sm'
+            aria-label={t('tickets.composer.close')}
+            title={t('tickets.composer.close')}
+            onClick={closeBox}
+          >
+            <XIcon />
+          </Button>
+        )}
+      </div>
+      {/* The customer last wrote on a ticket merged into this one: the reply goes back there, through its channel,
+              and only there, which is said before it is sent. */}
+      {mode === 'reply' && ticket.mergedFrom?.length ? (
+        <ReplyDestination
+          ticket={ticket}
+          value={replyThrough}
+          onChange={setReplyThroughId}
+        />
+      ) : null}
+      {/* A reply by mail says whom it goes to and is copied to, under what it is; not when it goes back to a chat. */}
+      {mode === 'reply' &&
+      ticket.hasMailThread &&
+      // On a ticket others were merged into, only a reply that goes by mail has recipients: not one to a chat's
+      // group, nor one through the portal, which the server sends no mail for either (`writeTicketEntry`).
+      !(
+        ticket.mergedFrom?.length &&
+        (IM_SOURCES.has(throughSource) || throughSource === 'portal')
+      ) ? (
+        <div className='-mt-2'>
+          <ReplyRecipients />
+        </div>
+      ) : null}
+      <ComposerFeedback model={model} />
+      {mode === 'reply' ? (
+        <AgentDraft
+          ticketId={ticket.id}
+          insightsData={insights.data}
+          preparedRun={preparedRunId ? preparedRun.data : undefined}
+          askNow={draftWanted}
+          onAsked={() => setDraftWanted(false)}
+          onWorkingChange={setDrafting}
+          onUse={(words, runId) => {
+            beforeDraftRef.current = text;
+            setDraftRunId(runId);
+            // Beside what is already written, never over it.
+            changeText(text.trim() ? `${text}\n\n${words}` : words);
+          }}
+          onSend={(words, runId, onSent) =>
+            send('reply', undefined, false, {
+              content: words,
+              runId,
+              onSent,
+            })
+          }
+        />
+      ) : null}
+      <ComposerEditor model={model} />
+      <ReplyFiles pending={pending} expired={restored.expired} />
+      {/* Said before sending, rather than told the customer afterwards: what a chat does not take stays here, and the
+              customer sees the words and a count of what did not come. */}
+      {mode === 'reply' && pending.items.length > 0 ? (
+        <ChatFileHints source={ticket.source} items={pending.items} />
+      ) : null}
+    </div>
+  );
+}
+
+function ComposerModes({ model }: { model: ReturnType<typeof useComposer> }) {
+  const {
+    assistant,
+    actionsPending,
+    replyInstead,
+    t,
+    canReply,
+    replyUnavailable,
+    mode,
+    setOpened,
+    focusOnOpenRef,
+    restingRef,
+    focusBox,
+    mustStayOpen,
+    open,
+    waitingMark,
+    asked,
+    rowRef,
+    crowded,
+    closeAssistant,
+    closeBox,
+    changeMode,
+  } = model;
+  return (
+    <div
+      ref={rowRef}
+      // About to open the box: the editor starts loading now rather than on the click.
+      onPointerEnter={preloadDescriptionEditor}
+      onFocus={preloadDescriptionEditor}
+      className={cn(
+        'flex items-center justify-center gap-2',
+        actionsPending && 'invisible',
+      )}
+    >
+      <div
+        ref={restingRef}
+        role='tablist'
+        tabIndex={-1}
+        aria-label={t('tickets.composer.label')}
+        className='flex min-w-0 items-center gap-2 outline-none'
+      >
+        {MODES.map((item) => {
+          if (item === 'reply' && replyInstead && !canReply)
+            return <Fragment key={item}>{replyInstead}</Fragment>;
+          const Icon = MODE_ICONS[item];
+          const selected = open && !asked && item === mode;
+          const unavailable = item === 'reply' && !canReply;
+          const marked =
+            item === 'reply' &&
+            waitingMark !== undefined &&
+            !open &&
+            !unavailable;
+          const button = (
+            <Button
+              key={item}
+              role='tab'
+              aria-selected={selected}
+              variant='outline'
+              disabled={unavailable}
+              aria-label={
+                marked
+                  ? `${t(`tickets.composer.modes.${item}`)}, ${waitingMark}`
+                  : t(`tickets.composer.modes.${item}`)
+              }
+              title={marked ? waitingMark : undefined}
+              // In one row however narrow: the words give way before the icons do.
+              className='relative min-w-0 shrink shadow-md shadow-foreground/5 aria-selected:bg-tint'
+              onClick={() => {
+                // Pressed again while its box is open, it closes the box, as the box's own close does: what was
+                // written waits. Not while a send is still to settle.
+                if (selected) {
+                  if (!mustStayOpen) closeBox();
+                  return;
+                }
+                closeAssistant();
+                changeMode(item);
+                if (open && !asked) {
+                  requestAnimationFrame(() => focusBox());
+                  return;
+                }
+                focusOnOpenRef.current = true;
+                setOpened(true);
+              }}
+            >
+              <Icon data-icon='inline-start' className={MODE_COLORS[item]} />
+              <span data-row-label='' className='truncate'>
+                {t(`tickets.composer.modes.${item}`)}
+              </span>
+              {marked ? (
+                <span
+                  data-draft-waiting=''
+                  aria-hidden='true'
+                  className='absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-primary ring-2 ring-background'
+                />
+              ) : null}
+            </Button>
+          );
+          // Says why: a disabled button takes no pointer, so what it stands in holds the tooltip.
+          return unavailable ? (
+            <Tooltip key={item}>
+              <TooltipTrigger render={<span tabIndex={0} />}>
+                {button}
+              </TooltipTrigger>
+              <TooltipContent className='max-w-64'>
+                {replyUnavailable}
+              </TooltipContent>
+            </Tooltip>
+          ) : (
+            button
+          );
+        })}
+      </div>
+      {assistant?.button(
+        asked,
+        () => {
+          if (asked) {
+            closeAssistant();
+            return;
+          }
+          // Set aside, what was written kept, unless a send is still to settle.
+          if (!mustStayOpen) setOpened(false);
+          assistant.onOpenChange(true);
+        },
+        crowded,
+      )}
+    </div>
   );
 }
 
@@ -1490,4 +1484,171 @@ function useCrowdedRow(
     return () => observer.disconnect();
   }, [rowRef, enabled, crowded]);
   return enabled && crowded;
+}
+
+function useChatAvailability(ticket: ComposerProps['ticket']) {
+  const { t } = useTranslation();
+  // A ticket from a group or chat that was since removed has no thread to answer in: removing a group forgets them.
+  const imSource = IM_SOURCES.has(ticket.source);
+  const imThread = useListData<{
+    data: { group: unknown; closed?: boolean };
+  }>(`tickets/${encodeURIComponent(ticket.id)}/imThread`, {
+    active: imSource,
+  });
+  const groupRemoved =
+    imSource &&
+    imThread.data !== undefined &&
+    imThread.data.data.group === null;
+  // Its thread closed in the chat (a Feishu topic): a reply would be refused there until it is opened again.
+  const threadClosed =
+    imSource && !groupRemoved && imThread.data?.data.closed === true;
+  // Why the chat cannot take a reply, said where Reply is unavailable and where a send is refused.
+  const chatGone = groupRemoved
+    ? t('tickets.composer.groupRemoved', {
+        channel: t(`imChannel.replyMark.channels.${ticket.source}`),
+      })
+    : threadClosed
+      ? t('tickets.composer.topicClosed', {
+          channel: t(`imChannel.replyMark.channels.${ticket.source}`),
+        })
+      : null;
+  return { imSource, chatGone };
+}
+function useReplyAvailability(
+  ticket: ComposerProps['ticket'],
+  replyShut: ComposerProps['replyShut'],
+) {
+  const { t } = useTranslation();
+  // A ticket whose mail goes from a mailbox turned off takes no reply: it could not reach the customer.
+  const replyMailbox = useMailRecipients()?.data.mailbox;
+  const mailboxOff =
+    ticket.hasMailThread && replyMailbox ? !replyMailbox.enabled : false;
+  const { imSource, chatGone } = useChatAvailability(ticket);
+  // The ticket's channel turned off, with no mail thread to answer instead: a reply could not reach the customer.
+  const channelOff = ticket.replyChannelOff
+    ? ticket.replyChannelOff === 'api'
+      ? t('tickets.composer.apiRevoked')
+      : t('tickets.composer.channelOff', {
+          channel: t(`tickets.source.${ticket.replyChannelOff}`),
+        })
+    : null;
+  // Public replies reach the customer through the portal, email or their system's API. A merged source keeps internal notes only.
+  const canReply =
+    !mailboxOff &&
+    !channelOff &&
+    (ticket.portalVisible ||
+      ticket.hasMailThread ||
+      ticket.source === 'api' ||
+      (imSource && !chatGone && !replyShut)) &&
+    !ticket.mergedIntoId;
+  // Why Reply is unavailable, said on its tab.
+  const replyUnavailable = canReply
+    ? null
+    : mailboxOff
+      ? t('tickets.composer.mailboxDisabled', {
+          name: replyMailbox?.name ?? '',
+        })
+      : (channelOff ??
+        chatGone ??
+        replyShut ??
+        t('tickets.composer.replyUnavailable'));
+  return { replyMailbox, channelOff, canReply, replyUnavailable };
+}
+function usePreparedReply(ticket: ComposerProps['ticket'], open: boolean) {
+  const { t } = useTranslation();
+  // The automatic reply's draft waiting in the reply box, or its handover to a person, which shows there too
+  // (`agent-draft.tsx` reads the same, so this asks nothing more): while the box is closed, Reply carries a mark, so
+  // either is seen without opening the box to look.
+  const insights = useTicketInsights(ticket.id);
+  // What that card shows, read while the box is closed, so it opens with the card in place rather than growing.
+  const preparedRunId = preparedRunOf(insights.data);
+  const preparedRun = useListData<PreparedDraft>(
+    `tickets/${encodeURIComponent(ticket.id)}/agentDrafts/${encodeURIComponent(preparedRunId ?? '')}`,
+    { active: Boolean(preparedRunId) && !open },
+  );
+  const draftWaiting = Boolean(
+    insights.data?.data.enabled && insights.data.data.customerReply?.waiting,
+  );
+  const handedOver = Boolean(
+    insights.data?.data.enabled && insights.data.data.customerReply?.handoff,
+  );
+  const waitingMark = draftWaiting
+    ? t('tickets.composer.draftWaiting')
+    : handedOver
+      ? t('tickets.composer.handoffWaiting')
+      : undefined;
+  // Asking for a draft is offered while the agents and drafting are on; an older server says nothing of drafting.
+  const agentsOn = Boolean(
+    insights.data?.data.enabled && insights.data.data.draft !== false,
+  );
+  return { insights, preparedRunId, preparedRun, waitingMark, agentsOn };
+}
+
+function DraftButton({ model }: { model: ReturnType<typeof useComposer> }) {
+  const { t, mode, sending, setDraftWanted, drafting, agentsOn } = model;
+  if (mode !== 'reply' || !agentsOn) return null;
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon-sm'
+            aria-label={
+              drafting ? t('ticketAgent.drafting') : t('ticketAgent.draft')
+            }
+            disabled={drafting || sending}
+            className='text-primary hover:text-primary'
+            onClick={() => setDraftWanted(true)}
+          />
+        }
+      >
+        {drafting ? <Spinner /> : <SparklesIcon />}
+      </TooltipTrigger>
+      <TooltipContent>
+        {drafting ? t('ticketAgent.drafting') : t('ticketAgent.draft')}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+function ComposerFeedback({
+  model,
+}: {
+  model: ReturnType<typeof useComposer>;
+}) {
+  const { send, t, failure, outcome, focusBox, check } = model;
+  return (
+    <>
+      <UnknownOutcome
+        outcome={outcome}
+        onResend={(input) =>
+          void send(
+            input.then?.transition === 'complete'
+              ? input.then.substatusId
+                ? 'close'
+                : 'done'
+              : input.then
+                ? 'wait'
+                : 'reply',
+            input,
+          )
+        }
+        check={check}
+        onReleased={() => focusBox()}
+      />
+      {failure === 'sessionExpired' ? (
+        <SessionExpiredAlert inline />
+      ) : failure && !(failure === 'failed' && outcome.unknown) ? (
+        <Alert variant='destructive'>
+          <AlertDescription>
+            {failure === 'stateChanged'
+              ? t('tickets.composer.stateChanged')
+              : t('tickets.composer.failed')}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+    </>
+  );
 }

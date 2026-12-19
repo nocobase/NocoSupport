@@ -520,6 +520,27 @@ test('only who may manage it connects Discord; the token is checked, kept sealed
 
   // Disconnecting deletes the connection: the page asks for everything again, and only who may manage it does it.
   expect((await send(w.agent, 'DELETE', '/supportDiscord')).status).toBe(403);
+  const channelAccount = () =>
+    app.container.resolve(supportDiscordToken).serviceUserId();
+  const originalAccount = await channelAccount();
+  expect(originalAccount).toBeTruthy();
+  const tryDelete = async () => {
+    const response = await send(
+      admin,
+      'DELETE',
+      `/users/${originalAccount}?confirm=true`,
+    );
+    expect(response.status).toBe(400);
+    expect(response.body.error).toMatchObject({
+      reason: 'SERVICE_ACCOUNT_IN_USE',
+      status: 'INVALID_ARGUMENT',
+      domain: 'users',
+    });
+    return response.body.error.message;
+  };
+  const message = await tryDelete();
+  expect(message).toContain('after you disconnect');
+  expect(message).toContain('when you reconnect');
   const disconnected = await send(w.lead, 'DELETE', '/supportDiscord');
   expect(disconnected.status).toBe(200);
   expect(disconnected.body.data).toMatchObject({
@@ -531,11 +552,32 @@ test('only who may manage it connects Discord; the token is checked, kept sealed
   ).toMatchObject({
     configured: false,
   });
-  // Support keeps its id for the next connection; the bot and its service account go.
+  // Support keeps its id for the next connection; the bot goes but the account stays.
   expect(
     await connection.query.selectFrom('connections').select('id').execute(),
   ).toEqual([]);
-  expect(await support.serviceUserId()).toBeNull();
+
+  expect(await tryDelete()).toBe(message);
+  expect(
+    (
+      await send(admin, 'PUT', '/users/me/preferences/i18n.locale', {
+        value: 'zh-CN',
+      })
+    ).status,
+  ).toBeLessThan(300);
+  expect(await tryDelete()).toContain('重新连接时继续使用');
+  await send(admin, 'DELETE', '/users/me/preferences/i18n.locale');
+  expect(await channelAccount()).toBe(originalAccount);
+  expect(
+    (
+      await send(w.lead, 'PUT', '/supportDiscord', {
+        botToken: GOOD_TOKEN,
+        staffRoleIds: [STAFF_ROLE],
+        enabled: true,
+      })
+    ).status,
+  ).toBe(200);
+  expect(await channelAccount()).toBe(originalAccount);
 });
 
 test('a mention waits for a binding, then opens a ticket and a thread on that message; chatter is not stored', async ({

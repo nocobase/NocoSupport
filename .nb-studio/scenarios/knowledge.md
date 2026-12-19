@@ -5,6 +5,11 @@ function: Knowledge base
 ```json
 [
   {
+    "key": "knowledge.mobile-search",
+    "title": "Search the help center again on a phone",
+    "expected": "Reopening the header search puts the cursor in the search field so the next query can be typed immediately."
+  },
+  {
     "key": "knowledge.publish",
     "title": "Publish an article for customers",
     "expected": "Customers can read the published article through the help center while it is open.",

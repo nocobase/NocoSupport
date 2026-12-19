@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { retryWithAttachment } from '../helpers/retry-with-attachment.js';
 import enUS from '../../client/locales/en-US.js';
 import { invalidateUploadPolicy } from '../../client/pages/support/attachments/policy.js';
 import { Composer } from '../../client/pages/support/tickets/detail/composer.js';
@@ -164,6 +165,23 @@ beforeEach(() => {
 });
 
 describe('composer files', () => {
+  it('retries the same attachment and clears only this ticket’s draft', async () => {
+    const success = entryAnswer;
+    entryAnswer = () => apiError(400, 'TOO_MANY_ATTACHMENTS');
+    await renderComposer();
+    const text = screen.getByRole('textbox');
+    await retryWithAttachment({
+      text,
+      current: 't-1',
+      other: 't-2',
+      sendLabel: enUS.tickets.composer.send.reply,
+      allowRetry: () => {
+        entryAnswer = success;
+      },
+      requests: () => posted.map((call) => call.json),
+    });
+  });
+
   it('lists a reply’s files under its text on every ticket and sends them with or without words', async () => {
     // Portal and mail tickets (no chat source) and each chat alike.
     for (const source of [

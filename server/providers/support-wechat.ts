@@ -1,3 +1,4 @@
+import { ImConnection } from './support-im/connection.js';
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -16,22 +17,17 @@ import {
   type SecretsService,
 } from '@nocobase/app-server/secrets';
 import { databaseManagerToken, type DatabaseManager } from '@nocobase/db';
-import type { LifecycleRuntime } from '@nocobase/lifecycle';
 import {
   createServiceToken,
   ServiceProvider,
 } from '@nocobase/service-provider';
 
-import { reopenUntil } from '../lifecycles/tickets.js';
-import {
-  SUPPORT_CHANNEL_CONNECTIONS,
-  SupportChannelConnection,
-} from '../support/channel-connection.js';
+import { activeThreadRoot } from './support-im/thread.js';
+import { SUPPORT_CHANNEL_CONNECTIONS } from '../support/channel-connection.js';
 import { imReply, scriptLanguage } from '../support/im-auto-replies.js';
-import { reopenWithinDays } from '../support/tickets.js';
 import { lifecycleRuntimeToken } from './lifecycles.js';
 import { replyFiles } from './support-im/files.js';
-import { str, type ImLogger } from './support-im/values.js';
+import type { ImLogger } from './support-im/values.js';
 import {
   DEMO_WECHAT_CORP_ID,
   DEMO_WECHAT_SECRET,
@@ -46,7 +42,7 @@ import {
 export const SUPPORT_WECHAT_CONNECTIONS: string = 'supportWechatConnections';
 
 /** Support's WeCom connection and its messaging channel. */
-export class SupportWechat extends SupportChannelConnection {
+export class SupportWechat extends ImConnection {
   /** The demo's customer service account's name, until its first test keeps the count as the connection's identity. */
   demoAccountName: string | null = null;
 
@@ -88,21 +84,16 @@ export class SupportWechat extends SupportChannelConnection {
     readonly serviceUserId: string;
     readonly botName: string;
   }): Promise<string | null> {
-    if (!this.canSeal || (await this.record())) return null;
-    const id = this.connectionId;
-    await this.setServiceUserId(input.serviceUserId);
-    this.demoAccountName = input.botName;
-    await this.connections().create({
-      id,
-      platform: 'wechat',
-      name: input.botName,
-      enabled: true,
-      settings: { corpId: DEMO_WECHAT_CORP_ID },
-      secrets: { appSecret: DEMO_WECHAT_SECRET },
-    });
-    // Signed in and its accounts counted, as the demo's gateway says, without asking WeCom.
-    await this.connections().test(id);
-    return id;
+    return this.connectDemo(
+      input,
+      {
+        settings: { corpId: DEMO_WECHAT_CORP_ID },
+        secrets: { appSecret: DEMO_WECHAT_SECRET },
+      },
+      () => {
+        this.demoAccountName = input.botName;
+      },
+    );
   }
 
   /**
@@ -171,46 +162,6 @@ export class SupportWechat extends SupportChannelConnection {
 export const supportWechatToken =
   createServiceToken<SupportWechat>('app/support-wechat');
 
-/**
- * The customer's current ticket, when there is one to continue: an open one, or a finished one within the reopen
- * period. Otherwise this message starts a new one.
- */
-async function ticketRoot(
-  database: DatabaseManager,
-  lifecycle: () => LifecycleRuntime,
-  input: {
-    readonly connectionId: string;
-    readonly chatId: string;
-    readonly messageId: string;
-  },
-): Promise<string> {
-  const root = database.connection();
-  const thread = await root.query
-    .selectFrom('messagingThreads')
-    .select(['subjectId', 'rootMessageId'])
-    .where('platform', '=', 'wechat')
-    .where('connectionId', '=', input.connectionId)
-    .where('chatId', '=', input.chatId)
-    .orderBy('createdAt', 'desc')
-    .limit(1)
-    .executeTakeFirst();
-  if (!thread) return input.messageId;
-  const ticket = await root.query
-    .selectFrom('tickets')
-    .selectAll()
-    .where('id', '=', str(thread.subjectId))
-    .executeTakeFirst();
-  if (!ticket || ticket.mergedIntoId) return input.messageId;
-  if (ticket.status !== 'done') return str(thread.rootMessageId);
-  const until = reopenUntil(
-    ticket.completedAt,
-    await reopenWithinDays(lifecycle(), ticket),
-  );
-  return until !== null && new Date() <= until
-    ? str(thread.rootMessageId)
-    : input.messageId;
-}
-
 /** Support's part in WeChat: its own connection, and what the plugin asks of the business. */
 export default class SupportWechatProvider extends ServiceProvider<Application> {
   readonly name = 'app/support-wechat';
@@ -249,9 +200,10 @@ export default class SupportWechatProvider extends ServiceProvider<Application> 
           ? new DemoWechatGateway(support.demoAccountName ?? '栖木技术支持')
           : undefined,
       rootOf: (input) =>
-        ticketRoot(
-          database,
+        activeThreadRoot(
+          root(),
           () => container.resolve(lifecycleRuntimeToken),
+          'wechat',
           input,
         ),
       outboundFiles: (payload) => replyFiles(root(), payload),

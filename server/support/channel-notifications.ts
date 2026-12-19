@@ -9,7 +9,7 @@
 
 import type { DatabaseConnection } from '@nocobase/db';
 
-import { allTicketsPath } from './inbox-senders.js';
+import { allTicketsPath } from './paths.js';
 
 /** The table of rules. */
 export const RULES_TABLE = 'channelNotificationRules';

@@ -2,6 +2,7 @@ import type { ApiCall } from '@nocobase/app-testing/client';
 import { cleanup, screen, within } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 
+import userEvent from '@testing-library/user-event';
 import enUS from '../../client/locales/en-US.js';
 import HelpCenterPage from '../../client/pages/help/index.js';
 import { renderSupport } from '../helpers/support-client.js';
@@ -26,6 +27,25 @@ function apiWith(articles: readonly unknown[]) {
     call.path === 'publicHelp' ? { data: articles } : { data: {} };
 }
 
+it('focuses the header search every time it opens', async () => {
+  const user = userEvent.setup();
+  await renderSupport(<HelpCenterPage />, {
+    route: '/help',
+    grants: {},
+    api: apiWith([]),
+  });
+  const toggle = await screen.findByRole('button', { name: copy.search });
+  for (const close of ['Escape', 'Cancel']) {
+    await user.click(toggle);
+    expect(
+      within(screen.getByRole('banner')).getByRole('textbox', {
+        name: copy.search,
+      }),
+    ).toHaveFocus();
+    if (close === 'Escape') await user.keyboard('{Escape}');
+    else await user.click(screen.getByRole('button', { name: 'Cancel' }));
+  }
+});
 it('says in the contents that there are no articles yet, and invites no one to browse them', async () => {
   await renderSupport(<HelpCenterPage />, {
     route: '/help',

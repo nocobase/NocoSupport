@@ -22,9 +22,10 @@ import {
   type TraceRef,
 } from '../../support/agent-trace.js';
 import { answerText } from '../../support/assistant-answer.js';
+import { TICKETS_RESOURCE } from '../../support/resources.js';
 import { parseJson, toDate } from '../../support/ticket-rows.js';
 import { userNames } from '../../support/tickets.js';
-import { str, userIdOf, type SupportEnv } from './shared.js';
+import { requireAction, str, userIdOf, type SupportEnv } from './shared.js';
 import { ticketNotFound, viewableTicket } from './ticket-access.js';
 
 const Step = z.object({
@@ -252,6 +253,10 @@ export function agentProcessRoutes(deps: {
   const { database, authenticate, authorization } = deps;
   const root = () => database.connection();
   const routes = new Hono<SupportEnv>();
+  const viewing = requireAction(
+    { resource: TICKETS_RESOURCE, action: 'view' },
+    ['tickets'],
+  );
   const description = {
     tags: ['Agents'],
     responses: {
@@ -267,6 +272,7 @@ export function agentProcessRoutes(deps: {
     '/tickets/:ticketId/agentRuns/:runId',
     authenticate,
     authorization,
+    viewing,
     describeRoute({
       'x-agent-read-opt-out':
         'Agent administration and run records: read in the Agent pages, closed to agent credentials.',
@@ -495,6 +501,7 @@ export function agentProcessRoutes(deps: {
     '/tickets/:ticketId/assistant/executions/:executionId',
     authenticate,
     authorization,
+    viewing,
     describeRoute({
       'x-agent-read-opt-out':
         'Agent administration and run records: read in the Agent pages, closed to agent credentials.',

@@ -21,7 +21,7 @@ import { SYSTEM_ACTOR, type LifecycleRuntime } from '@nocobase/lifecycle';
 
 import { TASK_LIFECYCLE } from '../../lifecycles/tasks.js';
 import { noticeSafely, recordNotices } from '../../support/inbox.js';
-import { taskPath } from '../../support/inbox-senders.js';
+import { taskPath } from '../../support/paths.js';
 import { appendEntry } from '../../support/tickets.js';
 import { appendTaskEntry, updateTaskIf } from '../../support/tasks.js';
 import type { SupportTracker } from './tracker.js';

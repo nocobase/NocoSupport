@@ -154,6 +154,11 @@ export class DefaultWhatsappService implements WhatsappService {
     return randomBytes(24).toString('base64url');
   }
 
+  removeChannel(connectionId: string): void {
+    this.made.delete(connectionId);
+    this.deps.messaging().removeChannel?.(WHATSAPP_PLATFORM, connectionId);
+  }
+
   channel(connectionId: string): WhatsappChannel {
     let channel = this.made.get(connectionId);
     if (!channel) {

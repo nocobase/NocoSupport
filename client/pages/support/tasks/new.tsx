@@ -33,7 +33,8 @@ import {
   TICKET_TITLE_MAX,
 } from '../name-width.js';
 import { sendBlockedReason } from '../attachments/drop.js';
-import { inlineFileIds } from '../attachments/inline-files.js';
+
+import { taskInput, type NewTaskInput } from './task-input.js';
 import { usePendingFiles } from '../attachments/use-pending-files.js';
 import {
   EXTERNAL_REASONS,
@@ -80,22 +81,6 @@ import type {
 import { ticketOption } from './ticket-option.js';
 
 const FORM_ID = 'task-new-form';
-
-interface NewTaskInput {
-  /** Absent when the task follows an issue: then it is the issue's. */
-  readonly title?: string;
-  readonly description?: string | null;
-  /** A GitHub issue the task follows from the start. */
-  readonly externalUrl?: string;
-  /** A repository to open a new issue in, which the task then follows. */
-  readonly externalRepo?: string;
-  readonly externalPlatform?: string;
-  readonly externalAssignee?: string;
-  readonly ownerId: string;
-  readonly dueAt: string | null;
-  readonly ticketIds?: string[];
-  readonly fileIds?: readonly string[];
-}
 
 type Failure =
   | {
@@ -267,7 +252,9 @@ function NewTaskForm({
   // A dialog closed without creating drops its uploads (best effort; the server's cleanup collects the rest).
   const createdRef = useRef(false);
   const discardRef = useRef(pending.discard);
-  discardRef.current = pending.discard;
+  useEffect(() => {
+    discardRef.current = pending.discard;
+  });
   useEffect(
     () => () => {
       if (!createdRef.current) discardRef.current();
@@ -340,72 +327,170 @@ function NewTaskForm({
     if (checking) setErrors(check(next));
   };
 
+  function validatedInput(): NewTaskInput | undefined {
+    const found = check({});
+    const first = (
+      ['issue', 'title', 'description', 'repo', 'owner'] as const
+    ).find((field) => found[field]);
+    const dueRead = readDue(due, t);
+    if (first || 'errors' in dueRead) {
+      setErrors(found);
+      setChecking(true);
+      document.getElementById(`${FORM_ID}-${first ?? 'due'}`)?.focus();
+      return;
+    }
+    return taskInput({
+      following,
+      opening,
+      platform,
+      repo,
+      assignee,
+      title,
+      description,
+      noFiles,
+      ids: pending.ids,
+      tickets,
+      dueAt: dueRead.iso,
+      issueUrl,
+      ownerId: owner?.id ?? '',
+    });
+  }
+  function showFieldErrors(error: unknown) {
+    const status = statusOf(error);
+    const reason = reasonOf(error);
+    const fields = violatedFields(error);
+
+    // Every field the server named, each with the message that fits it (a length or a missing value).
+    const fieldErrors: Errors = {
+      ...(fields.includes('title')
+        ? {
+            title: titleError(title) ?? t('tasks.form.titleRequired'),
+          }
+        : {}),
+      ...(fields.includes('description')
+        ? {
+            description:
+              descriptionError(description) ??
+              t('support.nameTooLong', nameLimit(REQUEST_TEXT_MAX)),
+          }
+        : {}),
+      ...(reason === 'OWNER_INVALID' || fields.includes('ownerId')
+        ? { owner: t('support.ownerInvalid') }
+        : {}),
+      ...(fields.includes('dueAt')
+        ? { due: { date: t('tasks.dueInput.dateRequired') } }
+        : {}),
+    };
+    if (Object.keys(fieldErrors).length > 0) setErrors(fieldErrors);
+    else if (status === 401) setFailure({ kind: 'sessionExpired' });
+    else
+      setFailure({
+        kind: 'message',
+        message:
+          status === 403
+            ? t('support.error.forbidden')
+            : t('tasks.form.createFailed'),
+        generic: status !== 403,
+      });
+  }
+  function showExternalError(reason: string, fields: readonly string[]) {
+    // Opening an issue: what GitHub said about the repository, under it.
+    if (
+      opening &&
+      (EXTERNAL_REASONS.has(reason) ||
+        (reason === 'INVALID_INPUT' && fields.includes('externalRepo')))
+    ) {
+      setErrors({
+        repo: reason.endsWith('_NOT_FOUND')
+          ? copy.repoNotFound
+          : reason === 'INVALID_INPUT'
+            ? copy.repoInvalid
+            : t(`tasks.external.errors.${reason}`),
+      });
+      document.getElementById(`${FORM_ID}-repo`)?.focus();
+      return true;
+    }
+    // What GitHub or the link said, under the link.
+    if (
+      EXTERNAL_REASONS.has(reason) ||
+      (reason === 'INVALID_INPUT' && fields.includes('externalUrl'))
+    ) {
+      setErrors({ issue: t(`tasks.external.errors.${reason}`) });
+      document.getElementById(`${FORM_ID}-issue`)?.focus();
+      return true;
+    }
+
+    return false;
+  }
+  function showTicketError(error: unknown, reason: string) {
+    // The ticket it names stays chosen, for the person to take out: the rest of the form is still good.
+    const refused = tickets.find((ticket) =>
+      unreachableTickets(error).includes(ticket.id),
+    );
+    const number = refused?.code;
+    setErrors({
+      tickets:
+        reason === 'TICKET_INVALID'
+          ? number
+            ? t('tasks.error.ticketGoneNamed', { number })
+            : t('tasks.error.ticketNotFound')
+          : number
+            ? t('tasks.error.ticketDeniedNamed', { number })
+            : t('tasks.error.ticketDenied'),
+    });
+    document.getElementById(`${FORM_ID}-tickets`)?.focus();
+  }
+  async function handleFailure(error: unknown) {
+    const reason = reasonOf(error);
+
+    setChecking(true);
+    if (reason === 'FILE_NOT_ATTACHABLE') {
+      pending.markNotAttachable(unattachableFiles(error));
+      return;
+    }
+    if (reason === 'TOO_MANY_ATTACHMENTS') {
+      setFailure({
+        kind: 'message',
+        message: t('attachments.tooManyOnSend', {
+          max: pending.policy?.maxFiles ?? pending.items.length,
+        }),
+      });
+      return;
+    }
+    // Another task follows it: say which, and whether it is on this ticket already.
+    const follower =
+      reason === 'EXTERNAL_ALREADY_LINKED' ? followingTask(error) : undefined;
+    if (follower) {
+      let onTicket = false;
+      if (fromTicket)
+        try {
+          const linked = await api.request<{ data: TaskSummary[] }>({
+            path: `tickets/${encodeURIComponent(fromTicket.id)}/tasks`,
+          });
+          onTicket = linked.data.some((task) => task.id === follower.id);
+        } catch {
+          // Not knowing, the link is offered: linking twice changes nothing.
+        }
+      // Not a mistake in the link: there is a task for it already, said plainly with what to do instead.
+      setTaken({ ...follower, onTicket });
+      setErrors({});
+      return;
+    }
+
+    if (reason && showExternalError(reason, violatedFields(error))) return;
+    if (reason === 'TICKET_INVALID' || reason === 'TICKET_HANDLE_DENIED') {
+      return showTicketError(error, reason);
+    }
+    showFieldErrors(error);
+  }
   /** `again` repeats a create whose result is unknown, exactly as it was sent (same operation key). */
   async function submit(again?: NewTaskInput): Promise<void> {
     if (entryRef.current) return;
     // Files still uploading or failed hold Create; the line under the description says why.
     if (pending.blocking && !following && !noFiles) return;
-    const found = again ? {} : check({});
-    const dueRead = again ? { iso: again.dueAt } : readDue(due, t);
-    if (
-      found.issue ||
-      found.repo ||
-      found.title ||
-      found.description ||
-      found.owner ||
-      'errors' in dueRead
-    ) {
-      setErrors(found);
-      setChecking(true);
-      // Focus goes to the first field with an error (T3.3).
-      const first = found.issue
-        ? `${FORM_ID}-issue`
-        : found.title
-          ? `${FORM_ID}-title`
-          : found.description
-            ? `${FORM_ID}-description`
-            : found.repo
-              ? `${FORM_ID}-repo`
-              : found.owner
-                ? `${FORM_ID}-owner`
-                : `${FORM_ID}-due`;
-      document.getElementById(first)?.focus();
-      return;
-    }
-    const inline = inlineFileIds(description);
-    const fileIds = pending.ids.filter((id) => inline.has(id));
-    const linked = {
-      ownerId: owner?.id ?? '',
-      dueAt: dueRead.iso,
-      ...(tickets.length > 0
-        ? { ticketIds: tickets.map((ticket) => ticket.id) }
-        : {}),
-    };
-    const json: NewTaskInput =
-      again ??
-      (following
-        ? {
-            externalUrl: issueUrl.trim(),
-            externalPlatform: platform,
-            ...linked,
-          }
-        : opening
-          ? {
-              // Only the words go where the platform takes no files.
-              title: title.trim(),
-              description: description.trim() ? description : null,
-              externalRepo: repo.trim(),
-              externalPlatform: platform,
-              ...(assignee ? { externalAssignee: assignee.id } : {}),
-              ...linked,
-              ...(fileIds.length > 0 && !noFiles ? { fileIds } : {}),
-            }
-          : {
-              title: title.trim(),
-              description: description.trim() ? description : null,
-              ...linked,
-              ...(fileIds.length > 0 ? { fileIds } : {}),
-            });
+
+    const json = again ?? validatedInput();
+    if (!json) return;
     entryRef.current = true;
     onSubmittingChange(true);
     setFailure(undefined);
@@ -422,120 +507,7 @@ function NewTaskForm({
       if (!result) return;
       created = result.data;
     } catch (error: unknown) {
-      const status = statusOf(error);
-      const reason = reasonOf(error);
-      const fields = violatedFields(error);
-      setChecking(true);
-      if (reason === 'FILE_NOT_ATTACHABLE') {
-        pending.markNotAttachable(unattachableFiles(error));
-        return;
-      }
-      if (reason === 'TOO_MANY_ATTACHMENTS') {
-        setFailure({
-          kind: 'message',
-          message: t('attachments.tooManyOnSend', {
-            max: pending.policy?.maxFiles ?? pending.items.length,
-          }),
-        });
-        return;
-      }
-      // Another task follows it: say which, and whether it is on this ticket already.
-      const follower =
-        reason === 'EXTERNAL_ALREADY_LINKED' ? followingTask(error) : undefined;
-      if (follower) {
-        let onTicket = false;
-        if (fromTicket)
-          try {
-            const linked = await api.request<{ data: TaskSummary[] }>({
-              path: `tickets/${encodeURIComponent(fromTicket.id)}/tasks`,
-            });
-            onTicket = linked.data.some((task) => task.id === follower.id);
-          } catch {
-            // Not knowing, the link is offered: linking twice changes nothing.
-          }
-        // Not a mistake in the link: there is a task for it already, said plainly with what to do instead.
-        setTaken({ ...follower, onTicket });
-        setErrors({});
-        return;
-      }
-      // Opening an issue: what GitHub said about the repository, under it.
-      if (
-        opening &&
-        reason !== undefined &&
-        (EXTERNAL_REASONS.has(reason) ||
-          (reason === 'INVALID_INPUT' && fields.includes('externalRepo')))
-      ) {
-        setErrors({
-          repo: reason.endsWith('_NOT_FOUND')
-            ? copy.repoNotFound
-            : reason === 'INVALID_INPUT'
-              ? copy.repoInvalid
-              : t(`tasks.external.errors.${reason}`),
-        });
-        document.getElementById(`${FORM_ID}-repo`)?.focus();
-        return;
-      }
-      // What GitHub or the link said, under the link.
-      if (
-        reason !== undefined &&
-        (EXTERNAL_REASONS.has(reason) ||
-          (reason === 'INVALID_INPUT' && fields.includes('externalUrl')))
-      ) {
-        setErrors({ issue: t(`tasks.external.errors.${reason}`) });
-        document.getElementById(`${FORM_ID}-issue`)?.focus();
-        return;
-      }
-      if (reason === 'TICKET_INVALID' || reason === 'TICKET_HANDLE_DENIED') {
-        // The ticket it names stays chosen, for the person to take out: the rest of the form is still good.
-        const refused = tickets.find((ticket) =>
-          unreachableTickets(error).includes(ticket.id),
-        );
-        const number = refused?.code;
-        setErrors({
-          tickets:
-            reason === 'TICKET_INVALID'
-              ? number
-                ? t('tasks.error.ticketGoneNamed', { number })
-                : t('tasks.error.ticketNotFound')
-              : number
-                ? t('tasks.error.ticketDeniedNamed', { number })
-                : t('tasks.error.ticketDenied'),
-        });
-        document.getElementById(`${FORM_ID}-tickets`)?.focus();
-        return;
-      }
-      // Every field the server named, each with the message that fits it (a length or a missing value).
-      const fieldErrors: Errors = {
-        ...(fields.includes('title')
-          ? {
-              title: titleError(title) ?? t('tasks.form.titleRequired'),
-            }
-          : {}),
-        ...(fields.includes('description')
-          ? {
-              description:
-                descriptionError(description) ??
-                t('support.nameTooLong', nameLimit(REQUEST_TEXT_MAX)),
-            }
-          : {}),
-        ...(reason === 'OWNER_INVALID' || fields.includes('ownerId')
-          ? { owner: t('support.ownerInvalid') }
-          : {}),
-        ...(fields.includes('dueAt')
-          ? { due: { date: t('tasks.dueInput.dateRequired') } }
-          : {}),
-      };
-      if (Object.keys(fieldErrors).length > 0) setErrors(fieldErrors);
-      else if (status === 401) setFailure({ kind: 'sessionExpired' });
-      else
-        setFailure({
-          kind: 'message',
-          message:
-            status === 403
-              ? t('support.error.forbidden')
-              : t('tasks.form.createFailed'),
-          generic: status !== 403,
-        });
+      await handleFailure(error);
       return;
     } finally {
       entryRef.current = false;
@@ -640,6 +612,188 @@ function NewTaskForm({
     return 'found';
   }
 
+  function renderIssue() {
+    return (
+      <Field data-invalid={errors.issue ? true : undefined} data-wide>
+        <FieldLabel htmlFor={`${FORM_ID}-issue`}>
+          {copy.linkLabel}
+          <RequiredMark />
+        </FieldLabel>
+        <Input
+          id={`${FORM_ID}-issue`}
+          value={issueUrl}
+          autoComplete='off'
+          aria-required='true'
+          aria-invalid={errors.issue ? true : undefined}
+          placeholder={copy.linkPlaceholder}
+          onChange={(event) => {
+            setIssueUrl(event.target.value);
+            setTaken(undefined);
+            recheck({ issue: event.target.value });
+          }}
+        />
+        {errors.issue ? (
+          <FieldError>{errors.issue}</FieldError>
+        ) : taken ? (
+          <div
+            role='status'
+            className='flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md bg-tint px-3 py-2 text-sm'
+          >
+            {t('tasks.form.alreadyFollowed', {
+              number: t('tasks.numberLabel', { number: taken.number }),
+            })}
+            {fromTicket ? (
+              taken.onTicket ? (
+                <> {t('tasks.form.takenOnTicket')}</>
+              ) : (
+                <Button
+                  type='button'
+                  variant='outline'
+                  size='xs'
+                  className='ml-auto bg-background'
+                  disabled={linkingTaken}
+                  onClick={() => void linkTaken(taken)}
+                >
+                  {t('tasks.form.linkTaken', {
+                    number: t('tasks.numberLabel', {
+                      number: taken.number,
+                    }),
+                  })}
+                </Button>
+              )
+            ) : null}
+          </div>
+        ) : (
+          <FieldDescription>{copy.followHint}</FieldDescription>
+        )}
+      </Field>
+    );
+  }
+  function renderTaskFields() {
+    return (
+      <>
+        <Field data-invalid={errors.title ? true : undefined} data-wide>
+          <NameLabel
+            htmlFor={`${FORM_ID}-title`}
+            max={TICKET_TITLE_MAX}
+            value={title}
+          >
+            {t('tasks.fields.title')}
+            <RequiredMark />
+          </NameLabel>
+          <Input
+            id={`${FORM_ID}-title`}
+            value={title}
+            autoComplete='off'
+            aria-required='true'
+            aria-invalid={errors.title ? true : undefined}
+            onChange={(event) => {
+              setTitle(event.target.value);
+              recheck({ title: event.target.value });
+            }}
+          />
+          {errors.title ? <FieldError>{errors.title}</FieldError> : null}
+        </Field>
+
+        {renderDescription()}
+        {opening ? (
+          <Field data-invalid={errors.repo ? true : undefined}>
+            <FieldLabel htmlFor={`${FORM_ID}-repo`}>
+              {copy.createLabel}
+              <RequiredMark />
+            </FieldLabel>
+            <RepoField
+              pickOnly
+              platform={platform}
+              id={`${FORM_ID}-repo`}
+              value={repo}
+              required
+              invalid={Boolean(errors.repo)}
+              placeholder={copy.createPlaceholder}
+              onChange={(value) => {
+                setRepo(value);
+                if (value.trim() !== repo.trim()) setAssignee(null);
+                recheck({ repo: value });
+              }}
+            />
+            {errors.repo ? <FieldError>{errors.repo}</FieldError> : null}
+          </Field>
+        ) : null}
+        {opening ? (
+          <Field>
+            <FieldLabel htmlFor={`${FORM_ID}-assignee`}>
+              {t('tasks.form.assignee', { platform: copy.name })}
+            </FieldLabel>
+            <AssigneeField
+              id={`${FORM_ID}-assignee`}
+              platform={platform}
+              container={repo}
+              value={assignee}
+              onChange={setAssignee}
+            />
+          </Field>
+        ) : null}
+      </>
+    );
+  }
+  function renderDescription() {
+    return (
+      <Field data-invalid={errors.description ? true : undefined}>
+        <NameLabel
+          htmlFor={`${FORM_ID}-description`}
+          max={REQUEST_TEXT_MAX}
+          value={description}
+        >
+          {t('tasks.fields.description')}
+        </NameLabel>
+        <DescriptionEditor
+          id={`${FORM_ID}-description`}
+          label={t('tasks.fields.description')}
+          value={description}
+          // A new issue on a platform that takes no files (GitHub's API) offers none to add.
+          pending={noFiles ? undefined : pending}
+          filesRefused={noFiles ? copy.openNoFiles : undefined}
+          invalid={Boolean(errors.description)}
+          onChange={(next) => {
+            setDescription(next);
+            recheck({ description: next });
+          }}
+        />
+        {noFiles ? null : (
+          <>
+            <AttachFilesField pending={pending} hideButton hideDone />
+            {sendBlockedReason(pending, t) ? (
+              <FieldDescription>
+                {sendBlockedReason(pending, t)}
+              </FieldDescription>
+            ) : null}
+          </>
+        )}
+        {errors.description ? (
+          <FieldError>{errors.description}</FieldError>
+        ) : null}
+      </Field>
+    );
+  }
+  function renderFeedback() {
+    return (
+      <>
+        {drafted && !following ? (
+          <Alert>
+            <SparklesIcon className='text-(--ai)' />
+            <AlertDescription>{t('tasks.form.drafted')}</AlertDescription>
+          </Alert>
+        ) : null}
+        {failure?.kind === 'sessionExpired' ? (
+          <SessionExpiredAlert inline />
+        ) : failure && !(failure.generic && outcome.unknown) ? (
+          <Alert variant='destructive'>
+            <AlertDescription>{failure.message}</AlertDescription>
+          </Alert>
+        ) : null}
+      </>
+    );
+  }
   return (
     <FeedbackForm
       id={FORM_ID}
@@ -662,19 +816,8 @@ function NewTaskForm({
           }}
         />
         {/* The assistant wrote these words: nothing exists until Create, and they are the person's to check. */}
-        {drafted && !following ? (
-          <Alert>
-            <SparklesIcon className='text-(--ai)' />
-            <AlertDescription>{t('tasks.form.drafted')}</AlertDescription>
-          </Alert>
-        ) : null}
-        {failure?.kind === 'sessionExpired' ? (
-          <SessionExpiredAlert inline />
-        ) : failure && !(failure.generic && outcome.unknown) ? (
-          <Alert variant='destructive'>
-            <AlertDescription>{failure.message}</AlertDescription>
-          </Alert>
-        ) : null}
+
+        {renderFeedback()}
         {canLinkTickets || fromTicket ? (
           <Field data-invalid={errors.tickets ? true : undefined} data-wide>
             <FieldLabel htmlFor={`${FORM_ID}-tickets`}>
@@ -700,159 +843,8 @@ function NewTaskForm({
             {errors.tickets ? <FieldError>{errors.tickets}</FieldError> : null}
           </Field>
         ) : null}
-        {following ? (
-          <Field data-invalid={errors.issue ? true : undefined} data-wide>
-            <FieldLabel htmlFor={`${FORM_ID}-issue`}>
-              {copy.linkLabel}
-              <RequiredMark />
-            </FieldLabel>
-            <Input
-              id={`${FORM_ID}-issue`}
-              value={issueUrl}
-              autoComplete='off'
-              aria-required='true'
-              aria-invalid={errors.issue ? true : undefined}
-              placeholder={copy.linkPlaceholder}
-              onChange={(event) => {
-                setIssueUrl(event.target.value);
-                setTaken(undefined);
-                recheck({ issue: event.target.value });
-              }}
-            />
-            {errors.issue ? (
-              <FieldError>{errors.issue}</FieldError>
-            ) : taken ? (
-              <div
-                role='status'
-                className='flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md bg-tint px-3 py-2 text-sm'
-              >
-                {t('tasks.form.alreadyFollowed', {
-                  number: t('tasks.numberLabel', { number: taken.number }),
-                })}
-                {fromTicket ? (
-                  taken.onTicket ? (
-                    <> {t('tasks.form.takenOnTicket')}</>
-                  ) : (
-                    <Button
-                      type='button'
-                      variant='outline'
-                      size='xs'
-                      className='ml-auto bg-background'
-                      disabled={linkingTaken}
-                      onClick={() => void linkTaken(taken)}
-                    >
-                      {t('tasks.form.linkTaken', {
-                        number: t('tasks.numberLabel', {
-                          number: taken.number,
-                        }),
-                      })}
-                    </Button>
-                  )
-                ) : null}
-              </div>
-            ) : (
-              <FieldDescription>{copy.followHint}</FieldDescription>
-            )}
-          </Field>
-        ) : null}
-        {following ? null : (
-          <>
-            <Field data-invalid={errors.title ? true : undefined} data-wide>
-              <NameLabel
-                htmlFor={`${FORM_ID}-title`}
-                max={TICKET_TITLE_MAX}
-                value={title}
-              >
-                {t('tasks.fields.title')}
-                <RequiredMark />
-              </NameLabel>
-              <Input
-                id={`${FORM_ID}-title`}
-                value={title}
-                autoComplete='off'
-                aria-required='true'
-                aria-invalid={errors.title ? true : undefined}
-                onChange={(event) => {
-                  setTitle(event.target.value);
-                  recheck({ title: event.target.value });
-                }}
-              />
-              {errors.title ? <FieldError>{errors.title}</FieldError> : null}
-            </Field>
-            <Field data-invalid={errors.description ? true : undefined}>
-              <NameLabel
-                htmlFor={`${FORM_ID}-description`}
-                max={REQUEST_TEXT_MAX}
-                value={description}
-              >
-                {t('tasks.fields.description')}
-              </NameLabel>
-              <DescriptionEditor
-                id={`${FORM_ID}-description`}
-                label={t('tasks.fields.description')}
-                value={description}
-                // A new issue on a platform that takes no files (GitHub's API) offers none to add.
-                pending={noFiles ? undefined : pending}
-                filesRefused={noFiles ? copy.openNoFiles : undefined}
-                invalid={Boolean(errors.description)}
-                onChange={(next) => {
-                  setDescription(next);
-                  recheck({ description: next });
-                }}
-              />
-              {noFiles ? null : (
-                <>
-                  <AttachFilesField pending={pending} hideButton hideDone />
-                  {sendBlockedReason(pending, t) ? (
-                    <FieldDescription>
-                      {sendBlockedReason(pending, t)}
-                    </FieldDescription>
-                  ) : null}
-                </>
-              )}
-              {errors.description ? (
-                <FieldError>{errors.description}</FieldError>
-              ) : null}
-            </Field>
-            {opening ? (
-              <Field data-invalid={errors.repo ? true : undefined}>
-                <FieldLabel htmlFor={`${FORM_ID}-repo`}>
-                  {copy.createLabel}
-                  <RequiredMark />
-                </FieldLabel>
-                <RepoField
-                  pickOnly
-                  platform={platform}
-                  id={`${FORM_ID}-repo`}
-                  value={repo}
-                  required
-                  invalid={Boolean(errors.repo)}
-                  placeholder={copy.createPlaceholder}
-                  onChange={(value) => {
-                    setRepo(value);
-                    if (value.trim() !== repo.trim()) setAssignee(null);
-                    recheck({ repo: value });
-                  }}
-                />
-                {errors.repo ? <FieldError>{errors.repo}</FieldError> : null}
-              </Field>
-            ) : null}
-            {opening ? (
-              <Field>
-                <FieldLabel htmlFor={`${FORM_ID}-assignee`}>
-                  {t('tasks.form.assignee', { platform: copy.name })}
-                </FieldLabel>
-                <AssigneeField
-                  id={`${FORM_ID}-assignee`}
-                  platform={platform}
-                  container={repo}
-                  value={assignee}
-                  onChange={setAssignee}
-                />
-              </Field>
-            ) : null}
-          </>
-        )}
+
+        {following ? renderIssue() : renderTaskFields()}
         <Field data-invalid={errors.owner ? true : undefined}>
           <FieldLabel htmlFor={`${FORM_ID}-owner`}>
             {t('tasks.fields.owner')}

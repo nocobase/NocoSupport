@@ -42,6 +42,37 @@ async function send(
   };
 }
 
+test('renaming a company preserves a legacy free-text province', async ({
+  testApp,
+  connection,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const created = await send(admin, 'POST', '/companies', {
+    name: 'Acme',
+    country: 'CN',
+    ownerId: admin.user.id,
+  });
+  const { id, version } = created.body!.data;
+  // Companies used to store province names before the selector required codes.
+  await connection.query
+    .updateTable('companies')
+    .set({ state: 'Jiangsu' })
+    .where('id', '=', id)
+    .execute();
+  const renamed = await send(admin, 'PATCH', `/companies/${id}`, {
+    version,
+    name: 'Acme Robotics',
+  });
+  expect(renamed.status).toBe(200);
+  expect(
+    (await send(admin, 'GET', `/companies/${id}`)).body!.data,
+  ).toMatchObject({
+    name: 'Acme Robotics',
+    country: 'CN',
+    state: 'Jiangsu',
+  });
+});
+
 test("a company's LinkedIn page and annual revenue", async ({ testApp }) => {
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
   expect(
@@ -133,6 +164,22 @@ test("a company's LinkedIn page and annual revenue", async ({ testApp }) => {
     400,
   );
   expect((await patch({ annualRevenue: 1, currency: 'XYZ' })).status).toBe(400);
+  expect(await patch({ currency: null })).toMatchObject({
+    status: 400,
+    body: { error: { reason: 'CURRENCY_REQUIRED' } },
+  });
+  expect((await patch({ annualRevenue: 0 })).status).toBe(200);
+  expect(company).toMatchObject({ annualRevenue: '0.00', currency: 'CNY' });
+  expect((await patch({ country: 'US', state: 'US-CA' })).status).toBe(200);
+  for (const country of ['CA', null]) {
+    expect(await patch({ country })).toMatchObject({
+      status: 400,
+      body: { error: { reason: 'STATE_INVALID' } },
+    });
+  }
+  expect((await patch({ state: 'US-NY' })).status).toBe(200);
+  expect(company).toMatchObject({ country: 'US', state: 'US-NY' });
+  expect((await patch({ country: 'CA', state: null })).status).toBe(200);
   // Clearing the amount clears its currency.
   expect((await patch({ annualRevenue: null })).status).toBe(200);
   expect(company).toMatchObject({ annualRevenue: null, currency: null });

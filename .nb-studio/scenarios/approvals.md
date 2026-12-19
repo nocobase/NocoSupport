@@ -5,6 +5,11 @@ function: Approvals
 ```json
 [
   {
+    "key": "approvals.tab-totals",
+    "title": "Compare approval queues",
+    "expected": "Tab counts stay visible while a different approval list loads."
+  },
+  {
     "key": "approvals.draft",
     "title": "Save an approval for later",
     "expected": "The new draft shows the approvers configured for the item at creation and has no pending decision.",
@@ -87,6 +92,11 @@ function: Approvals
     "title": "Discard an approval draft",
     "expected": "Deleting a draft as the applicant removes its attachments from storage. Another agent cannot delete the draft, and submitted requests keep their attachments.",
     "permission": true
+  },
+  {
+    "key": "approvals.reload",
+    "title": "Continue editing a draft after another person updates its attachments",
+    "expected": "Loading the latest draft shows the current attachments. Saving a description change preserves those files."
   }
 ]
 ```

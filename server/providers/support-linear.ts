@@ -13,11 +13,7 @@ import {
   secretsServiceToken,
   type SecretsService,
 } from '@nocobase/app-server/secrets';
-import {
-  databaseManagerToken,
-  type DatabaseConnection,
-  type DatabaseManager,
-} from '@nocobase/db';
+import { databaseManagerToken, type DatabaseManager } from '@nocobase/db';
 import {
   createServiceToken,
   ServiceProvider,
@@ -57,6 +53,10 @@ export class SupportLinear extends SupportTracker {
       {
         platform: LINEAR_PLATFORM,
         title: 'Linear',
+        demoNumbers: {
+          prefix: `${DEMO_LINEAR_TEAM.toLowerCase()}-`,
+          floor: 140,
+        },
         table: 'supportLinearConnections',
         // Sealed by `supportLinearApps`, moved by `202612011100_move_support_linear_to_connections`.
         legacySecrets: {
@@ -81,21 +81,6 @@ export class SupportLinear extends SupportTracker {
       secrets: { token: DEMO_LINEAR_TOKEN },
       row: {},
     };
-  }
-
-  /** The number a new issue in the made-up team takes: after every one the demo's tasks follow. */
-  async nextDemoNumber(connection: DatabaseConnection): Promise<number> {
-    const prefix = `${DEMO_LINEAR_TEAM.toLowerCase()}-`;
-    const rows = await connection.query
-      .selectFrom('issueLinks')
-      .select('key')
-      .where('platform', '=', LINEAR_PLATFORM)
-      .where('key', 'like', `${prefix}%`)
-      .execute();
-    const numbers = rows.map((row) =>
-      Number(String(row.key).slice(prefix.length) || 0),
-    );
-    return Math.max(140, ...numbers) + 1;
   }
 }
 

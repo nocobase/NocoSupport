@@ -5241,6 +5241,7 @@ const viVN: AppResource = {
       recent: 'Hoạt động gần đây',
       customerMessage: 'Tin nhắn của khách hàng',
       said: '{{actor}}: {{text}}',
+      missingSubject: 'Không thể xem bản ghi liên kết.',
       gone: {
         ticket: 'Ticket này đã bị xóa.',
         task: 'Công việc này đã bị xóa.',

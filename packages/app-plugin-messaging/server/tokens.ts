@@ -51,6 +51,8 @@ export interface MessagingChatSummary {
 export interface MessagingService {
   /** Adds a platform connection's channel; its rows are drained and pruned from then on. */
   addChannel(channel: MessagingChannel): void;
+  /** Stops future drains and pruning for this connection without deleting its history. */
+  removeChannel?(platform: string, connectionId: string): void;
   channel(platform: string, connectionId: string): MessagingChannel | undefined;
   channels(): readonly MessagingChannel[];
   /** Registers the business's handler for one subject type; the first registered also takes messages in new threads. */

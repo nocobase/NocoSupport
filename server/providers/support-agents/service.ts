@@ -32,7 +32,7 @@ import {
   type HeldReason,
   type SuggestionStatus,
 } from '../../support/agent-runs.js';
-import { myTicketPath } from '../../support/inbox-senders.js';
+import { myTicketPath } from '../../support/paths.js';
 import { wordsLanguage } from '../../support/im-auto-replies.js';
 import {
   noticeSafely,

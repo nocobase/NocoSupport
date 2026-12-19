@@ -383,6 +383,9 @@ test('auto-assignment: the first matching rule chooses among eligible colleagues
   });
   await inbox(app).flush();
   const told = await noticesOf(app, lead.user.id, 'ticketAssigned');
+  expect(
+    told.filter((notice) => notice.targetPath === `/my-tickets/${hot.id}`),
+  ).toHaveLength(1);
   expect(parsed(told.at(-1)!.data)).toMatchObject({
     actor: null,
     rule: { id: urgent.body.data.id, name: '紧急工单' },

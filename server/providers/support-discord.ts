@@ -1,3 +1,4 @@
+import { ImConnection } from './support-im/connection.js';
 import {
   connectionsToken,
   type ConnectionsService,
@@ -19,10 +20,7 @@ import {
   ServiceProvider,
 } from '@nocobase/service-provider';
 
-import {
-  SUPPORT_CHANNEL_CONNECTIONS,
-  SupportChannelConnection,
-} from '../support/channel-connection.js';
+import { SUPPORT_CHANNEL_CONNECTIONS } from '../support/channel-connection.js';
 import { imReply, scriptLanguage } from '../support/im-auto-replies.js';
 import { fetchChatFiles, replyFiles } from './support-im/files.js';
 import type { ImLogger } from './support-im/values.js';
@@ -37,7 +35,7 @@ import {
 // sent, which files may be kept, and that the demo's token never reaches Discord.
 
 /** Support's Discord connection and its messaging channel. */
-export class SupportDiscord extends SupportChannelConnection {
+export class SupportDiscord extends ImConnection {
   constructor(
     database: DatabaseManager,
     private readonly discord: () => DiscordService,
@@ -71,20 +69,10 @@ export class SupportDiscord extends SupportChannelConnection {
     readonly serviceUserId: string;
     readonly botName: string;
   }): Promise<string | null> {
-    if (!this.canSeal || (await this.record())) return null;
-    const id = this.connectionId;
-    await this.setServiceUserId(input.serviceUserId);
-    await this.connections().create({
-      id,
-      platform: 'discord',
-      name: input.botName,
-      enabled: true,
+    return this.connectDemo(input, {
       settings: { staffRoleIds: [DEMO_DISCORD_STAFF_ROLE_ID] },
       secrets: { botToken: DEMO_DISCORD_TOKEN },
     });
-    // Its bot, as the demo's gateway says, without asking Discord.
-    await this.connections().test(id);
-    return id;
   }
 }
 

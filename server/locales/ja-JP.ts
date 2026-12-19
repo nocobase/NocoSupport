@@ -2,6 +2,10 @@
 import type { AppServerResource } from './en-US.js';
 
 const jaJP: AppServerResource = {
+  accounts: {
+    chatServiceAccount:
+      'このチャットチャネルのサービスアカウントは削除できません。再接続時に同じアカウントを使えるように、切断後も保持されます。',
+  },
   mail: {
     providerUnavailable: '選択したメールサービスは未設定か無効になっています。',
   },

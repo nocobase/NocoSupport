@@ -313,29 +313,142 @@ export function activitySentences(
       : [];
   };
 
+  function serviceChange(): string[] {
+    const service = change('serviceId');
+    const name = (id: unknown) =>
+      typeof id === 'string'
+        ? (refs.services[id]?.name ?? '—')
+        : t('tickets.activity.none');
+    return [
+      t('tickets.activity.serviceChanged', {
+        actor,
+        ...(turns((one, side) => name(changeIn(one, 'serviceId')?.[side])) ?? {
+          from: name(service?.from),
+          to: name(service?.to),
+        }),
+      }),
+    ];
+  }
+
+  function taskStatusChange(): string[] {
+    const status = change('status');
+    const label = (value: unknown) =>
+      value === 'todo' || value === 'done' || value === 'cancelled'
+        ? t(`tasks.status.${value}`)
+        : t('tickets.activity.none');
+    return [
+      t('tickets.activity.taskStatusChanged', {
+        actor,
+        task: taskRef(),
+        from: label(status?.from),
+        to: label(status?.to),
+      }),
+    ];
+  }
+
+  function statusChange(): string[] {
+    const status = change('status');
+    const sub = change('substatusId');
+    const each = turns((one, side) =>
+      state(
+        changeIn(one, 'status')?.[side],
+        changeIn(one, 'substatusId')?.[side],
+      ),
+    );
+    return [
+      t('tickets.activity.statusChanged', {
+        actor,
+        ...(each ?? {
+          from: state(status?.from, sub?.from),
+          to: state(status?.to, sub?.to),
+        }),
+      }),
+      ...reasonLine(),
+    ];
+  }
+
+  function merge(): string[] {
+    // The other ticket by number, where it was recorded: the one this went into, or the one that came into this.
+    // Which side this is reads from the change: the source's names the other ticket, the target's itself as source.
+    const merge = change('mergedIntoId');
+    const number = change('otherNumber')?.to;
+    if (typeof number !== 'number') return [t('mail.mergeActivity', { actor })];
+    return [
+      t(
+        merge?.from === merge?.to
+          ? 'mail.mergedFromActivity'
+          : 'mail.mergedIntoActivity',
+        { actor, number },
+      ),
+    ];
+  }
+
+  function membership(): string[] {
+    const tags = entry.action === 'tagsChanged';
+    const values = change(tags ? 'tagIds' : 'participantIds');
+    const { added, removed } = sep(values?.from, values?.to);
+    const label = tags ? (id: string) => refs.tags[id]?.name ?? '—' : user;
+    const sentences: string[] = [];
+    if (added.length)
+      sentences.push(
+        t(
+          tags
+            ? 'tickets.activity.tagsAdded'
+            : 'tickets.activity.participantsAdded',
+          { actor, names: names(added, label) },
+        ),
+      );
+    if (removed.length)
+      sentences.push(
+        t(
+          tags
+            ? 'tickets.activity.tagsRemoved'
+            : 'tickets.activity.participantsRemoved',
+          { actor, names: names(removed, label) },
+        ),
+      );
+    return sentences.length
+      ? sentences
+      : [t('tickets.activity.fallback', { actor })];
+  }
+
+  function assignment(): string[] {
+    const owner = change('ownerId');
+    // Assigned by an assignment rule: its name as it was then (preset workflows design §8).
+    const ruleName = change('assignmentRuleName')?.to;
+    if (change('assignmentRuleId') || typeof ruleName === 'string')
+      return [
+        typeof ruleName === 'string' && ruleName
+          ? t('tickets.activity.assignedByRule', {
+              rule: ruleName,
+              to: user(owner?.to ?? null),
+            })
+          : t('tickets.activity.assignedByRuleNoName', {
+              to: user(owner?.to ?? null),
+            }),
+      ];
+    const each = turns((one, side) =>
+      user(changeIn(one, 'ownerId')?.[side] ?? null),
+    );
+    if (each) return [t('tickets.activity.assigned', { actor, ...each })];
+    if (owner && owner.to === null && owner.from)
+      return [
+        t('tickets.activity.unassigned', { actor, from: user(owner.from) }),
+      ];
+    return [
+      t('tickets.activity.assigned', {
+        actor,
+        from: user(owner?.from ?? null),
+        to: user(owner?.to ?? null),
+      }),
+    ];
+  }
+
   switch (entry.action) {
     case 'created':
       return [t('tickets.activity.created', { actor })];
-    case 'statusChanged': {
-      const status = change('status');
-      const sub = change('substatusId');
-      const each = turns((one, side) =>
-        state(
-          changeIn(one, 'status')?.[side],
-          changeIn(one, 'substatusId')?.[side],
-        ),
-      );
-      return [
-        t('tickets.activity.statusChanged', {
-          actor,
-          ...(each ?? {
-            from: state(status?.from, sub?.from),
-            to: state(status?.to, sub?.to),
-          }),
-        }),
-        ...reasonLine(),
-      ];
-    }
+    case 'statusChanged':
+      return statusChange();
     case 'substatusChanged': {
       const sub = change('substatusId');
       return [
@@ -365,106 +478,13 @@ export function activitySentences(
         }),
       ];
     }
-    case 'assigned': {
-      const owner = change('ownerId');
-      // Assigned by an assignment rule: its name as it was then (preset workflows design §8).
-      const ruleName = change('assignmentRuleName')?.to;
-      if (change('assignmentRuleId') || typeof ruleName === 'string')
-        return [
-          typeof ruleName === 'string' && ruleName
-            ? t('tickets.activity.assignedByRule', {
-                rule: ruleName,
-                to: user(owner?.to ?? null),
-              })
-            : t('tickets.activity.assignedByRuleNoName', {
-                to: user(owner?.to ?? null),
-              }),
-        ];
-      const each = turns((one, side) =>
-        user(changeIn(one, 'ownerId')?.[side] ?? null),
-      );
-      if (each) return [t('tickets.activity.assigned', { actor, ...each })];
-      if (owner && owner.to === null && owner.from)
-        return [
-          t('tickets.activity.unassigned', { actor, from: user(owner.from) }),
-        ];
-      return [
-        t('tickets.activity.assigned', {
-          actor,
-          from: user(owner?.from ?? null),
-          to: user(owner?.to ?? null),
-        }),
-      ];
-    }
-    case 'tagsChanged': {
-      const tags = change('tagIds');
-      const { added, removed } = sep(tags?.from, tags?.to);
-      const tagName = (id: string) => refs.tags[id]?.name ?? '—';
-      const sentences = [
-        ...(added.length
-          ? [
-              t('tickets.activity.tagsAdded', {
-                actor,
-                names: names(added, tagName),
-              }),
-            ]
-          : []),
-        ...(removed.length
-          ? [
-              t('tickets.activity.tagsRemoved', {
-                actor,
-                names: names(removed, tagName),
-              }),
-            ]
-          : []),
-      ];
-      return sentences.length
-        ? sentences
-        : [t('tickets.activity.fallback', { actor })];
-    }
-    case 'participantsChanged': {
-      const people = change('participantIds');
-      const { added, removed } = sep(people?.from, people?.to);
-      const sentences = [
-        ...(added.length
-          ? [
-              t('tickets.activity.participantsAdded', {
-                actor,
-                names: names(added, user),
-              }),
-            ]
-          : []),
-        ...(removed.length
-          ? [
-              t('tickets.activity.participantsRemoved', {
-                actor,
-                names: names(removed, user),
-              }),
-            ]
-          : []),
-      ];
-      return sentences.length
-        ? sentences
-        : [t('tickets.activity.fallback', { actor })];
-    }
-    case 'serviceChanged': {
-      const service = change('serviceId');
-      const name = (id: unknown) =>
-        typeof id === 'string'
-          ? (refs.services[id]?.name ?? '—')
-          : t('tickets.activity.none');
-      return [
-        t('tickets.activity.serviceChanged', {
-          actor,
-          ...(turns((one, side) =>
-            name(changeIn(one, 'serviceId')?.[side]),
-          ) ?? {
-            from: name(service?.from),
-            to: name(service?.to),
-          }),
-        }),
-      ];
-    }
+    case 'assigned':
+      return assignment();
+    case 'tagsChanged':
+    case 'participantsChanged':
+      return membership();
+    case 'serviceChanged':
+      return serviceChange();
     case 'titleChanged': {
       const title = change('title');
       return [
@@ -501,85 +521,62 @@ export function activitySentences(
       return [
         t(`tickets.activity.${entry.action}`, { actor, task: taskRef() }),
       ];
-    case 'taskStatusChanged': {
-      const status = change('status');
-      const label = (value: unknown) =>
-        value === 'todo' || value === 'done' || value === 'cancelled'
-          ? t(`tasks.status.${value}`)
-          : t('tickets.activity.none');
-      return [
-        t('tickets.activity.taskStatusChanged', {
-          actor,
-          task: taskRef(),
-          from: label(status?.from),
-          to: label(status?.to),
-        }),
-      ];
-    }
+    case 'taskStatusChanged':
+      return taskStatusChange();
     // An approval's number, item and amount are kept as text on the ticket (approvals design §3.8).
     case 'approvalSubmitted':
     case 'approvalApproved':
     case 'approvalRejected':
     case 'approvalWithdrawn': {
-      const value = (field: string) => change(field)?.to;
-      const number = value('approvalNumber');
-      const key = value('approvalItemKey');
-      const name = value('approvalItemName');
-      const item =
-        typeof name === 'string' && name
-          ? name
-          : typeof key === 'string' && BUILT_IN_ITEM_KEYS.has(key)
-            ? t(`approvals.items.${key}`)
-            : typeof key === 'string'
-              ? key
-              : '—';
-      const amount = value('amount');
-      const detail =
-        amount === null || amount === undefined || amount === ''
-          ? item
-          : t('tickets.activity.approvalDetailAmount', {
-              item,
-              amount: AMOUNT.format(Number(amount)),
-            });
-      const approver = value('approverName');
-      const label =
-        typeof number === 'number' || typeof number === 'string'
-          ? t('approvals.numberLabel', { number })
-          : '—';
-      if (entry.action === 'approvalSubmitted' && typeof approver !== 'string')
-        return [
-          t('tickets.activity.approvalSubmittedNoApprover', {
-            actor,
-            number: label,
-            detail,
-          }),
-        ];
-      return [
-        t(`tickets.activity.${entry.action}`, {
-          actor,
-          number: label,
-          detail,
-          approver,
-        }),
-      ];
+      return approvalActivity(entry, actor, t);
     }
-    case 'merged': {
-      // The other ticket by number, where it was recorded: the one this went into, or the one that came into this.
-      // Which side this is reads from the change: the source's names the other ticket, the target's itself as source.
-      const merge = change('mergedIntoId');
-      const number = change('otherNumber')?.to;
-      if (typeof number !== 'number')
-        return [t('mail.mergeActivity', { actor })];
-      return [
-        t(
-          merge?.from === merge?.to
-            ? 'mail.mergedFromActivity'
-            : 'mail.mergedIntoActivity',
-          { actor, number },
-        ),
-      ];
-    }
+    case 'merged':
+      return merge();
     default:
       return [t('tickets.activity.fallback', { actor })];
   }
+}
+function approvalActivity(entry: Entry, actor: string, t: Translate): string[] {
+  const value = (field: string) =>
+    entry.changes?.find((item) => item.field === field)?.to;
+  const number = value('approvalNumber');
+  const key = value('approvalItemKey');
+  const name = value('approvalItemName');
+  const item =
+    typeof name === 'string' && name
+      ? name
+      : typeof key === 'string' && BUILT_IN_ITEM_KEYS.has(key)
+        ? t(`approvals.items.${key}`)
+        : typeof key === 'string'
+          ? key
+          : '—';
+  const amount = value('amount');
+  const detail =
+    amount === null || amount === undefined || amount === ''
+      ? item
+      : t('tickets.activity.approvalDetailAmount', {
+          item,
+          amount: AMOUNT.format(Number(amount)),
+        });
+  const approver = value('approverName');
+  const label =
+    typeof number === 'number' || typeof number === 'string'
+      ? t('approvals.numberLabel', { number })
+      : '—';
+  if (entry.action === 'approvalSubmitted' && typeof approver !== 'string')
+    return [
+      t('tickets.activity.approvalSubmittedNoApprover', {
+        actor,
+        number: label,
+        detail,
+      }),
+    ];
+  return [
+    t(`tickets.activity.${entry.action}`, {
+      actor,
+      number: label,
+      detail,
+      approver,
+    }),
+  ];
 }

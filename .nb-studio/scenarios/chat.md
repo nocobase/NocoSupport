@@ -5,6 +5,11 @@ function: Chat intake
 ```json
 [
   {
+    "key": "chat.reply-language",
+    "title": "Customize chat replies in the interface language",
+    "expected": "All reply fields open in the interface language and switch together when another language is selected."
+  },
+  {
     "key": "chat.bind",
     "title": "Associate a Feishu group with a company",
     "expected": "The selected company is submitted for that group.",
@@ -68,7 +73,14 @@ function: Chat intake
   {
     "key": "chat.whatsapp",
     "title": "Start a WhatsApp conversation",
-    "expected": "A known number’s ticket belongs to its matching contact."
+    "expected": "A number stored with spaces or hyphens opens a ticket for the one matching current contact, even if many numbers share its last four digits.",
+    "requires": ["device"]
+  },
+  {
+    "key": "chat.ambiguous-number",
+    "title": "Review an incoming WhatsApp message with more than one matching contact",
+    "requires": ["device"],
+    "expected": "The conversation waits for manual assignment when two current contacts match the full or local number."
   },
   {
     "key": "chat.wechat",
@@ -96,6 +108,25 @@ function: Chat intake
     "title": "Refresh WhatsApp message templates",
     "expected": "The template picker reflects the current approved templates from Meta.",
     "permission": true,
+    "requires": ["device"]
+  },
+  {
+    "key": "chat.new-connection",
+    "title": "Send the first outbound message through a new WhatsApp, Teams, or WeCom connection",
+    "expected": "The recipient sees the message exactly once without an application restart or an incoming message to activate the connection.",
+    "requires": ["device"]
+  },
+  {
+    "key": "chat.reconnect",
+    "title": "Reconnect a support channel without changing its ticket author",
+    "expected": "New tickets show the same service account as earlier tickets from that channel, and other connections keep their settings.",
+    "permission": true,
+    "requires": ["device"]
+  },
+  {
+    "key": "chat.merged",
+    "title": "Continue a WhatsApp or WeCom conversation after a ticket merge",
+    "expected": "The next message appears on the final open ticket for that conversation without creating a new ticket.",
     "requires": ["device"]
   },
   {

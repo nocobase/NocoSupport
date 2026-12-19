@@ -2,6 +2,8 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 import { Link } from 'react-router';
+import { SentenceGap } from '#components/sentence-gap';
+import { textLink } from '../text-link.js';
 
 /**
  * Under a chat channel's connection form: the connection is a row of System settings › Connections › All connections
@@ -16,11 +18,9 @@ export function ConnectionsNote(): ReactElement | null {
   if (!access.can) return null;
   return (
     <p className='text-sm text-muted-foreground'>
-      {t('imChannel.connectionsNote')}{' '}
-      <Link
-        to='/settings/connections'
-        className='text-primary underline-offset-4 hover:underline'
-      >
+      {t('imChannel.connectionsNote')}
+      <SentenceGap />
+      <Link to='/settings/connections' className={textLink}>
         {t('imChannel.connectionsLink')}
       </Link>
     </p>

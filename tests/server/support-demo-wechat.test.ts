@@ -269,7 +269,7 @@ test('imports the WeCom demo connection, its conversations and tickets without r
       .selectFrom('supportWechatConnections')
       .select('serviceUserId')
       .execute(),
-  ).toEqual([{ serviceUserId: null }]);
+  ).toEqual([{ serviceUserId: expect.any(String) }]);
   for (const table of [
     'messagingChats',
     'supportImChatContacts',

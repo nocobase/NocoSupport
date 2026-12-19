@@ -287,7 +287,7 @@ test('imports the Teams demo connection, its channels and tickets without reachi
       .selectFrom('supportTeamsConnections')
       .select(['serviceUserId', 'lastActivityAt'])
       .execute(),
-  ).toEqual([{ serviceUserId: null, lastActivityAt: null }]);
+  ).toEqual([{ serviceUserId: expect.any(String), lastActivityAt: null }]);
   for (const table of [
     'messagingChats',
     'supportImChatContacts',

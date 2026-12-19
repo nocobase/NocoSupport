@@ -136,6 +136,7 @@ let detailAnswer: () => unknown;
 let fireAnswer: (call: ApiCall) => unknown;
 let createAnswer: (call: ApiCall) => unknown;
 let patchAnswer: (call: ApiCall) => unknown;
+let deleteAnswer: () => unknown;
 let previewAnswer: () => unknown;
 let commentAnswer: (call: ApiCall) => unknown;
 /** The ticket's Approvals card's rows. */
@@ -151,6 +152,8 @@ const api = vi.fn((call: ApiCall) => {
     return detailAnswer();
   if (call.method === 'PATCH' && call.path === 'approvals/a-1')
     return patchAnswer(call);
+  if (call.method === 'DELETE' && call.path === 'approvals/a-1')
+    return deleteAnswer();
   if (call.method === 'POST' && call.path === 'lifecycles/approvals/a-1/fire')
     return fireAnswer(call);
   if (call.method === 'GET' && call.path === 'approvals/approverPreview')
@@ -236,6 +239,7 @@ beforeEach(() => {
   fireAnswer = () => apiError(500);
   createAnswer = () => apiError(500);
   patchAnswer = () => apiError(500);
+  deleteAnswer = () => apiError(500);
   previewAnswer = () => ({ data: { approvers: [wang] } });
   cardRows = [
     {
@@ -248,6 +252,41 @@ beforeEach(() => {
 });
 
 describe('approvals list', () => {
+  it('keeps tab totals when switching approval views without requesting them again', async () => {
+    listAnswer = (call) => page([row], call.query?.view === 'mine' ? 3 : 2);
+    await render('/approvals/approver');
+    const mine = await screen.findByRole('link', {
+      name: /Created by me\s*3/u,
+    });
+    await screen.findByRole('link', { name: /Assigned to me\s*2/u });
+    api.mockClear();
+    await userEvent.click(mine);
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/approvals/mine',
+      ),
+    );
+    expect(
+      screen.getByRole('link', { name: /Created by me\s*3/u }),
+    ).toHaveAttribute('aria-current', 'page');
+    await userEvent.click(
+      screen.getByRole('link', { name: /Assigned to me\s*2/u }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole('link', { name: /Assigned to me\s*2/u }),
+      ).toHaveAttribute('aria-current', 'page'),
+    );
+    expect(
+      screen.getByRole('link', { name: /Created by me\s*3/u }),
+    ).toBeVisible();
+    expect(
+      api.mock.calls.some(
+        ([call]) =>
+          call.path === 'approvals' && String(call.query?.pageSize) === '1',
+      ),
+    ).toBe(false);
+  });
   it('opens 我审批的 on 审批中, oldest submitted first, and says nothing waits while it has decided ones', async () => {
     listAnswer = (call) =>
       call.query?.status === 'pending' ? page([]) : page([row]);
@@ -452,6 +491,51 @@ describe('approvals list', () => {
 });
 
 describe('approval page', () => {
+  it.each([404, 500])(
+    'checks an uncertain draft deletion and only leaves on a confirmed 404 (read status %s)',
+    async (status) => {
+      const requests: string[] = [];
+      deleteAnswer = () => {
+        requests.push('delete');
+        detailAnswer = () => {
+          requests.push('read');
+          return apiError(status);
+        };
+        return apiError(500);
+      };
+      await render('/approvals/mine/a-1');
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: enUS.support.actions.moreActions,
+        }),
+      );
+      await userEvent.click(
+        await screen.findByRole('menuitem', {
+          name: enUS.support.actions.delete,
+        }),
+      );
+      const dialog = within(await screen.findByRole('alertdialog'));
+      await userEvent.click(
+        dialog.getByRole('button', { name: enUS.support.actions.delete }),
+      );
+      if (status === 404) {
+        await waitFor(() =>
+          expect(screen.getByTestId('location')).toHaveTextContent(
+            /^\/approvals\/mine$/u,
+          ),
+        );
+      } else {
+        expect(
+          await dialog.findByText(enUS.approvals.delete.failed),
+        ).toBeVisible();
+        expect(screen.getByTestId('location')).toHaveTextContent(
+          '/approvals/mine/a-1',
+        );
+      }
+      expect(requests).toEqual(['delete', 'read']);
+    },
+  );
+
   it('edits a draft’s description in place, as a task’s, with the version read', async () => {
     detailAnswer = () => ({ data: draft });
     patchAnswer = (call) => ({
@@ -1339,4 +1423,57 @@ describe('ticket timeline', () => {
     expect(sentence).toContain('approvals.items.refund');
     expect(sentence).toContain('1,200.00');
   });
+});
+
+it('loads the latest draft attachments after a conflict and leaves them intact on save', async () => {
+  const latest = {
+    ...draft,
+    version: 2,
+    files: [
+      {
+        id: 'receipt',
+        filename: 'Receipt.pdf',
+        mimeType: 'application/pdf',
+        ext: 'pdf',
+        size: 123,
+        inline: false,
+        contentUrl: '/receipt',
+        createdAt: draft.createdAt,
+        updatedAt: draft.updatedAt,
+      },
+    ],
+  };
+  detailAnswer = () => ({
+    data: {
+      ...draft,
+      files: [{ ...latest.files[0], id: 'old', filename: 'Old.pdf' }],
+    },
+  });
+  const writes: unknown[] = [];
+  patchAnswer = (call) => {
+    writes.push(call.json);
+    return writes.length === 1
+      ? apiError(409, 'RECORD_CHANGED', { metadata: { record: latest } })
+      : { data: { ...latest, version: 3 } };
+  };
+  await render('/approvals/mine/a-1/edit');
+  const dialog = within(await screen.findByRole('dialog'));
+  const text = await dialog.findByDisplayValue(draft.description);
+  expect(await dialog.findByText('Old.pdf')).toBeVisible();
+  await userEvent.type(text, ' More');
+  const save = dialog.getByRole('button', {
+    name: enUS.approvals.actions.saveDraft,
+  });
+  await userEvent.click(save);
+  await userEvent.click(await dialog.findByText(enUS.supportEdit.loadLatest));
+  expect(await dialog.findByText('Receipt.pdf')).toBeTruthy();
+  expect(dialog.queryByText('Old.pdf')).toBeNull();
+  await userEvent.type(text, ' Revised');
+  await userEvent.click(save);
+  await waitFor(() => expect(writes).toHaveLength(2));
+  expect(writes[1]).toMatchObject({
+    version: 2,
+    description: draft.description + ' Revised',
+  });
+  expect(writes[1]).not.toHaveProperty('fileIds');
 });

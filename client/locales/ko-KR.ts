@@ -5175,6 +5175,7 @@ const koKR: AppResource = {
       recent: '최근 활동',
       customerMessage: '고객 메시지',
       said: '{{actor}}: {{text}}',
+      missingSubject: '연결된 레코드를 볼 수 없습니다.',
       gone: {
         ticket: '이 티켓은 삭제되었습니다.',
         task: '이 작업은 삭제되었습니다.',

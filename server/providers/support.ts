@@ -4,11 +4,14 @@ import {
   condition,
 } from '@nocobase/app-plugin-authorization/server';
 import type { Application } from '@nocobase/app-server/application';
+import { i18nToken } from '@nocobase/app-server/i18n';
+import { resolveUserLocale } from '@nocobase/app-plugin-users/server';
 import { loggingToken } from '@nocobase/app-server/logging';
 import { databaseManagerToken } from '@nocobase/db';
 import { ServiceProvider } from '@nocobase/service-provider';
 import {
   UserRoleScopeError,
+  userPreferencesServiceToken,
   userRoleScopeRegistryToken,
   type UserRoleScope,
 } from '@nocobase/app-plugin-users/server/tokens';
@@ -50,6 +53,7 @@ import {
   ticketsResource,
   WORKFLOWS_SETTINGS,
 } from '../support/resources.js';
+import { SUPPORT_CHANNEL_CONNECTIONS } from '../support/channel-connection.js';
 import { SERVICE_ACCOUNT_TABLES } from '../support/service-accounts.js';
 import { wakeDueTickets } from '../support/tickets.js';
 import { lifecycleRuntimeToken, lifecycleSweepToken } from './lifecycles.js';
@@ -69,7 +73,7 @@ const STAFF_ROLE = 'staff';
  * It also tells the two kinds of account apart for the user list, read-only: a portal account (a contact's, switched on
  * the contact) reads as `customer`, and the list's `role` filter finds `customer` accounts or every other, `staff`.
  */
-export const customerAccountGuard: UserRoleScope = {
+const customerAccountGuard = (app: Application): UserRoleScope => ({
   key: CUSTOMER_PORTAL_SCOPE,
   label: 'Customer portal',
   labelI18nKey: 'userRoleScopes.customerPortal',
@@ -129,8 +133,10 @@ export const customerAccountGuard: UserRoleScope = {
   },
   // Deleting an account is this application's to allow. It is refused while the account still answers for something,
   // so nothing is left with an owner nobody can act as; history (timelines, settings changes) keeps naming it.
-  assertCanDelete: async (userId, _actorId, connection) =>
-    assertNothingRestsOn(connection, userId),
+  assertCanDelete: async (userId, actorId, connection) =>
+    assertNothingRestsOn(connection, userId, () =>
+      chatAccountMessage(app, connection, actorId),
+    ),
   // What only serves the account itself goes with it.
   onDelete: async (userId, connection) => {
     for (const table of [
@@ -143,11 +149,29 @@ export const customerAccountGuard: UserRoleScope = {
         .where('userId', '=', userId)
         .execute();
   },
-};
+});
+
+// The role scope receives the administrator's ID and transaction, without an HTTP context.
+async function chatAccountMessage(
+  app: Application,
+  connection: DatabaseConnection,
+  actorId: string,
+) {
+  const preferences = app.container.resolve(userPreferencesServiceToken);
+  const i18n = app.container.resolve(i18nToken);
+  const locale = await resolveUserLocale(
+    { get: (id, key) => preferences.get(id, key, connection) },
+    i18n,
+    actorId,
+  );
+  await i18n.ensureLocaleLoaded(locale);
+  return i18n.getFixedT('nocosupport', locale)('accounts.chatServiceAccount');
+}
 
 async function assertNothingRestsOn(
   connection: DatabaseConnection,
   userId: string,
+  chatMessage: () => Promise<string>,
 ): Promise<void> {
   if (await isCustomerAccount(connection, userId))
     throw new UserRoleScopeError(
@@ -184,7 +208,9 @@ async function assertNothingRestsOn(
     if (await any(table, 'serviceUserId'))
       throw new UserRoleScopeError(
         'SERVICE_ACCOUNT_IN_USE',
-        'This account is how a connected integration acts: remove the integration instead.',
+        Object.values(SUPPORT_CHANNEL_CONNECTIONS).includes(table)
+          ? await chatMessage()
+          : 'This account is how a connected integration acts: remove the integration instead.',
       );
 }
 
@@ -258,7 +284,7 @@ export default class SupportProvider extends ServiceProvider<Application> {
     if (this.app.container.has(userRoleScopeRegistryToken))
       this.releaseGuard = this.app.container
         .resolve(userRoleScopeRegistryToken)
-        .register(customerAccountGuard);
+        .register(customerAccountGuard(this.app));
     if (!this.app.container.has(authorizationToken)) return;
     const authz = this.app.container.resolve(authorizationToken);
     const database = this.app.container.resolve(databaseManagerToken);

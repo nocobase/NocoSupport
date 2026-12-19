@@ -11,6 +11,7 @@ import type { Application } from '@nocobase/app-server/application';
 import { secretsServiceToken } from '@nocobase/app-server/secrets';
 import { findUndeclaredApiRoutes } from '@nocobase/app-server/router';
 import { createAppTest } from '@nocobase/app-testing/server';
+import type { Knex } from 'knex';
 import { afterAll, beforeAll, beforeEach, expect } from 'vitest';
 
 import { connectionsInternalToken } from '../../packages/app-plugin-connections/server/providers/connections.js';
@@ -383,7 +384,8 @@ async function world(testApp: TestApp, app: { container: any }) {
     });
     // What the old address took waits in the connection's webhook inbox until the next drain.
     await app.container.resolve(connectionsInternalToken).drain();
-    await service.drain();
+    // Recreating a connection replaces the channel that owns the in-flight delivery.
+    await support.channel().drain();
     return response;
   };
   return {
@@ -477,6 +479,10 @@ test('only who may manage it connects WhatsApp; Meta checks the token, and the t
 
   // Disconnecting deletes the connection: the page asks for everything again, and only who may manage it does it.
   expect((await send(w.agent, 'DELETE', '/supportWhatsapp')).status).toBe(403);
+  const channelAccount = () =>
+    app.container.resolve(supportWhatsappToken).serviceUserId();
+  const originalAccount = await channelAccount();
+  expect(originalAccount).toBeTruthy();
   const disconnected = await send(w.lead, 'DELETE', '/supportWhatsapp');
   expect(disconnected.status).toBe(200);
   expect(disconnected.body.data).toMatchObject({
@@ -488,6 +494,19 @@ test('only who may manage it connects WhatsApp; Meta checks the token, and the t
   ).toMatchObject({
     configured: false,
   });
+  expect(await channelAccount()).toBe(originalAccount);
+  expect(
+    (
+      await send(w.lead, 'PUT', '/supportWhatsapp', {
+        phoneNumberId: NUMBER,
+        accessToken: TOKEN,
+        appSecret: SECRET,
+        locale: 'zh-CN',
+        enabled: true,
+      })
+    ).status,
+  ).toBe(200);
+  expect(await channelAccount()).toBe(originalAccount);
 });
 
 test('a known number opens a ticket for its contact, and what follows continues it, even in one delivery', async ({
@@ -1330,4 +1349,119 @@ test('secrets kept from before connections are resealed into the connection at s
   const later = textMessage(w.waId, '重新连上了');
   expect((await w.deliver(delivery([later]))).status).toBe(200);
   expect((await messageRow(connection, later.id)).state).toBe('handled');
+});
+
+test('formatted phones follow contact edits and ambiguous full and local matches stay unbound', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const path = '/contacts/' + w.contact.id;
+  const edited = await send(w.lead, 'PATCH', path, {
+    version: w.contact.version,
+    phone: '+141555501-34',
+  });
+  expect(edited.status).toBe(200);
+  expect(edited.body.data.phone).toBe('+141555501-34');
+  expect(edited.body.data).not.toHaveProperty('phoneDigits');
+  expect(await w.support.chatSubject(w.waId)).toBeNull();
+  expect(await w.support.chatSubject('14155550134')).toMatchObject({
+    data: { contactId: w.contact.id },
+  });
+  const other = await send(w.lead, 'POST', '/contacts', {
+    name: 'Local',
+    companyId: w.company.id,
+    phone: '41555501-34',
+  });
+  expect(other.status).toBe(201);
+  const client = await connection.client<Knex>();
+  const queries: string[] = [];
+  const capture = ({ sql }: { sql: string }) => {
+    if (/phone_digits/iu.test(sql)) queries.push(sql.replace(/["`]/gu, ''));
+  };
+  client.on('query', capture);
+  try {
+    expect(await w.support.chatSubject('14155550134')).toBeNull();
+  } finally {
+    client.off('query', capture);
+  }
+  expect(queries).toEqual([
+    expect.stringMatching(/order by (?:contacts\.)?id asc limit/iu),
+  ]);
+  const cleared = await send(w.lead, 'PATCH', path, {
+    version: edited.body.data.version,
+    phone: null,
+  });
+  expect(cleared.status).toBe(200);
+  expect(await w.support.chatSubject('14155550134')).toMatchObject({
+    data: { contactId: other.body.data.id },
+  });
+});
+
+test('a direct chat follows two merges on its own connection after reconnecting', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp, app);
+  const first = textMessage(w.waId, 'Initial message');
+  await w.deliver(delivery([first]));
+  const { ticketId } = await messageRow(connection, first.id);
+  const thread = await connection.query
+    .selectFrom('messagingThreads')
+    .select(['chatId', 'rootMessageId'])
+    .where('subjectId', '=', ticketId)
+    .executeTakeFirstOrThrow();
+  const other = await app.container.resolve(connectionsToken).create({
+    platform: 'whatsapp',
+    name: 'Other number',
+    enabled: false,
+    settings: { phoneNumberId: '1000000099' },
+  });
+  const account = await w.support.serviceUserId();
+  expect((await send(w.lead, 'DELETE', '/supportWhatsapp')).status).toBe(200);
+  expect(
+    (
+      await send(w.lead, 'PUT', '/supportWhatsapp', {
+        phoneNumberId: NUMBER,
+        accessToken: TOKEN,
+        appSecret: SECRET,
+        enabled: true,
+      })
+    ).status,
+  ).toBe(200);
+  expect(await w.support.serviceUserId()).toBe(account);
+  expect(
+    await app.container.resolve(connectionsToken).get(other.id),
+  ).toMatchObject({ enabled: false, name: 'Other number' });
+  let target = ticketId;
+  for (const title of ['Related issue', 'Final destination']) {
+    const created = await send(w.lead, 'POST', '/tickets', {
+      companyId: w.company.id,
+      contactId: w.contact.id,
+      title,
+      priority: 'normal',
+    });
+    expect(created.status).toBe(201);
+    const targetId = created.body.data.id;
+    expect(
+      (await send(w.lead, 'POST', `/tickets/${target}/merge`, { targetId }))
+        .status,
+    ).toBe(200);
+    target = targetId;
+  }
+  const next = textMessage(w.waId, 'Following up');
+  expect(
+    await w.support.threadRoot(String(thread.chatId), next.id, other.id),
+  ).toBe(next.id);
+  expect(await w.support.threadRoot(String(thread.chatId), next.id)).toBe(
+    thread.rootMessageId,
+  );
+  await w.deliver(delivery([next]));
+  expect(await messageRow(connection, next.id)).toMatchObject({
+    state: 'handled',
+    ticketId: target,
+  });
+  await app.container.resolve(connectionsToken).remove(other.id);
 });

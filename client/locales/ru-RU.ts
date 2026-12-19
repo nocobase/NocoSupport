@@ -5421,6 +5421,7 @@ const ruRU: AppResource = {
       recent: 'Недавняя активность',
       customerMessage: 'Сообщение клиента',
       said: '{{actor}}: {{text}}',
+      missingSubject: 'Связанная запись недоступна.',
       gone: {
         ticket: 'Этот тикет удалён.',
         task: 'Эта задача удалена.',

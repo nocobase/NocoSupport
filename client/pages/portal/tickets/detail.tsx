@@ -54,18 +54,17 @@ import {
   usePortal,
 } from '../../../layouts/portal-me.js';
 import { PortalStatusBadge } from '../../support/badges.js';
-import { AttachFilesField } from '../../support/attachments/attach-files-field.js';
+import { ReplyFiles } from '../../support/tickets/reply-files.js';
 import {
   DescriptionEditor,
   type DescriptionEditorHandle,
 } from '../../support/attachments/lazy-description-editor.js';
 import { sendBlockedReason } from '../../support/attachments/drop.js';
-import { withoutFiles } from '../../support/attachments/inline-files.js';
 import {
-  freshFiles,
-  usePendingFiles,
-} from '../../support/attachments/use-pending-files.js';
-import { reasonOf, statusOf, unattachableFiles } from '../../support/errors.js';
+  useReplyDraft,
+  matchesReply,
+} from '../../support/tickets/use-ticket-files.js';
+import { statusOf } from '../../support/errors.js';
 import { useOlderEntries } from '../../support/tickets/detail/older-entries.js';
 import {
   ASIDE,
@@ -92,13 +91,8 @@ import {
   useEntryTimeline,
 } from '../../support/tickets/detail/timeline-data.js';
 import {
-  readDraft,
-  readDraftExtras,
-  writeDraft,
-  writeDraftExtras,
-} from '../../support/tickets/drafts.js';
-import {
   sendModifierKey,
+  type TicketFormat,
   useTicketFormat,
 } from '../../support/tickets/format.js';
 import { PortalLoadError } from '../load-error.js';
@@ -111,8 +105,6 @@ import type {
 
 const DETAIL_REFRESH_MS = 60_000;
 const MAX = 30000;
-/** The server keeps an unsent upload this long; a restored draft drops older files. */
-const RETENTION_HOURS = 24;
 
 interface ReplyInput {
   readonly content: string;
@@ -256,24 +248,10 @@ function PortalTicketContent({
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [refreshAll]);
 
-  const [titleElement, setTitleElement] = useState<HTMLSpanElement | null>(
-    null,
+  const { setTitleElement, focusTitle, notFoundRef } = useTicketFocus(
+    ticket,
+    gone,
   );
-  const focusTitle = useCallback(() => {
-    requestAnimationFrame(() => titleElement?.focus());
-  }, [titleElement]);
-  const focusOnLoad =
-    (location.state as { focusTitle?: boolean } | null)?.focusTitle === true;
-  const focusedRef = useRef(false);
-  useEffect(() => {
-    if (!focusOnLoad || focusedRef.current || !ticket || !titleElement) return;
-    focusedRef.current = true;
-    titleElement.focus();
-  }, [focusOnLoad, ticket, titleElement]);
-  const notFoundRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (gone) notFoundRef.current?.focus();
-  }, [gone]);
 
   const endRef = useRef<HTMLDivElement>(null);
   // A reply refused because the ticket closed meanwhile: kept here, as the composer goes once replies are off.
@@ -346,57 +324,15 @@ function PortalTicketContent({
 
   const propertyLabels = usePropertyLabels();
   const header = (
-    <PageHeader
-      // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
-      back={<BackButton />}
-      compact
-      // As on the staff's page, above the title: the number, and beside it what a customer comes to see, where it stands.
-      overline={
-        ticket ? (
-          <>
-            <span className='tabular-nums'>{format.number(ticket.number)}</span>
-            <PortalStatusBadge status={ticket.customerStatus} />
-          </>
-        ) : undefined
-      }
-      title={
-        <span
-          ref={setTitleElement}
-          tabIndex={-1}
-          className='break-words outline-none'
-        >
-          {ticket ? (
-            ticket.title
-          ) : notFound || request.error ? (
-            t('portal.ticket.title')
-          ) : (
-            <Skeleton className='inline-block h-8 w-56 align-middle' />
-          )}
-        </span>
-      }
-      // On the line above the title, as on the staff's page: the title keeps the whole width, on a phone too.
-      titleActions={
-        ticket ? (
-          <>
-            {ticket.canResolve ? (
-              <Button
-                variant='outline'
-                size='sm'
-                onClick={() => {
-                  setResolveError(undefined);
-                  setConfirming('open');
-                }}
-              >
-                <CircleCheckIcon
-                  data-icon='inline-start'
-                  className='text-(--status-success)'
-                />
-                {t('portal.resolve.action')}
-              </Button>
-            ) : null}
-          </>
-        ) : undefined
-      }
+    <TicketHeader
+      format={format}
+      ticket={ticket}
+      failed={Boolean(notFound || request.error)}
+      setTitleElement={setTitleElement}
+      onResolve={() => {
+        setResolveError(undefined);
+        setConfirming('open');
+      }}
     />
   );
 
@@ -459,86 +395,9 @@ function PortalTicketContent({
         <div className={MIDDLE}>
           <div className={cn(CONVERSATION, MIDDLE_EDGES)}>
             <div className={cn(CONVERSATION_HEAD, MIDDLE_EDGES)}>{header}</div>
-            {request.error &&
-            !isAccessDenied(request.error) &&
-            !isSharingOff(request.error) ? (
-              // A reload of the ticket on screen failed: it stays, said to be possibly out of date, with Retry (S4).
-              <PortalLoadError error={request.error} onRetry={reloadTicket} />
-            ) : null}
+            <RefreshWarning error={request.error} onRetry={reloadTicket} />
             <Conversation ticket={ticket} timeline={timeline} />
-            {ticket.customerStatus === 'resolved' ||
-            ticket.customerStatus === 'closed' ? (
-              // A note, not an alert: it informs and does not interrupt a screen reader (A8). A merged ticket's is amber,
-              // with the merge mark, as the team sees it: the conversation goes on elsewhere, which matters more than a
-              // ticket that ended.
-              <div
-                className={cn(
-                  'flex flex-col items-start gap-2 rounded-lg p-4 text-sm',
-                  ticket.mergedInto
-                    ? 'bg-(--status-warning-background) text-foreground'
-                    : 'border border-dashed text-muted-foreground',
-                )}
-              >
-                <p
-                  className={
-                    ticket.mergedInto ? 'flex items-start gap-2' : undefined
-                  }
-                >
-                  {ticket.mergedInto ? (
-                    <MergeIcon
-                      aria-hidden='true'
-                      className='mt-0.5 size-4 shrink-0 text-(--status-warning)'
-                    />
-                  ) : null}
-                  {ticket.mergedInto ? (
-                    // Merged into another of theirs: the conversation goes on there, which is where to write. The
-                    // number is the way there, as on the team's notice, not a button of its own.
-                    ticket.mergedInto.visible === false ? (
-                      // One the customer cannot open here, from mail or a chat: said, and followed up there.
-                      t('portal.ticket.mergedElsewhere', {
-                        number: ticket.mergedInto.number,
-                      })
-                    ) : (
-                      <span>
-                        {t('portal.ticket.mergedNoteBefore')}
-                        <Link
-                          to={{
-                            pathname: `../${encodeURIComponent(ticket.mergedInto.id)}`,
-                            search: location.search,
-                          }}
-                          relative='path'
-                          className='font-medium text-primary hover:text-primary/80'
-                        >
-                          #{ticket.mergedInto.number}
-                        </Link>
-                        {t('portal.ticket.mergedNoteAfter')}
-                      </span>
-                    )
-                  ) : ticket.reopensUntil ? (
-                    <ReopensOnReplyNote until={ticket.reopensUntil} />
-                  ) : ticket.closedReason === 'noReply' ? (
-                    t('portal.ticket.autoClosedNote')
-                  ) : (
-                    t('portal.ticket.closedNote')
-                  )}
-                </p>
-                {/* A reply brings this one back: a new ticket is for when it no longer can. A merged one points to
-                    the ticket it went into in its words instead. */}
-                {ticket.mergedInto || ticket.reopensOnReply ? null : (
-                  <Button
-                    variant='outline'
-                    size='sm'
-                    nativeButton={false}
-                    render={
-                      <Link to={{ pathname: 'new', search: location.search }} />
-                    }
-                  >
-                    <TicketPlusIcon data-icon='inline-start' />
-                    {t('portal.ticket.newTicket')}
-                  </Button>
-                )}
-              </div>
-            ) : null}
+            <TicketClosure ticket={ticket} />
             {unsent !== undefined && !ticket.canReply ? (
               <UnsentReply content={unsent} />
             ) : null}
@@ -588,49 +447,253 @@ function PortalTicketContent({
         <PageContainer className={PORTAL_PAGE}>{body}</PageContainer>
       </RouteChildPage>
       {ticket ? (
-        <AlertDialog
-          open={confirming !== null}
-          onOpenChange={(open) => {
-            if (!open && confirming !== 'busy') setConfirming(null);
-          }}
-        >
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>
-                {t('portal.resolve.title', { title: ticket.title })}
-              </AlertDialogTitle>
-              <AlertDialogDescription>
-                {t('portal.resolve.description', {
-                  count: ticket.reopenWithinDays,
-                })}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            {resolveError ? (
-              <p role='alert' className='text-sm text-destructive'>
-                {resolveError}
-              </p>
-            ) : null}
-            <AlertDialogFooter>
-              <AlertDialogCancel disabled={confirming === 'busy'}>
-                {t('portal.resolve.cancel')}
-              </AlertDialogCancel>
-              <Button
-                disabled={confirming === 'busy'}
-                focusableWhenDisabled
-                onClick={() => void resolve()}
-              >
-                {confirming === 'busy' ? (
-                  <Spinner data-icon='inline-start' />
-                ) : null}
-                {t('portal.resolve.confirm')}
-              </Button>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <ResolveDialog
+          ticket={ticket}
+          confirming={confirming}
+          resolveError={resolveError}
+          resolve={resolve}
+          onCancel={() => setConfirming(null)}
+        />
       ) : null}
       {/* New ticket opens over this ticket; closing returns here (§3.3). */}
       <Outlet context={outletContext} />
     </>
+  );
+}
+
+function useTicketFocus(ticket: PortalTicket | undefined, gone: boolean) {
+  const location = useLocation();
+  const [titleElement, setTitleElement] = useState<HTMLSpanElement | null>(
+    null,
+  );
+  const focusTitle = useCallback(() => {
+    requestAnimationFrame(() => titleElement?.focus());
+  }, [titleElement]);
+  const focusOnLoad =
+    (location.state as { focusTitle?: boolean } | null)?.focusTitle === true;
+  const focusedRef = useRef(false);
+  useEffect(() => {
+    if (!focusOnLoad || focusedRef.current || !ticket || !titleElement) return;
+    focusedRef.current = true;
+    titleElement.focus();
+  }, [focusOnLoad, ticket, titleElement]);
+  const notFoundRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (gone) notFoundRef.current?.focus();
+  }, [gone]);
+
+  return { setTitleElement, focusTitle, notFoundRef };
+}
+
+function TicketHeader({
+  format,
+  ticket,
+  failed,
+  setTitleElement,
+  onResolve,
+}: {
+  readonly ticket: PortalTicket | undefined;
+  readonly format: TicketFormat;
+  readonly failed: boolean;
+  readonly setTitleElement: (element: HTMLSpanElement | null) => void;
+  readonly onResolve: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <PageHeader
+      // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
+      back={<BackButton />}
+      compact
+      // As on the staff's page, above the title: the number, and beside it what a customer comes to see, where it stands.
+      overline={
+        ticket ? (
+          <>
+            <span className='tabular-nums'>{format.number(ticket.number)}</span>
+            <PortalStatusBadge status={ticket.customerStatus} />
+          </>
+        ) : undefined
+      }
+      title={
+        <span
+          ref={setTitleElement}
+          tabIndex={-1}
+          className='break-words outline-none'
+        >
+          {ticket ? (
+            ticket.title
+          ) : failed ? (
+            t('portal.ticket.title')
+          ) : (
+            <Skeleton className='inline-block h-8 w-56 align-middle' />
+          )}
+        </span>
+      }
+      // On the line above the title, as on the staff's page: the title keeps the whole width, on a phone too.
+      titleActions={
+        ticket ? (
+          <>
+            {ticket.canResolve ? (
+              <Button variant='outline' size='sm' onClick={onResolve}>
+                <CircleCheckIcon
+                  data-icon='inline-start'
+                  className='text-(--status-success)'
+                />
+                {t('portal.resolve.action')}
+              </Button>
+            ) : null}
+          </>
+        ) : undefined
+      }
+    />
+  );
+}
+
+// Keep a stale ticket on screen with Retry. Access changes are handled by the page.
+function RefreshWarning({
+  error,
+  onRetry,
+}: {
+  readonly error: unknown;
+  readonly onRetry: () => void;
+}): ReactElement | null {
+  if (!error || isAccessDenied(error) || isSharingOff(error)) return null;
+  return <PortalLoadError error={error} onRetry={onRetry} />;
+}
+
+function TicketClosure({
+  ticket,
+}: {
+  readonly ticket: PortalTicket;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const location = useLocation();
+  if (
+    ticket.customerStatus !== 'resolved' &&
+    ticket.customerStatus !== 'closed'
+  )
+    return null;
+  return (
+    // A note, not an alert: it informs and does not interrupt a screen reader (A8). A merged ticket's is amber,
+    // with the merge mark, as the team sees it: the conversation goes on elsewhere, which matters more than a
+    // ticket that ended.
+    <div
+      className={cn(
+        'flex flex-col items-start gap-2 rounded-lg p-4 text-sm',
+        ticket.mergedInto
+          ? 'bg-(--status-warning-background) text-foreground'
+          : 'border border-dashed text-muted-foreground',
+      )}
+    >
+      <p className={ticket.mergedInto ? 'flex items-start gap-2' : undefined}>
+        {ticket.mergedInto ? (
+          <MergeIcon
+            aria-hidden='true'
+            className='mt-0.5 size-4 shrink-0 text-(--status-warning)'
+          />
+        ) : null}
+        {ticket.mergedInto ? (
+          // Merged into another of theirs: the conversation goes on there, which is where to write. The
+          // number is the way there, as on the team's notice, not a button of its own.
+          ticket.mergedInto.visible === false ? (
+            // One the customer cannot open here, from mail or a chat: said, and followed up there.
+            t('portal.ticket.mergedElsewhere', {
+              number: ticket.mergedInto.number,
+            })
+          ) : (
+            <span>
+              {t('portal.ticket.mergedNoteBefore')}
+              <Link
+                to={{
+                  pathname: `../${encodeURIComponent(ticket.mergedInto.id)}`,
+                  search: location.search,
+                }}
+                relative='path'
+                className='font-medium text-primary hover:text-primary/80'
+              >
+                #{ticket.mergedInto.number}
+              </Link>
+              {t('portal.ticket.mergedNoteAfter')}
+            </span>
+          )
+        ) : ticket.reopensUntil ? (
+          <ReopensOnReplyNote until={ticket.reopensUntil} />
+        ) : ticket.closedReason === 'noReply' ? (
+          t('portal.ticket.autoClosedNote')
+        ) : (
+          t('portal.ticket.closedNote')
+        )}
+      </p>
+      {/* A reply brings this one back: a new ticket is for when it no longer can. A merged one points to
+          the ticket it went into in its words instead. */}
+      {ticket.mergedInto || ticket.reopensOnReply ? null : (
+        <Button
+          variant='outline'
+          size='sm'
+          nativeButton={false}
+          render={<Link to={{ pathname: 'new', search: location.search }} />}
+        >
+          <TicketPlusIcon data-icon='inline-start' />
+          {t('portal.ticket.newTicket')}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function ResolveDialog({
+  ticket,
+  confirming,
+  resolveError,
+  resolve,
+  onCancel,
+}: {
+  readonly ticket: PortalTicket;
+  readonly confirming: 'open' | 'busy' | null;
+  readonly resolveError: string | undefined;
+  readonly resolve: () => Promise<void>;
+  readonly onCancel: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <AlertDialog
+      open={confirming !== null}
+      onOpenChange={(open) => {
+        if (!open && confirming !== 'busy') onCancel();
+      }}
+    >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {t('portal.resolve.title', { title: ticket.title })}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {t('portal.resolve.description', {
+              count: ticket.reopenWithinDays,
+            })}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {resolveError ? (
+          <p role='alert' className='text-sm text-destructive'>
+            {resolveError}
+          </p>
+        ) : null}
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={confirming === 'busy'}>
+            {t('portal.resolve.cancel')}
+          </AlertDialogCancel>
+          <Button
+            disabled={confirming === 'busy'}
+            focusableWhenDisabled
+            onClick={() => void resolve()}
+          >
+            {confirming === 'busy' ? (
+              <Spinner data-icon='inline-start' />
+            ) : null}
+            {t('portal.resolve.confirm')}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
@@ -825,13 +888,10 @@ function PortalComposer({
   const api = useApiClient();
   const { session } = useAuthentication();
   const userId = session?.user.id;
-  const draftKey = `portal:${ticket.id}`;
   const [sending, setSending] = useState(false);
   const [fieldError, setFieldError] = useState<string>();
   const [checking, setChecking] = useState(false);
-  const [failure, setFailure] = useState<
-    'failed' | 'closed' | 'sessionExpired'
-  >();
+  const [failure, setFailure] = useState<SendFailure>();
   const editorRef = useRef<DescriptionEditorHandle>(null);
   // Back in the box for the next words, once the send has ended: it is read-only until then.
   const focusAfterSendRef = useRef(false);
@@ -849,25 +909,10 @@ function PortalComposer({
   const outcome = usePendingOutcome<ReplyInput>(
     `${userId}:portal:message:${ticket.id}`,
   );
-  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
-  const [restored] = useState(() =>
-    freshFiles(readDraftExtras(userId, draftKey).files ?? [], RETENTION_HOURS),
-  );
-  // A reply's files are listed under its words, as the conversation shows them, never written into them; a draft's
-  // come back there too, taken out of its text should it still name them.
-  const [text, setText] = useState(() =>
-    withoutFiles(readDraft(userId, draftKey), restored.kept).trim(),
-  );
-  const pending = usePendingFiles({
-    kind: 'portal',
-    initial: restored.kept,
-    onSessionExpired: () => setFailure('sessionExpired'),
-    onChange: (files) => writeDraftExtras(userId, draftKey, { files }),
-  });
-  const { setLocked } = pending;
-  useEffect(() => {
-    setLocked(outcome.unknown);
-  }, [outcome.unknown, setLocked]);
+  const { restored, text, setText, pending, handleFileError, clearSent } =
+    useReplyDraft('portal', userId, ticket.id, outcome.unknown, () =>
+      setFailure('sessionExpired'),
+    );
   const blockedReason = sendBlockedReason(pending, t);
   // "Write something or attach a file" goes once a file is added (the files are the message then).
   const shownError =
@@ -875,10 +920,6 @@ function PortalComposer({
       ? undefined
       : fieldError;
   const editorId = useId();
-
-  useEffect(() => {
-    writeDraft(userId, draftKey, text);
-  }, [userId, draftKey, text]);
 
   function contentError(
     value: string,
@@ -890,6 +931,26 @@ function PortalComposer({
     return undefined;
   }
 
+  function sendFailure(error: unknown, content: string) {
+    if (handleFileError(error, setFieldError)) return;
+    const status = statusOf(error);
+    if (status === 400) {
+      // The text as it is here explains the refusal, or the plain failure does (not "enter a reply" under text).
+      const local = contentError(text);
+      if (local) {
+        setChecking(true);
+        setFieldError(local);
+      } else setFailure('failed');
+    } else if (status === 404) onNotFound();
+    else if (status === 409) {
+      // Closed meanwhile: the text stays in the draft; the page then shows the closed note.
+      setFailure('closed');
+      onClosedMeanwhile(content);
+      onStale();
+    } else if (isAccessDenied(error)) onAccessEnded();
+    else if (status === 401) setFailure('sessionExpired');
+    else setFailure('failed');
+  }
   /** `again` repeats a reply whose result is unknown, exactly as it was sent (same operation key). */
   async function send(again?: ReplyInput): Promise<void> {
     if (sending) return;
@@ -923,42 +984,12 @@ function PortalComposer({
       );
       if (!result) return;
       setChecking(false);
-      // Sent again after an unknown result: text edited meanwhile stays for its own send.
-      if (!again || text.trim() === json.content) {
-        setText('');
-        writeDraft(userId, draftKey, '');
-      }
-      pending.clear();
-      writeDraftExtras(userId, draftKey, { files: [] });
+      clearSent(!again || text.trim() === json.content);
       // The appended message is the result; no toast (design §12).
       onPosted(result.data.message, result.data.ticket);
       focusAfterSendRef.current = true;
     } catch (error: unknown) {
-      const status = statusOf(error);
-      if (reasonOf(error) === 'FILE_NOT_ATTACHABLE')
-        pending.markNotAttachable(unattachableFiles(error));
-      else if (reasonOf(error) === 'TOO_MANY_ATTACHMENTS')
-        setFieldError(
-          t('attachments.tooManyOnSend', {
-            max: pending.policy?.maxFiles ?? pending.items.length,
-          }),
-        );
-      else if (status === 400) {
-        // The text as it is here explains the refusal, or the plain failure does (not "enter a reply" under text).
-        const local = contentError(text);
-        if (local) {
-          setChecking(true);
-          setFieldError(local);
-        } else setFailure('failed');
-      } else if (status === 404) onNotFound();
-      else if (status === 409) {
-        // Closed meanwhile: the text stays in the draft; the page then shows the closed note.
-        setFailure('closed');
-        onClosedMeanwhile(json.content);
-        onStale();
-      } else if (isAccessDenied(error)) onAccessEnded();
-      else if (status === 401) setFailure('sessionExpired');
-      else setFailure('failed');
+      sendFailure(error, json.content);
     } finally {
       setSending(false);
     }
@@ -974,24 +1005,14 @@ function PortalComposer({
       path: `portal/tickets/${encodeURIComponent(ticket.id)}/messages`,
       query: { limit: '50' },
     });
-    const sent = original.input.fileIds ?? [];
     const found = data.some(
       (message) =>
         message.kind === 'customer' &&
         message.fromMe &&
         recordedSince(message.at, original) &&
-        (sent.length > 0
-          ? sent.every((id) => message.files?.some((file) => file.id === id))
-          : message.content === original.input.content),
+        matchesReply(original.input, message),
     );
-    if (found && text.trim() === original.input.content) {
-      setText('');
-      writeDraft(userId, draftKey, '');
-    }
-    if (found) {
-      pending.clear();
-      writeDraftExtras(userId, draftKey, { files: [] });
-    }
+    if (found) clearSent(text.trim() === original.input.content);
     return found ? 'found' : 'notFound';
   }
 
@@ -1007,17 +1028,7 @@ function PortalComposer({
         check={check}
         onReleased={() => editorRef.current?.focus()}
       />
-      {failure === 'sessionExpired' ? (
-        <SessionExpiredAlert inline />
-      ) : failure && !(failure === 'failed' && outcome.unknown) ? (
-        <Alert variant='destructive'>
-          <AlertDescription>
-            {failure === 'closed'
-              ? t('portal.composer.closedMeanwhile')
-              : t('portal.composer.failed')}
-          </AlertDescription>
-        </Alert>
-      ) : null}
+      <ReplyFailure failure={failure} unknown={outcome.unknown} />
       <Field data-invalid={shownError ? true : undefined}>
         <DescriptionEditor
           ref={editorRef}
@@ -1042,13 +1053,7 @@ function PortalComposer({
         />
         {shownError ? <FieldError>{shownError}</FieldError> : null}
       </Field>
-      {restored.expired > 0 ? (
-        <p className='text-sm text-muted-foreground'>
-          {t('attachments.expiredDropped', { count: restored.expired })}
-        </p>
-      ) : null}
-      {/* The files the reply sends, each removable. */}
-      <AttachFilesField pending={pending} hideButton />
+      <ReplyFiles pending={pending} expired={restored.expired} />
       <div className='flex flex-wrap items-center justify-end gap-2'>
         {blockedReason ? (
           <span className='text-sm text-muted-foreground'>{blockedReason}</span>
@@ -1070,5 +1075,27 @@ function PortalComposer({
         </Button>
       </div>
     </section>
+  );
+}
+
+type SendFailure = 'failed' | 'closed' | 'sessionExpired';
+function ReplyFailure({
+  failure,
+  unknown,
+}: {
+  failure: SendFailure | undefined;
+  unknown: boolean;
+}) {
+  const { t } = useTranslation();
+  if (failure === 'sessionExpired') return <SessionExpiredAlert inline />;
+  if (!failure || (failure === 'failed' && unknown)) return null;
+  return (
+    <Alert variant='destructive'>
+      <AlertDescription>
+        {failure === 'closed'
+          ? t('portal.composer.closedMeanwhile')
+          : t('portal.composer.failed')}
+      </AlertDescription>
+    </Alert>
   );
 }

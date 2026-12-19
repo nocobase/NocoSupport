@@ -294,6 +294,22 @@ const posted = (api: ReturnType<typeof vi.fn>, path: string) =>
       (call as ApiCall).method === 'POST' && (call as ApiCall).path === path,
   )?.[0].json;
 
+it('keeps the form sender and the new contact name when switching contact modes', async () => {
+  const user = userEvent.setup();
+  await queue(decider, detail);
+  const name = await screen.findByLabelText(
+    new RegExp(enUS.formRequests.contactName),
+  );
+  expect(name).toHaveAttribute('maxlength', '64');
+  await user.clear(name);
+  await user.type(name, 'Casey');
+  await user.click(screen.getByText(enUS.mail.existingContact));
+  expect(name).not.toBeInTheDocument();
+  await user.click(screen.getByText(enUS.mail.newContact));
+  expect(screen.getByDisplayValue('Casey')).toBeVisible();
+  expect(screen.getByDisplayValue(detail.email)).toBeDisabled();
+});
+
 it('offers the matching contact but says it is unproved, and sends that contact', async () => {
   const user = userEvent.setup();
   const api = await queue(
@@ -343,6 +359,37 @@ it('says why a contact with another address cannot be used', async () => {
   expect(
     await screen.findByText(/replies would not reach the person who asked/),
   ).toBeTruthy();
+});
+
+it('keeps a new contact ready to retry when the mailbox is unavailable', async () => {
+  const user = userEvent.setup();
+  const api = await queue(
+    decider,
+    {
+      ...detail,
+      match: {
+        contact: { id: 'c1', name: 'Sam' },
+        company: { id: 'co1', name: 'Acme' },
+      },
+    },
+    (call) =>
+      call.method === 'POST' ? apiError(400, 'MAILBOX_DISABLED') : undefined,
+  );
+  await user.click(await screen.findByText(enUS.mail.newContact));
+  const name = screen.getByLabelText(new RegExp(enUS.formRequests.contactName));
+  await user.clear(name);
+  await user.type(name, 'Casey');
+  const convert = screen.getByRole('button', { name: 'Create ticket' });
+  await user.click(convert);
+  expect(
+    await screen.findByText(enUS.formRequests.mailboxUnavailable),
+  ).toBeVisible();
+  expect(posted(api, 'formRequests/r1/convert')).toEqual({
+    companyId: 'co1',
+    name: 'Casey',
+  });
+  expect(name).toHaveValue('Casey');
+  expect(convert).toBeEnabled();
 });
 
 it('sets a request aside only after asking', async () => {
@@ -437,4 +484,34 @@ it('opens the form’s address in a new tab', async () => {
   expect(open.getAttribute('href')).toMatch(/\/support-request$/u);
   expect(open.getAttribute('target')).toBe('_blank');
   expect(open.getAttribute('rel')).toBe('noreferrer');
+});
+
+it('locks simultaneous sends and waits for explicit recovery after a lost response', async () => {
+  let writes = 0;
+  await publicPage(true, (call) =>
+    call.method === 'POST'
+      ? ++writes === 1
+        ? apiError(500)
+        : { data: { received: true } }
+      : undefined,
+  );
+  const send = await screen.findByRole('button', { name: 'Send' });
+  for (const [label, value] of [
+    [/Your name/, 'Sam'],
+    [/^Email/, 'sam@acme.test'],
+    [/^Company/, 'Acme'],
+    [/Subject/, 'Printer'],
+    [/How can we help/, 'It jams'],
+  ] as const)
+    await userEvent.type(screen.getByLabelText(label), value);
+  const form = send.closest('form')!;
+  form.requestSubmit();
+  form.requestSubmit();
+  const discard = await screen.findByText(enUS.support.unknownOutcome.discard);
+  expect(send).toBeDisabled();
+  expect(writes).toBe(1);
+  await userEvent.click(discard);
+  await userEvent.click(send);
+  expect(await screen.findByText('Thanks, we have your request')).toBeTruthy();
+  expect(writes).toBe(2);
 });

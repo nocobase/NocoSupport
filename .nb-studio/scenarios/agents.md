@@ -5,6 +5,17 @@ function: Ticket assistance
 ```json
 [
   {
+    "key": "agents.company-title",
+    "title": "Ask the assistant for other company tickets by title",
+    "expected": "The results include only other visible tickets for the same company whose titles contain the search text regardless of capitalization.",
+    "permission": true
+  },
+  {
+    "key": "agents.reply-language",
+    "title": "Reply to a customer after translating the title and several messages",
+    "expected": "The suggested reply language follows the customer's latest messages even when the title is translated last in a different language."
+  },
+  {
     "key": "agents.triage",
     "title": "Triage a new ticket",
     "expected": "The timeline identifies the tags and priority applied by the agent."
@@ -54,9 +65,15 @@ function: Ticket assistance
     "permission": true
   },
   {
+    "key": "agents.run-details",
+    "title": "Review the work behind a ticket agent run",
+    "expected": "Ticket viewers see the run details for that ticket. People without ticket viewing permission receive a 403 response with no run details.",
+    "permission": true
+  },
+  {
     "key": "agents.evidence",
     "title": "Review how an assistant answered",
-    "expected": "The requester sees the exchange while colleagues see only the shared steps and effects.",
+    "expected": "The requester sees the exchange while colleagues see only the shared steps and effects. People without ticket viewing permission receive a 403 response.",
     "permission": true
   },
   {

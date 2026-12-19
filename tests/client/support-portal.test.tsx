@@ -18,6 +18,7 @@ import {
 } from '../../client/layouts/portal-me.js';
 import { PortalLayout } from '../../client/layouts/portal-layout.js';
 import { AppThemeProvider } from '../../client/theme/index.js';
+import { retryWithAttachment } from '../helpers/retry-with-attachment.js';
 import enUS from '../../client/locales/en-US.js';
 import PortalIndexPage from '../../client/pages/portal/index.js';
 import PortalTicketPage from '../../client/pages/portal/tickets/detail.js';
@@ -429,6 +430,29 @@ describe('portal list', () => {
     );
   });
 
+  it('keeps the company submitter, search, page and order when opening a ticket', async () => {
+    listAnswer = () => page([row], 30);
+    const search = '?contact=p-1&q=Export&page=2&sort=createdAt&order=desc';
+    await render('/portal/tickets/company' + search);
+    expect(
+      await screen.findByRole('link', { name: /Export fails/u }),
+    ).toHaveAttribute('href', '/portal/tickets/company/t-1' + search);
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: 'portal/tickets',
+        query: expect.objectContaining({
+          scope: 'company',
+          contactId: 'p-1',
+          q: 'Export',
+          page: '2',
+          sort: 'createdAt',
+          order: 'desc',
+          group: 'status',
+        }),
+      }),
+    );
+  });
+
   it('searches from a box in the header, with no filter menu beside it', async () => {
     await render('/portal/tickets/mine');
     await screen.findByRole('link', { name: /Export fails/u });
@@ -661,7 +685,7 @@ describe('new portal ticket', () => {
     // Within its limit the subject shows no counter: one shows only past it.
     expect(within(dialog).queryByText(/ \/ 80$/u)).not.toBeInTheDocument();
     await userEvent.type(
-      within(dialog).getByLabelText(/How can we help/u),
+      await within(dialog).findByLabelText(/How can we help/u),
       'It says permission denied.',
     );
     await userEvent.click(
@@ -683,7 +707,7 @@ describe('new portal ticket, impact', () => {
     const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText(/Subject/u), 'Export');
     await userEvent.type(
-      within(dialog).getByLabelText(/How can we help/u),
+      await within(dialog).findByLabelText(/How can we help/u),
       'It fails.',
     );
     if (choose) {
@@ -721,6 +745,24 @@ describe('new portal ticket, impact', () => {
 });
 
 describe('new portal ticket, refused fields', () => {
+  it('ends portal access when creation is refused without losing the entered subject', async () => {
+    createAnswer = () => apiError(403, 'PORTAL_ACCESS_DENIED');
+    await render('/portal/tickets/mine/new');
+    const dialog = within(await screen.findByRole('dialog'));
+    const subject = dialog.getByLabelText(/Subject/u);
+    await userEvent.type(subject, 'Export');
+    await userEvent.type(
+      await dialog.findByLabelText(/How can we help/u),
+      'It fails.',
+    );
+    await userEvent.click(
+      dialog.getByRole('button', { name: enUS.portal.new.create }),
+    );
+    await waitFor(() => expect(accessEnded).toHaveBeenCalled());
+    expect(subject).toHaveValue('Export');
+    expect(dialog.queryByText(enUS.portal.new.failed)).toBeNull();
+  });
+
   it('says the ticket was not created when the server refuses a field the form finds valid', async () => {
     createAnswer = () =>
       apiError(400, 'INVALID_INPUT', {
@@ -731,7 +773,7 @@ describe('new portal ticket, refused fields', () => {
     const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText(/Subject/u), 'Export');
     await userEvent.type(
-      within(dialog).getByLabelText(/How can we help/u),
+      await within(dialog).findByLabelText(/How can we help/u),
       'It fails.',
     );
     await userEvent.click(
@@ -754,7 +796,7 @@ describe('new portal ticket, refused fields', () => {
     const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText(/Subject/u), 'Export');
     await userEvent.type(
-      within(dialog).getByLabelText(/How can we help/u),
+      await within(dialog).findByLabelText(/How can we help/u),
       'It fails.',
     );
     await userEvent.click(
@@ -770,6 +812,33 @@ describe('new portal ticket, refused fields', () => {
 });
 
 describe('portal ticket page', () => {
+  it.each([true, false])(
+    'links a merged ticket only when its destination is visible (%s)',
+    async (visible) => {
+      ticketAnswer = () => ({
+        data: {
+          ...ticket,
+          customerStatus: 'closed',
+          canResolve: false,
+          canReply: false,
+          mergedInto: { id: 't-2', number: 1025, visible },
+        },
+      });
+      await render('/portal/tickets/mine/t-1');
+      if (visible)
+        expect(
+          await screen.findByRole('link', { name: '#1025' }),
+        ).toHaveAttribute('href', '/portal/tickets/mine/t-2');
+      else {
+        expect(
+          await screen.findByText(/Support continues there/u),
+        ).toBeVisible();
+        expect(screen.queryByRole('link', { name: '#1025' })).toBeNull();
+      }
+      expect(screen.queryByText(enUS.portal.ticket.newTicket)).toBeNull();
+    },
+  );
+
   it('says a reply reopens a resolved ticket, offering a new one only once it cannot', async () => {
     ticketAnswer = () => ({
       data: {
@@ -1532,7 +1601,7 @@ describe('an unknown result (5xx) on a portal write', () => {
     const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText(/Subject/u), 'Export');
     await userEvent.type(
-      within(dialog).getByLabelText(/How can we help/u),
+      await within(dialog).findByLabelText(/How can we help/u),
       'It fails.',
     );
     await userEvent.click(
@@ -1577,7 +1646,7 @@ describe('an unknown result (5xx) on a portal write', () => {
     const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText(/Subject/u), 'Export');
     await userEvent.type(
-      within(dialog).getByLabelText(/How can we help/u),
+      await within(dialog).findByLabelText(/How can we help/u),
       'It fails.',
     );
     await userEvent.click(
@@ -1632,6 +1701,22 @@ describe('portal reply files', () => {
     await userEvent.clear(found);
     return found;
   }
+
+  it('retries the same attachment and clears only this ticket’s draft', async () => {
+    postMessage = () => apiError(400, 'TOO_MANY_ATTACHMENTS');
+    await render('/portal/tickets/mine/t-1');
+    const text = await box();
+    await retryWithAttachment({
+      text,
+      current: 'portal:t-1',
+      other: 't-1',
+      sendLabel: enUS.portal.composer.send,
+      allowRetry: () => {
+        postMessage = answer;
+      },
+      requests: posted,
+    });
+  });
 
   it('lists the files under the words, removes one, and sends the rest without words', async () => {
     postMessage = answer;

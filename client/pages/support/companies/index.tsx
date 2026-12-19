@@ -97,7 +97,7 @@ const SERVICE_STATES = ['active', 'expiring', 'expired', 'none'] as const;
 export default function CompaniesPage(): ReactElement {
   const { t } = useTranslation();
   const location = useLocation();
-  const searchRef = useRef<HTMLInputElement>(null);
+  const filterRef = useRef<HTMLButtonElement>(null);
 
   const createPermission = useCan({
     resource: { type: 'composite', id: 'support.companies' },
@@ -164,7 +164,7 @@ export default function CompaniesPage(): ReactElement {
       params.delete('service');
     });
     setPickedOwner(null);
-    searchRef.current?.focus();
+    filterRef.current?.focus();
   }
 
   const { active } = useListLocation();
@@ -218,19 +218,19 @@ export default function CompaniesPage(): ReactElement {
         })
     : null;
 
-  // After a delete from the company's page, its row goes once the list refreshes: then focus the search box (A6).
-  const focusSearchAfterReloadRef = useRef(false);
+  // After a delete from the company's page, its row goes once the list refreshes: then focus the filter button (A6).
+  const focusFilterAfterReloadRef = useRef(false);
   useEffect(() => {
-    if (loading || !focusSearchAfterReloadRef.current) return;
-    focusSearchAfterReloadRef.current = false;
-    searchRef.current?.focus();
+    if (loading || !focusFilterAfterReloadRef.current) return;
+    focusFilterAfterReloadRef.current = false;
+    filterRef.current?.focus();
   }, [loading]);
 
   const outletContext = useMemo<ListOutletContext>(
     () => ({
       reload,
       afterDelete: () => {
-        focusSearchAfterReloadRef.current = true;
+        focusFilterAfterReloadRef.current = true;
         reload();
       },
     }),
@@ -341,7 +341,7 @@ export default function CompaniesPage(): ReactElement {
         error={error}
         onRetry={() => {
           reload();
-          searchRef.current?.focus();
+          filterRef.current?.focus();
         }}
       />
     );
@@ -514,6 +514,7 @@ export default function CompaniesPage(): ReactElement {
             ) : null}
             {/* The filters; New company is the row at the list's head, as New task is. */}
             <FilterMenu
+              triggerRef={filterRef}
               edge
               dimensions={filterDimensions}
               keyword={filterKeyword}
@@ -544,7 +545,7 @@ export default function CompaniesPage(): ReactElement {
           reload();
         }}
         onUncertain={reload}
-        deletedFocusRef={searchRef}
+        deletedFocusRef={filterRef}
       />
 
       {/* The create dialog and the company's page render here and refresh the list through its context. */}

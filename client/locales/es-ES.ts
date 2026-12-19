@@ -5344,6 +5344,7 @@ const esES: AppResource = {
       recent: 'Actividad reciente',
       customerMessage: 'Mensaje del cliente',
       said: '{{actor}}: {{text}}',
+      missingSubject: 'El registro vinculado no está disponible.',
       gone: {
         ticket: 'Este ticket se ha eliminado.',
         task: 'Esta tarea se ha eliminado.',

@@ -9,6 +9,7 @@ import {
   type AuthorizationDecision,
 } from '@nocobase/authorization/core';
 import {
+  isUniqueConstraintViolation,
   RepositoryError,
   type DatabaseManager,
   type Expression,
@@ -205,6 +206,14 @@ export function fieldError(
     message,
     fieldViolations: [{ field, reason, description: message }],
   });
+}
+
+/** Translate a racing business key only after the failed transaction has rolled back. */
+export function onDuplicate(taken: () => ApiError) {
+  return (error: unknown): never => {
+    if (isUniqueConstraintViolation(error)) throw taken();
+    throw error;
+  };
 }
 
 export function precondition(reason: string, message: string): ApiError {

@@ -5,6 +5,11 @@ function: Workflows and routing
 ```json
 [
   {
+    "key": "workflow.sort-tags",
+    "title": "Find the most frequently used ticket tags",
+    "expected": "The tag list shows ticket counts from highest to lowest."
+  },
+  {
     "key": "workflow.create-tag",
     "title": "Add a color-coded ticket tag",
     "expected": "The tag list includes the new name and color.",
@@ -92,6 +97,11 @@ function: Workflows and routing
     "title": "Set the customer reopening window",
     "expected": "The new period is recorded as a version of the workflow parameters.",
     "permission": true
+  },
+  {
+    "key": "workflow.tag-conflict",
+    "title": "Save the same tag name in two sessions",
+    "expected": "Only one tag has the name and the other session reports that the name is taken."
   }
 ]
 ```

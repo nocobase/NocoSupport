@@ -5435,6 +5435,7 @@ const deDE: AppResource = {
       recent: 'Letzte Aktivität',
       customerMessage: 'Kundennachricht',
       said: '{{actor}}: {{text}}',
+      missingSubject: 'Der verknüpfte Datensatz ist nicht verfügbar.',
       gone: {
         ticket: 'Dieses Ticket wurde gelöscht.',
         task: 'Diese Aufgabe wurde gelöscht.',

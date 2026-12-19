@@ -27,7 +27,7 @@ import { IM_CHAT_CONTACTS } from '../../providers/support-im/values.js';
 
 import { companyLogos, type CompanyLogoView } from '../../support/files.js';
 import { aggregateInstant } from '../../support/ticket-rows.js';
-import { normalizePhone } from '../../support/values.js';
+import { contactPhoneFields, normalizePhone } from '../../support/values.js';
 import {
   Contact as ContactSchema,
   ContactDetail,
@@ -58,6 +58,7 @@ import {
   iso,
   ListMeta,
   notFound,
+  onDuplicate,
   ownerInvalid,
   policyOf,
   precondition,
@@ -744,7 +745,7 @@ export function contactRoutes(
                 id,
                 name: input.name,
                 companyId: input.companyId,
-                phone,
+                ...contactPhoneFields(phone),
                 email,
                 jobTitle: input.jobTitle || null,
                 gender: input.gender ?? 'unknown',
@@ -756,7 +757,8 @@ export function contactRoutes(
                 createdAt: now,
                 updatedAt: now,
               },
-            });
+            })
+            .catch(onDuplicate(emailTaken));
           if (!input.portalAccess)
             return { record: created, previous, password: undefined };
           // The portal account is created with the contact, in the same transaction, as an edit turning access on.
@@ -864,7 +866,11 @@ export function contactRoutes(
         'ownerId',
         'portalAccess',
       ]);
-      if (input.phone !== undefined) values.phone = phoneValue(input.phone);
+      if (input.phone !== undefined)
+        Object.assign(
+          values,
+          contactPhoneFields(phoneValue(input.phone) ?? null),
+        );
       if (input.email !== undefined) values.email = input.email;
       if (input.jobTitle !== undefined)
         values.jobTitle = input.jobTitle || null;
@@ -914,7 +920,8 @@ export function contactRoutes(
                 filter: { id: contactId },
                 ifVersion: input.version,
                 values: { ...values, updatedAt: new Date() },
-              });
+              })
+              .catch(onDuplicate(emailTaken));
             // The portal account follows the contact in the same transaction; the account link is the server's.
             const company = await connection.query
               .selectFrom('companies')

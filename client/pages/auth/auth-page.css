@@ -1,20 +1,6 @@
-/* Authentication surfaces have their own palette; application pages keep the selected theme. */
-.dark .auth-page {
-  --background: #141923;
-  --foreground: #eef1f7;
-  --card: #1b2230;
-  --muted-foreground: #a4adbd;
-  --primary: #526bc7;
-  --primary-foreground: #ffffff;
-  --border: #30394b;
-  --input: #3b475c;
-  --ring: #8198ed;
-}
-
 .dark .auth-page > aside {
   border-color: transparent;
-  /* A shade off the form's side, in the same navy, where the layout's muted ground would be a neutral grey. */
-  background-color: #192130;
+  background-color: var(--sidebar);
 }
 
 .dark .auth-page [data-slot='input'],

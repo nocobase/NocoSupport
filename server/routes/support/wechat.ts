@@ -34,6 +34,7 @@ import {
   type SupportWechat,
 } from '../../providers/support-wechat.js';
 import { WECHAT_SETTINGS } from '../../support/resources.js';
+import { connectionForSave } from './im-connection.js';
 import { imGroupRoutes } from './im-groups.js';
 import {
   requireSettings,
@@ -260,26 +261,13 @@ export function wechatRoutes(deps: WechatRouteDeps): Hono<SupportEnv> {
       const input = c.req.valid('json');
       const support = wechat();
       const connections = deps.connections();
-      if (!connections.canSeal)
-        throw new ApiError({
-          status: 'FAILED_PRECONDITION',
-          reason: 'WECHAT_SECRETS_NOT_CONFIGURED',
-          domain: SUPPORT_DOMAIN,
-          message:
-            'The application has no master keys to keep the secret with.',
-        });
       const id = support.connectionId;
-      const existing = await support.record();
-      if (!input.appSecret && !existing)
-        throw new ApiError({
-          status: 'INVALID_ARGUMENT',
-          reason: 'INVALID_INPUT',
-          domain: SUPPORT_DOMAIN,
-          message: 'Enter the secret.',
-          fieldViolations: [
-            { field: 'appSecret', description: 'Enter this secret.' },
-          ],
-        });
+      const existing = await connectionForSave(support, input, {
+        fields: ['appSecret'],
+        keeps: 'secret',
+        message: 'Enter the secret.',
+        description: 'Enter this secret.',
+      });
       const saved = existing ? await support.open() : undefined;
       const appSecret = input.appSecret ?? saved?.secrets.appSecret ?? '';
       try {
@@ -287,11 +275,7 @@ export function wechatRoutes(deps: WechatRouteDeps): Hono<SupportEnv> {
       } catch (error) {
         throw refused(error);
       }
-      // Tickets need someone to have created them: the channel's own account, made once per connection.
-      if (!(await support.serviceUserId()))
-        await support.setServiceUserId(
-          (await accounts.createServiceAccount({ name: 'WeChat' })).id,
-        );
+      await support.ensureAccount(accounts, 'WeChat');
       if (input.locale) await support.setLocale(input.locale);
       // The callback's token and key are made once and kept, so what was pasted into WeCom's console stays right.
       const secrets = {
@@ -308,18 +292,11 @@ export function wechatRoutes(deps: WechatRouteDeps): Hono<SupportEnv> {
         enabled: input.enabled,
         settings: { corpId: input.corpId },
       };
-      if (existing)
-        await connections.update(id, {
-          ...values,
-          ...(Object.keys(secrets).length ? { secrets } : {}),
-        });
-      else
-        await connections.create({
-          id,
-          platform: 'wechat',
-          ...values,
-          secrets: { appSecret, ...secrets },
-        });
+      await support.saveConnection(
+        existing,
+        { ...values, ...(Object.keys(secrets).length ? { secrets } : {}) },
+        { appSecret, ...secrets },
+      );
       // What signing in proved, as the connection's identity.
       await connections.test(id);
       return c.json({ data: await appView(await support.record()) });
@@ -421,7 +398,6 @@ export function wechatRoutes(deps: WechatRouteDeps): Hono<SupportEnv> {
       const support = wechat();
       // Support keeps its id for the next connection.
       await support.remove();
-      await support.setServiceUserId(null);
       return c.json({ data: await appView(undefined) });
     },
   );

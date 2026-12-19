@@ -33,6 +33,7 @@ import {
   isVersionConflict,
   iso,
   notFound,
+  onDuplicate,
   precondition,
   recordChanged,
   requireSettings,
@@ -379,34 +380,36 @@ export function serviceRoutes(
       const input = c.req.valid('json');
       const values = serviceValues(input);
       const id = randomUUID();
-      const record = await database.transaction(async (connection) => {
-        if (await nameTaken(connection, input.name)) throw nameTakenError();
-        const anyDefault = await connection.query
-          .selectFrom('services')
-          .select('id')
-          .where('isDefault', '=', true)
-          .executeTakeFirst();
-        if (!anyDefault) {
-          if (!input.enabled) throw defaultRequired();
-          values.isDefault = true;
-        }
-        if (values.isDefault) await clearOtherDefaults(connection, id);
-        if (values.sort === undefined) {
-          // Last in the catalog's order.
-          const last = await connection.query
+      const record = await database
+        .transaction(async (connection) => {
+          if (await nameTaken(connection, input.name)) throw nameTakenError();
+          const anyDefault = await connection.query
             .selectFrom('services')
-            .select('sort')
-            .orderBy('sort', 'desc')
-            .limit(1)
+            .select('id')
+            .where('isDefault', '=', true)
             .executeTakeFirst();
-          values.sort = (last ? Number(last.sort) : 0) + 10;
-        }
-        const now = new Date();
-        const { record } = await connection.repository('services').createOne({
-          values: { ...values, id, createdAt: now, updatedAt: now },
-        });
-        return record;
-      });
+          if (!anyDefault) {
+            if (!input.enabled) throw defaultRequired();
+            values.isDefault = true;
+          }
+          if (values.isDefault) await clearOtherDefaults(connection, id);
+          if (values.sort === undefined) {
+            // Last in the catalog's order.
+            const last = await connection.query
+              .selectFrom('services')
+              .select('sort')
+              .orderBy('sort', 'desc')
+              .limit(1)
+              .executeTakeFirst();
+            values.sort = (last ? Number(last.sort) : 0) + 10;
+          }
+          const now = new Date();
+          const { record } = await connection.repository('services').createOne({
+            values: { ...values, id, createdAt: now, updatedAt: now },
+          });
+          return record;
+        })
+        .catch(onDuplicate(nameTakenError));
       return c.json({ data: serviceView(record, 0) }, 201);
     },
   );
@@ -504,24 +507,28 @@ export function serviceRoutes(
       const { version, ...input } = c.req.valid('json');
       const values = serviceValues(input);
       try {
-        const record = await database.transaction(async (connection) => {
-          const current = await connection
-            .repository('services')
-            .findOne({ filter: { id: serviceId } });
-          if (!current) throw serviceNotFound(serviceId);
-          if (current.isDefault && !input.isDefault) throw defaultRequired();
-          if (await nameTaken(connection, input.name, serviceId))
-            throw nameTakenError();
-          if (input.isDefault && !current.isDefault)
-            await clearOtherDefaults(connection, serviceId);
-          const { record } = await connection.repository('services').updateOne({
-            filter: { id: serviceId },
-            ifVersion: version,
-            values: { ...values, updatedAt: new Date() },
-          });
-          await applyServiceWarnings(connection, serviceId, input.warnBefore);
-          return record;
-        });
+        const record = await database
+          .transaction(async (connection) => {
+            const current = await connection
+              .repository('services')
+              .findOne({ filter: { id: serviceId } });
+            if (!current) throw serviceNotFound(serviceId);
+            if (current.isDefault && !input.isDefault) throw defaultRequired();
+            if (await nameTaken(connection, input.name, serviceId))
+              throw nameTakenError();
+            if (input.isDefault && !current.isDefault)
+              await clearOtherDefaults(connection, serviceId);
+            const { record } = await connection
+              .repository('services')
+              .updateOne({
+                filter: { id: serviceId },
+                ifVersion: version,
+                values: { ...values, updatedAt: new Date() },
+              });
+            await applyServiceWarnings(connection, serviceId, input.warnBefore);
+            return record;
+          })
+          .catch(onDuplicate(nameTakenError));
         const counts = await companyCounts(database, [serviceId]);
         return c.json({
           data: serviceView(record, counts.get(serviceId) ?? 0),

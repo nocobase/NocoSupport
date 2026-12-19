@@ -83,7 +83,7 @@ const EMPLOYED = ['true', 'false'] as const;
 export default function ContactsPage(): ReactElement {
   const { t } = useTranslation();
   const location = useLocation();
-  const searchRef = useRef<HTMLInputElement>(null);
+  const filterRef = useRef<HTMLButtonElement>(null);
 
   const createPermission = useCan({
     resource: { type: 'composite', id: 'support.contacts' },
@@ -144,7 +144,7 @@ export default function ContactsPage(): ReactElement {
       params.delete('employed');
       params.delete('portalAccess');
     });
-    searchRef.current?.focus();
+    filterRef.current?.focus();
   }
 
   const { active } = useListLocation();
@@ -189,18 +189,18 @@ export default function ContactsPage(): ReactElement {
     ? rows?.find((row) => row.companyId === companyId)?.company?.name
     : undefined;
 
-  const focusSearchAfterReloadRef = useRef(false);
+  const focusFilterAfterReloadRef = useRef(false);
   useEffect(() => {
-    if (loading || !focusSearchAfterReloadRef.current) return;
-    focusSearchAfterReloadRef.current = false;
-    searchRef.current?.focus();
+    if (loading || !focusFilterAfterReloadRef.current) return;
+    focusFilterAfterReloadRef.current = false;
+    filterRef.current?.focus();
   }, [loading]);
 
   const outletContext = useMemo<ContactsOutletContext>(
     () => ({
       reload,
       afterDelete: () => {
-        focusSearchAfterReloadRef.current = true;
+        focusFilterAfterReloadRef.current = true;
         reload();
       },
     }),
@@ -308,7 +308,7 @@ export default function ContactsPage(): ReactElement {
         error={error}
         onRetry={() => {
           reload();
-          searchRef.current?.focus();
+          filterRef.current?.focus();
         }}
       />
     );
@@ -410,6 +410,7 @@ export default function ContactsPage(): ReactElement {
             ) : null}
             {/* The filters; New contact is the row at the list's head, as New task is. */}
             <FilterMenu
+              triggerRef={filterRef}
               edge
               dimensions={filterDimensions}
               keyword={filterKeyword}
@@ -439,7 +440,7 @@ export default function ContactsPage(): ReactElement {
           reload();
         }}
         onUncertain={reload}
-        deletedFocusRef={searchRef}
+        deletedFocusRef={filterRef}
       />
 
       {/* The create dialog and a contact's drawer render here, over the filtered list. */}

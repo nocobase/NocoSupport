@@ -9,7 +9,7 @@ description: Use when an App or platform plugin takes part in two-way chat with 
 
 ## Use this Skill when
 
-- Adding a chat platform: extend `MessagingChannel` and add the channel with `messagingToken.addChannel(channel)` from a provider's `boot()`.
+- Adding a chat platform: extend `MessagingChannel` and add the channel with `messagingToken.addChannel(channel)` when the connection becomes available.
 - Making messages mean something: register one handler per subject type (such as `ticket`) with `messagingToken.handle(handler)`.
 - Sending into a chat thread from business code, in the business's transaction: `messagingToken.send(connection, {...})`.
 - Binding a chat to a record, requeueing what waited for that binding, or retrying a failed outbound message.
@@ -20,7 +20,7 @@ Do not use it for a platform's credentials, signatures or webhooks, and do not q
 
 Everything is exported from `@nocobase/app-plugin-messaging/server`.
 
-- `messagingToken` (`MessagingService`): `addChannel`, `channel(platform, connectionId)`, `channels()`, `handle(handler)`, `receive(platform, connectionId, inbound)`, `send(connection, outbound)`, `bindChat(connection, { platform, connectionId, chatId }, subject | null)`, `requeue(chatRef)`, `retry(outboundId, subject?)`, `chats(filter)`, `threads(subject)`, `drain()`, `prune()`.
+- `messagingToken` (`MessagingService`): `addChannel`, `removeChannel?.(platform, connectionId)`, `channel(platform, connectionId)`, `channels()`, `handle(handler)`, `receive(platform, connectionId, inbound)`, `send(connection, outbound)`, `bindChat(connection, { platform, connectionId, chatId }, subject | null)`, `requeue(chatRef)`, `retry(outboundId, subject?)`, `chats(filter)`, `threads(subject)`, `drain()`, `prune()`.
 - `MessagingChannel`, the abstract class a platform extends. The platform implements `platform`, `connectionId`, `app()` (its settings row; nothing is taken in or sent unless `enabled`), `send(app, target)`, `chatDetails(app, chatId, inbound)`, `senderName(app, chatId, senderId)`, `read(app, inbound, locale)`, `errorCode(error)` and `defaultLocale(app)`, and may override `rootOf`, `isPermanent`, `fetchFiles`, `refusedOf`, `fileKeys`, `refreshChat` and `byPerson`. It calls `store(inbound)` the moment a message that could concern the business arrives, `isBoundThread(rootMessageId)` to decide that, and `addChat`, `markExternal`, `renameChat`, `removeChat` and `deliveryFailed` as the platform reports chat changes. Public helpers: `drain()`, `prune()`, `bindChat`, `requeueChat`, `retry`, `senderNameOf`, `isOffline`, `messagingOff()`, `connectionStatus`.
 - `MESSAGING_CAPABILITY` (`messaging`): the capability a chat platform declares on its connection platform (`capabilities: [{ id: MESSAGING_CAPABILITY }]`) so a connection can switch two-way chat off; a platform with a long-lived connection opens nothing in `start` while it is off, and a webhook platform answers a delivery with `skip`. `MESSAGING_OFF`: the `lastError` of what was owed while it was off.
 - `MessagingHandler`: `subjectType`, `onMessage(context)` (required), and the optional hooks `admit`, `locale`, `onFailed`, `prepare`, `onUndelivered`, `offline`, `chatRegistered`, `chatAdded`, `chatRemoved`. `MessagingIgnored` is thrown from `onMessage` to roll its writes back and record the message as ignored.
@@ -48,7 +48,7 @@ Pages over what a chat means to the business, such as which customer a channel b
    });
    ```
 
-3. Add each platform channel from its provider's `boot()` with `addChannel`. The plugin's job drains every channel every 5 seconds and once at shutdown, and prunes hourly; a channel never schedules its own drain.
+3. For webhook platforms, register existing connections with `addChannel` in `start()`. Subscribe to `connections.onChange` for new connections and call `removeChannel?.(platform, connectionId)` on deletion when supported. Clear the cached channel on deletion and unsubscribe on shutdown. The plugin's job drains every channel every 5 seconds and once at shutdown, and prunes hourly; a channel never schedules its own drain.
 4. Queue replies with `send(connection, { key, platform, connectionId, chatId, targetMessageId, kind, text, subject, resultId, payload })` inside the transaction that wrote what they send.
 
 ## How a message is handled

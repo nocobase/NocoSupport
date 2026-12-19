@@ -25,7 +25,7 @@ import {
   type ChannelNotificationRuntime,
   type RuleTarget,
 } from './channel-notifications.js';
-import { allTicketsPath } from './inbox-senders.js';
+import { allTicketsPath } from './paths.js';
 import { slaView } from './sla.js';
 import { slaPolicyOfRow, slaRecordOf, toDate } from './ticket-rows.js';
 import { userNames } from './tickets.js';

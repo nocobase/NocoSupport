@@ -1,13 +1,15 @@
+import { randomUUID } from 'node:crypto';
 import { OPENING } from '../../providers/support-agents/translate.js';
 import type { SupportMailService } from '../../providers/support-mail/service.js';
 import type { SupportWhatsapp } from '../../providers/support-whatsapp.js';
-import { randomUUID } from 'node:crypto';
+import { ticketList, type PagedReader } from '../../providers/ticket-list.js';
+import { activeUsers } from '../../support/records.js';
 
 import type { AuthorizationContext } from '@nocobase/app-plugin-authorization/server';
 import {
+  ApiError,
   apiErrorResponse,
   apiErrorResponses,
-  ApiError,
   apiValidator,
   dataResponse,
   describeRoute,
@@ -17,7 +19,6 @@ import {
 } from '@nocobase/app-server/router';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import type { LifecycleRuntime } from '@nocobase/lifecycle';
-import type { RepositorySort } from '@nocobase/repository-input';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
@@ -26,12 +27,18 @@ import {
   settleDraftOnReply,
   settleTriageTakenBack,
 } from '../../support/agent-runs.js';
+import {
+  attachFiles,
+  deleteFiles,
+  FILES_COLLECTION,
+  filesOf,
+} from '../../support/files.js';
 import { TICKETS_RESOURCE } from '../../support/resources.js';
+import { slaSchedule } from '../../support/sla.js';
+import { deleteTicket } from '../../support/ticket-delete.js';
 import { writeTicketEntry } from '../../support/ticket-reply.js';
-import { slaSchedule, startOfLocalDay } from '../../support/sla.js';
 import { parseJson, slaRecordOf } from '../../support/ticket-rows.js';
 import {
-  activeUsers,
   appendEntry,
   createTicket,
   entryViews,
@@ -39,24 +46,24 @@ import {
   serviceOptionsOf,
   slaPolicyFor,
   ticketDetail,
-  ticketSummaries,
   updateTicketIf,
   type TicketDetailView,
 } from '../../support/tickets.js';
-import {
-  addDays,
-  PRIORITIES,
-  TICKET_STATES,
-  type Priority,
-} from '../../support/values.js';
+import { type Priority } from '../../support/values.js';
 import { ticketApprovalCount } from './approval-access.js';
 import {
-  attachFiles,
-  deleteFiles,
-  FILES_COLLECTION,
-  filesOf,
-} from '../../support/files.js';
-import { deleteTicket } from '../../support/ticket-delete.js';
+  fieldError,
+  ListMeta,
+  policyOf,
+  precondition,
+  recordChanged,
+  requireAction,
+  str,
+  SUPPORT_DOMAIN,
+  userIdOf,
+  type SupportEnv,
+} from './shared.js';
+import { linkedTaskCount } from './task-access.js';
 import {
   availableTransitions,
   denied,
@@ -68,107 +75,29 @@ import {
   ticketNotFound,
   ticketPolicy,
 } from './ticket-access.js';
-import { linkedTaskCount } from './task-access.js';
 import {
+  ClaimTicketInput,
   CreatedEntries,
   CreateEntryInput,
-  Entry as EntrySchema,
-  EntryParams,
   CreateTicketInput,
   EntriesMeta,
   EntriesQuery,
   Entry,
+  EntryParams,
+  Entry as EntrySchema,
   IdempotencyHeader,
   ListTicketsQuery,
   ServiceOption,
   TicketDetail as TicketDetailSchema,
   TicketParams,
   TicketSummary,
-  ClaimTicketInput,
   UpdateNoteInput,
   UpdateTicketInput,
 } from './ticket-schemas.js';
-import {
-  SUPPORT_DOMAIN,
-  allOf,
-  fieldError,
-  ListMeta,
-  policyOf,
-  recordChanged,
-  requireAction,
-  str,
-  precondition,
-  userIdOf,
-  type Condition,
-  type SupportEnv,
-} from './shared.js';
 
 type Row = Record<string, unknown>;
-type Sort = RepositorySort<Row>;
-
-/** The part of a policy-bound Repository a paged list needs. */
-interface PagedReader {
-  count(options: { filter?: Condition }): Promise<number>;
-  findMany(options: {
-    filter?: Condition;
-    sort: Sort;
-    limit: number;
-    offset: number;
-  }): Promise<Row[]>;
-}
-
 const tags = ['Tickets'];
 const view = { resource: TICKETS_RESOURCE, action: 'view' } as const;
-
-interface Bucket {
-  where: Condition | undefined;
-  sort: Sort;
-}
-
-const and = (
-  conditions: readonly (Condition | false | undefined | null | '')[],
-) => allOf(conditions).filter;
-
-/**
- * Pages through `buckets` as if they were one list in that order: counts each, then reads only the rows the page
- * needs. A fixed number of queries, so an order that SQL cannot express on one column still pages in the database.
- */
-async function pageBuckets(
-  repository: PagedReader,
-  buckets: readonly Bucket[],
-  page: number,
-  pageSize: number,
-): Promise<{ rows: Row[]; total: number }> {
-  const counts = await Promise.all(
-    buckets.map((bucket) =>
-      repository.count(bucket.where ? { filter: bucket.where } : {}),
-    ),
-  );
-  const total = counts.reduce((sum, count) => sum + count, 0);
-  let offset = (page - 1) * pageSize;
-  let remaining = pageSize;
-  const reads: Promise<Row[]>[] = [];
-  for (const [index, bucket] of buckets.entries()) {
-    const count = counts[index];
-    if (remaining <= 0) break;
-    if (offset >= count) {
-      offset -= count;
-      continue;
-    }
-    const take = Math.min(remaining, count - offset);
-    reads.push(
-      repository.findMany({
-        ...(bucket.where ? { filter: bucket.where } : {}),
-        sort: bucket.sort,
-        limit: take,
-        offset,
-      }),
-    );
-    remaining -= take;
-    offset = 0;
-  }
-  return { rows: (await Promise.all(reads)).flat(), total };
-}
 
 export interface TicketRouteDeps {
   database: DatabaseManager;
@@ -243,9 +172,6 @@ const principalOf = (appName: string, userId: string) => `${appName}:${userId}`;
 
 const sameIds = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && [...a].sort().join() === [...b].sort().join();
-
-/** The most numbers a search by part of one looks among, newest first. */
-const NUMBER_MATCHES = 500;
 
 async function tagIdsOf(connection: DatabaseConnection, ticketId: string) {
   const rows = await connection.query
@@ -337,345 +263,7 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
         .repository('tickets')
         .withPolicy(policyOf(c, 'tickets')) as unknown as PagedReader;
 
-      const unfinished: Condition = (f) =>
-        f.or([f.string('status').eq('open'), f.string('status').eq('paused')]);
-      // As `storedSlaStatus` says it: an unfinished ticket by what is still overdue, a reply given late being over; a done one
-      // by whether it kept to its targets.
-      const breached: Condition = (f) =>
-        f.or([
-          f.and([
-            f.string('status').eq('done'),
-            f.boolean('slaBreached').isTrue(),
-          ]),
-          f.and([
-            f.date('slaDueAt').notEmpty(),
-            f.date('slaDueAt').notAfter(now),
-          ]),
-        ]);
-      // Only ever asked of unfinished tickets: a done one has no due time, and nothing to warn of.
-      const notBreached: Condition = (f) =>
-        f.or([f.date('slaDueAt').empty(), f.date('slaDueAt').after(now)]);
-      const warning: Condition = (f) =>
-        f.and([
-          f.date('slaWarnAt').notEmpty(),
-          f.date('slaWarnAt').notAfter(now),
-        ]);
-      const quiet: Condition = (f) =>
-        f.and([
-          notBreached(f),
-          f.or([f.date('slaWarnAt').empty(), f.date('slaWarnAt').after(now)]),
-        ]);
-
-      // The customer is waiting for a reply, whether or not an SLA times it.
-      const awaitingReply: Condition = (f) =>
-        f.or([
-          f.date('firstRespondedAt').empty(),
-          f.date('nextResponseStartedAt').notEmpty(),
-        ]);
-
-      const owner: Condition = (f) => f.string('ownerId').eq(me);
-      const participant: Condition = (f) =>
-        f
-          .relation('participantLinks')
-          .some((link) => link.string('userId').eq(me));
-
-      const statusFilter: Condition | undefined =
-        query.status === 'unfinished'
-          ? unfinished
-          : query.status
-            ? (f) => f.string('status').eq(query.status!)
-            : undefined;
-      // Queues of work leave done tickets out unless a status is asked for.
-      const defaultStatus: Condition | undefined =
-        statusFilter ??
-        ((query.view === 'mine' && query.includeDone !== 'true') ||
-        query.view === 'warning' ||
-        query.view === 'breached' ||
-        query.view === 'awaitingReply'
-          ? unfinished
-          : undefined);
-
-      const number = query.q
-        ? /^(?:#|NS-)?(\d{1,9})$/i.exec(query.q.trim())
-        : null;
-      // Any part of a number finds it, as people recall one by a few digits. Worked out here, as the column is not text and
-      // filters have no list of values; past this many a term that short is no search anyone reads to its end.
-      const numbered = number
-        ? (
-            await database
-              .connection()
-              .query.selectFrom('tickets')
-              .select('number')
-              .execute()
-          )
-            .map((row) => Number(row.number))
-            .filter((value) => String(value).includes(number[1] ?? ''))
-            // The number itself first, so the cap never drops it however many others hold its digits.
-            .sort((a, b) =>
-              a === Number(number[1])
-                ? -1
-                : b === Number(number[1])
-                  ? 1
-                  : b - a,
-            )
-            .slice(0, NUMBER_MATCHES)
-        : [];
-      // The tickets a chat group's threads opened, each once: worked out here, as filters have no list of values. Its name
-      // goes back with the rows, for the filter's chip.
-      let groupName: string | null = null;
-      let groupProvider: string | null = null;
-      const groupTickets = query.imGroupId
-        ? await (async () => {
-            const connection = database.connection();
-            const group = await connection.query
-              .selectFrom('messagingChats')
-              .select([
-                'platform as provider',
-                'connectionId',
-                'chatId',
-                'name',
-              ])
-              .where('id', '=', query.imGroupId!)
-              .executeTakeFirst();
-            if (!group) return [];
-            groupName = group.name ? str(group.name) : null;
-            groupProvider = str(group.provider);
-            const threads = await connection.query
-              .selectFrom('messagingThreads')
-              .select('subjectId')
-              .where('subjectType', '=', 'ticket')
-              .where('platform', '=', str(group.provider))
-              .where('connectionId', '=', str(group.connectionId))
-              .where('chatId', '=', str(group.chatId))
-              .execute();
-            return [...new Set(threads.map((row) => str(row.subjectId)))];
-          })()
-        : undefined;
-      // The tickets whose mail goes through one support mailbox, each once.
-      const mailboxTickets = query.mailboxId
-        ? [
-            ...new Set(
-              (
-                await database
-                  .connection()
-                  .query.selectFrom('supportMailThreads')
-                  .select('ticketId')
-                  .where('mailboxId', '=', query.mailboxId)
-                  .execute()
-              ).map((row) => str(row.ticketId)),
-            ),
-          ]
-        : undefined;
-      const createdFrom = query.createdFrom
-        ? query.createdFrom.length === 10
-          ? startOfLocalDay(query.createdFrom, query.timezone)
-          : new Date(query.createdFrom)
-        : undefined;
-      const createdBefore = query.createdTo
-        ? query.createdTo.length === 10
-          ? startOfLocalDay(addDays(query.createdTo, 1), query.timezone)
-          : undefined
-        : undefined;
-      const createdUntil =
-        query.createdTo && query.createdTo.length !== 10
-          ? new Date(query.createdTo)
-          : undefined;
-
-      const base: (Condition | false | undefined | null | '')[] = [
-        defaultStatus,
-        (query.view === 'mine' || query.mine === 'true' || query.role) &&
-          (query.role === 'owner'
-            ? owner
-            : query.role === 'participant'
-              ? participant
-              : (f) => f.or([owner(f), participant(f)])),
-        query.view === 'unassigned' && ((f) => f.string('ownerId').empty()),
-        query.view === 'warning' &&
-          ((f) => f.and([warning(f), notBreached(f)])),
-        query.view === 'breached' && breached,
-        query.view === 'awaitingReply' && awaitingReply,
-        query.substatusId &&
-          ((f) => f.string('substatusId').eq(query.substatusId!)),
-        query.priority && ((f) => f.string('priority').eq(query.priority!)),
-        query.ownerId &&
-          query.view !== 'unassigned' &&
-          ((f) =>
-            query.ownerId === 'none'
-              ? f.string('ownerId').empty()
-              : f.string('ownerId').eq(query.ownerId!)),
-        query.companyId && ((f) => f.string('companyId').eq(query.companyId!)),
-        query.contactId && ((f) => f.string('contactId').eq(query.contactId!)),
-        query.serviceId && ((f) => f.string('serviceId').eq(query.serviceId!)),
-        query.source && ((f) => f.string('source').eq(query.source!)),
-        query.tagId &&
-          ((f) =>
-            f
-              .relation('tagLinks')
-              .some((link) => link.string('tagId').eq(query.tagId!))),
-        groupTickets &&
-          ((f) =>
-            groupTickets.length
-              ? f.or(groupTickets.map((id) => f.string('id').eq(id)))
-              : // A group with no ticket, or none known: nothing, as no ticket's id is empty.
-                f.string('id').empty()),
-        mailboxTickets &&
-          ((f) =>
-            mailboxTickets.length
-              ? f.or(mailboxTickets.map((id) => f.string('id').eq(id)))
-              : f.string('id').empty()),
-        createdFrom && ((f) => f.date('createdAt').notBefore(createdFrom)),
-        createdBefore && ((f) => f.date('createdAt').before(createdBefore)),
-        createdUntil && ((f) => f.date('createdAt').notAfter(createdUntil)),
-        query.q &&
-          ((f) =>
-            f.or([
-              f.string('title').includes(query.q!, { mode: 'insensitive' }),
-              ...numbered.map((value) => f.number('number').eq(value)),
-            ])),
-      ];
-
-      const within = (extra: readonly (Condition | undefined)[]) =>
-        and([...base, ...extra]);
-      // Only the total: every order's buckets split the same tickets, so one count of them all is it.
-      if (query.countOnly === 'true')
-        return c.json({
-          data: [],
-          meta: {
-            page: query.page,
-            pageSize: query.pageSize,
-            total: await repository.count({ filter: within([]) }),
-          },
-        });
-      const recent: Sort = (s) => [
-        s.field('updatedAt').desc(),
-        s.field('id').asc(),
-      ];
-
-      let buckets: Bucket[];
-      if (query.sort === 'attention') {
-        const byDue: Sort = (s) => [
-          s.field('slaDueAt').asc().nullsLast(),
-          s.field('createdAt').asc(),
-          s.field('number').asc(),
-          s.field('id').asc(),
-        ];
-        const oldest: Sort = (s) => [
-          s.field('createdAt').asc(),
-          s.field('number').asc(),
-          s.field('id').asc(),
-        ];
-        const inOpen: Condition = (f) => f.string('status').eq('open');
-        const answered: Condition = (f) =>
-          f.date('firstRespondedAt').notEmpty();
-        const unanswered: Condition = (f) => f.date('firstRespondedAt').empty();
-        const replyOwed: Condition = (f) =>
-          f.date('nextResponseStartedAt').notEmpty();
-        const noReplyOwed: Condition = (f) =>
-          f.date('nextResponseStartedAt').empty();
-        buckets = [
-          { where: within([unfinished, breached]), sort: byDue },
-          { where: within([unfinished, notBreached, warning]), sort: byDue },
-          {
-            where: within([inOpen, quiet, unanswered]),
-            sort: oldest,
-          },
-          {
-            where: within([inOpen, quiet, answered, replyOwed]),
-            sort: oldest,
-          },
-          {
-            where: within([inOpen, quiet, answered, noReplyOwed]),
-            sort: oldest,
-          },
-          {
-            where: within([(f) => f.string('status').eq('paused'), quiet]),
-            sort: oldest,
-          },
-          {
-            where: within([(f) => f.string('status').eq('done')]),
-            sort: recent,
-          },
-        ];
-      } else if (query.sort === 'priority' || query.sort === 'status') {
-        // An enum orders by its rank, not its code: one bucket per value, latest update first within.
-        const field = query.sort;
-        const ranked: readonly string[] =
-          field === 'priority' ? PRIORITIES : TICKET_STATES;
-        // Priority's rank runs urgent to low, so `desc` (most urgent first) is the rank order itself.
-        const forward = field === 'priority' ? 'desc' : 'asc';
-        const order = query.order === forward ? ranked : [...ranked].reverse();
-        buckets = order.map((value) => ({
-          where: within([(f) => f.string(field).eq(value)]),
-          sort: recent,
-        }));
-      } else if (query.sort === 'slaDueAt') {
-        buckets = [
-          {
-            where: within([]),
-            sort: (s) => [
-              s.field('slaDueAt')[query.order]().nullsLast(),
-              s.field('updatedAt').desc(),
-              s.field('id').asc(),
-            ],
-          },
-        ];
-      } else {
-        const field = query.sort;
-        buckets = [
-          {
-            where: within([]),
-            // Tickets created in the same moment, as an import's can be, go by their numbers, which follow the
-            // order they were made in: never by id, which follows nothing a person sees.
-            sort: (s) => [
-              s.field(field)[query.order](),
-              ...(field === 'createdAt'
-                ? [s.field('number')[query.order]()]
-                : []),
-              s.field('id').asc(),
-            ],
-          },
-        ];
-      }
-
-      // The ticket whose number is the one typed comes first, whatever the order: "#1" is a search for ticket 1, and the
-      // tickets whose numbers only hold a 1 come after it. Until 2026-12-09 it took its place among them by the list's
-      // order, and an old one fell past the first rows a quick search shows.
-      const exact = number ? Number(number[1]) : null;
-      if (exact !== null && numbered.includes(exact)) {
-        const isExact: Condition = (f) => f.number('number').eq(exact);
-        const notExact: Condition = (f) => f.number('number').ne(exact);
-        buckets = [
-          { where: within([isExact]), sort: recent },
-          ...buckets.map((bucket) => ({
-            ...bucket,
-            where: and([bucket.where, notExact]),
-          })),
-        ];
-      }
-
-      const { rows, total } = await pageBuckets(
-        repository,
-        buckets,
-        query.page,
-        query.pageSize,
-      );
-      return c.json({
-        data: await ticketSummaries(database.connection(), rows, now),
-        meta: {
-          page: query.page,
-          pageSize: query.pageSize,
-          total,
-          ...(query.imGroupId
-            ? {
-                imGroup: {
-                  id: query.imGroupId,
-                  name: groupName,
-                  provider: groupProvider,
-                },
-              }
-            : {}),
-        },
-      });
+      return c.json(await ticketList(database, repository, query, me, now));
     },
   );
 
@@ -975,9 +563,7 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
             deps,
             authz,
             me,
-            (await database
-              .repository('tickets')
-              .findOne({ filter: { id: ticketId } })) ?? current,
+            await visibleTicket(c, database, ticketId),
           ),
         );
       if (Number(current.lifecycleVersion) !== input.version)
@@ -996,20 +582,24 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
           changes: { field: string; from: unknown; to: unknown }[];
         }[] = [];
 
+        // Validate and plan the edit first. Only the winner of the version check may write related rows.
+        const relatedWrites: (() => Promise<void>)[] = [];
         if (input.title !== undefined && input.title !== str(row.title)) {
           values.title = input.title;
-          // A renamed title is the team's own words: the translation of the customer's no longer belongs under it.
-          await connection.query
-            .updateTable('supportTranslations')
-            .set({ title: null })
-            .where('ticketId', '=', ticketId)
-            .where('sourceKey', '=', OPENING)
-            .execute();
-          await connection.query
-            .deleteFrom('supportTranslations')
-            .where('ticketId', '=', ticketId)
-            .where('sourceKey', '=', 'title')
-            .execute();
+          relatedWrites.push(async () => {
+            // A renamed title is the team's own words: the translation of the customer's no longer belongs under it.
+            await connection.query
+              .updateTable('supportTranslations')
+              .set({ title: null })
+              .where('ticketId', '=', ticketId)
+              .where('sourceKey', '=', OPENING)
+              .execute();
+            await connection.query
+              .deleteFrom('supportTranslations')
+              .where('ticketId', '=', ticketId)
+              .where('sourceKey', '=', 'title')
+              .execute();
+          });
           activities.push({
             action: 'titleChanged',
             changes: [
@@ -1123,17 +713,19 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
             await checkTags(connection, after, before);
             const removed = before.filter((id) => !after.includes(id));
             removedTagIds = removed;
-            if (removed.length)
-              await connection.query
-                .deleteFrom('ticketTags')
-                .where('ticketId', '=', ticketId)
-                .where('tagId', 'in', removed)
-                .execute();
-            for (const tagId of after.filter((id) => !before.includes(id)))
-              await connection.query
-                .insertInto('ticketTags')
-                .values({ id: randomUUID(), ticketId, tagId, createdAt: now })
-                .execute();
+            relatedWrites.push(async () => {
+              if (removed.length)
+                await connection.query
+                  .deleteFrom('ticketTags')
+                  .where('ticketId', '=', ticketId)
+                  .where('tagId', 'in', removed)
+                  .execute();
+              for (const tagId of after.filter((id) => !before.includes(id)))
+                await connection.query
+                  .insertInto('ticketTags')
+                  .values({ id: randomUUID(), ticketId, tagId, createdAt: now })
+                  .execute();
+            });
             activities.push({
               action: 'tagsChanged',
               changes: [{ field: 'tagIds', from: before, to: after }],
@@ -1154,23 +746,40 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
                 `User ${invalid} does not exist or is disabled.`,
               );
             const removed = before.filter((id) => !after.includes(id));
-            if (removed.length)
-              await connection.query
-                .deleteFrom('ticketParticipants')
-                .where('ticketId', '=', ticketId)
-                .where('userId', 'in', removed)
-                .execute();
-            for (const userId of added)
-              await connection.query
-                .insertInto('ticketParticipants')
-                .values({ id: randomUUID(), ticketId, userId, createdAt: now })
-                .execute();
+            relatedWrites.push(async () => {
+              if (removed.length)
+                await connection.query
+                  .deleteFrom('ticketParticipants')
+                  .where('ticketId', '=', ticketId)
+                  .where('userId', 'in', removed)
+                  .execute();
+              for (const userId of added)
+                await connection.query
+                  .insertInto('ticketParticipants')
+                  .values({
+                    id: randomUUID(),
+                    ticketId,
+                    userId,
+                    createdAt: now,
+                  })
+                  .execute();
+            });
             activities.push({
               action: 'participantsChanged',
               changes: [{ field: 'participantIds', from: before, to: after }],
             });
           }
         }
+
+        if (!activities.length) return 'unchanged' as const;
+        if (
+          !(await updateTicketIf(connection, ticketId, input.version, {
+            ...values,
+            updatedAt: now,
+          }))
+        )
+          return 'stale' as const;
+        for (const write of relatedWrites) await write();
 
         // Taking back what triage set turns it down, so it is not set again.
         await settleTriageTakenBack(
@@ -1185,19 +794,6 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
           me,
           now,
         );
-        if (!activities.length) return 'unchanged' as const;
-        if (
-          !(await updateTicketIf(connection, ticketId, input.version, {
-            ...values,
-            updatedAt: now,
-          }))
-        )
-          throw new ApiError({
-            status: 'ABORTED',
-            domain: SUPPORT_DOMAIN,
-            reason: 'RECORD_CHANGED',
-            message: 'The ticket changed.',
-          });
         for (const activity of activities)
           await appendEntry(connection, {
             ticketId,

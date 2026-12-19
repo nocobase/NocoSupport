@@ -468,3 +468,68 @@ describe('channel notifications', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });
+
+it('checks an uncertain edit against the same rule, including its original delay', async () => {
+  const current = {
+    ...rule('r-1', bot, '100000000000000001'),
+    event: 'ticketUnassigned',
+    delayMinutes: 45,
+  };
+  rules = [current];
+  patchRule = () => apiError(500);
+  await render('/settings/channel-notifications/r-1/edit');
+  const dialog = await screen.findByRole('dialog', { name: copy.editTitle });
+  await within(dialog).findByRole('combobox', { name: /Channel/u });
+  await chooseChannel(dialog, '#staff');
+  await userEvent.click(
+    screen.getByRole('button', { name: enUS.actions.save }),
+  );
+  const unknown = enUS.support.unknownOutcome;
+  const moved = { ...current, channelId: '100000000000000002' };
+  rules = [
+    { ...moved, id: 'other' },
+    { ...moved, delayMinutes: 60 },
+  ];
+  await userEvent.click(await screen.findByText(unknown.check));
+  expect(await screen.findByText(unknown.notFound)).toBeTruthy();
+  await userEvent.click(screen.getByText(unknown.discard));
+  await userEvent.click(
+    screen.getByRole('button', { name: enUS.actions.save }),
+  );
+  rules = [moved];
+  await userEvent.click(await screen.findByText(unknown.check));
+  expect(await screen.findByText(unknown.found)).toBeTruthy();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});
+
+it('confirms a newly created rule after losing its response', async () => {
+  postRule = () => {
+    rules = [
+      { ...rule('new', hook, ALERTS), createdAt: new Date().toISOString() },
+    ];
+    return apiError(500);
+  };
+  await render('/settings/channel-notifications/new');
+  const dialog = await screen.findByRole('dialog', { name: copy.newTitle });
+  await userEvent.click(
+    await within(dialog).findByRole('combobox', {
+      name: new RegExp(copy.form.connection, 'u'),
+    }),
+  );
+  await userEvent.click(
+    await screen.findByRole('option', {
+      name: `Alerts · ${copy.platforms.discord}`,
+    }),
+  );
+  await chooseChannel(dialog, '#alerts');
+  await userEvent.click(
+    screen.getByRole('button', { name: enUS.actions.create }),
+  );
+  await userEvent.click(
+    await screen.findByText(enUS.support.unknownOutcome.check),
+  );
+  expect(
+    await screen.findByText(enUS.support.unknownOutcome.found),
+  ).toBeTruthy();
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});

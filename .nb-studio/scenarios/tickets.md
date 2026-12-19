@@ -22,6 +22,11 @@ function: Tickets
     "permission": true
   },
   {
+    "key": "tickets.switch",
+    "title": "Review another ticket from the queue",
+    "expected": "After switching tickets and refreshing, the conversation, translated text, and summary all belong to the selected ticket."
+  },
+  {
     "key": "tickets.assign-owner",
     "title": "Assign a ticket to a colleague",
     "expected": "A supervisor’s selection becomes the ticket owner. Agents without assignment access can claim unowned tickets but cannot assign a colleague.",
@@ -44,6 +49,11 @@ function: Tickets
     "title": "Rename a customer-submitted ticket",
     "expected": "The new title appears while the customer’s original description remains intact.",
     "permission": true
+  },
+  {
+    "key": "tickets.edit-conflict",
+    "title": "Recover from a concurrent ticket edit",
+    "expected": "The stale save returns a 409 conflict with the latest ticket. Its title, tags, and participants still match the winning edit."
   },
   {
     "key": "tickets.service",

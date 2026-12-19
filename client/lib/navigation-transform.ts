@@ -8,7 +8,7 @@ import type { TicketView } from '../pages/support/tickets/types.js';
 import {
   routeKey,
   type RouteNavigationItem,
-} from '../routing/route-navigation.js';
+} from '../routing/navigation-item.js';
 
 /**
  * The settings route group: one sidebar entry opening its home page. Its direct child groups are categories on that
@@ -89,9 +89,7 @@ export function collapseSettingsNavigation(
         route: { ...home, navigation: item.route.navigation },
         startGroup: true,
         children: [],
-        activeRouteKeys: [home, ...descendantPages(item.route)].map(
-          (route) => `${route.packageName}:${route.path}:${route.id}`,
-        ),
+        activeRouteKeys: [home, ...descendantPages(item.route)].map(routeKey),
       },
     ];
   });
@@ -188,8 +186,6 @@ export function settingsNavigation(
   routes: readonly AppClientRegisteredRoute[],
 ): RouteNavigationItem[] {
   const pages = allPages(routes);
-  const key = (route: AppClientRegisteredRoute): string =>
-    `${route.packageName}:${route.path}:${route.id}`;
   return catalog.map((category) => ({
     route: category.route,
     children: category.modules.map((module) => {
@@ -202,7 +198,7 @@ export function settingsNavigation(
           ? module.route
           : { ...module.target, navigation: module.route.navigation },
         children: [],
-        activeRouteKeys: [...new Set([...own, ...below].map(key))],
+        activeRouteKeys: [...new Set([...own, ...below].map(routeKey))],
       };
     }),
   }));
@@ -402,10 +398,7 @@ export function overviewGroupNavigation(
           navigation: item.route.navigation,
         },
         children: [],
-        activeRouteKeys: item.children.map(
-          (child) =>
-            `${child.route.packageName}:${child.route.path}:${child.route.id}`,
-        ),
+        activeRouteKeys: item.children.map((child) => routeKey(child.route)),
       },
     ];
   });

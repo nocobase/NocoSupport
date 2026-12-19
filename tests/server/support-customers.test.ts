@@ -359,6 +359,90 @@ test('lists sort by codes and flags but not by free text', async ({
     );
 });
 
+test('a unique key collision after validation rolls back creates and edits', async ({
+  testApp,
+  connection,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const companyId = (
+    await send(admin, 'POST', '/companies', {
+      name: 'Acme',
+      ownerId: admin.user.id,
+    })
+  ).body!.data.id;
+  const {
+    id: _id,
+    companyCount: _count,
+    updatedAt: _updated,
+    version: _version,
+    ...service
+  } = (await send(admin, 'GET', '/services/service-premium')).body!.data;
+  for (const [collection, fields, reason] of [
+    ['services', { ...service, isDefault: false }, 'SERVICE_NAME_TAKEN'],
+    ['tags', { color: 'red' }, 'TAG_NAME_TAKEN'],
+    ['contacts', {}, 'EMAIL_TAKEN'],
+  ] as const) {
+    const path = '/' + collection;
+    const input = (name: string) => ({
+      ...fields,
+      name,
+      ...(collection === 'contacts' ? { email: name + '@example.test' } : {}),
+    });
+    const create = (name: string) =>
+      send(
+        admin,
+        'POST',
+        path,
+        collection === 'contacts' ? { ...input(name), companyId } : input(name),
+      );
+    const first = await create('first');
+    expect(first.status).toBe(201);
+    const second = await create('second');
+    expect(second.status).toBe(201);
+    const { id, version } = second.body!.data;
+    // Force the real database constraint after the route's preflight check, without timing two connections.
+    const off = connection.onRepositoryMutation(
+      { id: 'duplicate-' + collection, collections: [collection] },
+      {
+        inTransaction: async (_, tx) => {
+          await tx.query
+            .updateTable(collection)
+            .set(
+              collection === 'contacts'
+                ? { email: 'first@example.test' }
+                : { name: 'first' },
+            )
+            .where('name', '=', 'racing')
+            .execute();
+        },
+      },
+    );
+    try {
+      const conflict = {
+        status: 409,
+        body: { error: { status: 'ALREADY_EXISTS', reason } },
+      };
+      expect(await create('racing')).toMatchObject(conflict);
+      expect(
+        await send(admin, 'PATCH', path + '/' + id, {
+          ...input('racing'),
+          version,
+        }),
+      ).toMatchObject(conflict);
+    } finally {
+      off();
+    }
+    expect(
+      await connection
+        .repository(collection)
+        .exists({ filter: { name: 'racing' } }),
+    ).toBe(false);
+    expect(
+      await connection.repository(collection).findOne({ filter: { id } }),
+    ).toMatchObject({ name: 'second', version });
+  }
+});
+
 test('a supervisor manages services, primary contacts and conflicts', async ({
   testApp,
 }) => {

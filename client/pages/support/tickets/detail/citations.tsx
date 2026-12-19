@@ -2,6 +2,8 @@ import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 
+import { textLink } from '../../text-link.js';
+
 export interface Citation {
   readonly docId: string;
   readonly title: string;
@@ -23,7 +25,6 @@ export function Citations({
 }): ReactElement | null {
   const { t } = useTranslation();
   if (!citations.length) return null;
-  const link = 'underline underline-offset-2 hover:text-primary';
   return (
     <p className='flex flex-wrap items-baseline gap-y-1 text-xs text-muted-foreground'>
       {/* The label's own colon is its gap: a full-width one already holds a character's space. */}
@@ -36,7 +37,7 @@ export function Citations({
                 href={citation.url}
                 target='_blank'
                 rel='noreferrer'
-                className={link}
+                className={textLink}
               >
                 {citation.title}
               </a>
@@ -48,7 +49,7 @@ export function Citations({
                     : `/knowledge?space=internal&doc=${encodeURIComponent(citation.docId)}`
                 }
                 target='_blank'
-                className={link}
+                className={textLink}
               >
                 {citation.title}
               </Link>

@@ -279,6 +279,24 @@ describe('inbox: 审批待我处理', () => {
     createdAt: '2026-10-30T09:00:00.000Z',
   };
 
+  it('explains a missing ticket reference without requesting an object', async () => {
+    noticesAnswer = () => ({
+      data: [
+        {
+          ...notices[0],
+          subject: null,
+          data: { actor: wang, ticket: { number: 1009, title: ticket.title } },
+        },
+      ],
+    });
+    await render('/inbox?item=m-1');
+    expect(
+      await screen.findByText('The linked record is unavailable.'),
+    ).toBeVisible();
+    expect(
+      api.mock.calls.some(([call]) => call.path.startsWith('tickets/')),
+    ).toBe(false);
+  });
   it('tells of an approval waiting on me as a notification, and decides nothing in the inbox', async () => {
     const user = userEvent.setup();
     noticesAnswer = () => ({ data: [requested, ...notices] });

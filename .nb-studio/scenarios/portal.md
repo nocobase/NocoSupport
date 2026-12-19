@@ -80,7 +80,7 @@ function: Customer portal
   {
     "key": "portal.read",
     "title": "Read an unread support reply",
-    "expected": "Opening the ticket clears the customer’s unread marker."
+    "expected": "Opening the ticket in two tabs clears the customer’s unread marker in both without an error."
   },
   {
     "key": "portal.account",

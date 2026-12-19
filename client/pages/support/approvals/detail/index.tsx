@@ -330,6 +330,16 @@ function ApprovalPageContent({
   // Delete (drafts): confirmed first; the page then closes to the view it covers (design §3.7).
   const [deleting, setDeleting] = useState<'confirm' | 'busy' | null>(null);
   const [deleteError, setDeleteError] = useState<string>();
+
+  async function confirmDeletion(id: string) {
+    try {
+      await api.request({ path: `approvals/${encodeURIComponent(id)}` });
+      return false;
+    } catch (error: unknown) {
+      return statusOf(error) === 404;
+    }
+  }
+
   async function remove(): Promise<void> {
     if (!approval) return;
     const number = format.number(approval.number);
@@ -360,19 +370,11 @@ function ApprovalPageContent({
         reloadApproval();
       } else if (status === undefined || status >= 500) {
         // DELETE takes no key: an unknown outcome is settled by reading the approval again (design §3.12).
-        try {
-          await api.request({
-            path: `approvals/${encodeURIComponent(approval.id)}`,
-          });
+        if (await confirmDeletion(approval.id))
+          leave(t('approvals.delete.done', { number }));
+        else {
           setDeleting('confirm');
           setDeleteError(t('approvals.delete.failed'));
-        } catch (again: unknown) {
-          if (statusOf(again) === 404)
-            leave(t('approvals.delete.done', { number }));
-          else {
-            setDeleting('confirm');
-            setDeleteError(t('approvals.delete.failed'));
-          }
         }
       } else {
         setDeleting('confirm');
@@ -385,61 +387,65 @@ function ApprovalPageContent({
     }
   }
 
-  let body: ReactElement;
-  if (notFound || (request.error && !approval)) {
-    const forbidden = statusOf(request.error) === 403;
-    body = (
-      <LoadError
-        ref={notFoundRef}
-        error={notFound || forbidden ? undefined : request.error}
-        notFound={notFound || forbidden}
-        notFoundMessage={
-          forbidden
-            ? t('approvals.error.forbidden')
-            : t('approvals.error.notFound')
-        }
-        onRetry={reloadApproval}
-        notFoundAction={
-          <Button
-            variant='outline'
-            size='sm'
-            nativeButton={false}
-            render={
-              <Link
-                replace
-                to={{ pathname: '..', search: location.search }}
-                relative='route'
-              />
-            }
+  function renderBody() {
+    if (notFound || (request.error && !approval)) {
+      const forbidden = statusOf(request.error) === 403;
+      return (
+        <LoadError
+          ref={notFoundRef}
+          error={notFound || forbidden ? undefined : request.error}
+          notFound={notFound || forbidden}
+          notFoundMessage={
+            forbidden
+              ? t('approvals.error.forbidden')
+              : t('approvals.error.notFound')
+          }
+          onRetry={reloadApproval}
+          notFoundAction={
+            <Button
+              variant='outline'
+              size='sm'
+              nativeButton={false}
+              render={
+                <Link
+                  replace
+                  to={{ pathname: '..', search: location.search }}
+                  relative='route'
+                />
+              }
+            >
+              {t('navigation.back')}
+            </Button>
+          }
+        />
+      );
+    } else if (!approval) {
+      return (
+        <div className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]'>
+          <div
+            role='status'
+            aria-label={t('status.loading')}
+            className='flex flex-col gap-3'
           >
-            {t('navigation.back')}
-          </Button>
-        }
-      />
-    );
-  } else if (!approval) {
-    body = (
-      <div className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]'>
-        <div
-          role='status'
-          aria-label={t('status.loading')}
-          className='flex flex-col gap-3'
-        >
-          <Skeleton className='h-24 w-full' />
-          <Skeleton className='h-5 w-2/3' />
-          <Skeleton className='h-24 w-full' />
+            <Skeleton className='h-24 w-full' />
+            <Skeleton className='h-5 w-2/3' />
+            <Skeleton className='h-24 w-full' />
+          </div>
+          <div className='rounded-lg border p-4'>
+            <DetailSkeleton />
+          </div>
         </div>
-        <div className='rounded-lg border p-4'>
-          <DetailSkeleton />
-        </div>
-      </div>
-    );
-  } else {
+      );
+    }
+    return renderApproval(approval);
+  }
+
+  function renderApproval(approval: ApprovalDetail) {
     const outsideText = filesOutsideText(
       approval.files,
       approval.description ?? '',
     );
-    body = (
+    return (
       // A rule between the parts, as on a task's page.
       <div className='flex flex-col gap-4 [&>section+section]:border-t [&>section+section]:pt-4'>
         {request.error ? (
@@ -483,103 +489,107 @@ function ApprovalPageContent({
       </div>
     );
   }
-
+  const body = renderBody();
   // The side column, as a task's: its properties, then its ticket.
-  // The side column, as a task's: its properties, then its ticket.
-  const side = approval ? (
-    <>
-      <PropertyCard
-        title={t('approvals.detail.info')}
-        variant='inline'
-        labels={labels}
-        framed={false}
-      >
-        <PropertyRow label={t('approvals.fields.status')}>
-          {/* The focus target after a decision (design §3.4). */}
-          <span
-            id={STATUS_ID}
-            tabIndex={-1}
-            className='inline-flex items-center gap-2 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50'
-          >
-            <ApprovalStatusMark status={approval.status} decorative />
-            {t(`approvals.status.${approval.status}`)}
-          </span>
-        </PropertyRow>
-        {/* Its item and who decides, edited in place while the applicant may still change it, as a task's owner. */}
-        <ApprovalItemAndApprover
-          approval={approval}
-          editable={isApplicantState(approval.status) && approval.can.edit}
-          onSaved={onSaved}
-          onNotFound={onNotFound}
-        />
-        {/* The ticket's owner now: the approval has no owner of its own. */}
-        <PropertyRow label={t('approvals.fields.owner')}>
-          <PersonValue person={approval.ticket?.owner ?? null} />
-        </PropertyRow>
-        {/* Set by what happens to it, not by anyone: shown once it has been submitted, once decided. */}
-        {approval.submittedAt ? (
-          <PropertyRow label={t('approvals.fields.submittedAt')}>
-            <Hint
-              text={format.fullDateTime(approval.submittedAt)}
-              render={<time dateTime={approval.submittedAt} />}
-            >
-              {format.dateTime(approval.submittedAt)}
-            </Hint>
-          </PropertyRow>
-        ) : null}
-        {approval.decidedAt ? (
-          <PropertyRow label={t('approvals.fields.decidedAt')}>
-            <Hint
-              text={format.fullDateTime(approval.decidedAt)}
-              render={<time dateTime={approval.decidedAt} />}
-            >
-              {format.dateTime(approval.decidedAt)}
-            </Hint>
-          </PropertyRow>
-        ) : null}
-        {/* Who wrote it down and when, last, as a task's page closes its properties. */}
-        <PropertyRow label={t('approvals.fields.applicant')}>
-          <PersonValue person={approval.applicant} />
-        </PropertyRow>
-        <PropertyRow label={t('approvals.fields.createdAt')}>
-          <Hint
-            text={format.fullDateTime(approval.createdAt)}
-            render={<time dateTime={approval.createdAt} />}
-          >
-            {format.dateTime(approval.createdAt)}
-          </Hint>
-        </PropertyRow>
-      </PropertyCard>
-      {approval.ticket ? (
-        <SideCard
-          title={t('approvals.fields.ticket')}
+  function renderSide() {
+    return approval ? (
+      <>
+        <PropertyCard
+          title={t('approvals.detail.info')}
+          variant='inline'
+          labels={labels}
           framed={false}
-          // A draft moves to another ticket, in a dialog as a task's tickets are linked; one withdrawn stays where its
-          // history is.
-          actions={
-            approval.status === 'draft' && approval.can.edit ? (
-              <Button
-                variant='ghost'
-                size='xs'
-                className={SIDE_CARD_ACTION}
-                nativeButton={false}
-                render={
-                  <Link
-                    to={{ pathname: 'change-ticket', search: location.search }}
-                  />
-                }
-              >
-                <ArrowLeftRightIcon data-icon='inline-start' />
-                {t('approvals.detail.changeTicketShort')}
-              </Button>
-            ) : undefined
-          }
         >
-          <LinkedTicket ticket={approval.ticket} nested={nested} />
-        </SideCard>
-      ) : null}
-    </>
-  ) : null;
+          <PropertyRow label={t('approvals.fields.status')}>
+            {/* The focus target after a decision (design §3.4). */}
+            <span
+              id={STATUS_ID}
+              tabIndex={-1}
+              className='inline-flex items-center gap-2 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50'
+            >
+              <ApprovalStatusMark status={approval.status} decorative />
+              {t(`approvals.status.${approval.status}`)}
+            </span>
+          </PropertyRow>
+          {/* Its item and who decides, edited in place while the applicant may still change it, as a task's owner. */}
+          <ApprovalItemAndApprover
+            approval={approval}
+            editable={isApplicantState(approval.status) && approval.can.edit}
+            onSaved={onSaved}
+            onNotFound={onNotFound}
+          />
+          {/* The ticket's owner now: the approval has no owner of its own. */}
+          <PropertyRow label={t('approvals.fields.owner')}>
+            <PersonValue person={approval.ticket?.owner ?? null} />
+          </PropertyRow>
+          {/* Set by what happens to it, not by anyone: shown once it has been submitted, once decided. */}
+          {approval.submittedAt ? (
+            <PropertyRow label={t('approvals.fields.submittedAt')}>
+              <Hint
+                text={format.fullDateTime(approval.submittedAt)}
+                render={<time dateTime={approval.submittedAt} />}
+              >
+                {format.dateTime(approval.submittedAt)}
+              </Hint>
+            </PropertyRow>
+          ) : null}
+          {approval.decidedAt ? (
+            <PropertyRow label={t('approvals.fields.decidedAt')}>
+              <Hint
+                text={format.fullDateTime(approval.decidedAt)}
+                render={<time dateTime={approval.decidedAt} />}
+              >
+                {format.dateTime(approval.decidedAt)}
+              </Hint>
+            </PropertyRow>
+          ) : null}
+          {/* Who wrote it down and when, last, as a task's page closes its properties. */}
+          <PropertyRow label={t('approvals.fields.applicant')}>
+            <PersonValue person={approval.applicant} />
+          </PropertyRow>
+          <PropertyRow label={t('approvals.fields.createdAt')}>
+            <Hint
+              text={format.fullDateTime(approval.createdAt)}
+              render={<time dateTime={approval.createdAt} />}
+            >
+              {format.dateTime(approval.createdAt)}
+            </Hint>
+          </PropertyRow>
+        </PropertyCard>
+        {approval.ticket ? (
+          <SideCard
+            title={t('approvals.fields.ticket')}
+            framed={false}
+            // A draft moves to another ticket, in a dialog as a task's tickets are linked; one withdrawn stays where its
+            // history is.
+            actions={
+              approval.status === 'draft' && approval.can.edit ? (
+                <Button
+                  variant='ghost'
+                  size='xs'
+                  className={SIDE_CARD_ACTION}
+                  nativeButton={false}
+                  render={
+                    <Link
+                      to={{
+                        pathname: 'change-ticket',
+                        search: location.search,
+                      }}
+                    />
+                  }
+                >
+                  <ArrowLeftRightIcon data-icon='inline-start' />
+                  {t('approvals.detail.changeTicketShort')}
+                </Button>
+              ) : undefined
+            }
+          >
+            <LinkedTicket ticket={approval.ticket} nested={nested} />
+          </SideCard>
+        ) : null}
+      </>
+    ) : null;
+  }
 
   const allowed = (name: string) =>
     approval?.available.some(
@@ -593,150 +603,170 @@ function ApprovalPageContent({
 
   // Below lg its own page has the phone's bar, where the actions are small and the number already said.
   const phoneBarShown = !nested && !wide;
-  const headerActions = approval ? (
-    <>
-      {/* A draft submitted, or one withdrawn submitted again. */}
-      {isApplicantState(approval.status) && approval.can.submit ? (
-        submitGap ? (
-          <Tooltip>
-            <TooltipTrigger render={<span tabIndex={0} />}>
-              <Button disabled>
-                <SendIcon data-icon='inline-start' />
-                {t('approvals.actions.submit')}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{submitGap}</TooltipContent>
-          </Tooltip>
-        ) : (
-          <Button onClick={() => setDialog('submit')}>
+
+  function renderSubmit() {
+    return submitGap ? (
+      <Tooltip>
+        <TooltipTrigger render={<span tabIndex={0} />}>
+          <Button disabled>
             <SendIcon data-icon='inline-start' />
             {t('approvals.actions.submit')}
           </Button>
-        )
-      ) : null}
-      {approval.status === 'pending' && approval.can.decide ? (
-        <>
-          {allowed('approve') ? (
-            <Button
-              size={phoneBarShown ? 'sm' : 'default'}
-              onClick={() => setDialog('approve')}
-            >
-              <CheckIcon data-icon='inline-start' />
-              {t('approvals.actions.approve')}
-            </Button>
-          ) : null}
-          {allowed('reject') ? (
-            <Button
-              size={phoneBarShown ? 'sm' : 'default'}
-              variant='outline'
-              onClick={() => setDialog('reject')}
-            >
-              <XIcon data-icon='inline-start' />
-              {t('approvals.actions.reject')}
-            </Button>
-          ) : null}
-        </>
-      ) : null}
-      {approval.status === 'pending' && approval.can.withdraw ? (
-        <Button
-          size={phoneBarShown ? 'sm' : 'default'}
-          variant='outline'
-          onClick={() => setDialog('withdraw')}
-        >
-          <Undo2Icon data-icon='inline-start' />
-          {t('approvals.actions.withdraw')}
-        </Button>
-      ) : null}
-    </>
-  ) : undefined;
+        </TooltipTrigger>
+        <TooltipContent>{submitGap}</TooltipContent>
+      </Tooltip>
+    ) : (
+      <Button onClick={() => setDialog('submit')}>
+        <SendIcon data-icon='inline-start' />
+        {t('approvals.actions.submit')}
+      </Button>
+    );
+  }
 
+  function renderDecisions() {
+    return (
+      <>
+        {allowed('approve') ? (
+          <Button
+            size={phoneBarShown ? 'sm' : 'default'}
+            onClick={() => setDialog('approve')}
+          >
+            <CheckIcon data-icon='inline-start' />
+            {t('approvals.actions.approve')}
+          </Button>
+        ) : null}
+        {allowed('reject') ? (
+          <Button
+            size={phoneBarShown ? 'sm' : 'default'}
+            variant='outline'
+            onClick={() => setDialog('reject')}
+          >
+            <XIcon data-icon='inline-start' />
+            {t('approvals.actions.reject')}
+          </Button>
+        ) : null}
+      </>
+    );
+  }
+
+  function renderHeaderActions() {
+    if (!approval) return null;
+    return (
+      <>
+        {/* A draft submitted, or one withdrawn submitted again. */}
+        {isApplicantState(approval.status) && approval.can.submit
+          ? renderSubmit()
+          : null}
+        {approval.status === 'pending' && approval.can.decide
+          ? renderDecisions()
+          : null}
+        {approval.status === 'pending' && approval.can.withdraw ? (
+          <Button
+            size={phoneBarShown ? 'sm' : 'default'}
+            variant='outline'
+            onClick={() => setDialog('withdraw')}
+          >
+            <Undo2Icon data-icon='inline-start' />
+            {t('approvals.actions.withdraw')}
+          </Button>
+        ) : null}
+      </>
+    );
+  }
   const paged = !nested && approval !== undefined;
   const details = paged && pane === 'details';
-  const headerMenu = approval ? (
-    <>
-      {/* No Refresh: the page reads the approval again whenever it changes (`useApprovalsChanged`), as a task's does. */}
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <Button
-              // In the phone's bar a quiet icon, as a ticket's and a task's menu there.
-              variant={phoneBarShown ? 'ghost' : 'outline'}
-              size={phoneBarShown ? 'icon-sm' : 'icon'}
-              className={phoneBarShown ? '-mr-1.5' : undefined}
-              aria-label={t('support.actions.moreActions')}
-            />
-          }
-        >
-          <MoreHorizontalIcon />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align='end' className='w-auto min-w-40'>
-          <DropdownMenuGroup>
-            {approval.can.edit ? (
-              <DropdownMenuItem
-                onClick={() =>
-                  void navigate({ pathname: 'edit', search: location.search })
-                }
-              >
-                <PencilIcon />
-                {t('support.actions.edit')}
-              </DropdownMenuItem>
-            ) : null}
-            <DropdownMenuItem
-              onClick={() => {
-                void copyText(window.location.href).then((copied) =>
-                  toaster.show(
-                    copied
-                      ? {
-                          type: 'success',
-                          title: t('approvals.toast.linkCopied'),
-                        }
-                      : { type: 'error', title: t('support.copyFailed') },
-                  ),
-                );
-              }}
-            >
-              <LinkIcon />
-              {t('approvals.card.copyLink')}
-            </DropdownMenuItem>
-          </DropdownMenuGroup>
-          {approval.can.delete ? (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuGroup>
+
+  function renderHeaderMenu() {
+    return approval ? (
+      <>
+        {/* No Refresh: the page reads the approval again whenever it changes (`useApprovalsChanged`), as a task's does. */}
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                // In the phone's bar a quiet icon, as a ticket's and a task's menu there.
+                variant={phoneBarShown ? 'ghost' : 'outline'}
+                size={phoneBarShown ? 'icon-sm' : 'icon'}
+                className={phoneBarShown ? '-mr-1.5' : undefined}
+                aria-label={t('support.actions.moreActions')}
+              />
+            }
+          >
+            <MoreHorizontalIcon />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align='end' className='w-auto min-w-40'>
+            <DropdownMenuGroup>
+              {approval.can.edit ? (
                 <DropdownMenuItem
-                  variant='destructive'
-                  onClick={() => {
-                    setDeleteError(undefined);
-                    setDeleting('confirm');
-                  }}
+                  onClick={() =>
+                    void navigate({ pathname: 'edit', search: location.search })
+                  }
                 >
-                  <Trash2Icon />
-                  {t('support.actions.delete')}
+                  <PencilIcon />
+                  {t('support.actions.edit')}
                 </DropdownMenuItem>
-              </DropdownMenuGroup>
-            </>
-          ) : null}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </>
-  ) : null;
-  // Decisions, then the details toggle before the menu, as on a ticket's page.
-  const actions = (
-    <>
-      {headerActions}
-      {paged && !wide ? (
-        <DetailsToggle
-          shown={details}
-          onToggle={() =>
-            setPane((shown) => (shown === 'details' ? 'body' : 'details'))
-          }
-        />
-      ) : null}
-      {headerMenu}
-    </>
-  );
-  const phoneBar =
-    paged && !wide && approval ? (
+              ) : null}
+              <DropdownMenuItem
+                onClick={() => {
+                  void copyText(window.location.href).then((copied) =>
+                    toaster.show(
+                      copied
+                        ? {
+                            type: 'success',
+                            title: t('approvals.toast.linkCopied'),
+                          }
+                        : { type: 'error', title: t('support.copyFailed') },
+                    ),
+                  );
+                }}
+              >
+                <LinkIcon />
+                {t('approvals.card.copyLink')}
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+            {approval.can.delete ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuItem
+                    variant='destructive'
+                    onClick={() => {
+                      setDeleteError(undefined);
+                      setDeleting('confirm');
+                    }}
+                  >
+                    <Trash2Icon />
+                    {t('support.actions.delete')}
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </>
+            ) : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </>
+    ) : null;
+  }
+
+  function renderActions() {
+    // Decisions, then the details toggle before the menu, as on a ticket's page.
+    return (
+      <>
+        {renderHeaderActions()}
+        {paged && !wide ? (
+          <DetailsToggle
+            shown={details}
+            onToggle={() =>
+              setPane((shown) => (shown === 'details' ? 'body' : 'details'))
+            }
+          />
+        ) : null}
+        {renderHeaderMenu()}
+      </>
+    );
+  }
+  const actions = renderActions();
+  function renderPhoneBar() {
+    return paged && !wide && approval ? (
       <RecordPhoneBar
         back={<BackButton />}
         lead={
@@ -749,55 +779,64 @@ function ApprovalPageContent({
         titleAway={titleAway}
       />
     ) : null;
-  // One line, as a task's: back, its status as a mark, the number then the item, and what can be done with it.
-  const header = (
-    <PageHeader
-      // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button"); a drawer
-      // closes instead.
-      back={nested || phoneBar ? undefined : <BackButton />}
-      compact
-      media={
-        approval ? (
-          <Tooltip>
-            {/* As tall as the title's line below the header's media offset, as a task's mark, so it sits on its middle. */}
-            <TooltipTrigger
-              render={<span className='flex h-10 shrink-0 items-center' />}
-            >
-              <ApprovalStatusMark status={approval.status} className='size-5' />
-            </TooltipTrigger>
-            <TooltipContent>
-              {t(`approvals.status.${approval.status}`)}
-            </TooltipContent>
-          </Tooltip>
-        ) : undefined
-      }
-      title={
-        <span
-          ref={setTitleElement}
-          tabIndex={-1}
-          className='rounded-sm break-words outline-none focus-visible:ring-2 focus-visible:ring-ring/50'
-        >
-          {approval ? (
-            <>
-              {/* Not under the phone's bar, which already says it. */}
-              {phoneBarShown ? null : (
-                <span className='mr-2 font-normal text-muted-foreground tabular-nums'>
-                  {format.number(approval.number)}
-                </span>
-              )}
-              {format.itemName(approval.item)}
-            </>
-          ) : notFound || request.error ? (
-            t('approvals.detail.title')
-          ) : (
-            <Skeleton className='inline-block h-8 w-64 align-middle' />
-          )}
-        </span>
-      }
-      titleActions={phoneBar ? undefined : actions}
-    />
-  );
+  }
 
+  const phoneBar = renderPhoneBar();
+  function renderHeader() {
+    // One line, as a task's: back, its status as a mark, the number then the item, and what can be done with it.
+    return (
+      <PageHeader
+        // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button"); a drawer
+        // closes instead.
+        back={nested || phoneBar ? undefined : <BackButton />}
+        compact
+        media={
+          approval ? (
+            <Tooltip>
+              {/* As tall as the title's line below the header's media offset, as a task's mark, so it sits on its middle. */}
+              <TooltipTrigger
+                render={<span className='flex h-10 shrink-0 items-center' />}
+              >
+                <ApprovalStatusMark
+                  status={approval.status}
+                  className='size-5'
+                />
+              </TooltipTrigger>
+              <TooltipContent>
+                {t(`approvals.status.${approval.status}`)}
+              </TooltipContent>
+            </Tooltip>
+          ) : undefined
+        }
+        title={
+          <span
+            ref={setTitleElement}
+            tabIndex={-1}
+            className='rounded-sm break-words outline-none focus-visible:ring-2 focus-visible:ring-ring/50'
+          >
+            {approval ? (
+              <>
+                {/* Not under the phone's bar, which already says it. */}
+                {phoneBarShown ? null : (
+                  <span className='mr-2 font-normal text-muted-foreground tabular-nums'>
+                    {format.number(approval.number)}
+                  </span>
+                )}
+                {format.itemName(approval.item)}
+              </>
+            ) : notFound || request.error ? (
+              t('approvals.detail.title')
+            ) : (
+              <Skeleton className='inline-block h-8 w-64 align-middle' />
+            )}
+          </span>
+        }
+        titleActions={phoneBar ? undefined : actions}
+      />
+    );
+  }
+
+  const header = renderHeader();
   /**
    * The page's columns, in its own page or, opened from a ticket, in a drawer over the ticket that shows the same page,
    * as a task's (`.agents/rules/shell.md`).
@@ -842,7 +881,7 @@ function ApprovalPageContent({
             </div>
           </div>
           <aside className={cn(ASIDE, paged && !details && 'max-lg:hidden')}>
-            {side}
+            {renderSide()}
           </aside>
         </div>
       ) : nested ? (
@@ -859,6 +898,83 @@ function ApprovalPageContent({
       )}
     </>
   );
+
+  function renderDialogs(approval: ApprovalDetail) {
+    return (
+      <>
+        {dialog === 'submit' ? (
+          <SubmitConfirm
+            approval={approval}
+            onClose={() => setDialog(null)}
+            handlers={handlers}
+          />
+        ) : null}
+        <DecisionDialog
+          key={`approve-${dialog === 'approve'}`}
+          approval={approval}
+          decision='approve'
+          open={dialog === 'approve'}
+          onClose={() => setDialog(null)}
+          handlers={handlers}
+        />
+        <DecisionDialog
+          key={`reject-${dialog === 'reject'}`}
+          approval={approval}
+          decision='reject'
+          open={dialog === 'reject'}
+          onClose={() => setDialog(null)}
+          handlers={handlers}
+        />
+        <WithdrawConfirm
+          approval={approval}
+          open={dialog === 'withdraw'}
+          onClose={() => setDialog(null)}
+          handlers={handlers}
+        />
+        <AlertDialog
+          open={deleting !== null}
+          onOpenChange={(open) => {
+            if (!open && deleting !== 'busy') setDeleting(null);
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                {t('approvals.delete.title', {
+                  number: `${format.number(approval.number)} ${format.itemName(approval.item)}`,
+                })}
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                {t('approvals.delete.description')}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            {deleteError ? (
+              <p role='alert' className='text-sm text-destructive'>
+                {deleteError}
+              </p>
+            ) : null}
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={deleting === 'busy'}>
+                {t('actions.cancel')}
+              </AlertDialogCancel>
+              <Button
+                variant='destructive'
+                disabled={deleting === 'busy'}
+                focusableWhenDisabled
+                onClick={() => void remove()}
+              >
+                {deleting === 'busy' ? (
+                  <Spinner data-icon='inline-start' />
+                ) : null}
+                {t('support.actions.delete')}
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </>
+    );
+  }
+
   // The drawer's own page: the view the viewer has it in, Assigned to me or Created by me before All.
   const pageView = approval?.isApprover
     ? 'approver'
@@ -889,79 +1005,8 @@ function ApprovalPageContent({
           </PageContainer>
         </RouteChildPage>
       )}
-      {approval ? (
-        <>
-          {dialog === 'submit' ? (
-            <SubmitConfirm
-              approval={approval}
-              onClose={() => setDialog(null)}
-              handlers={handlers}
-            />
-          ) : null}
-          <DecisionDialog
-            key={`approve-${dialog === 'approve'}`}
-            approval={approval}
-            decision='approve'
-            open={dialog === 'approve'}
-            onClose={() => setDialog(null)}
-            handlers={handlers}
-          />
-          <DecisionDialog
-            key={`reject-${dialog === 'reject'}`}
-            approval={approval}
-            decision='reject'
-            open={dialog === 'reject'}
-            onClose={() => setDialog(null)}
-            handlers={handlers}
-          />
-          <WithdrawConfirm
-            approval={approval}
-            open={dialog === 'withdraw'}
-            onClose={() => setDialog(null)}
-            handlers={handlers}
-          />
-          <AlertDialog
-            open={deleting !== null}
-            onOpenChange={(open) => {
-              if (!open && deleting !== 'busy') setDeleting(null);
-            }}
-          >
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>
-                  {t('approvals.delete.title', {
-                    number: `${format.number(approval.number)} ${format.itemName(approval.item)}`,
-                  })}
-                </AlertDialogTitle>
-                <AlertDialogDescription>
-                  {t('approvals.delete.description')}
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              {deleteError ? (
-                <p role='alert' className='text-sm text-destructive'>
-                  {deleteError}
-                </p>
-              ) : null}
-              <AlertDialogFooter>
-                <AlertDialogCancel disabled={deleting === 'busy'}>
-                  {t('actions.cancel')}
-                </AlertDialogCancel>
-                <Button
-                  variant='destructive'
-                  disabled={deleting === 'busy'}
-                  focusableWhenDisabled
-                  onClick={() => void remove()}
-                >
-                  {deleting === 'busy' ? (
-                    <Spinner data-icon='inline-start' />
-                  ) : null}
-                  {t('support.actions.delete')}
-                </Button>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        </>
-      ) : null}
+
+      {approval ? renderDialogs(approval) : null}
       {/* The edit dialog, and the ticket's page, stack on this page (I9). */}
       {outletContext ? <Outlet context={outletContext} /> : null}
     </>

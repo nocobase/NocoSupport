@@ -58,6 +58,12 @@ function: System settings
     "permission": true
   },
   {
+    "key": "settings.chat-service-account",
+    "title": "Check why a chat service account cannot be deleted",
+    "expected": "The administrator sees that the channel keeps the account for reconnection, whether the channel is connected or disconnected.",
+    "permission": true
+  },
+  {
     "key": "settings.remove-user",
     "title": "Delete an unused staff account",
     "expected": "An unused account can be deleted while an account with business dependencies is protected.",

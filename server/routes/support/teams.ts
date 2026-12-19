@@ -32,6 +32,7 @@ import {
   type SupportTeams,
 } from '../../providers/support-teams.js';
 import { TEAMS_SETTINGS } from '../../support/resources.js';
+import { connectionForSave } from './im-connection.js';
 import { imGroupRoutes } from './im-groups.js';
 import {
   requireSettings,
@@ -219,26 +220,13 @@ export function teamsRoutes(deps: TeamsRouteDeps): Hono<SupportEnv> {
       const input = c.req.valid('json');
       const support = teams();
       const connections = deps.connections();
-      if (!connections.canSeal)
-        throw new ApiError({
-          status: 'FAILED_PRECONDITION',
-          reason: 'TEAMS_SECRETS_NOT_CONFIGURED',
-          domain: SUPPORT_DOMAIN,
-          message:
-            'The application has no master keys to keep the secret with.',
-        });
       const id = support.connectionId;
-      const existing = await support.record();
-      if (!input.appSecret && !existing)
-        throw new ApiError({
-          status: 'INVALID_ARGUMENT',
-          reason: 'INVALID_INPUT',
-          domain: SUPPORT_DOMAIN,
-          message: 'Enter the secret.',
-          fieldViolations: [
-            { field: 'appSecret', description: 'Enter this secret.' },
-          ],
-        });
+      const existing = await connectionForSave(support, input, {
+        fields: ['appSecret'],
+        keeps: 'secret',
+        message: 'Enter the secret.',
+        description: 'Enter this secret.',
+      });
       const appSecret =
         input.appSecret ??
         (await connections.open(id))?.secrets.appSecret ??
@@ -267,11 +255,7 @@ export function teamsRoutes(deps: TeamsRouteDeps): Hono<SupportEnv> {
               metadata: { code: error.code },
             });
       }
-      // Tickets need someone to have created them: the channel's own account, made once per connection.
-      if (!(await support.serviceUserId()))
-        await support.setServiceUserId(
-          (await accounts.createServiceAccount({ name: 'Teams' })).id,
-        );
+      await support.ensureAccount(accounts, 'Teams');
       const values = {
         name: existing?.name ?? 'Microsoft Teams',
         enabled: input.enabled,
@@ -282,14 +266,7 @@ export function teamsRoutes(deps: TeamsRouteDeps): Hono<SupportEnv> {
         },
         ...(input.appSecret ? { secrets: { appSecret: input.appSecret } } : {}),
       };
-      if (existing) await connections.update(id, values);
-      else
-        await connections.create({
-          id,
-          platform: 'teams',
-          ...values,
-          secrets: { appSecret },
-        });
+      await support.saveConnection(existing, values, { appSecret });
       // The bot as it was just checked: its identity and file consent on the Connections page.
       await connections.test(id);
       return c.json({ data: await appView(await support.record()) });
@@ -364,7 +341,6 @@ export function teamsRoutes(deps: TeamsRouteDeps): Hono<SupportEnv> {
       const support = teams();
       // Support keeps its id for the next connection, and the inbox's events go with the connection.
       await support.remove();
-      await support.setServiceUserId(null);
       return c.json({ data: await appView(undefined) });
     },
   );

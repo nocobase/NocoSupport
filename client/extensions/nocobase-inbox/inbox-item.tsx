@@ -43,17 +43,18 @@ export interface InboxTypeIconProps {
 }
 
 /**
- * The icon of an item: its contributor's, amber for a decision that still waits, a check once its decision is
+ * The icon of an item: its contributor's, the warning colour for a decision that still waits, a check once its decision is
  * settled.
  */
 export function InboxTypeIcon({
   entry,
   renderer,
 }: InboxTypeIconProps): ReactElement {
+  // Application change: use the theme's success colour for the settled check in both light and dark mode.
   if (isSettled(entry))
     return (
       <CheckCircle2Icon
-        className='size-4 shrink-0 text-emerald-600 dark:text-emerald-400'
+        className='size-4 shrink-0 text-(--status-success)'
         aria-hidden='true'
       />
     );
@@ -62,8 +63,9 @@ export function InboxTypeIcon({
     'aria-hidden': true,
     className: cn(
       'size-4 shrink-0',
+      // Application change: use the theme's warning colour for decisions that still need attention.
       kindOf(entry) === 'decision'
-        ? 'text-amber-600 dark:text-amber-400'
+        ? 'text-(--status-warning)'
         : 'text-muted-foreground',
     ),
   });
@@ -99,7 +101,7 @@ export function InboxItemCard(props: InboxItemCardProps): ReactElement {
  * One compact card of the inbox list. Clicking anywhere on it shows it in the detail pane (and marks it read); Enter on
  * a focused card opens its route. The card reads: its title, ×N and time, then one line of particulars: whether it was
  * handled, its type, what it is about (an issue's identifier) and one sentence, as its contributor words them. A
- * decision that still waits carries an amber bar, an unread card a fainter bar and a bold title, a settled decision is
+ * decision that still waits carries a warning bar, an unread card a fainter bar and a bold title, a settled decision is
  * dimmed with a check, and an item that arrived after the list loaded slides in. The menu button, in the time's place
  * while the card is hovered, and a right-click offer read / unread and delete.
  */
@@ -169,10 +171,11 @@ function ItemCard({
           aria-hidden='true'
           className={cn(
             'absolute top-3 bottom-3 -left-px w-0.5 rounded-full',
+            // Application change: match the waiting icon's warning colour unless the selection bar takes priority.
             selected
               ? 'bg-primary'
               : waiting
-                ? 'bg-amber-500'
+                ? 'bg-(--status-warning)'
                 : unread
                   ? 'bg-primary/70'
                   : 'bg-transparent',

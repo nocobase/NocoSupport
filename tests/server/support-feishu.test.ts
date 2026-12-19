@@ -439,6 +439,10 @@ test('only who may manage it connects Feishu; credentials are checked and the se
 
   // Disconnecting clears the connection: connecting again asks for the App ID and the secret.
   expect((await send(w.agent, 'DELETE', '/supportFeishu')).status).toBe(403);
+  const channelAccount = () =>
+    app.container.resolve(supportFeishuToken).serviceUserId();
+  const originalAccount = await channelAccount();
+  expect(originalAccount).toBeTruthy();
   const disconnected = await send(w.lead, 'DELETE', '/supportFeishu');
   expect(disconnected.status).toBe(200);
   expect(disconnected.body.data).toMatchObject({
@@ -478,6 +482,7 @@ test('only who may manage it connects Feishu; credentials are checked and the se
       })
     ).body.data,
   ).toMatchObject({ configured: true, enabled: true });
+  expect(await channelAccount()).toBe(originalAccount);
 });
 
 test('what is not about a ticket is not stored, and a message from before the binding is kept and picked up', async ({

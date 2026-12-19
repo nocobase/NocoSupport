@@ -24,6 +24,10 @@ import routeComponentOverrides from '../../client/overrides/index.ts';
 import appRuntime from '../../client/runtime.ts';
 
 describe('app client runtime', () => {
+  it('uses NocoSupport as the default application title', async () => {
+    const app = createApp(await resolveAppRuntime(appRuntime));
+    expect(app.config.get('app.title')).toBe('NocoSupport');
+  });
   it('loads Repository audit labels when the viewer switches language', async () => {
     const { i18n } = await resolveAppRuntime(appRuntime);
     const namespace = '@nocobase/audit';

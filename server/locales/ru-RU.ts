@@ -2,6 +2,10 @@
 import type { AppServerResource } from './en-US.js';
 
 const ruRU: AppServerResource = {
+  accounts: {
+    chatServiceAccount:
+      'Удалить служебную учётную запись этого канала чата нельзя. После отключения канал сохраняет её, чтобы использовать при повторном подключении.',
+  },
   mail: {
     providerUnavailable: 'Выбранный почтовый сервис не настроен или отключён.',
   },

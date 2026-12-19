@@ -24,6 +24,7 @@ import { z } from 'zod';
 
 import type { SupportDiscord } from '../../providers/support-discord.js';
 import { DISCORD_SETTINGS } from '../../support/resources.js';
+import { connectionForSave } from './im-connection.js';
 import { imGroupRoutes } from './im-groups.js';
 import {
   requireSettings,
@@ -157,25 +158,13 @@ export function discordRoutes(deps: DiscordRouteDeps): Hono<SupportEnv> {
       const input = c.req.valid('json');
       const support = discord();
       const connections = deps.connections();
-      if (!connections.canSeal)
-        throw new ApiError({
-          status: 'FAILED_PRECONDITION',
-          reason: 'DISCORD_SECRETS_NOT_CONFIGURED',
-          domain: SUPPORT_DOMAIN,
-          message: 'The application has no master keys to keep the token with.',
-        });
       const id = support.connectionId;
-      const existing = await support.record();
-      if (!input.botToken && !existing)
-        throw new ApiError({
-          status: 'INVALID_ARGUMENT',
-          reason: 'INVALID_INPUT',
-          domain: SUPPORT_DOMAIN,
-          message: 'Enter the token.',
-          fieldViolations: [
-            { field: 'botToken', description: 'Enter this token.' },
-          ],
-        });
+      const existing = await connectionForSave(support, input, {
+        fields: ['botToken'],
+        keeps: 'token',
+        message: 'Enter the token.',
+        description: 'Enter this token.',
+      });
       const botToken =
         input.botToken ?? (await connections.open(id))?.secrets.botToken ?? '';
       let bot: DiscordBotIdentity;
@@ -194,11 +183,7 @@ export function discordRoutes(deps: DiscordRouteDeps): Hono<SupportEnv> {
           domain: SUPPORT_DOMAIN,
           message: 'Turn on the Message Content intent for this bot.',
         });
-      // Tickets need someone to have created them: the channel's own account, made once per connection.
-      if (!(await support.serviceUserId()))
-        await support.setServiceUserId(
-          (await accounts.createServiceAccount({ name: 'Discord' })).id,
-        );
+      await support.ensureAccount(accounts, 'Discord');
       const values = {
         name: bot.name,
         enabled: input.enabled,
@@ -206,14 +191,7 @@ export function discordRoutes(deps: DiscordRouteDeps): Hono<SupportEnv> {
         ...(input.botToken ? { secrets: { botToken: input.botToken } } : {}),
       };
       // Saving opens the Gateway connection (the connection's `start`).
-      if (existing) await connections.update(id, values);
-      else
-        await connections.create({
-          id,
-          platform: 'discord',
-          ...values,
-          secrets: { botToken },
-        });
+      await support.saveConnection(existing, values, { botToken });
       // The bot as it was just checked: who mentions it, and its invite link.
       await connections.test(id);
       return c.json({ data: appView(await support.record()) });
@@ -236,9 +214,8 @@ export function discordRoutes(deps: DiscordRouteDeps): Hono<SupportEnv> {
     async (c) => {
       const support = discord();
       // Removing it closes the Gateway connection (the connection's `stop`); support keeps its id for the next one.
-      await deps.connections().remove(support.connectionId);
+      await support.remove();
       support.channel().disconnect();
-      await support.setServiceUserId(null);
       return c.json({ data: appView(undefined) });
     },
   );

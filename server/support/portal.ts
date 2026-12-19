@@ -9,7 +9,10 @@ import {
   type UserAdministrationService,
 } from '@nocobase/app-plugin-authentication';
 import { ApiError } from '@nocobase/app-server/router';
-import type { DatabaseConnection } from '@nocobase/db';
+import {
+  isUniqueConstraintViolation,
+  type DatabaseConnection,
+} from '@nocobase/db';
 
 import { portalEnabled } from './settings.js';
 
@@ -50,19 +53,20 @@ function refuse(field: string, reason: string, message: string): never {
 }
 
 /** The account changes a user-administration error answers with, as the standard error body. */
-function accountError(error: unknown): unknown {
-  if (!(error instanceof UserAdministrationError)) return error;
+function accountError(error: unknown): never {
   if (
-    error.code === 'USER_EMAIL_CONFLICT' ||
-    error.code === 'USER_IDENTITY_CONFLICT' ||
-    error.code === 'USER_USERNAME_CONFLICT'
+    isUniqueConstraintViolation(error) ||
+    (error instanceof UserAdministrationError &&
+      (error.code === 'USER_EMAIL_CONFLICT' ||
+        error.code === 'USER_IDENTITY_CONFLICT' ||
+        error.code === 'USER_USERNAME_CONFLICT'))
   )
     return refuse(
       'email',
       'PORTAL_EMAIL_TAKEN',
       'Another account already uses this email: a colleague, or another contact who signs in to the portal.',
     );
-  return error;
+  throw error;
 }
 
 export interface PortalChange {
@@ -145,40 +149,40 @@ export async function syncPortalAccount(
   }
   const on = wanted && eligible;
   const wasOn = Boolean(previous?.portalAccess) && Boolean(userId);
-  try {
-    if (!on) {
-      if (userId) {
-        const account = await accounts.get(userId);
-        if (account && !account.disabledAt) await accounts.disable(userId);
-      }
-      return { portalAccess: false, userId };
+  if (!on) {
+    if (userId) {
+      const account = await accounts.get(userId);
+      if (account && !account.disabledAt) await accounts.disable(userId);
     }
-    const name = str(contact.name);
-    if (!userId) {
-      const password = change.password ?? generatePassword();
-      const account = await accounts.create({ name, email: email!, password });
-      await created(account.id);
-      return { portalAccess: true, userId: account.id, password };
-    }
-    const account = await accounts.get(userId);
-    if (!account) {
-      // The linked account is gone: link a new one.
-      const password = change.password ?? generatePassword();
-      const account2 = await accounts.create({ name, email: email!, password });
-      await created(account2.id);
-      return { portalAccess: true, userId: account2.id, password };
-    }
-    if (account.email !== email || account.name !== name)
-      await accounts.update(userId, { email: email!, name });
-    if (wasOn && !account.disabledAt) return { portalAccess: true, userId };
-    // Turned on again: a new password, since the person may never have had the old one.
-    const password = change.password ?? generatePassword();
-    if (account.disabledAt) await accounts.enable(userId);
-    await accounts.resetPassword(userId, password);
-    return { portalAccess: true, userId, password };
-  } catch (error) {
-    throw accountError(error);
+    return { portalAccess: false, userId };
   }
+  const name = str(contact.name);
+  if (!userId) {
+    const password = change.password ?? generatePassword();
+    const account = await accounts
+      .create({ name, email: email!, password })
+      .catch(accountError);
+    await created(account.id);
+    return { portalAccess: true, userId: account.id, password };
+  }
+  const account = await accounts.get(userId);
+  if (!account) {
+    // The linked account is gone: link a new one.
+    const password = change.password ?? generatePassword();
+    const account2 = await accounts
+      .create({ name, email: email!, password })
+      .catch(accountError);
+    await created(account2.id);
+    return { portalAccess: true, userId: account2.id, password };
+  }
+  if (account.email !== email || account.name !== name)
+    await accounts.update(userId, { email: email!, name }).catch(accountError);
+  if (wasOn && !account.disabledAt) return { portalAccess: true, userId };
+  // Turned on again: a new password, since the person may never have had the old one.
+  const password = change.password ?? generatePassword();
+  if (account.disabledAt) await accounts.enable(userId);
+  await accounts.resetPassword(userId, password);
+  return { portalAccess: true, userId, password };
 }
 
 /** A new password for a contact who signs in, ending the account's sessions. */

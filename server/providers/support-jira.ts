@@ -18,11 +18,7 @@ import {
   secretsServiceToken,
   type SecretsService,
 } from '@nocobase/app-server/secrets';
-import {
-  databaseManagerToken,
-  type DatabaseConnection,
-  type DatabaseManager,
-} from '@nocobase/db';
+import { databaseManagerToken, type DatabaseManager } from '@nocobase/db';
 import {
   createServiceToken,
   ServiceProvider,
@@ -67,6 +63,10 @@ export class SupportJira extends SupportTracker {
       {
         platform: JIRA_PLATFORM,
         title: 'Jira',
+        demoNumbers: {
+          prefix: `${DEMO_JIRA_PROJECT.toLowerCase()}-`,
+          floor: 310,
+        },
         table: 'supportJiraConnections',
         // Sealed by `supportJiraApps`, moved by `202612011200_move_support_jira_to_connections`: the site, the email
         // and the API token as one credential, which becomes the connection's settings and token.
@@ -116,21 +116,6 @@ export class SupportJira extends SupportTracker {
       secrets: { token: DEMO_JIRA_TOKEN, webhookSecret: newWebhookSecret() },
       row: {},
     };
-  }
-
-  /** The number a new issue in the made-up project takes: after every one the demo's tasks follow. */
-  async nextDemoNumber(connection: DatabaseConnection): Promise<number> {
-    const prefix = `${DEMO_JIRA_PROJECT.toLowerCase()}-`;
-    const rows = await connection.query
-      .selectFrom('issueLinks')
-      .select('key')
-      .where('platform', '=', JIRA_PLATFORM)
-      .where('key', 'like', `${prefix}%`)
-      .execute();
-    const numbers = rows.map((row) =>
-      Number(String(row.key).slice(prefix.length) || 0),
-    );
-    return Math.max(310, ...numbers) + 1;
   }
 }
 

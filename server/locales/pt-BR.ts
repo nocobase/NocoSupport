@@ -2,6 +2,10 @@
 import type { AppServerResource } from './en-US.js';
 
 const ptBR: AppServerResource = {
+  accounts: {
+    chatServiceAccount:
+      'Você não pode excluir a conta de serviço deste canal de chat. O canal mantém a conta após a desconexão para usá-la novamente quando se reconectar.',
+  },
   mail: {
     providerUnavailable:
       'O provedor de e-mail selecionado não está configurado ou está desativado.',

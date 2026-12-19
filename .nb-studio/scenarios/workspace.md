@@ -5,6 +5,16 @@ function: Personal workspace
 ```json
 [
   {
+    "key": "workspace.missing-record",
+    "title": "Read a notification with a missing record reference",
+    "expected": "The inbox explains that the linked record is unavailable instead of showing a loading placeholder indefinitely."
+  },
+  {
+    "key": "workspace.title",
+    "title": "Identify the workspace in a browser tab",
+    "expected": "The tab shows NocoSupport by default or the configured application title."
+  },
+  {
     "key": "workspace.search",
     "title": "Find a record across the workspace",
     "expected": "Search returns matches across the record types available to the viewer.",

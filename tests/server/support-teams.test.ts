@@ -670,6 +670,10 @@ test('only who may manage it connects Teams; the sign-in is checked and the secr
 
   // Disconnecting deletes the connection: the page asks for everything again, and only who may manage it does it.
   expect((await send(w.agent, 'DELETE', '/supportTeams')).status).toBe(403);
+  const channelAccount = () =>
+    app.container.resolve(tokens.supportTeamsToken).serviceUserId();
+  const originalAccount = await channelAccount();
+  expect(originalAccount).toBeTruthy();
   const disconnected = await send(w.lead, 'DELETE', '/supportTeams');
   expect(disconnected.status).toBe(200);
   expect(disconnected.body.data).toMatchObject({
@@ -679,6 +683,19 @@ test('only who may manage it connects Teams; the sign-in is checked and the secr
   expect((await send(w.lead, 'GET', '/supportTeams')).body.data).toMatchObject({
     configured: false,
   });
+  expect(await channelAccount()).toBe(originalAccount);
+  expect(
+    (
+      await send(w.lead, 'PUT', '/supportTeams', {
+        appId: APP_ID,
+        appSecret: SECRET,
+        tenantId: TENANT,
+        multiTenant: false,
+        enabled: true,
+      })
+    ).status,
+  ).toBe(200);
+  expect(await channelAccount()).toBe(originalAccount);
 });
 
 test('the public address keeps nothing without Microsoft’s token for this bot and this service address', async ({

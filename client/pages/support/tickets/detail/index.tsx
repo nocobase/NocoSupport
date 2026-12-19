@@ -1,3 +1,4 @@
+import { TicketInsightsContext, usePageInsights } from './ticket-insights.js';
 import { TicketImChannel } from '../../im-channel/group-name.js';
 import { IM_SOURCES } from '../../im-channel/use-im-acknowledgements.js';
 import { ImReplyWindow } from '../../im-channel/reply-window.js';
@@ -235,7 +236,7 @@ export default function TicketPage({
 }
 
 /** The ticket's columns and whatever stacks on them, in the grid `TicketPage` lays out. */
-function TicketPageContent({
+function useTicketPage({
   ticketId,
   customerDrawers,
   ownerRevision,
@@ -246,7 +247,7 @@ function TicketPageContent({
   readonly ownerRevision: number;
   /** Beside the list: whether the side column shows, and showing or folding it (`TicketPage`). */
   readonly side?: { readonly open: boolean; readonly toggle: () => void };
-}): ReactElement {
+}) {
   const { t } = useTranslation();
   const location = useLocation();
   const toaster = useToaster();
@@ -297,6 +298,7 @@ function TicketPageContent({
   const [gone, setGone] = useState(false);
   const notFound = gone || statusOf(request.error) === 404;
   const ticket = notFound ? undefined : request.data?.data;
+  const insights = usePageInsights(ticketId, Boolean(ticket));
   const timeline = useTimeline(ticketId);
   const { reloadNewest, append } = timeline;
   // The title translated when a colleague asked for it, by itself as each message is, under the title as the customer
@@ -631,463 +633,123 @@ function TicketPageContent({
     ticketMail !== null &&
     !ticketMail.mergedIntoId;
   // The ticket's own actions: beside its title, or on a phone in the toolbar above it.
-  const ticketActions = ticket ? (
-    <>
-      {/* The ticket's status, first: changed here on every width, as the side column has no status row. */}
-      <TicketStatusButton
-        ticket={ticket}
-        options={ticketOptions.options}
-        editable={ticket.can.handle && !merged}
-        client={lifecycle.client}
-        onChanged={refreshAll}
-        iconOnly={phone}
-      />
-      {/* A way of reading the timeline: a toggle of its own where there is room, a check in the menu on a phone. Its
-          mark folds the timeline, as speech bubbles read as the way into a conversation. While on, the timeline says so
-          above it, with the way back. */}
-      {phone ? null : (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                variant='ghost'
-                size='icon-sm'
-                aria-pressed={customerOnly}
-                aria-label={t('tickets.timeline.customerOnly')}
-                className='aria-pressed:bg-primary/10 aria-pressed:text-primary'
-                onClick={() => setCustomerOnly((on) => !on)}
-              />
-            }
-          >
-            {/* Folding the timeline to the customer's words, and open again: what pressing it does next. */}
-            {customerOnly ? <ChevronsUpDownIcon /> : <ChevronsDownUpIcon />}
-          </TooltipTrigger>
-          <TooltipContent>
-            {customerOnly
-              ? t('tickets.timeline.showAll')
-              : t('tickets.timeline.customerOnly')}
-          </TooltipContent>
-        </Tooltip>
-      )}
-      {/* Below lg, where the side column does not stand beside the conversation: what it holds, in the conversation's
-          place, and back again. */}
-      {/* Beside the list, the same button shows or folds the side column. */}
-      {wide ? (
-        besideList && side ? (
-          <DetailsToggle shown={side.open} onToggle={side.toggle} />
-        ) : null
-      ) : (
-        <DetailsToggle
-          shown={pane === 'details'}
-          onToggle={() =>
-            setPane((shown) => (shown === 'details' ? 'timeline' : 'details'))
-          }
-        />
-      )}
-      {/* What it holds, and it is not there when it would hold nothing. */}
-      {/* Always there: anyone who can see the ticket can pass on its link. */}
-      {ticket ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                variant='ghost'
-                size='icon-sm'
-                className='-mr-1.5'
-                aria-label={t('support.actions.moreActions')}
-              />
-            }
-          >
-            <MoreHorizontalIcon />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align='end' className='w-auto min-w-40'>
-            {phone ? (
-              <DropdownMenuGroup>
-                <DropdownMenuCheckboxItem
-                  checked={customerOnly}
-                  onCheckedChange={(checked) => setCustomerOnly(checked)}
-                  // The timeline changes under the menu: it closes, so the choice is seen at once.
-                  closeOnClick
-                >
-                  <ChevronsDownUpIcon />
-                  {t('tickets.timeline.customerOnly')}
-                </DropdownMenuCheckboxItem>
-              </DropdownMenuGroup>
-            ) : null}
-            <DropdownMenuGroup>
-              <DropdownMenuItem
-                onClick={() => {
-                  void copyText(
-                    new URL(ticketHref, window.location.origin).href,
-                  ).then((copied) =>
-                    toaster.show(
-                      copied
-                        ? {
-                            type: 'success',
-                            title: t('tickets.linkCopied'),
-                          }
-                        : {
-                            type: 'error',
-                            title: t('support.copyFailed'),
-                          },
-                    ),
-                  );
-                }}
-              >
-                <LinkIcon />
-                {t('tickets.copyLink')}
-              </DropdownMenuItem>
-              {/* Looking into a ticket nobody looked into yet: once one has, looking again is on its note. */}
-              {investigation?.on &&
-              !investigation.noteEntryId &&
-              !investigation.pending ? (
-                <DropdownMenuItem onClick={investigation.investigate}>
-                  <ScanSearchIcon />
-                  {t('ticketAgent.investigateTicket')}
-                </DropdownMenuItem>
-              ) : null}
-              {/* Only a ticket entered by hand has a description of the team's, changed here; any other's title is
-                    changed in place, by a double-click or the pencil after it. */}
-              {canEdit ? (
-                <DropdownMenuItem
-                  onClick={() =>
-                    void navigate({
-                      pathname: 'edit',
-                      search: location.search,
-                    })
-                  }
-                >
-                  <PencilIcon />
-                  {t('support.actions.edit')}
-                </DropdownMenuItem>
-              ) : null}
-              {canMerge ? (
-                <DropdownMenuItem
-                  onClick={() =>
-                    void navigate({
-                      pathname: 'merge',
-                      search: location.search,
-                    })
-                  }
-                >
-                  <MergeIcon />
-                  {t('mail.merge')}
-                </DropdownMenuItem>
-              ) : null}
-              {canDelete ? (
-                <DropdownMenuItem
-                  variant='destructive'
-                  onClick={() => setDeleteOpen(true)}
-                >
-                  <Trash2Icon />
-                  {t('support.actions.delete')}
-                </DropdownMenuItem>
-              ) : null}
-            </DropdownMenuGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ) : null}
-    </>
-  ) : undefined;
-
-  // The ticket's number, its channel, its company and its SLA: above its title, or from lg up in the bar across the page.
-  const marks = ticket ? (
-    <>
-      {/* The number first, the channel's mark close after it, so the two read as one: which ticket, and where it came in. */}
-      <span className='flex shrink-0 items-center gap-1.5'>
-        <span className='tabular-nums'>{format.number(ticket.number)}</span>
-        {IM_SOURCES.has(ticket.source) ? (
-          <TicketImChannel ticketId={ticket.id} source={ticket.source} />
-        ) : (
-          <TicketChannel
-            source={ticket.source}
-            large
-            // Under the pointer, the support mailbox a ticket by mail was written to, which replies go from.
-            place={mailRecipients?.data.mailbox?.address}
-          />
-        )}
-      </span>
-      {/* The company after a dot, as a list row has it: the short name, the full one on hover. Only the name gives way
-          to a narrow column, so the SLA after it always shows whole. */}
-      {ticket.company ? (
-        <Hint
-          text={ticket.company.name}
-          render={<span className='flex min-w-0 items-center gap-1.5' />}
-        >
-          <span aria-hidden className='text-muted-foreground/60'>
-            ·
-          </span>
-          <span className='min-w-0 truncate'>
-            {ticket.company.shortName || ticket.company.name}
-          </span>
-        </Hint>
-      ) : null}
-      {ticket.sla.status !== 'none' ? (
-        <span className='inline-flex shrink-0'>
-          <TicketSlaBadge sla={ticket.sla} done={ticket.status === 'done'} />
-        </span>
-      ) : null}
-    </>
-  ) : undefined;
-  // Back to the page the person came from (`.agents/rules/shell.md`, "Back button"). Not while the list's tickets stand
-  // beside it (from 74rem up, see QUEUE): the list is already in view.
-  const backButton = (
-    <span className={queue ? 'min-[74rem]:hidden' : undefined}>
-      <BackButton />
-    </span>
-  );
-  // From lg up a bar runs across the conversation and the side column, as tall as the list's bar beside it: the way back,
-  // the ticket's marks on the left and its actions on the right, so the conversation's column keeps its width for the
-  // title. The title then scrolls with the conversation rather than staying above it.
-  const bar =
-    wide && ticket ? (
-      <div
-        className={cn(
-          'flex min-w-0 items-center gap-2 border-b bg-background py-1.5 lg:col-span-2 lg:row-start-1 lg:-mr-8 lg:-ml-8 lg:pr-4 lg:pl-8',
-          queue && 'min-[74rem]:-ml-6 min-[74rem]:pl-6',
-          sideFolded && 'lg:col-span-1',
-        )}
-      >
-        {/* The arrow's glyph, not its button, in line with the title below; then, where the list is not beside the
-            ticket, its previous and next tickets, as below lg. */}
-        <span
-          className={cn(
-            '-ml-2 flex shrink-0 items-center gap-1',
-            queue && 'min-[74rem]:hidden',
-          )}
-        >
-          <BackButton />
-          <TicketStepper ticketId={ticket.id} />
-        </span>
-        <div className='flex h-8 min-w-0 items-center gap-2 text-sm text-muted-foreground'>
-          {marks}
-        </div>
-        <div className='ml-auto flex shrink-0 items-center gap-1'>
-          {ticketActions}
-        </div>
-      </div>
-    ) : null;
-
-  // Below lg, the top of the page, held there as it scrolls (`RecordPhoneBar`). On a phone the ticket's place in the
-  // list is left to assistive technology: the marks take its room.
-  const phoneBar =
-    !wide && ticket ? (
-      <RecordPhoneBar
-        back={backButton}
-        steps={<TicketStepper ticketId={ticket.id} position={!phone} />}
-        lead={marks}
-        actions={ticketActions}
-        title={ticket.title}
-        titleAway={titleAway}
-      />
-    ) : null;
-
-  const header = (
-    <PageHeader
-      // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button"). Not while the
-      // list's tickets stand beside it (from xl up, see QUEUE): the list is already in view.
-      back={wide || ticket ? undefined : backButton}
-      compact
-      // The title's translation is part of the ticket, read whole on a phone too.
-      fullDescription
-      description={
-        ticket && titlePiece?.state === 'pending' ? (
-          // On its way: said under the title, where there is room, not beside it.
-          <span
-            role='status'
-            className='mt-1 flex items-center gap-1 text-xs text-muted-foreground'
-          >
-            <Spinner className='size-3 shrink-0' />
-            {t('tickets.translation.pending')}
-          </span>
-        ) : ticket && translatedTitle ? (
-          // Laid out as a message's translation is: where it came from and into which language, translating it again
-          // and folding it away on a line of their own, the translation under them. Set apart by the same dashed rule.
-          <span className='mt-1 flex flex-col gap-1.5 border-t border-dashed border-foreground/15 pt-2'>
-            <span className='flex items-center gap-1.5 text-xs text-muted-foreground'>
-              <LanguagesIcon aria-hidden className='size-3.5 shrink-0' />
-              <span className='min-w-0 truncate'>
-                {titleFrom && titleInto
-                  ? t('tickets.translation.fromInto', {
-                      language: languageName(titleFrom),
-                      target: languageName(titleInto),
-                    })
-                  : titleInto
-                    ? t('tickets.translation.into', {
-                        target: languageName(titleInto),
-                      })
-                    : t('tickets.translation.label')}
-              </span>
-              {ticket.can.handle === true && titlePiece?.text && titleInto ? (
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Button
-                        type='button'
-                        variant='ghost'
-                        size='icon-xs'
-                        aria-label={t('tickets.translation.retry')}
-                        className='text-muted-foreground'
-                        onClick={() =>
-                          void titleTranslations.translate(
-                            TITLE,
-                            titleInto,
-                            true,
-                          )
-                        }
-                      />
-                    }
-                  >
-                    <RefreshCwIcon />
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    {t('tickets.translation.retry')}
-                  </TooltipContent>
-                </Tooltip>
-              ) : null}
-              <Button
-                type='button'
-                variant='link'
-                size='sm'
-                className='ml-auto h-auto shrink-0 p-0 text-xs font-normal text-muted-foreground no-underline hover:text-foreground hover:no-underline'
-                aria-expanded={titleTranslationOpen}
-                onClick={() => setTitleTranslationOpen((open) => !open)}
-              >
-                {titleTranslationOpen
-                  ? t('tickets.translation.hide')
-                  : t('tickets.translation.show')}
-              </Button>
-            </span>
-            {titleTranslationOpen ? (
-              <span className='block text-sm break-words text-foreground'>
-                {translatedTitle}
-              </span>
-            ) : null}
-          </span>
-        ) : undefined
-      }
-      // Above the title, which so has the column's width: the ticket's number and the channel it came through, and the
-      // SLA alone beside them, as the ticket's status and priority are at the top of its side column. From lg up they
-      // stand in the bar across the page instead.
-      overline={wide || ticket ? undefined : marks}
-      title={
-        ticket ? (
-          // Edited in place, as a task's title is, through the pencil after it.
-          <span
-            className={
-              editingTitle
-                ? 'flex items-start'
-                : phone
-                  ? // The words fill the lines beside the More menu, which keeps to the end of the first.
-                    'flex items-start gap-2 [&>span:first-child]:min-w-0 [&>span:first-child]:flex-1'
-                  : undefined
-            }
-          >
-            <TicketTitleText
-              ref={setTitleElement}
-              ticket={ticket}
-              editing={editingTitle}
-              onEditingChange={setEditingTitle}
-              onSaved={onSaved}
-              onNotFound={onNotFound}
-            />
-            {phone &&
-            !editingTitle &&
-            (titleTranslatable || (ticket.can.handle && !merged)) ? (
-              // On a phone, one More menu at the right end of the title's first line, as a message's stands at its
-              // top right, holding the ways to translate and edit it. Its box is one of the title's lines high (`1lh`,
-              // the title's line height, so no font size of its own here), the button centred in it.
-              <span className='flex h-[1lh] shrink-0 items-center font-normal [&>button]:size-6 [&>button_svg]:size-3.5!'>
-                <TicketTitleMenu
-                  translate={
-                    titleTranslatable ? (
-                      <TranslateIn place='menu'>
-                        <TranslateControl
-                          translated={titleTranslations.translated.get(TITLE)}
-                          onTranslate={(language) =>
-                            void titleTranslations.translate(TITLE, language)
-                          }
-                        />
-                      </TranslateIn>
-                    ) : undefined
-                  }
-                  onEdit={
-                    ticket.can.handle && !merged
-                      ? () => setEditingTitle(true)
-                      : undefined
-                  }
-                />
-              </span>
-            ) : titleTranslatable && !editingTitle ? (
-              // The translate control, then the pencil, after the title's last word. With a mouse they take no room
-              // until the header is pointed at (or one of them is focused or has its menu open), so the title fills its
-              // lines as it would without them; shown, they stand beside its last word where they fit, else on a line
-              // of their own under it, pushing what follows down. Always there on a touch screen.
-              // Centred on the title's text, not its line: `align-middle` puts the icons' middle at the middle of the
-              // title's lowercase letters (half its x-height above the baseline), and the slight lift meets Chinese
-              // characters, which stand a little higher; a line's middle sat above the words of a Latin title, its
-              // descenders' room below them.
-              <>
-                {/* The room between the last word and the icons, a box of its own: on the same line it parts them, and
-                    when the icons go onto a line of their own it stays at the end of the last, so they start the new
-                    one at the title's left edge (`-ml`: the icon, not its button's padding). */}
-                <span
-                  aria-hidden
-                  className={cn(
-                    'inline-block w-4',
-                    'md:pointer-fine:hidden md:pointer-fine:[header:hover_&]:inline-block md:pointer-fine:[header:focus-within_&]:inline-block',
-                    'md:pointer-fine:[header:has([data-popup-open])_&]:inline-block',
-                  )}
-                />
-                <span
-                  className={cn(
-                    '-ml-1.25 inline-flex -translate-y-[0.05em] items-center gap-1 align-middle font-normal',
-                    'md:pointer-fine:hidden md:pointer-fine:[header:hover_&]:inline-flex md:pointer-fine:focus-within:inline-flex',
-                    'md:pointer-fine:has-[[data-popup-open]]:inline-flex',
-                  )}
-                >
-                  <span className='flex text-sm [&_button]:size-6 [&_svg]:size-3.5!'>
-                    <TranslateControl
-                      translated={titleTranslations.translated.get(TITLE)}
-                      onTranslate={(language) =>
-                        void titleTranslations.translate(TITLE, language)
-                      }
-                    />
-                  </span>
-                  {ticket.can.handle && !merged ? (
-                    <TicketTitlePencil
-                      inline
-                      onEdit={() => setEditingTitle(true)}
-                    />
-                  ) : null}
-                </span>
-              </>
-            ) : ticket.can.handle && !merged && !editingTitle ? (
-              <TicketTitlePencil onEdit={() => setEditingTitle(true)} />
-            ) : null}
-          </span>
-        ) : (
-          <span
-            ref={setTitleElement}
-            tabIndex={-1}
-            className='break-words outline-none'
-          >
-            {notFound || request.error ? (
-              t('tickets.detail.title')
-            ) : (
-              // While the ticket loads its title is a skeleton, not a placeholder word (S1).
-              <Skeleton className='inline-block h-8 w-64 align-middle' />
-            )}
-          </span>
-        )
-      }
-      // Beside the title, as on a company's page: the status, showing the customer's words alone, and the ticket's own
-      // menu. On a phone they stand in the toolbar instead, after the way through the list.
-      titleActions={wide || ticket ? undefined : ticketActions}
-    />
-  );
-
   const edges = queue ? MIDDLE_EDGES_BESIDE_QUEUE : MIDDLE_EDGES;
+  return {
+    ticketId,
+    customerDrawers,
+    side,
+    edges,
+    t,
+    location,
+    toaster,
+    ticketHref,
+    navigate,
+    format,
+    reloadList,
+    nested,
+    queue,
+    focusTaskId,
+    deleteOpen,
+    setDeleteOpen,
+    customerOnly,
+    setCustomerOnly,
+    pane,
+    setPane,
+    wide,
+    besideList,
+    sideFolded,
+    phone,
+    headRef,
+    clearFocusTask,
+    focusApprovalId,
+    clearFocusApproval,
+    request,
+    reloadTicket,
+    notFound,
+    ticket,
+    insights,
+    timeline,
+    translationReads,
+    titleTranslations,
+    titlePiece,
+    agentWordsEnabled,
+    keptText,
+    keptTextTranslations,
+    translatedTitle,
+    titleTranslatable,
+    titleFrom,
+    titleInto,
+    languageName,
+    ticketOptions,
+    lifecycle,
+    refreshAll,
+    tasksChanged,
+    investigation,
+    asideReady,
+    assistantSettled,
+    tasksSettled,
+    approvalsSettled,
+    assistantOn,
+    setAssistantOn,
+    asking,
+    setAsking,
+    replyShut,
+    setReplyShut,
+    assistantPreview,
+    onSaved,
+    onNotFound,
+    editingTitle,
+    setEditingTitle,
+    titleTranslationOpen,
+    setTitleTranslationOpen,
+    setTitleElement,
+    notFoundRef,
+    titleAway,
+    conversationEndRef,
+    endRef,
+    summarySlot,
+    setSummarySlot,
+    onPosted,
+    outletContext,
+    pausedDefault,
+    closedStatus,
+    canDelete,
+    merged,
+    canEdit,
+    ticketMail,
+    mailRecipients,
+    canMerge,
+  };
+}
+
+function TicketPageContent(props: Parameters<typeof useTicketPage>[0]) {
+  const model = useTicketPage(props);
+  const {
+    ticketId,
+    edges,
+    t,
+    location,
+    navigate,
+    format,
+    reloadList,
+    deleteOpen,
+    setDeleteOpen,
+    sideFolded,
+    request,
+    reloadTicket,
+    notFound,
+    ticket,
+    insights,
+    translationReads,
+    agentWordsEnabled,
+    keptText,
+    keptTextTranslations,
+    notFoundRef,
+    outletContext,
+    mailRecipients,
+  } = model;
+  const header = <TicketHeading model={model} />;
+
   let body: ReactElement;
   if (notFound || (request.error && !ticket)) {
     const failure = (
@@ -1149,234 +811,10 @@ function TicketPageContent({
     body = (
       // As a company's page: the header heads the left column, so the side column starts at the top of the page.
       <MailRecipientsContext value={mailRecipients}>
-        {bar}
-        {/* Beside the conversation and the side column rather than in either, so it is held at the top whichever is
-            shown. */}
-        {phoneBar}
-        <div
-          className={cn(
-            MIDDLE,
-            'lg:row-start-2',
-            pane === 'timeline' && PINNED_GROW,
-          )}
-        >
-          <div className={cn(CONVERSATION, PINNED_GROW, edges)}>
-            {/* Under the bar the title scrolls with the conversation: two rows standing still were too many. */}
-            <div
-              ref={headRef}
-              className={cn(
-                CONVERSATION_HEAD,
-                edges,
-                bar && 'lg:static lg:before:hidden',
-              )}
-            >
-              {header}
-            </div>
-            <div
-              className={cn('contents', pane === 'details' && 'max-lg:hidden')}
-            >
-              {customerOnly ? (
-                <p className='flex items-center gap-1 text-xs text-muted-foreground'>
-                  {t('tickets.timeline.customerOnly')}
-                  <span aria-hidden>·</span>
-                  <Button
-                    variant='link'
-                    size='xs'
-                    className='h-auto px-0'
-                    onClick={() => setCustomerOnly(false)}
-                  >
-                    {t('tickets.timeline.showAll')}
-                  </Button>
-                </p>
-              ) : null}
-              <TicketMailContext value={ticketMail}>
-                <TicketMailNotice />
-                <Timeline
-                  ticket={ticket}
-                  timeline={timeline}
-                  customerOnly={customerOnly}
-                  // The summary's place, after the newest entry and over the reply box: the panel puts it there.
-                  footer={<div ref={setSummarySlot} className='empty:hidden' />}
-                />
-              </TicketMailContext>
-            </div>
-            <div
-              className={cn(
-                COMPOSER_FOOT,
-                COMPOSER_FOOT_PINNED,
-                edges,
-                pane === 'details' && 'max-lg:hidden',
-              )}
-            >
-              {ticket.can.handle ? (
-                <ImReplyWindow
-                  ticketId={ticket.id}
-                  source={ticket.source}
-                  revision={`${request.revision}:${ticket.version}`}
-                  onShut={setReplyShut}
-                />
-              ) : null}
-              {ticket.can.handle ? (
-                <Composer
-                  ticket={ticket}
-                  pausedDefault={pausedDefault}
-                  closedStatus={closedStatus}
-                  onPosted={onPosted}
-                  onStale={refreshAll}
-                  onForbidden={reloadTicket}
-                  onNotFound={onNotFound}
-                  replyShut={replyShut}
-                  replyInstead={
-                    ticket.source === 'whatsapp' && replyShut ? (
-                      <TemplateDialog
-                        ticketId={ticket.id}
-                        hint={replyShut}
-                        onSent={onPosted}
-                      />
-                    ) : undefined
-                  }
-                  actionsPending={!asideReady}
-                  assistant={
-                    assistantOn
-                      ? {
-                          open: asking,
-                          onOpenChange: setAsking,
-                          button: (open, toggle, compact) => (
-                            <AskAssistantButton
-                              open={open}
-                              onClick={toggle}
-                              compact={compact}
-                            />
-                          ),
-                          box: (close) => (
-                            <TicketAssistantBox
-                              ticketId={ticket.id}
-                              canHandle
-                              onChanged={refreshAll}
-                              onClose={close}
-                              preview={assistantPreview}
-                            />
-                          ),
-                        }
-                      : undefined
-                  }
-                />
-              ) : (
-                <div className='flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed bg-card p-4 text-sm text-muted-foreground'>
-                  <p>
-                    {ticket.can.claim && !merged
-                      ? t('tickets.claim.readOnly')
-                      : t('tickets.detail.readOnly')}
-                  </p>
-                  {ticket.can.claim && !merged ? (
-                    <ClaimButton
-                      ticket={ticket}
-                      onClaimed={onSaved}
-                      onStale={refreshAll}
-                    />
-                  ) : null}
-                </div>
-              )}
-              {/* Whoever cannot write here may still ask the assistant: its box above its button. */}
-              {!ticket.can.handle && assistantOn ? (
-                <div className='flex flex-col items-center gap-3'>
-                  {asking ? (
-                    <div className='w-full'>
-                      <TicketAssistantBox
-                        ticketId={ticket.id}
-                        onChanged={refreshAll}
-                        onClose={() => setAsking(false)}
-                        preview={assistantPreview}
-                      />
-                    </div>
-                  ) : null}
-                  <AskAssistantButton
-                    open={asking}
-                    onClick={() => setAsking(!asking)}
-                  />
-                </div>
-              ) : null}
-            </div>
-            {/* After the foot, at the very end of the scrolling: scrolling here shows the newest entry above it. */}
-            {/* Under Details there is nothing to scroll to: it would only add the column's gap under the tabs. */}
-            <div
-              ref={conversationEndRef}
-              className={cn('-mt-4', pane === 'details' && 'max-lg:hidden')}
-            />
-          </div>
-          {/* On a narrow screen the page scrolls as one: scrolling this into view shows the newest entry and the composer. */}
-          {/* Its gap taken back: nothing shows under the foot. */}
-          <div
-            ref={endRef}
-            className={cn(
-              '-mt-4 lg:mt-0',
-              pane === 'details' && 'max-lg:hidden',
-            )}
-          />
-        </div>
+        <TicketBar model={model} />
+        <TicketConversation model={model} />
         {/* Below the conversation on a narrow screen, beside it from lg up (design §3.4). */}
-        <aside
-          className={cn(
-            ASIDE,
-            'lg:row-start-2',
-            pane === 'timeline' && 'max-lg:hidden',
-            sideFolded && 'lg:hidden',
-          )}
-        >
-          {/* The agents' card reads its own data after the ticket, and would push what is below it down when it
-              arrives: the column shows as a skeleton until it has answered, then whole. Its cards are mounted
-              meanwhile, so that read is under way. */}
-          {asideReady ? null : <DetailSkeleton />}
-          <div className={asideReady ? 'contents' : 'hidden'}>
-            <PropertiesCard
-              ticket={ticket}
-              onSaved={onSaved}
-              onNotFound={onNotFound}
-              onChanged={refreshAll}
-              options={ticketOptions.options}
-              optionsError={Boolean(ticketOptions.error)}
-              onRetryOptions={ticketOptions.reload}
-            />
-            <CustomerCard
-              ticket={ticket}
-              onSaved={onSaved}
-              onNotFound={onNotFound}
-              drawers={customerDrawers}
-            />
-            {/* The tickets reporting the same problem, after the customer's card (decided 2026-11-30): the summary it
-                read is at the timeline's foot, which this panel puts there too. */}
-            <TicketAssistantPanel
-              ticket={ticket}
-              revision={request.revision}
-              onSettled={assistantSettled}
-              onAssistantChange={setAssistantOn}
-              summaryTarget={summarySlot}
-            />
-            <TicketTasksCard
-              ticketId={ticket.id}
-              // Merged into another: tasks and approvals are added on that one.
-              canHandle={ticket.can.handle && !merged}
-              nested={nested}
-              // The ticket's reads (Refresh, polling, a write) move it, and the card reads its tasks again.
-              revision={request.revision}
-              focusTaskId={focusTaskId}
-              onFocused={clearFocusTask}
-              onChanged={tasksChanged}
-              onSettled={tasksSettled}
-            />
-            <TicketApprovalsCard
-              ticketId={ticket.id}
-              // Merged into another: tasks and approvals are added on that one.
-              canHandle={ticket.can.handle && !merged}
-              nested={nested}
-              revision={request.revision}
-              focusApprovalId={focusApprovalId}
-              onFocused={clearFocusApproval}
-              onSettled={approvalsSettled}
-            />
-            <SlaCard ticket={ticket} />
-          </div>
-        </aside>
+        <TicketAside model={model} />
       </MailRecipientsContext>
     );
   }
@@ -1393,7 +831,7 @@ function TicketPageContent({
         }}
       >
         <TranslationReadsContext value={translationReads}>
-          {body}
+          <TicketInsightsContext value={insights}>{body}</TicketInsightsContext>
         </TranslationReadsContext>
       </AgentWordsTranslationContext>
       <DeleteDialog
@@ -1434,6 +872,875 @@ function TicketPageContent({
       {outletContext ? (
         <div className={OVER_PAGE_OUTLET}>
           <Outlet context={outletContext} />
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function TicketHeaderActions({
+  model,
+}: {
+  model: ReturnType<typeof useTicketPage>;
+}) {
+  const {
+    side,
+    t,
+    customerOnly,
+    setCustomerOnly,
+    pane,
+    setPane,
+    wide,
+    besideList,
+    phone,
+    ticket,
+    ticketOptions,
+    lifecycle,
+    refreshAll,
+    merged,
+  } = model;
+  if (!ticket) return null;
+  return (
+    <>
+      {/* The ticket's status, first: changed here on every width, as the side column has no status row. */}
+      <TicketStatusButton
+        ticket={ticket}
+        options={ticketOptions.options}
+        editable={ticket.can.handle && !merged}
+        client={lifecycle.client}
+        onChanged={refreshAll}
+        iconOnly={phone}
+      />
+      {/* A way of reading the timeline: a toggle of its own where there is room, a check in the menu on a phone. Its
+          mark folds the timeline, as speech bubbles read as the way into a conversation. While on, the timeline says so
+          above it, with the way back. */}
+      {phone ? null : (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant='ghost'
+                size='icon-sm'
+                aria-pressed={customerOnly}
+                aria-label={t('tickets.timeline.customerOnly')}
+                className='aria-pressed:bg-primary/10 aria-pressed:text-primary'
+                onClick={() => setCustomerOnly((on) => !on)}
+              />
+            }
+          >
+            {/* Folding the timeline to the customer's words, and open again: what pressing it does next. */}
+            {customerOnly ? <ChevronsUpDownIcon /> : <ChevronsDownUpIcon />}
+          </TooltipTrigger>
+          <TooltipContent>
+            {customerOnly
+              ? t('tickets.timeline.showAll')
+              : t('tickets.timeline.customerOnly')}
+          </TooltipContent>
+        </Tooltip>
+      )}
+      {/* Below lg, where the side column does not stand beside the conversation: what it holds, in the conversation's
+          place, and back again. */}
+      {/* Beside the list, the same button shows or folds the side column. */}
+      {wide ? (
+        besideList && side ? (
+          <DetailsToggle shown={side.open} onToggle={side.toggle} />
+        ) : null
+      ) : (
+        <DetailsToggle
+          shown={pane === 'details'}
+          onToggle={() =>
+            setPane((shown) => (shown === 'details' ? 'timeline' : 'details'))
+          }
+        />
+      )}
+      {/* What it holds, and it is not there when it would hold nothing. */}
+      {/* Always there: anyone who can see the ticket can pass on its link. */}
+      <TicketMenu model={model} />
+    </>
+  );
+}
+
+function TicketBar({ model }: { model: ReturnType<typeof useTicketPage> }) {
+  const {
+    format,
+    queue,
+    wide,
+    sideFolded,
+    phone,
+    ticket,
+    titleAway,
+    mailRecipients,
+  } = model;
+  if (!ticket) return null; // The ticket's number, its channel, its company and its SLA: above its title, or from lg up in the bar across the page.
+  const ticketActions = <TicketHeaderActions model={model} />;
+  const marks = (
+    <>
+      {/* The number first, the channel's mark close after it, so the two read as one: which ticket, and where it came in. */}
+      <span className='flex shrink-0 items-center gap-1.5'>
+        <span className='tabular-nums'>{format.number(ticket.number)}</span>
+        {IM_SOURCES.has(ticket.source) ? (
+          <TicketImChannel ticketId={ticket.id} source={ticket.source} />
+        ) : (
+          <TicketChannel
+            source={ticket.source}
+            large
+            // Under the pointer, the support mailbox a ticket by mail was written to, which replies go from.
+            place={mailRecipients?.data.mailbox?.address}
+          />
+        )}
+      </span>
+      {/* The company after a dot, as a list row has it: the short name, the full one on hover. Only the name gives way
+          to a narrow column, so the SLA after it always shows whole. */}
+      {ticket.company ? (
+        <Hint
+          text={ticket.company.name}
+          render={<span className='flex min-w-0 items-center gap-1.5' />}
+        >
+          <span aria-hidden className='text-muted-foreground/60'>
+            ·
+          </span>
+          <span className='min-w-0 truncate'>
+            {ticket.company.shortName || ticket.company.name}
+          </span>
+        </Hint>
+      ) : null}
+      {ticket.sla.status !== 'none' ? (
+        <span className='inline-flex shrink-0'>
+          <TicketSlaBadge sla={ticket.sla} done={ticket.status === 'done'} />
+        </span>
+      ) : null}
+    </>
+  );
+  // Back to the page the person came from (`.agents/rules/shell.md`, "Back button"). Not while the list's tickets stand
+  // beside it (from 74rem up, see QUEUE): the list is already in view.
+  const backButton = (
+    <span className={queue ? 'min-[74rem]:hidden' : undefined}>
+      <BackButton />
+    </span>
+  );
+  // From lg up a bar runs across the conversation and the side column, as tall as the list's bar beside it: the way back,
+  // the ticket's marks on the left and its actions on the right, so the conversation's column keeps its width for the
+  // title. The title then scrolls with the conversation rather than staying above it.
+  const bar = wide ? (
+    <div
+      className={cn(
+        'flex min-w-0 items-center gap-2 border-b bg-background py-1.5 lg:col-span-2 lg:row-start-1 lg:-mr-8 lg:-ml-8 lg:pr-4 lg:pl-8',
+        queue && 'min-[74rem]:-ml-6 min-[74rem]:pl-6',
+        sideFolded && 'lg:col-span-1',
+      )}
+    >
+      {/* The arrow's glyph, not its button, in line with the title below; then, where the list is not beside the
+            ticket, its previous and next tickets, as below lg. */}
+      <span
+        className={cn(
+          '-ml-2 flex shrink-0 items-center gap-1',
+          queue && 'min-[74rem]:hidden',
+        )}
+      >
+        <BackButton />
+        <TicketStepper ticketId={ticket.id} />
+      </span>
+      <div className='flex h-8 min-w-0 items-center gap-2 text-sm text-muted-foreground'>
+        {marks}
+      </div>
+      <div className='ml-auto flex shrink-0 items-center gap-1'>
+        {ticketActions}
+      </div>
+    </div>
+  ) : null;
+
+  // Below lg, the top of the page, held there as it scrolls (`RecordPhoneBar`). On a phone the ticket's place in the
+  // list is left to assistive technology: the marks take its room.
+  const phoneBar = !wide ? (
+    <RecordPhoneBar
+      back={backButton}
+      steps={<TicketStepper ticketId={ticket.id} position={!phone} />}
+      lead={marks}
+      actions={ticketActions}
+      title={ticket.title}
+      titleAway={titleAway}
+    />
+  ) : null;
+  return (
+    <>
+      {bar}
+      {phoneBar}
+    </>
+  );
+}
+
+function TranslatedHeading({
+  model,
+}: {
+  model: ReturnType<typeof useTicketPage>;
+}) {
+  const {
+    t,
+    ticket,
+    titleTranslations,
+    titlePiece,
+    translatedTitle,
+    titleFrom,
+    titleInto,
+    languageName,
+    titleTranslationOpen,
+    setTitleTranslationOpen,
+  } = model;
+  if (!ticket) return null;
+  return (
+    // Laid out as a message's translation is: where it came from and into which language, translating it again
+    // and folding it away on a line of their own, the translation under them. Set apart by the same dashed rule.
+    <span className='mt-1 flex flex-col gap-1.5 border-t border-dashed border-foreground/15 pt-2'>
+      <span className='flex items-center gap-1.5 text-xs text-muted-foreground'>
+        <LanguagesIcon aria-hidden className='size-3.5 shrink-0' />
+        <span className='min-w-0 truncate'>
+          {titleFrom && titleInto
+            ? t('tickets.translation.fromInto', {
+                language: languageName(titleFrom),
+                target: languageName(titleInto),
+              })
+            : titleInto
+              ? t('tickets.translation.into', {
+                  target: languageName(titleInto),
+                })
+              : t('tickets.translation.label')}
+        </span>
+        {ticket.can.handle === true && titlePiece?.text && titleInto ? (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='icon-xs'
+                  aria-label={t('tickets.translation.retry')}
+                  className='text-muted-foreground'
+                  onClick={() =>
+                    void titleTranslations.translate(TITLE, titleInto, true)
+                  }
+                />
+              }
+            >
+              <RefreshCwIcon />
+            </TooltipTrigger>
+            <TooltipContent>{t('tickets.translation.retry')}</TooltipContent>
+          </Tooltip>
+        ) : null}
+        <Button
+          type='button'
+          variant='link'
+          size='sm'
+          className='ml-auto h-auto shrink-0 p-0 text-xs font-normal text-muted-foreground no-underline hover:text-foreground hover:no-underline'
+          aria-expanded={titleTranslationOpen}
+          onClick={() => setTitleTranslationOpen((open) => !open)}
+        >
+          {titleTranslationOpen
+            ? t('tickets.translation.hide')
+            : t('tickets.translation.show')}
+        </Button>
+      </span>
+      {titleTranslationOpen ? (
+        <span className='block text-sm break-words text-foreground'>
+          {translatedTitle}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+function TitleActions({ model }: { model: ReturnType<typeof useTicketPage> }) {
+  const {
+    phone,
+    ticket,
+    titleTranslations,
+    titleTranslatable,
+    editingTitle,
+    setEditingTitle,
+    merged,
+  } = model;
+  if (!ticket || editingTitle) return null;
+  const editable = ticket.can.handle && !merged;
+  if (phone && (titleTranslatable || editable))
+    return (
+      // On a phone, one More menu at the right end of the title's first line, as a message's stands at its
+      // top right, holding the ways to translate and edit it. Its box is one of the title's lines high (`1lh`,
+      // the title's line height, so no font size of its own here), the button centred in it.
+      <span className='flex h-[1lh] shrink-0 items-center font-normal [&>button]:size-6 [&>button_svg]:size-3.5!'>
+        <TicketTitleMenu
+          translate={
+            titleTranslatable ? (
+              <TranslateIn place='menu'>
+                <TranslateControl
+                  translated={titleTranslations.translated.get(TITLE)}
+                  onTranslate={(language) =>
+                    void titleTranslations.translate(TITLE, language)
+                  }
+                />
+              </TranslateIn>
+            ) : undefined
+          }
+          onEdit={editable ? () => setEditingTitle(true) : undefined}
+        />
+      </span>
+    );
+  if (titleTranslatable)
+    return (
+      // The translate control, then the pencil, after the title's last word. With a mouse they take no room
+      // until the header is pointed at (or one of them is focused or has its menu open), so the title fills its
+      // lines as it would without them; shown, they stand beside its last word where they fit, else on a line
+      // of their own under it, pushing what follows down. Always there on a touch screen.
+      // Centred on the title's text, not its line: `align-middle` puts the icons' middle at the middle of the
+      // title's lowercase letters (half its x-height above the baseline), and the slight lift meets Chinese
+      // characters, which stand a little higher; a line's middle sat above the words of a Latin title, its
+      // descenders' room below them.
+      <>
+        {/* The room between the last word and the icons, a box of its own: on the same line it parts them, and
+                    when the icons go onto a line of their own it stays at the end of the last, so they start the new
+                    one at the title's left edge (`-ml`: the icon, not its button's padding). */}
+        <span
+          aria-hidden
+          className={cn(
+            'inline-block w-4',
+            'md:pointer-fine:hidden md:pointer-fine:[header:hover_&]:inline-block md:pointer-fine:[header:focus-within_&]:inline-block',
+            'md:pointer-fine:[header:has([data-popup-open])_&]:inline-block',
+          )}
+        />
+        <span
+          className={cn(
+            '-ml-1.25 inline-flex -translate-y-[0.05em] items-center gap-1 align-middle font-normal',
+            'md:pointer-fine:hidden md:pointer-fine:[header:hover_&]:inline-flex md:pointer-fine:focus-within:inline-flex',
+            'md:pointer-fine:has-[[data-popup-open]]:inline-flex',
+          )}
+        >
+          <span className='flex text-sm [&_button]:size-6 [&_svg]:size-3.5!'>
+            <TranslateControl
+              translated={titleTranslations.translated.get(TITLE)}
+              onTranslate={(language) =>
+                void titleTranslations.translate(TITLE, language)
+              }
+            />
+          </span>
+          {editable ? (
+            <TicketTitlePencil inline onEdit={() => setEditingTitle(true)} />
+          ) : null}
+        </span>
+      </>
+    );
+  return editable ? (
+    <TicketTitlePencil onEdit={() => setEditingTitle(true)} />
+  ) : null;
+}
+
+function TicketHeading({ model }: { model: ReturnType<typeof useTicketPage> }) {
+  const {
+    t,
+    queue,
+    wide,
+    phone,
+    request,
+    notFound,
+    ticket,
+    titlePiece,
+    translatedTitle,
+    onSaved,
+    onNotFound,
+    editingTitle,
+    setEditingTitle,
+    setTitleElement,
+  } = model;
+  const backButton = (
+    <span className={queue ? 'min-[74rem]:hidden' : undefined}>
+      <BackButton />
+    </span>
+  );
+  return (
+    <PageHeader
+      // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button"). Not while the
+      // list's tickets stand beside it (from xl up, see QUEUE): the list is already in view.
+      back={wide || ticket ? undefined : backButton}
+
+      compact
+      // The title's translation is part of the ticket, read whole on a phone too.
+      fullDescription
+      description={
+        ticket && titlePiece?.state === 'pending' ? (
+          // On its way: said under the title, where there is room, not beside it.
+          <span
+            role='status'
+            className='mt-1 flex items-center gap-1 text-xs text-muted-foreground'
+          >
+            <Spinner className='size-3 shrink-0' />
+            {t('tickets.translation.pending')}
+          </span>
+        ) : ticket && translatedTitle ? (
+          <TranslatedHeading model={model} />
+        ) : undefined
+      }
+
+      title={
+        ticket ? (
+          // Edited in place, as a task's title is, through the pencil after it.
+          <span
+            className={
+              editingTitle
+                ? 'flex items-start'
+                : phone
+                  ? // The words fill the lines beside the More menu, which keeps to the end of the first.
+                    'flex items-start gap-2 [&>span:first-child]:min-w-0 [&>span:first-child]:flex-1'
+                  : undefined
+            }
+          >
+            <TicketTitleText
+              ref={setTitleElement}
+              ticket={ticket}
+              editing={editingTitle}
+              onEditingChange={setEditingTitle}
+              onSaved={onSaved}
+              onNotFound={onNotFound}
+            />
+            <TitleActions model={model} />
+          </span>
+        ) : (
+          <span
+            ref={setTitleElement}
+            tabIndex={-1}
+            className='break-words outline-none'
+          >
+            {notFound || request.error ? (
+              t('tickets.detail.title')
+            ) : (
+              // While the ticket loads its title is a skeleton, not a placeholder word (S1).
+              <Skeleton className='inline-block h-8 w-64 align-middle' />
+            )}
+          </span>
+        )
+      }
+    />
+  );
+}
+
+function TicketAside({ model }: { model: ReturnType<typeof useTicketPage> }) {
+  const {
+    customerDrawers,
+    nested,
+    focusTaskId,
+    pane,
+    sideFolded,
+    clearFocusTask,
+    focusApprovalId,
+    clearFocusApproval,
+    request,
+    ticket,
+
+    ticketOptions,
+    refreshAll,
+    tasksChanged,
+    asideReady,
+    assistantSettled,
+    tasksSettled,
+    approvalsSettled,
+    setAssistantOn,
+    onSaved,
+    onNotFound,
+    summarySlot,
+    merged,
+  } = model;
+  if (!ticket) return null;
+  return (
+    <aside
+      className={cn(
+        ASIDE,
+        'lg:row-start-2',
+        pane === 'timeline' && 'max-lg:hidden',
+        sideFolded && 'lg:hidden',
+      )}
+    >
+      {/* The agents' card reads its own data after the ticket, and would push what is below it down when it
+              arrives: the column shows as a skeleton until it has answered, then whole. Its cards are mounted
+              meanwhile, so that read is under way. */}
+      {asideReady ? null : <DetailSkeleton />}
+      <div className={asideReady ? 'contents' : 'hidden'}>
+        <PropertiesCard
+          ticket={ticket}
+          onSaved={onSaved}
+          onNotFound={onNotFound}
+          onChanged={refreshAll}
+          options={ticketOptions.options}
+          optionsError={Boolean(ticketOptions.error)}
+          onRetryOptions={ticketOptions.reload}
+        />
+        <CustomerCard
+          ticket={ticket}
+          onSaved={onSaved}
+          onNotFound={onNotFound}
+          drawers={customerDrawers}
+        />
+        {/* The tickets reporting the same problem, after the customer's card (decided 2026-11-30): the summary it
+                read is at the timeline's foot, which this panel puts there too. */}
+        <TicketAssistantPanel
+          ticket={ticket}
+          revision={request.revision}
+          onSettled={assistantSettled}
+          onAssistantChange={setAssistantOn}
+          summaryTarget={summarySlot}
+        />
+        <TicketTasksCard
+          ticketId={ticket.id}
+          // Merged into another: tasks and approvals are added on that one.
+          canHandle={ticket.can.handle && !merged}
+          nested={nested}
+          // The ticket's reads (Refresh, polling, a write) move it, and the card reads its tasks again.
+          revision={request.revision}
+          focusTaskId={focusTaskId}
+          onFocused={clearFocusTask}
+          onChanged={tasksChanged}
+          onSettled={tasksSettled}
+        />
+        <TicketApprovalsCard
+          ticketId={ticket.id}
+          // Merged into another: tasks and approvals are added on that one.
+          canHandle={ticket.can.handle && !merged}
+          nested={nested}
+          revision={request.revision}
+          focusApprovalId={focusApprovalId}
+          onFocused={clearFocusApproval}
+          onSettled={approvalsSettled}
+        />
+        <SlaCard ticket={ticket} />
+      </div>
+    </aside>
+  );
+}
+
+function TicketConversation({
+  model,
+}: {
+  model: ReturnType<typeof useTicketPage>;
+}) {
+  const {
+    edges,
+    t,
+    customerOnly,
+    setCustomerOnly,
+    pane,
+    wide,
+    headRef,
+    ticket,
+    timeline,
+    conversationEndRef,
+    endRef,
+    setSummarySlot,
+    ticketMail,
+  } = model;
+  if (!ticket) return null;
+  return (
+    <div
+      className={cn(
+        MIDDLE,
+        'lg:row-start-2',
+        pane === 'timeline' && PINNED_GROW,
+      )}
+    >
+      <div className={cn(CONVERSATION, PINNED_GROW, edges)}>
+        {/* Under the bar the title scrolls with the conversation: two rows standing still were too many. */}
+        <div
+          ref={headRef}
+          className={cn(
+            CONVERSATION_HEAD,
+            edges,
+            wide && 'lg:static lg:before:hidden',
+          )}
+        >
+          <TicketHeading model={model} />
+        </div>
+        <div className={cn('contents', pane === 'details' && 'max-lg:hidden')}>
+          {customerOnly ? (
+            <p className='flex items-center gap-1 text-xs text-muted-foreground'>
+              {t('tickets.timeline.customerOnly')}
+              <span aria-hidden>·</span>
+              <Button
+                variant='link'
+                size='xs'
+                className='h-auto px-0'
+                onClick={() => setCustomerOnly(false)}
+              >
+                {t('tickets.timeline.showAll')}
+              </Button>
+            </p>
+          ) : null}
+          <TicketMailContext value={ticketMail}>
+            <TicketMailNotice />
+            <Timeline
+              ticket={ticket}
+              timeline={timeline}
+              customerOnly={customerOnly}
+              // The summary's place, after the newest entry and over the reply box: the panel puts it there.
+              footer={<div ref={setSummarySlot} className='empty:hidden' />}
+            />
+          </TicketMailContext>
+        </div>
+        <div
+          className={cn(
+            COMPOSER_FOOT,
+            COMPOSER_FOOT_PINNED,
+            edges,
+            pane === 'details' && 'max-lg:hidden',
+          )}
+        >
+          <TicketResponse model={model} />
+        </div>
+        {/* After the foot, at the very end of the scrolling: scrolling here shows the newest entry above it. */}
+        {/* Under Details there is nothing to scroll to: it would only add the column's gap under the tabs. */}
+        <div
+          ref={conversationEndRef}
+          className={cn('-mt-4', pane === 'details' && 'max-lg:hidden')}
+        />
+      </div>
+      {/* On a narrow screen the page scrolls as one: scrolling this into view shows the newest entry and the composer. */}
+      {/* Its gap taken back: nothing shows under the foot. */}
+      <div
+        ref={endRef}
+        className={cn('-mt-4 lg:mt-0', pane === 'details' && 'max-lg:hidden')}
+      />
+    </div>
+  );
+}
+
+function TicketMenu({ model }: { model: ReturnType<typeof useTicketPage> }) {
+  const {
+    t,
+    location,
+    toaster,
+    ticketHref,
+    navigate,
+    setDeleteOpen,
+    customerOnly,
+    setCustomerOnly,
+    phone,
+    ticket,
+    investigation,
+    canDelete,
+    canEdit,
+    canMerge,
+  } = model;
+  if (!ticket) return null;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant='ghost'
+            size='icon-sm'
+            className='-mr-1.5'
+            aria-label={t('support.actions.moreActions')}
+          />
+        }
+      >
+        <MoreHorizontalIcon />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align='end' className='w-auto min-w-40'>
+        {phone ? (
+          <DropdownMenuGroup>
+            <DropdownMenuCheckboxItem
+              checked={customerOnly}
+              onCheckedChange={(checked) => setCustomerOnly(checked)}
+              // The timeline changes under the menu: it closes, so the choice is seen at once.
+              closeOnClick
+            >
+              <ChevronsDownUpIcon />
+              {t('tickets.timeline.customerOnly')}
+            </DropdownMenuCheckboxItem>
+          </DropdownMenuGroup>
+        ) : null}
+        <DropdownMenuGroup>
+          <DropdownMenuItem
+            onClick={() => {
+              void copyText(
+                new URL(ticketHref, window.location.origin).href,
+              ).then((copied) =>
+                toaster.show(
+                  copied
+                    ? {
+                        type: 'success',
+                        title: t('tickets.linkCopied'),
+                      }
+                    : {
+                        type: 'error',
+                        title: t('support.copyFailed'),
+                      },
+                ),
+              );
+            }}
+          >
+            <LinkIcon />
+            {t('tickets.copyLink')}
+          </DropdownMenuItem>
+          {/* Looking into a ticket nobody looked into yet: once one has, looking again is on its note. */}
+          {investigation?.on &&
+          !investigation.noteEntryId &&
+          !investigation.pending ? (
+            <DropdownMenuItem onClick={investigation.investigate}>
+              <ScanSearchIcon />
+              {t('ticketAgent.investigateTicket')}
+            </DropdownMenuItem>
+          ) : null}
+          {/* Only a ticket entered by hand has a description of the team's, changed here; any other's title is
+                    changed in place, by a double-click or the pencil after it. */}
+          {canEdit ? (
+            <DropdownMenuItem
+              onClick={() =>
+                void navigate({
+                  pathname: 'edit',
+                  search: location.search,
+                })
+              }
+            >
+              <PencilIcon />
+              {t('support.actions.edit')}
+            </DropdownMenuItem>
+          ) : null}
+          {canMerge ? (
+            <DropdownMenuItem
+              onClick={() =>
+                void navigate({
+                  pathname: 'merge',
+                  search: location.search,
+                })
+              }
+            >
+              <MergeIcon />
+              {t('mail.merge')}
+            </DropdownMenuItem>
+          ) : null}
+          {canDelete ? (
+            <DropdownMenuItem
+              variant='destructive'
+              onClick={() => setDeleteOpen(true)}
+            >
+              <Trash2Icon />
+              {t('support.actions.delete')}
+            </DropdownMenuItem>
+          ) : null}
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function TicketResponse({
+  model,
+}: {
+  model: ReturnType<typeof useTicketPage>;
+}) {
+  const {
+    t,
+    request,
+    reloadTicket,
+    ticket,
+    refreshAll,
+    asideReady,
+    assistantOn,
+    asking,
+    setAsking,
+    replyShut,
+    setReplyShut,
+    assistantPreview,
+    onSaved,
+    onNotFound,
+    onPosted,
+    pausedDefault,
+    closedStatus,
+    merged,
+  } = model;
+  if (!ticket) return null;
+  if (ticket.can.handle)
+    return (
+      <>
+        <ImReplyWindow
+          ticketId={ticket.id}
+          source={ticket.source}
+          revision={`${request.revision}:${ticket.version}`}
+          onShut={setReplyShut}
+        />
+        <Composer
+          ticket={ticket}
+          pausedDefault={pausedDefault}
+          closedStatus={closedStatus}
+          onPosted={onPosted}
+          onStale={refreshAll}
+          onForbidden={reloadTicket}
+          onNotFound={onNotFound}
+          replyShut={replyShut}
+          replyInstead={
+            ticket.source === 'whatsapp' && replyShut ? (
+              <TemplateDialog
+                ticketId={ticket.id}
+                hint={replyShut}
+                onSent={onPosted}
+              />
+            ) : undefined
+          }
+          actionsPending={!asideReady}
+          assistant={
+            assistantOn
+              ? {
+                  open: asking,
+                  onOpenChange: setAsking,
+                  button: (open, toggle, compact) => (
+                    <AskAssistantButton
+                      open={open}
+                      onClick={toggle}
+                      compact={compact}
+                    />
+                  ),
+                  box: (close) => (
+                    <TicketAssistantBox
+                      ticketId={ticket.id}
+                      canHandle
+                      onChanged={refreshAll}
+                      onClose={close}
+                      preview={assistantPreview}
+                    />
+                  ),
+                }
+              : undefined
+          }
+        />
+      </>
+    );
+  return (
+    <>
+      <div className='flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed bg-card p-4 text-sm text-muted-foreground'>
+        <p>
+          {ticket.can.claim && !merged
+            ? t('tickets.claim.readOnly')
+            : t('tickets.detail.readOnly')}
+        </p>
+        {ticket.can.claim && !merged ? (
+          <ClaimButton
+            ticket={ticket}
+            onClaimed={onSaved}
+            onStale={refreshAll}
+          />
+        ) : null}
+      </div>
+      {/* Whoever cannot write here may still ask the assistant: its box above its button. */}
+      {assistantOn ? (
+        <div className='flex flex-col items-center gap-3'>
+          {asking ? (
+            <div className='w-full'>
+              <TicketAssistantBox
+                ticketId={ticket.id}
+                onChanged={refreshAll}
+                onClose={() => setAsking(false)}
+                preview={assistantPreview}
+              />
+            </div>
+          ) : null}
+          <AskAssistantButton
+            open={asking}
+            onClick={() => setAsking(!asking)}
+          />
         </div>
       ) : null}
     </>

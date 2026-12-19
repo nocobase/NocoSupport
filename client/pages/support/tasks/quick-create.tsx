@@ -25,7 +25,8 @@ import {
 import { AttachFilesField } from '../attachments/attach-files-field.js';
 import { DescriptionEditor } from '../attachments/lazy-description-editor.js';
 import { sendBlockedReason } from '../attachments/drop.js';
-import { inlineFileIds } from '../attachments/inline-files.js';
+
+import { taskInput, type NewTaskInput } from './task-input.js';
 import { usePendingFiles } from '../attachments/use-pending-files.js';
 import {
   EXTERNAL_REASONS,
@@ -57,21 +58,6 @@ import {
 import { PlatformMark } from './task-source.js';
 
 const FORM_ID = 'task-quick-create';
-
-interface NewTaskInput {
-  /** Absent when the task follows an issue: then it is the issue's. */
-  readonly title?: string;
-  readonly description?: string | null;
-  readonly externalUrl?: string;
-  readonly externalRepo?: string;
-  readonly externalPlatform?: string;
-  /** The person on the platform a new issue is given to, by their id there. */
-  readonly externalAssignee?: string;
-  readonly ownerId: string;
-  readonly dueAt: string | null;
-  readonly ticketIds?: readonly string[];
-  readonly fileIds?: readonly string[];
-}
 
 /**
  * New task at the head of the list: clicked, the line opens in place for a title, a description, an owner, a due time and
@@ -206,7 +192,7 @@ function QuickCreateForm({
     onClose();
   }
 
-  async function create(): Promise<void> {
+  function validatedInput(): NewTaskInput | undefined {
     const shown = title.trim();
     if (saving || (pending.blocking && !following && !noFiles)) return;
     if (!shown) {
@@ -239,34 +225,72 @@ function QuickCreateForm({
       return;
     }
     setDueErrors({});
-    const inline = inlineFileIds(description);
-    const fileIds = pending.ids.filter((id) => inline.has(id));
-    const linked = {
-      ownerId: owner.id,
+
+    return taskInput({
+      following,
+      opening,
+      platform,
+      repo,
+      assignee,
+      title,
+      description,
+      noFiles,
+      ids: pending.ids,
+      tickets,
       dueAt: dueRead.iso,
-      ...(tickets.length > 0
-        ? { ticketIds: tickets.map((ticket) => ticket.id) }
-        : {}),
-    };
-    const json: NewTaskInput = following
-      ? { externalUrl: shown, externalPlatform: platform, ...linked }
-      : opening
-        ? {
-            // Only the words go where the platform takes no files.
-            title: shown,
-            description: description.trim() ? description : null,
-            externalRepo: repo.trim(),
-            externalPlatform: platform,
-            ...(assignee ? { externalAssignee: assignee.id } : {}),
-            ...linked,
-            ...(fileIds.length > 0 && !noFiles ? { fileIds } : {}),
-          }
-        : {
-            title: shown,
-            description: description.trim() ? description : null,
-            ...linked,
-            ...(fileIds.length > 0 ? { fileIds } : {}),
-          };
+      issueUrl: shown,
+      ownerId: owner.id,
+    });
+  }
+  function externalError(error: unknown, reason: string | undefined) {
+    if (!following && !opening) return;
+    const follower =
+      reason === 'EXTERNAL_ALREADY_LINKED' ? followingTask(error) : undefined;
+    if (follower)
+      return t('tasks.form.alreadyFollowed', {
+        number: t('tasks.numberLabel', { number: follower.number }),
+      });
+    if (
+      !reason ||
+      (!EXTERNAL_REASONS.has(reason) && reason !== 'INVALID_INPUT')
+    )
+      return;
+    if (opening && reason.endsWith('_NOT_FOUND')) return copy.repoNotFound;
+    if (opening && reason === 'INVALID_INPUT') return copy.repoInvalid;
+    return t(`tasks.external.errors.${reason}`);
+  }
+  function showCreateError(error: unknown) {
+    const reason = reasonOf(error);
+    const status = statusOf(error);
+
+    const message = externalError(error, reason);
+    if (message !== undefined) {
+      showError(message);
+    } else if (reason === 'FILE_NOT_ATTACHABLE') {
+      pending.markNotAttachable(unattachableFiles(error));
+    } else if (reason === 'TOO_MANY_ATTACHMENTS') {
+      showError(
+        t('attachments.tooManyOnSend', {
+          max: pending.policy?.maxFiles ?? pending.items.length,
+        }),
+      );
+    } else if (reason === 'OWNER_INVALID') {
+      showError(t('support.ownerInvalid'));
+    } else if (reason === 'TICKET_INVALID') {
+      showError(t('tasks.error.ticketNotFound'));
+    } else if (reason === 'TICKET_HANDLE_DENIED') {
+      showError(t('tasks.error.ticketDenied'));
+    } else if (status === 401) {
+      showError(t('status.sessionExpired'));
+    } else if (status === 403) {
+      showError(t('support.error.forbidden'));
+    } else {
+      showError(t('tasks.form.createFailed'));
+    }
+  }
+  async function create(): Promise<void> {
+    const json = validatedInput();
+    if (!json) return;
     if (JSON.stringify(outcome.original?.input) !== JSON.stringify(json))
       letGoOfUnknown();
     setSaving(true);
@@ -292,49 +316,7 @@ function QuickCreateForm({
       });
       onCreated();
     } catch (error: unknown) {
-      const reason = reasonOf(error);
-      const status = statusOf(error);
-      const follower =
-        reason === 'EXTERNAL_ALREADY_LINKED' ? followingTask(error) : undefined;
-      if (follower) {
-        showError(
-          t('tasks.form.alreadyFollowed', {
-            number: t('tasks.numberLabel', { number: follower.number }),
-          }),
-        );
-      } else if (
-        reason !== undefined &&
-        (EXTERNAL_REASONS.has(reason) || reason === 'INVALID_INPUT')
-      ) {
-        // A new issue's repository GitHub does not show is said as one.
-        showError(
-          opening && reason.endsWith('_NOT_FOUND')
-            ? copy.repoNotFound
-            : opening && reason === 'INVALID_INPUT'
-              ? copy.repoInvalid
-              : t(`tasks.external.errors.${reason}`),
-        );
-      } else if (reason === 'FILE_NOT_ATTACHABLE') {
-        pending.markNotAttachable(unattachableFiles(error));
-      } else if (reason === 'TOO_MANY_ATTACHMENTS') {
-        showError(
-          t('attachments.tooManyOnSend', {
-            max: pending.policy?.maxFiles ?? pending.items.length,
-          }),
-        );
-      } else if (reason === 'OWNER_INVALID') {
-        showError(t('support.ownerInvalid'));
-      } else if (reason === 'TICKET_INVALID') {
-        showError(t('tasks.error.ticketNotFound'));
-      } else if (reason === 'TICKET_HANDLE_DENIED') {
-        showError(t('tasks.error.ticketDenied'));
-      } else if (status === 401) {
-        showError(t('status.sessionExpired'));
-      } else if (status === 403) {
-        showError(t('support.error.forbidden'));
-      } else {
-        showError(t('tasks.form.createFailed'));
-      }
+      showCreateError(error);
     } finally {
       setSaving(false);
       onChanged();
@@ -366,14 +348,9 @@ function QuickCreateForm({
   }
 
   const blocked = sendBlockedReason(pending, t);
-  return (
-    <div
-      role='group'
-      aria-label={
-        following ? copy.followTitle : opening ? copy.openTitle : t('tasks.new')
-      }
-      className='-mx-4 sm:-mx-6 flex flex-col gap-2 border-b bg-tint px-4 sm:px-6 py-3 md:-mx-8 md:px-8'
-    >
+
+  function renderTitle() {
+    return (
       <div className='flex min-h-7 items-center gap-3'>
         {following || opening ? (
           <PlatformMark
@@ -407,41 +384,55 @@ function QuickCreateForm({
           <NameCounter max={TICKET_TITLE_MAX} value={title} />
         )}
       </div>
-      {/* On the group's tint, every field keeps the white a field has on the page. */}
-      <div className='flex min-w-0 flex-col gap-2 pl-7 [&_[data-slot=combobox-chips]]:bg-background [&_[data-slot=input-group]]:bg-background [&_[data-slot=rich-text-editor]]:bg-background'>
-        {following ? (
-          // Its words are the issue's: no description to write, and what stays here said once.
-          <p className='text-xs text-muted-foreground'>{copy.followHint}</p>
-        ) : (
+    );
+  }
+  function renderDescription() {
+    return following ? (
+      // Its words are the issue's: no description to write, and what stays here said once.
+      <p className='text-xs text-muted-foreground'>{copy.followHint}</p>
+    ) : (
+      <>
+        <DescriptionEditor
+          id={`${FORM_ID}-description`}
+          label={t('tasks.fields.description')}
+          placeholder={t('tasks.quickCreate.descriptionPlaceholder')}
+          value={description}
+          // A new issue on a platform that takes no files (GitHub's API) offers none to add.
+          pending={noFiles ? undefined : pending}
+          filesRefused={noFiles ? copy.openNoFiles : undefined}
+          compact
+          onChange={setDescription}
+          onSubmit={() => void create()}
+          onEscape={escape}
+        />
+        <NameCounter
+          max={REQUEST_TEXT_MAX}
+          value={description}
+          className='self-end'
+        />
+        {noFiles ? null : (
           <>
-            <DescriptionEditor
-              id={`${FORM_ID}-description`}
-              label={t('tasks.fields.description')}
-              placeholder={t('tasks.quickCreate.descriptionPlaceholder')}
-              value={description}
-              // A new issue on a platform that takes no files (GitHub's API) offers none to add.
-              pending={noFiles ? undefined : pending}
-              filesRefused={noFiles ? copy.openNoFiles : undefined}
-              compact
-              onChange={setDescription}
-              onSubmit={() => void create()}
-              onEscape={escape}
-            />
-            <NameCounter
-              max={REQUEST_TEXT_MAX}
-              value={description}
-              className='self-end'
-            />
-            {noFiles ? null : (
-              <>
-                <AttachFilesField pending={pending} hideButton hideDone />
-                {blocked ? (
-                  <p className='text-xs text-muted-foreground'>{blocked}</p>
-                ) : null}
-              </>
-            )}
+            <AttachFilesField pending={pending} hideButton hideDone />
+            {blocked ? (
+              <p className='text-xs text-muted-foreground'>{blocked}</p>
+            ) : null}
           </>
         )}
+      </>
+    );
+  }
+  return (
+    <div
+      role='group'
+      aria-label={
+        following ? copy.followTitle : opening ? copy.openTitle : t('tasks.new')
+      }
+      className='-mx-4 sm:-mx-6 flex flex-col gap-2 border-b bg-tint px-4 sm:px-6 py-3 md:-mx-8 md:px-8'
+    >
+      {renderTitle()}
+      {/* On the group's tint, every field keeps the white a field has on the page. */}
+      <div className='flex min-w-0 flex-col gap-2 pl-7 [&_[data-slot=combobox-chips]]:bg-background [&_[data-slot=input-group]]:bg-background [&_[data-slot=rich-text-editor]]:bg-background'>
+        {renderDescription()}
         <div className='flex flex-wrap items-start gap-2'>
           {opening ? (
             <div className='w-full sm:w-52'>

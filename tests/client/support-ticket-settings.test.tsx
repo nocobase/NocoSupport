@@ -5,6 +5,10 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  dragSecondBeforeFirst,
+  visibleOrder,
+} from '../helpers/list-reorder.js';
 import enUS from '../../client/locales/en-US.js';
 import TagsPage from '../../client/pages/support/tags/index.js';
 import NewTagPage from '../../client/pages/support/tags/new.js';
@@ -325,6 +329,33 @@ describe('tags', () => {
         }),
       ),
     );
+  });
+
+  it('restores the server order after a rejected drop and does not save a cancelled drag', async () => {
+    tags = [tag, second];
+    reorderTags = vi.fn(() => apiError(500));
+    const page = await render('/settings/tags');
+    const transfer = await dragSecondBeforeFirst(true);
+    expect(transfer).toHaveBeenCalledWith(
+      'application/x-nocosupport-tag',
+      second.id,
+    );
+    expect(reorderTags).not.toHaveBeenCalled();
+    const original = visibleOrder();
+    expect(original[0]).toContain(tag.name);
+    await dragSecondBeforeFirst();
+    await waitFor(() =>
+      expect(page.toasts()).toContainEqual(
+        expect.objectContaining({ title: enUS.tags.reorder.unknown }),
+      ),
+    );
+    expect(reorderTags).toHaveBeenCalledTimes(1);
+    expect(
+      api.mock.calls.filter(
+        ([call]) => call.path === 'tags' && call.method === 'GET',
+      ),
+    ).toHaveLength(2);
+    expect(visibleOrder()).toEqual(original);
   });
 
   it('moves a tag down from its menu, sending the whole list in its new order', async () => {

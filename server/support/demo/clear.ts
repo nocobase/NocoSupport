@@ -36,10 +36,6 @@ import { DEMO_JIRA_LOGIN } from '../../providers/support-jira/demo-gateway.js';
 import { DEMO_STUDIO_LOGIN } from '../../providers/support-studio/demo-gateway.js';
 import { DEMO_LINEAR_LOGIN } from '../../providers/support-linear/demo-gateway.js';
 import { DEMO_DISCORD_BOT_ID } from '../../providers/support-discord/demo-gateway.js';
-import {
-  SUPPORT_DISCORD_CONNECTIONS,
-  supportDiscordApp,
-} from '../discord-connection.js';
 import { DEMO_SLACK_BOT_ID } from '../../providers/support-slack/demo-gateway.js';
 import { DEMO_FEISHU_BOT_OPEN_ID } from '../../providers/support-feishu/demo-gateway.js';
 import {
@@ -66,12 +62,16 @@ type Row = Record<string, unknown>;
  * last heard from.
  */
 const DEMO_CHAT_CONNECTIONS: readonly {
-  readonly platform: 'teams' | 'wechat' | 'whatsapp';
-  readonly setting: string;
+  readonly platform:
+    'teams' | 'wechat' | 'whatsapp' | 'feishu' | 'discord' | 'slack';
+  readonly setting?: string;
   readonly value: string;
   readonly kept?: string;
   readonly heard?: string;
 }[] = [
+  { platform: 'feishu', value: DEMO_FEISHU_BOT_OPEN_ID },
+  { platform: 'discord', value: DEMO_DISCORD_BOT_ID },
+  { platform: 'slack', value: DEMO_SLACK_BOT_ID },
   {
     platform: 'teams',
     setting: 'appId',
@@ -526,90 +526,19 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
     await deleteWhere(connection, 'messagingChats', 'id', [
       ...tracked.messagingChats,
     ]);
-    // The demo's Feishu connection goes, as Disconnect does, unless an app of one's own was saved over it (which names
-    // its own bot): its service account stays for the next connection, and support keeps its id.
-    if (tracked.connections.length) {
-      const demoFeishu = await supportChannelApp(connection, 'feishu');
-      if (
-        demoFeishu &&
-        tracked.connections.includes(demoFeishu.id) &&
-        demoFeishu.botUserId === DEMO_FEISHU_BOT_OPEN_ID
-      ) {
-        for (const table of ['connectionRuns', 'connectionWebhookEvents'])
-          await connection.query
-            .deleteFrom(table)
-            .where('connectionId', '=', demoFeishu.id)
-            .execute();
-        await connection.query
-          .deleteFrom('connections')
-          .where('id', '=', demoFeishu.id)
-          .execute();
-      }
-    }
-    // The demo's Discord connection goes, as Disconnect does, unless a bot of one's own was saved over it; support
-    // keeps its id for the next connection.
-    if (tracked.connections.length) {
-      const demoDiscord = await supportDiscordApp(connection);
-      if (
-        demoDiscord &&
-        tracked.connections.includes(demoDiscord.id) &&
-        demoDiscord.botUserId === DEMO_DISCORD_BOT_ID
-      ) {
-        for (const table of ['connectionRuns', 'connectionWebhookEvents'])
-          await connection.query
-            .deleteFrom(table)
-            .where('connectionId', '=', demoDiscord.id)
-            .execute();
-        await connection.query
-          .deleteFrom('connections')
-          .where('id', '=', demoDiscord.id)
-          .execute();
-        await connection.query
-          .updateTable(SUPPORT_DISCORD_CONNECTIONS)
-          .set({ serviceUserId: null, updatedAt: new Date() })
-          .where('id', '=', demoDiscord.id)
-          .execute();
-      }
-    }
-    // The demo's Slack connection goes the same way, unless tokens of one's own were saved over it (which name their own
-    // bot); support keeps its id for the next connection.
-    if (tracked.connections.length) {
-      const demoSlack = await supportChannelApp(connection, 'slack');
-      if (
-        demoSlack &&
-        tracked.connections.includes(demoSlack.id) &&
-        demoSlack.botUserId === DEMO_SLACK_BOT_ID
-      ) {
-        // Its ticket push goes with it, and what the push posted through it from the notification log.
-        await removeDemoPushes(connection, demoSlack.id);
-        for (const table of ['connectionRuns', 'connectionWebhookEvents'])
-          await connection.query
-            .deleteFrom(table)
-            .where('connectionId', '=', demoSlack.id)
-            .execute();
-        await connection.query
-          .deleteFrom('connections')
-          .where('id', '=', demoSlack.id)
-          .execute();
-        await connection.query
-          .updateTable('supportSlackConnections')
-          .set({ serviceUserId: null, updatedAt: new Date() })
-          .where('id', '=', demoSlack.id)
-          .execute();
-      }
-    }
-    // The demo's Teams, WeCom and WhatsApp connections go the same way, each only while it is still the demo's made-up
-    // app, account or number (one of one's own saved over it names its own), with what the plugin kept for it and when
-    // support last heard from it; support keeps its id for the next connection.
+    // Remove only the tracked demo identity. Keep support's connection id and ticket author across resets.
     if (tracked.connections.length)
       for (const demo of DEMO_CHAT_CONNECTIONS) {
         const app = await supportChannelApp(connection, demo.platform);
         if (
           !app ||
           !tracked.connections.includes(app.id) ||
-          app.settings[demo.setting] !== demo.value
+          (demo.setting ? app.settings[demo.setting] : app.botUserId) !==
+            demo.value
         )
           continue;
+        if (demo.platform === 'slack')
+          await removeDemoPushes(connection, app.id);
         for (const table of [
           'connectionRuns',
           'connectionWebhookEvents',
@@ -623,15 +552,15 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
           .deleteFrom('connections')
           .where('id', '=', app.id)
           .execute();
-        await connection.query
-          .updateTable(SUPPORT_CHANNEL_CONNECTIONS[demo.platform])
-          .set({
-            serviceUserId: null,
-            ...(demo.heard ? { [demo.heard]: null } : {}),
-            updatedAt: new Date(),
-          })
-          .where('id', '=', app.id)
-          .execute();
+        if (demo.heard)
+          await connection.query
+            .updateTable(SUPPORT_CHANNEL_CONNECTIONS[demo.platform])
+            .set({
+              [demo.heard]: null,
+              updatedAt: new Date(),
+            })
+            .where('id', '=', app.id)
+            .execute();
       }
     if (companies.length) {
       const bound = await connection.query

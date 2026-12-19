@@ -268,6 +268,7 @@ export class SlackNotificationChannel implements ChannelInstance<
     message,
     signal,
   }: ChannelSendInput<SlackPreparedNotification>): Promise<ChannelSendResult> {
+    if (signal.aborted) return outcome(signal.reason, signal);
     let connection: OpenConnection | undefined;
     try {
       connection = await this.context.container
@@ -318,12 +319,16 @@ export class SlackNotificationChannel implements ChannelInstance<
     }
     try {
       // Slack has no idempotency key: a lost answer leaves the outcome unknown, and it is not posted again.
-      const ts = await gateway.notify({
-        channel: message.channelId,
-        text: message.text,
-        blocks: message.blocks,
-        ...(message.color ? { color: message.color } : {}),
-      });
+      signal.throwIfAborted();
+      const ts = await gateway.notify(
+        {
+          channel: message.channelId,
+          text: message.text,
+          blocks: message.blocks,
+          ...(message.color ? { color: message.color } : {}),
+        },
+        signal,
+      );
       return { status: 'accepted', ...(ts ? { providerMessageId: ts } : {}) };
     } catch (error) {
       return outcome(error, signal);

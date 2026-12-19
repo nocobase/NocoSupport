@@ -1,3 +1,4 @@
+import { ImConnection } from './support-im/connection.js';
 import {
   connectionsToken,
   type ConnectionsService,
@@ -21,7 +22,6 @@ import {
   ServiceProvider,
 } from '@nocobase/service-provider';
 
-import { SupportChannelConnection } from '../support/channel-connection.js';
 import { servedMimeType, UPLOAD_POLICY } from '../support/files.js';
 import { imReply, scriptLanguage } from '../support/im-auto-replies.js';
 import { replyFiles } from './support-im/files.js';
@@ -40,7 +40,7 @@ import {
 const INLINE_IMAGE = /!\[[^\]]*\]\(attachment:\/\/[^)\s]+\)/gu;
 
 /** Support's Slack connection and its messaging channel. */
-export class SupportSlack extends SupportChannelConnection {
+export class SupportSlack extends ImConnection {
   /** The workspace the demo's connection is made in, until its first test keeps it as the connection's identity. */
   demoTeamName: string | null = null;
 
@@ -78,24 +78,19 @@ export class SupportSlack extends SupportChannelConnection {
     readonly botName: string;
     readonly teamName: string;
   }): Promise<string | null> {
-    if (!this.canSeal || (await this.record())) return null;
-    const id = this.connectionId;
-    await this.setServiceUserId(input.serviceUserId);
-    await this.connections().create({
-      id,
-      platform: 'slack',
-      name: input.botName,
-      enabled: true,
-      settings: {},
-      secrets: {
-        botToken: DEMO_SLACK_BOT_TOKEN,
-        appToken: DEMO_SLACK_APP_TOKEN,
+    return this.connectDemo(
+      input,
+      {
+        settings: {},
+        secrets: {
+          botToken: DEMO_SLACK_BOT_TOKEN,
+          appToken: DEMO_SLACK_APP_TOKEN,
+        },
       },
-    });
-    // Its bot and workspace, as the demo's gateway says, without asking Slack.
-    this.demoTeamName = input.teamName;
-    await this.connections().test(id);
-    return id;
+      () => {
+        this.demoTeamName = input.teamName;
+      },
+    );
   }
 }
 

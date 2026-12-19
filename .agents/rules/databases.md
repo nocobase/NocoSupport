@@ -21,3 +21,9 @@ What the first run on both found (2026-12-10), and what to keep doing:
 - **No LIMIT inside `in (…)`.** MySQL refuses `id in (select … limit n)`, and the query layer has no derived tables. For each group's latest `n`, keep the rows for which no `n`-th newer row exists: `not exists (select … where newer is later … order by … limit 1 offset n - 1)` (`server/support/ai-state.ts`, `server/routes/support/eval-runs.ts`).
 - **An aggregate's time is not decoded.** The query layer turns a selected time column into an instant, but not a `max()` or `min()` of one, and MySQL's driver reads the UTC time stored there as local time. Read such a value with `aggregateInstant(connection, value)` (`server/support/ticket-rows.ts`), and pass it, not the raw value, to a later comparison.
 - **Run the whole suite one database at a time.** On a server each test file starts its application slower than on SQLite, and `vitest.config.ts` gives the node tests five minutes there instead of thirty seconds. A test with a time limit of its own, or one that counts statements on a connection background jobs share, can still fail under the full run; run its file alone before changing anything.
+
+## Dropping fields on SQLite
+
+When an upgrade drops a field on a table other tables reference, use `transaction: false` and make the steps safe to retry. Knex rebuilds the table and cannot suspend foreign key checks inside a transaction. Test with a referencing row.
+
+The already shipped `202611070070_merge_support_mailbox_ack` must keep its checksum. The pinned Knex patch uses SQLite's native column removal for the mailbox acknowledgment fields in both directions. When updating Knex, keep the populated mailbox migration test passing before removing the patch.

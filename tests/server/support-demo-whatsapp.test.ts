@@ -314,7 +314,7 @@ test('imports the WhatsApp demo connection, its conversation and ticket without 
       .selectFrom('supportWhatsappConnections')
       .select(['serviceUserId', 'lastWebhookAt'])
       .execute(),
-  ).toEqual([{ serviceUserId: null, lastWebhookAt: null }]);
+  ).toEqual([{ serviceUserId: expect.any(String), lastWebhookAt: null }]);
   for (const table of [
     'messagingChats',
     'supportImChatContacts',

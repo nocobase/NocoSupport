@@ -174,47 +174,9 @@ function UnknownView(): ReactElement {
   );
 }
 
-/**
- * A view of the tickets. `/tickets/:view` is the usual place of one; My tickets, a page of its own, says what differs.
- */
-export function TicketList({
-  view,
-  ownOnly = false,
-  title,
-}: {
-  readonly view: TicketView;
-  /** Every choice in its menu narrows this list, staying here: `?view=` holds a view of work among its tickets. */
-  readonly ownOnly?: boolean;
-  readonly title?: string;
-}): ReactElement {
-  const { t } = useTranslation();
-  const location = useLocation();
-  const format = useTicketFormat();
-  const listsPath = useResolvedPath('..', { relative: 'path' }).pathname;
-  const ownPath = useResolvedPath('.').pathname;
-  const { active } = useListLocation();
-  const wide = useSyncExternalStore(subscribeToWidth, isWide);
-  // The ticket last open, gone back to when a dialog over the list closes, wherever it is in the list.
-  const open = location.pathname.slice(ownPath.length + 1).split('/')[0];
-  const ticketOpen = Boolean(open) && open !== 'new';
-  const [lastOpen, setLastOpen] = useState<string>();
-  if (ticketOpen && open !== lastOpen) setLastOpen(open);
+type ReadParam = (name: string) => string | undefined;
 
-  const createPermission = useCan({
-    resource: { type: 'composite', id: 'support.tickets' },
-    action: 'create',
-  });
-  const canCreate = createPermission.can;
-  // Fetched ahead, so New ticket opens at the click.
-  useEffect(() => {
-    if (canCreate) void import('./new.js').catch(() => undefined);
-  }, [canCreate]);
-
-  const { searchParams, search, inputProps, updateParams, clear } =
-    useUrlSearch({
-      resetParams: ['page'],
-    });
-  const read = (name: string) => searchParams.get(name) || undefined;
+function ticketStatus(view: TicketView, ownOnly: boolean, read: ReadParam) {
   const ownView = ownOnly
     ? OPEN_ONLY_VIEWS.find((item) => item === read('view'))
     : undefined;
@@ -237,6 +199,19 @@ export function TicketList({
     !substatusId && !everyStatus && DEFAULT_OPEN_VIEWS.includes(view)
       ? 'unfinished'
       : undefined;
+
+  return {
+    ownView,
+    shownStatus,
+    substatusId,
+    everyStatus,
+    onlyDone,
+    ownScope,
+    requestStatus,
+  };
+}
+
+function ticketFilters(view: TicketView, read: ReadParam) {
   const roleParam = read('role');
   const role = NOBODYS_VIEWS.includes(view)
     ? undefined
@@ -263,6 +238,33 @@ export function TicketList({
   const created = isOneOfValues(CREATED_PRESETS, createdParam)
     ? createdParam
     : undefined;
+
+  return {
+    role,
+    priority,
+    ownFilter,
+    ownerId,
+    companyId,
+    serviceId,
+    tagId,
+    imGroupId,
+    mailboxId,
+    source,
+    created,
+  };
+}
+
+function useTicketQuery(view: TicketView, ownOnly: boolean) {
+  const { searchParams, search, inputProps, updateParams, clear } =
+    useUrlSearch({
+      resetParams: ['page'],
+    });
+  const read = (name: string) => searchParams.get(name) || undefined;
+
+  const status = ticketStatus(view, ownOnly, read);
+  const { substatusId, onlyDone, ownScope } = status;
+  const filters = ticketFilters(view, read);
+  const { tagId } = filters;
   const defaultSort =
     substatusId || tagId || onlyDone ? RECENT_SORT : ATTENTION_SORT;
   const { sortingState } = readTableUrlState(searchParams, {
@@ -291,6 +293,59 @@ export function TicketList({
     });
   }
 
+  return {
+    ...status,
+    ...filters,
+    view,
+    ownOnly,
+    sort,
+    defaultSort,
+    search,
+    inputProps,
+    clear,
+    changeParams,
+    clearFilters,
+  };
+}
+
+type TicketQuery = ReturnType<typeof useTicketQuery>;
+
+function remoteFilters({
+  priority,
+  ownerId,
+  companyId,
+  serviceId,
+  tagId,
+  source,
+  imGroupId,
+  mailboxId,
+  created,
+}: TicketQuery) {
+  return {
+    ...(priority ? { priority } : {}),
+    ...(ownerId ? { ownerId } : {}),
+    ...(companyId ? { companyId } : {}),
+    ...(serviceId ? { serviceId } : {}),
+    ...(tagId ? { tagId } : {}),
+    ...(source ? { source } : {}),
+    ...(imGroupId ? { imGroupId } : {}),
+    ...(mailboxId ? { mailboxId } : {}),
+    ...(created ? { ...createdRange(created), timezone: TIMEZONE } : {}),
+  };
+}
+
+function remoteParams(query: TicketQuery) {
+  const {
+    search,
+    view,
+    ownView,
+    requestStatus,
+    onlyDone,
+    everyStatus,
+    substatusId,
+    role,
+    sort,
+  } = query;
   const remote = new URLSearchParams({
     ...(search ? { q: search } : {}),
     view: WHOLE_LIST_VIEWS.includes(view) ? 'all' : (ownView ?? view),
@@ -303,21 +358,19 @@ export function TicketList({
       : {}),
     ...(substatusId ? { substatusId } : {}),
     ...(role ? { role } : {}),
-    ...(priority ? { priority } : {}),
-    ...(ownerId ? { ownerId } : {}),
-    ...(companyId ? { companyId } : {}),
-    ...(serviceId ? { serviceId } : {}),
-    ...(tagId ? { tagId } : {}),
-    ...(source ? { source } : {}),
-    ...(imGroupId ? { imGroupId } : {}),
-    ...(mailboxId ? { mailboxId } : {}),
-    ...(created ? { ...createdRange(created), timezone: TIMEZONE } : {}),
+    ...remoteFilters(query),
     sort: sort.id,
     order: sort.desc ? 'desc' : 'asc',
   });
   const listQuery = remote.toString();
   remote.set('page', '1');
   remote.set('pageSize', String(PAGE_SIZE));
+
+  return { remote, listQuery };
+}
+
+function useTicketRows(query: TicketQuery) {
+  const { remote, listQuery } = remoteParams(query);
   // Read under a ticket's page too, which lists these rows beside the ticket: opened by a link, it has them as well.
   const request = useListData<
     ListBody<TicketSummary> & {
@@ -364,6 +417,46 @@ export function TicketList({
   );
   const onlyOpenShown = shownQuery.get('status') === 'unfinished';
 
+  return {
+    request,
+    rows,
+    total,
+    listQuery,
+    revision,
+    loading,
+    error,
+    reload,
+    rowsFiltered,
+    shownView,
+    onlyOpenShown,
+  };
+}
+
+function useTicketFilters(
+  query: TicketQuery,
+  { rows, request }: ReturnType<typeof useTicketRows>,
+) {
+  const { t } = useTranslation();
+  const format = useTicketFormat();
+  const {
+    view,
+    ownView,
+    ownOnly,
+    shownStatus,
+    everyStatus,
+    priority,
+    role,
+    ownFilter,
+    ownerId,
+    companyId,
+    serviceId,
+    tagId,
+    imGroupId,
+    mailboxId,
+    source,
+    created,
+    changeParams,
+  } = query;
   const ticketOptions = useTicketOptions();
   const services = useListData<{ data: (Named & { enabled: boolean })[] }>(
     'ticketOptions/services',
@@ -425,96 +518,105 @@ export function TicketList({
     },
   );
   const unknown = t('tickets.filters.unknown');
-  const ownerLabel = !ownerId
-    ? undefined
-    : ownerId === 'none'
-      ? t('tickets.views.unassigned')
-      : (ownerNamed(ownerId) ??
-        people.data?.data.find((person) => person.id === ownerId)?.name ??
-        (people.data || people.error ? unknown : undefined));
-  const companyLabel = companyId
-    ? (companyNamed(companyId) ??
-      (companyRecord.data?.data.id === companyId
-        ? companyRecord.data.data.name
-        : undefined) ??
-      (companyRecord.data || companyRecord.error ? unknown : undefined))
-    : undefined;
-  const tagLabel =
-    tagId && rows
-      ? (rows.flatMap((row) => row.tags).find((tag) => tag.id === tagId)
-          ?.name ?? (ticketOptions.options ? unknown : undefined))
+
+  function filterLabels() {
+    const ownerLabel = !ownerId
+      ? undefined
+      : ownerId === 'none'
+        ? t('tickets.views.unassigned')
+        : (ownerNamed(ownerId) ??
+          people.data?.data.find((person) => person.id === ownerId)?.name ??
+          (people.data || people.error ? unknown : undefined));
+    const companyLabel = companyId
+      ? (companyNamed(companyId) ??
+        (companyRecord.data?.data.id === companyId
+          ? companyRecord.data.data.name
+          : undefined) ??
+        (companyRecord.data || companyRecord.error ? unknown : undefined))
       : undefined;
+    const tagLabel =
+      tagId && rows
+        ? (rows.flatMap((row) => row.tags).find((tag) => tag.id === tagId)
+            ?.name ?? (ticketOptions.options ? unknown : undefined))
+        : undefined;
 
-  // The rows go to the ticket page too, which lists them beside the ticket, with those after them on demand.
-  const { rows: queue, more: queueMore } = useMoreTickets({
-    query: listQuery,
-    rows,
-    page: 1,
-    pageSize: PAGE_SIZE,
-    total,
-    revision,
-  });
+    return { ownerLabel, companyLabel, tagLabel };
+  }
+  const { ownerLabel, companyLabel, tagLabel } = filterLabels();
 
-  // Another view keeps the filters and the order, but for the status, which is an entry of that same menu; the views
-  // that pick the owner drop its filter.
-  const otherListParams = () => {
-    const params = new URLSearchParams(location.search);
-    params.delete('page');
-    params.delete('status');
-    params.delete('view');
-    return params;
-  };
-  const tabTarget = (tab: TicketView) => {
-    const params = otherListParams();
-    if (ownOnly) {
-      if (tab !== view) params.set('view', tab);
-      return { pathname: ownPath, search: params.toString() };
-    }
-    if (NOBODYS_VIEWS.includes(tab)) {
-      params.delete('ownerId');
-      params.delete('role');
-    }
-    return { pathname: `${listsPath}/${tab}`, search: params.toString() };
-  };
-  const scopeTarget = (scope: OwnScope) => {
-    const params = otherListParams();
-    if (scope !== 'unfinished') params.set('status', scope);
-    return { pathname: ownPath, search: params.toString() };
-  };
-  const statusTarget = (slug: TicketStatusSlug) => {
-    const params = otherListParams();
-    params.set('status', slug);
-    if (ownOnly) return { pathname: ownPath, search: params.toString() };
+  function channelFilter(): FilterDimension {
     return {
-      pathname: `${listsPath}/everything`,
-      search: params.toString(),
+      key: 'source',
+      label: t('tickets.fields.source'),
+      options: TICKET_SOURCES.map((value) => {
+        // A group channel's chat groups a level further in, after the channel as a whole.
+        const mailboxes = mailboxOptions.data?.data ?? [];
+        const groups =
+          value === 'email'
+            ? mailboxes.length > 1
+              ? mailboxes.map((mailbox) => ({
+                  value: `${MAILBOX_VALUE}${mailbox.id}`,
+                  label: mailbox.displayName || mailbox.address,
+                }))
+              : []
+            : (imGroupOptions.data?.data ?? [])
+                .filter((group) => group.provider === value)
+                .map((group) => ({
+                  value: `${GROUP_VALUE}${group.id}`,
+                  label: group.name ?? t('imChannel.unnamed'),
+                }));
+        return {
+          value,
+          label: t(`tickets.source.${value}`),
+          // Each channel in its own colours, as on the tickets themselves, so the eye finds it by its mark.
+          icon: <TicketChannelIcon source={value} colored />,
+          ...(groups.length
+            ? {
+                allLabel: t('tickets.filters.wholeChannel'),
+                children: groups,
+              }
+            : {}),
+        };
+      }),
+      // A chat group is the channel narrowed further: `imGroup` in the address, as a group's table links it.
+      value: imGroupId
+        ? `${GROUP_VALUE}${imGroupId}`
+        : mailboxId
+          ? `${MAILBOX_VALUE}${mailboxId}`
+          : (source ?? null),
+      valueLabel: imGroupId
+        ? (request.data?.meta.imGroup?.name ?? t('tickets.filters.unknown'))
+        : mailboxId
+          ? (() => {
+              const mailbox = mailboxOptions.data?.data.find(
+                (item) => item.id === mailboxId,
+              );
+              return mailbox
+                ? mailbox.displayName || mailbox.address
+                : t('tickets.filters.unknown');
+            })()
+          : undefined,
+      onChange: (value) => {
+        if (value?.startsWith(GROUP_VALUE)) {
+          const id = value.slice(GROUP_VALUE.length);
+          const group = imGroupOptions.data?.data.find(
+            (item) => item.id === id,
+          );
+          changeParams({
+            source: group?.provider ?? null,
+            imGroup: id,
+            mailbox: null,
+          });
+        } else if (value?.startsWith(MAILBOX_VALUE))
+          changeParams({
+            source: 'email',
+            mailbox: value.slice(MAILBOX_VALUE.length),
+            imGroup: null,
+          });
+        else changeParams({ source: value, imGroup: null, mailbox: null });
+      },
     };
-  };
-
-  const createButton = (
-    <Button
-      render={<Link to={{ pathname: 'new', search: location.search }} />}
-      nativeButton={false}
-    >
-      <SquarePlusIcon data-icon='inline-start' />
-      {t('tickets.create.action')}
-    </Button>
-  );
-
-  // Only All without any filter is an empty list; another empty view is a view with nothing in it (L7).
-  const emptyList =
-    rows !== undefined &&
-    !error &&
-    total === 0 &&
-    !rowsFiltered &&
-    shownView === 'all';
-  const nothingOfMine =
-    rows !== undefined &&
-    !error &&
-    total === 0 &&
-    !rowsFiltered &&
-    shownView === 'mine';
-
+  }
   const statusOptions = TICKET_STATUSES.map(({ key, slug, state }) => ({
     value: slug,
     label: format.substatusName({ key, name: null }),
@@ -636,77 +738,7 @@ export function TicketList({
       valueLabel: tagLabel,
       onChange: (value) => changeParams({ tagId: value }),
     },
-    {
-      key: 'source',
-      label: t('tickets.fields.source'),
-      options: TICKET_SOURCES.map((value) => {
-        // A group channel's chat groups a level further in, after the channel as a whole.
-        const mailboxes = mailboxOptions.data?.data ?? [];
-        const groups =
-          value === 'email'
-            ? mailboxes.length > 1
-              ? mailboxes.map((mailbox) => ({
-                  value: `${MAILBOX_VALUE}${mailbox.id}`,
-                  label: mailbox.displayName || mailbox.address,
-                }))
-              : []
-            : (imGroupOptions.data?.data ?? [])
-                .filter((group) => group.provider === value)
-                .map((group) => ({
-                  value: `${GROUP_VALUE}${group.id}`,
-                  label: group.name ?? t('imChannel.unnamed'),
-                }));
-        return {
-          value,
-          label: t(`tickets.source.${value}`),
-          // Each channel in its own colours, as on the tickets themselves, so the eye finds it by its mark.
-          icon: <TicketChannelIcon source={value} colored />,
-          ...(groups.length
-            ? {
-                allLabel: t('tickets.filters.wholeChannel'),
-                children: groups,
-              }
-            : {}),
-        };
-      }),
-      // A chat group is the channel narrowed further: `imGroup` in the address, as a group's table links it.
-      value: imGroupId
-        ? `${GROUP_VALUE}${imGroupId}`
-        : mailboxId
-          ? `${MAILBOX_VALUE}${mailboxId}`
-          : (source ?? null),
-      valueLabel: imGroupId
-        ? (request.data?.meta.imGroup?.name ?? t('tickets.filters.unknown'))
-        : mailboxId
-          ? (() => {
-              const mailbox = mailboxOptions.data?.data.find(
-                (item) => item.id === mailboxId,
-              );
-              return mailbox
-                ? mailbox.displayName || mailbox.address
-                : t('tickets.filters.unknown');
-            })()
-          : undefined,
-      onChange: (value) => {
-        if (value?.startsWith(GROUP_VALUE)) {
-          const id = value.slice(GROUP_VALUE.length);
-          const group = imGroupOptions.data?.data.find(
-            (item) => item.id === id,
-          );
-          changeParams({
-            source: group?.provider ?? null,
-            imGroup: id,
-            mailbox: null,
-          });
-        } else if (value?.startsWith(MAILBOX_VALUE))
-          changeParams({
-            source: 'email',
-            mailbox: value.slice(MAILBOX_VALUE.length),
-            imGroup: null,
-          });
-        else changeParams({ source: value, imGroup: null, mailbox: null });
-      },
-    },
+    channelFilter(),
     {
       key: 'created',
       label: t('tickets.fields.createdAt'),
@@ -721,69 +753,144 @@ export function TicketList({
     },
   ];
 
-  const keyword = {
-    applied: search,
+  return { ticketOptions, filterDimensions };
+}
+
+/**
+ * A view of the tickets. `/tickets/:view` is the usual place of one; My tickets, a page of its own, says what differs.
+ */
+export function TicketList({
+  view,
+  ownOnly = false,
+  title,
+}: {
+  readonly view: TicketView;
+  /** Every choice in its menu narrows this list, staying here: `?view=` holds a view of work among its tickets. */
+  readonly ownOnly?: boolean;
+  readonly title?: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const location = useLocation();
+
+  const listsPath = useResolvedPath('..', { relative: 'path' }).pathname;
+  const ownPath = useResolvedPath('.').pathname;
+  const { active } = useListLocation();
+  const wide = useSyncExternalStore(subscribeToWidth, isWide);
+  // The ticket last open, gone back to when a dialog over the list closes, wherever it is in the list.
+  const open = location.pathname.slice(ownPath.length + 1).split('/')[0];
+  const ticketOpen = Boolean(open) && open !== 'new';
+  const [lastOpen, setLastOpen] = useState<string>();
+  if (ticketOpen && open !== lastOpen) setLastOpen(open);
+
+  const createPermission = useCan({
+    resource: { type: 'composite', id: 'support.tickets' },
+    action: 'create',
+  });
+  const canCreate = createPermission.can;
+  // Fetched ahead, so New ticket opens at the click.
+  useEffect(() => {
+    if (canCreate) void import('./new.js').catch(() => undefined);
+  }, [canCreate]);
+
+  const query = useTicketQuery(view, ownOnly);
+  const {
+    ownScope,
+    ownView,
+    shownStatus,
+    sort,
+    defaultSort,
+    changeParams,
+    search,
     inputProps,
-    onClear: () => clear(),
-    placeholder: t('listToolbar.searchIn.tickets'),
-  };
-  const outletContext: TicketsOutletContext = {
+    clear,
+    clearFilters,
+  } = query;
+  const result = useTicketRows(query);
+  const {
+    rows,
+    total,
+    listQuery,
+    revision,
+    loading,
+    error,
     reload,
-    ticketOptions,
-    queue,
-    queueMore,
-    // While it is read again, the queue shows its placeholder rows rather than the error it is retrying.
-    queueError: loading ? undefined : error,
-    queueTools: {
-      view: ownView ?? view,
-      ownOnly,
-      ownScope,
-      scopeTarget,
-      total,
-      viewTarget: tabTarget,
-      statusTarget,
-      shownStatus: shownStatus?.key,
-      dimensions: filterDimensions,
-      keyword,
-      onClearFilters: clearFilters,
-      newTicket: canCreate
-        ? {
-            pathname: ticketOpen
-              ? `${ownPath}/${open}/new-ticket`
-              : `${ownPath}/new`,
-            search: location.search,
-          }
-        : undefined,
-      sort: queueSortOf(sort),
-      defaultSort: queueSortOf(defaultSort) as QueueSort,
-      onSort: (next: QueueSort) => {
-        const [id = '', order = ''] = next.split(':');
-        // The default is no parameter at all.
-        changeParams(
-          next === queueSortOf(defaultSort)
-            ? { sort: null, order: null }
-            : { sort: id, order },
-        );
-      },
-    },
+    rowsFiltered,
+    shownView,
+    onlyOpenShown,
+  } = result;
+  const { ticketOptions, filterDimensions } = useTicketFilters(query, result);
+  // The rows go to the ticket page too, which lists them beside the ticket, with those after them on demand.
+  const { rows: queue, more: queueMore } = useMoreTickets({
+    query: listQuery,
+    rows,
+    page: 1,
+    pageSize: PAGE_SIZE,
+    total,
+    revision,
+  });
+
+  // Another view keeps the filters and the order, but for the status, which is an entry of that same menu; the views
+  // that pick the owner drop its filter.
+  const otherListParams = () => {
+    const params = new URLSearchParams(location.search);
+    params.delete('page');
+    params.delete('status');
+    params.delete('view');
+    return params;
+  };
+  const tabTarget = (tab: TicketView) => {
+    const params = otherListParams();
+    if (ownOnly) {
+      if (tab !== view) params.set('view', tab);
+      return { pathname: ownPath, search: params.toString() };
+    }
+    if (NOBODYS_VIEWS.includes(tab)) {
+      params.delete('ownerId');
+      params.delete('role');
+    }
+    return { pathname: `${listsPath}/${tab}`, search: params.toString() };
+  };
+  const scopeTarget = (scope: OwnScope) => {
+    const params = otherListParams();
+    if (scope !== 'unfinished') params.set('status', scope);
+    return { pathname: ownPath, search: params.toString() };
+  };
+  const statusTarget = (slug: TicketStatusSlug) => {
+    const params = otherListParams();
+    params.set('status', slug);
+    if (ownOnly) return { pathname: ownPath, search: params.toString() };
+    return {
+      pathname: `${listsPath}/everything`,
+      search: params.toString(),
+    };
   };
 
-  let content: ReactElement | null;
-  if (ticketOpen) {
-    // The ticket's page covers this and has the tickets beside it.
-    content = null;
-  } else if (error) {
-    content = <LoadError error={error} onRetry={reload} />;
-  } else if (rows === undefined) {
-    content = (
-      <div className='flex flex-col gap-2'>
-        {[0, 1, 2, 3, 4].map((row) => (
-          <Skeleton key={row} className='h-20 w-full' />
-        ))}
-      </div>
+  // Only All without any filter is an empty list; another empty view is a view with nothing in it (L7).
+  const emptyList =
+    rows !== undefined &&
+    !error &&
+    total === 0 &&
+    !rowsFiltered &&
+    shownView === 'all';
+  const nothingOfMine =
+    rows !== undefined &&
+    !error &&
+    total === 0 &&
+    !rowsFiltered &&
+    shownView === 'mine';
+
+  function renderEmptyList() {
+    const createButton = (
+      <Button
+        render={<Link to={{ pathname: 'new', search: location.search }} />}
+        nativeButton={false}
+      >
+        <SquarePlusIcon data-icon='inline-start' />
+        {t('tickets.create.action')}
+      </Button>
     );
-  } else if (emptyList) {
-    content = (
+
+    return (
       <Empty className='min-h-48 border border-dashed'>
         <EmptyHeader>
           <EmptyMedia variant='icon'>
@@ -816,21 +923,69 @@ export function TicketList({
         ) : null}
       </Empty>
     );
-  } else if (nothingOfMine) {
-    content = (
-      <Empty className='min-h-48 border border-dashed'>
-        <EmptyHeader>
-          <EmptyMedia variant='icon'>
-            <ListTodoIcon />
-          </EmptyMedia>
-          <EmptyTitle>{t('myTickets.empty.title')}</EmptyTitle>
-          <EmptyDescription>
-            {t('myTickets.empty.description')}
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
-    );
-  } else if (wide && active && !loading && rows.length > 0) {
+  }
+
+  function queueContext(): TicketsOutletContext {
+    const keyword = {
+      applied: search,
+      inputProps,
+      onClear: () => clear(),
+      placeholder: t('listToolbar.searchIn.tickets'),
+    };
+    return {
+      reload,
+      ticketOptions,
+      queue,
+      queueMore,
+      // While it is read again, the queue shows its placeholder rows rather than the error it is retrying.
+      queueError: loading ? undefined : error,
+      queueTools: {
+        view: ownView ?? view,
+        ownOnly,
+        ownScope,
+        scopeTarget,
+        total,
+        viewTarget: tabTarget,
+        statusTarget,
+        shownStatus: shownStatus?.key,
+        dimensions: filterDimensions,
+        keyword,
+        onClearFilters: clearFilters,
+        newTicket: canCreate
+          ? {
+              pathname: ticketOpen
+                ? `${ownPath}/${open}/new-ticket`
+                : `${ownPath}/new`,
+              search: location.search,
+            }
+          : undefined,
+        sort: queueSortOf(sort),
+        defaultSort: queueSortOf(defaultSort) as QueueSort,
+        onSort: (next: QueueSort) => {
+          const [id = '', order = ''] = next.split(':');
+          // The default is no parameter at all.
+          changeParams(
+            next === queueSortOf(defaultSort)
+              ? { sort: null, order: null }
+              : { sort: id, order },
+          );
+        },
+      },
+    };
+  }
+
+  const outletContext = queueContext();
+  if (
+    !ticketOpen &&
+    !error &&
+    rows &&
+    wide &&
+    active &&
+    !loading &&
+    rows.length > 0 &&
+    !emptyList &&
+    !nothingOfMine
+  ) {
     // In place of this address: Back leaves for where the person came from.
     const ticket = rows.find((row) => row.id === lastOpen) ?? rows[0];
     return (
@@ -842,20 +997,52 @@ export function TicketList({
         }}
       />
     );
-  } else {
-    content = (
-      // On a card's ground, as a table of records is, so the page's brand shading does not show through the rows.
-      <div className='overflow-hidden rounded-lg border bg-card'>
-        <TicketQueue
-          tickets={queue ?? []}
-          tools={outletContext.queueTools}
-          more={queueMore}
-          onOwnerChanged={reload}
-        />
-      </div>
-    );
   }
 
+  function renderContent() {
+    if (ticketOpen) {
+      // The ticket's page covers this and has the tickets beside it.
+      return null;
+    } else if (error) {
+      return <LoadError error={error} onRetry={reload} />;
+    } else if (rows === undefined) {
+      return (
+        <div className='flex flex-col gap-2'>
+          {[0, 1, 2, 3, 4].map((row) => (
+            <Skeleton key={row} className='h-20 w-full' />
+          ))}
+        </div>
+      );
+    } else if (emptyList) {
+      return renderEmptyList();
+    } else if (nothingOfMine) {
+      return (
+        <Empty className='min-h-48 border border-dashed'>
+          <EmptyHeader>
+            <EmptyMedia variant='icon'>
+              <ListTodoIcon />
+            </EmptyMedia>
+            <EmptyTitle>{t('myTickets.empty.title')}</EmptyTitle>
+            <EmptyDescription>
+              {t('myTickets.empty.description')}
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      );
+    } else {
+      return (
+        // On a card's ground, as a table of records is, so the page's brand shading does not show through the rows.
+        <div className='overflow-hidden rounded-lg border bg-card'>
+          <TicketQueue
+            tickets={queue ?? []}
+            tools={outletContext.queueTools}
+            more={queueMore}
+            onOwnerChanged={reload}
+          />
+        </div>
+      );
+    }
+  }
   return (
     <PageContainer>
       {ticketOpen ? null : (
@@ -870,7 +1057,7 @@ export function TicketList({
           }
         />
       )}
-      {content}
+      {renderContent()}
       <TicketPageCover />
       {/* The create dialog and the ticket page render here and refresh the list through its context. */}
       <div className={OVER_PAGE_OUTLET}>

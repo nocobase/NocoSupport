@@ -1,3 +1,4 @@
+import { ImConnection } from './support-im/connection.js';
 import {
   connectionsToken,
   type ConnectionsService,
@@ -22,18 +23,14 @@ import {
   ServiceProvider,
 } from '@nocobase/service-provider';
 
-import { reopenUntil } from '../lifecycles/tickets.js';
-import {
-  SUPPORT_CHANNEL_CONNECTIONS,
-  SupportChannelConnection,
-} from '../support/channel-connection.js';
+import { activeThreadRoot } from './support-im/thread.js';
+import { SUPPORT_CHANNEL_CONNECTIONS } from '../support/channel-connection.js';
 import { imReply, scriptLanguage } from '../support/im-auto-replies.js';
 import { imCopy } from '../support/im-outbox.js';
-import { reopenWithinDays } from '../support/tickets.js';
 import { lifecycleRuntimeToken } from './lifecycles.js';
 import { replyFiles } from './support-im/files.js';
 import { str, type ImLogger } from './support-im/values.js';
-import { samePhone } from './support-whatsapp/content.js';
+import { matchingContact } from './support-whatsapp/content.js';
 import {
   DEMO_WHATSAPP_ACCESS_TOKEN,
   DEMO_WHATSAPP_APP_SECRET,
@@ -49,7 +46,7 @@ import {
 // that the demo's token never reaches Meta.
 
 /** Support's WhatsApp connection and its messaging channel. */
-export class SupportWhatsapp extends SupportChannelConnection {
+export class SupportWhatsapp extends ImConnection {
   /** The locale new conversations are kept with, as saved (older clients still send it). */
   private locale = 'en-US';
 
@@ -97,25 +94,20 @@ export class SupportWhatsapp extends SupportChannelConnection {
     readonly serviceUserId: string;
     readonly botName: string;
   }): Promise<string | null> {
-    if (!this.canSeal || (await this.record())) return null;
-    const id = this.connectionId;
-    await this.setServiceUserId(input.serviceUserId);
-    this.demoDisplayName = input.botName;
-    await this.connections().create({
-      id,
-      platform: 'whatsapp',
-      name: input.botName,
-      enabled: true,
-      settings: { phoneNumberId: DEMO_WHATSAPP_PHONE_NUMBER_ID },
-      secrets: {
-        accessToken: DEMO_WHATSAPP_ACCESS_TOKEN,
-        appSecret: DEMO_WHATSAPP_APP_SECRET,
-        verifyToken: DEMO_WHATSAPP_VERIFY_TOKEN,
+    return this.connectDemo(
+      input,
+      {
+        settings: { phoneNumberId: DEMO_WHATSAPP_PHONE_NUMBER_ID },
+        secrets: {
+          accessToken: DEMO_WHATSAPP_ACCESS_TOKEN,
+          appSecret: DEMO_WHATSAPP_APP_SECRET,
+          verifyToken: DEMO_WHATSAPP_VERIFY_TOKEN,
+        },
       },
-    });
-    // Its display name and number, as the demo's client says, without asking Meta.
-    await this.connections().test(id);
-    return id;
+      () => {
+        this.demoDisplayName = input.botName;
+      },
+    );
   }
 
   /** When the demo's conversations were last written in, as a delivery from Meta would have said. */
@@ -178,55 +170,27 @@ export class SupportWhatsapp extends SupportChannelConnection {
     return this.whatsapp().fillTemplate(this.connectionId, templateId, values);
   }
 
-  /**
-   * The customer's current ticket, when there is one to continue: open, or finished within the reopen period. Otherwise
-   * this message starts a new one.
-   */
-  async threadRoot(chatId: string, messageId: string): Promise<string> {
-    const root = this.database.connection();
-    const thread = await root.query
-      .selectFrom('messagingThreads')
-      .select(['subjectId', 'rootMessageId'])
-      .where('platform', '=', this.platform)
-      .where('connectionId', '=', this.connectionId)
-      .where('chatId', '=', chatId)
-      .orderBy('createdAt', 'desc')
-      .limit(1)
-      .executeTakeFirst();
-    if (!thread) return messageId;
-    const ticket = await root.query
-      .selectFrom('tickets')
-      .selectAll()
-      .where('id', '=', str(thread.subjectId))
-      .executeTakeFirst();
-    if (!ticket || ticket.mergedIntoId) return messageId;
-    if (ticket.status !== 'done') return str(thread.rootMessageId);
-    const until = reopenUntil(
-      ticket.completedAt,
-      await reopenWithinDays(this.lifecycle(), ticket),
+  threadRoot(
+    chatId: string,
+    messageId: string,
+    connectionId = this.connectionId,
+  ): Promise<string> {
+    return activeThreadRoot(
+      this.database.connection(),
+      this.lifecycle,
+      'whatsapp',
+      { connectionId, chatId, messageId },
     );
-    return until !== null && new Date() <= until
-      ? str(thread.rootMessageId)
-      : messageId;
   }
 
   /** A number with exactly one contact is that contact's company; none or several wait for a person to say. */
   async chatSubject(waId: string) {
-    if (waId.length < 8) return null;
-    const candidates = await this.database
-      .connection()
-      .query.selectFrom('contacts')
-      .select(['id', 'companyId', 'phone'])
-      .where('employed', '=', true)
-      .where('phone', 'like', `%${waId.slice(-4)}%`)
-      .limit(50)
-      .execute();
-    const matches = candidates.filter(({ phone }) => samePhone(phone, waId));
-    return matches.length === 1
+    const contact = await matchingContact(this.database.connection(), waId);
+    return contact
       ? {
           // Bound to the contact's company, and the contact made the conversation's (`chatRegistered`).
-          subject: { type: 'company', id: str(matches[0].companyId) },
-          data: { contactId: str(matches[0].id) },
+          subject: { type: 'company', id: str(contact.companyId) },
+          data: { contactId: str(contact.id) },
         }
       : null;
   }
@@ -271,8 +235,8 @@ export default class SupportWhatsappProvider extends ServiceProvider<Application
         accessToken === DEMO_WHATSAPP_ACCESS_TOKEN
           ? demoWhatsappCloudApi(support.demoDisplayName ?? 'Perchwood Support')
           : undefined,
-      threadRoot: ({ chatId, messageId }) =>
-        support.threadRoot(chatId, messageId),
+      threadRoot: ({ connectionId, chatId, messageId }) =>
+        support.threadRoot(chatId, messageId, connectionId),
       chatSubject: ({ waId }) => support.chatSubject(waId),
       nonTextWords: ({ type, locale }) =>
         Promise.resolve(imCopy(locale, 'nonText', { type })),
