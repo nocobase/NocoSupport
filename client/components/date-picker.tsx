@@ -4,7 +4,7 @@ import { CalendarIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 
 import { Button } from '#components/ui/button';
-import { Calendar } from '#components/ui/calendar';
+import { PopoverCalendar } from '#components/popover-calendar';
 import {
   Popover,
   PopoverContent,
@@ -84,7 +84,7 @@ export function DatePicker({
         )}
       </PopoverTrigger>
       <PopoverContent className='w-auto p-0' align='start'>
-        <Calendar
+        <PopoverCalendar
           mode='single'
           locale={locale}
           selected={value}

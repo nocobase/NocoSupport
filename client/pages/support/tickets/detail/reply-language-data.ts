@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 
 import { demoRefused, reasonOf } from '../../errors.js';
 import { TEAM_LANGUAGES, useViewerLanguage } from '../../languages.js';
+import { LATIN_LANGUAGES } from './reply-languages.js';
 import { useTranslationReads } from './translation-reads.js';
 
 /** `GET /tickets/:ticketId/translations`'s `meta`: whether translating is on, and the two languages. */
@@ -43,20 +44,6 @@ export function scriptLanguage(words: string): string | null {
       : 'zh-CN';
   return null;
 }
-
-/**
- * The team languages written in the Latin script, as the language detector names them (ISO 639-3): a script alone
- * cannot tell these apart, so their words are weighed by `franc-min`, in the browser, with no model to wait for.
- */
-const LATIN_LANGUAGES: Readonly<Record<string, string>> = {
-  eng: 'en',
-  spa: 'es',
-  por: 'pt',
-  fra: 'fr',
-  deu: 'de',
-  vie: 'vi',
-  ind: 'id',
-};
 
 /** Below this many characters a Latin text is too short to tell its language, and the reply is asked about. */
 const LATIN_MIN_LENGTH = 20;

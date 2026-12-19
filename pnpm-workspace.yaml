@@ -146,7 +146,10 @@ minimumReleaseAgeExclude:
 
 # Keep the IMAP/SMTP resolver hook until Mail supports guarded connections upstream.
 patchedDependencies:
+  # Load the Usage calendar and its locales when the date picker opens.
   # Use the settings-only registration until Agents can omit the chat controller.
   '@nocobase/app-plugin-agents@2.0.0-beta.29': patches/@nocobase__app-plugin-agents@2.0.0-beta.29.patch
   '@nocobase/app-plugin-mail@1.0.0-beta.35': patches/@nocobase__app-plugin-mail@1.0.0-beta.35.patch
+  # Register scope validators at startup without mounting the picker dependency tree.
+  '@nocobase/app-plugin-users@2.0.0-beta.29': patches/@nocobase__app-plugin-users@2.0.0-beta.29.patch
   knex@3.3.0: patches/knex@3.3.0.patch

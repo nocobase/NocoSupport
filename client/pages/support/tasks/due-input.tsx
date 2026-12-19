@@ -5,7 +5,7 @@ import { type ReactElement, useState } from 'react';
 
 import { DatePicker } from '#components/date-picker';
 import { Button } from '#components/ui/button';
-import { Calendar } from '#components/ui/calendar';
+import { PopoverCalendar } from '#components/popover-calendar';
 import {
   Field,
   FieldDescription,
@@ -80,7 +80,7 @@ export function DueInput({
             {t('tasks.dueInput.date')}
           </FieldLabel>
           {inlineCalendar ? (
-            <Calendar
+            <PopoverCalendar
               id={`${idPrefix}-date`}
               mode='single'
               locale={dateLocale}

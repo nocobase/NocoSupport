@@ -1,3 +1,131 @@
+diff --git a/client/pages/usage/date-range-picker.tsx b/client/pages/usage/date-range-picker.tsx
+index 48c4860f61b8a82cacfb2da23fe3f7183732d847..0e8d62cc728123b0076710b5db80ab6f421777e2 100644
+--- a/client/pages/usage/date-range-picker.tsx
++++ b/client/pages/usage/date-range-picker.tsx
+@@ -5,26 +5,11 @@
+  */
+ import { useLocale, useTranslation } from '@nocobase/i18n/client';
+ import { CalendarIcon } from 'lucide-react';
+-import { useState, type ReactElement } from 'react';
++import { lazy, Suspense, useState, type ReactElement } from 'react';
+ import type { DateRange } from 'react-day-picker';
+-import {
+-  enUS,
+-  zhCN,
+-  zhTW,
+-  ja,
+-  es,
+-  ptBR,
+-  fr,
+-  de,
+-  vi,
+-  id,
+-  ru,
+-  ko,
+-} from 'react-day-picker/locale';
+-
+ import { useMediaQuery } from '../../hooks/use-media-query.js';
+ import { Button } from '../../components/ui/button.js';
+-import { Calendar } from '../../components/ui/calendar.js';
++import { Spinner } from '../../components/ui/spinner.js';
+ import {
+   Popover,
+   PopoverContent,
+@@ -38,20 +23,8 @@ import {
+   toDay,
+ } from './model.js';
+-
++
+-const calendarLocales: Readonly<Record<string, typeof enUS>> = {
+-  'en-US': enUS,
+-  'zh-CN': zhCN,
+-  'zh-TW': zhTW,
+-  'ja-JP': ja,
+-  'es-ES': es,
+-  'pt-BR': ptBR,
+-  'fr-FR': fr,
+-  'de-DE': de,
+-  'vi-VN': vi,
+-  'id-ID': id,
+-  'ru-RU': ru,
+-  'ko-KR': ko,
+-};
++// Keep date formatting on the button. The closed popover needs no calendar or day-picker locales.
++const RangeCalendar = lazy(() => import('./range-calendar.js'));
+-
++
+ export function DateRangePicker({
+   from,
+@@ -129,15 +102,16 @@ export function DateRangePicker({
+             </Button>
+           ))}
+         </div>
+-        <Calendar
+-          mode='range'
+-          locale={calendarLocales[locale] ?? enUS}
+-          numberOfMonths={wide ? 2 : 1}
+-          defaultMonth={fromDay(wide ? from : to) ?? fromDay(to) ?? today}
+-          selected={selected}
+-          onSelect={(_range, day) => pick(day)}
+-          disabled={{ after: today }}
+-        />
++        <Suspense fallback={<Spinner />}>
++          <RangeCalendar
++            mode='range'
++            numberOfMonths={wide ? 2 : 1}
++            defaultMonth={fromDay(wide ? from : to) ?? fromDay(to) ?? today}
++            selected={selected}
++            onSelect={(_range, day) => pick(day)}
++            disabled={{ after: today }}
++          />
++        </Suspense>
+       </PopoverContent>
+     </Popover>
+   );
+diff --git a/client/pages/usage/range-calendar.tsx b/client/pages/usage/range-calendar.tsx
+new file mode 100644
+index 0000000000000000000000000000000000000000..ee2cdeaa5608b6dbb80bf9ebfab95b3c344c980e
+--- /dev/null
++++ b/client/pages/usage/range-calendar.tsx
+@@ -0,0 +1,38 @@
++import type { ComponentProps, ReactElement } from 'react';
++import { useLocale } from '@nocobase/i18n/client';
++import {
++  enUS,
++  zhCN,
++  zhTW,
++  ja,
++  es,
++  ptBR,
++  fr,
++  de,
++  vi,
++  id,
++  ru,
++  ko,
++} from 'react-day-picker/locale';
++
++import { Calendar } from '../../components/ui/calendar.js';
++
++const calendarLocales: Readonly<Record<string, typeof enUS>> = {
++  'en-US': enUS,
++  'zh-CN': zhCN,
++  'zh-TW': zhTW,
++  'ja-JP': ja,
++  'es-ES': es,
++  'pt-BR': ptBR,
++  'fr-FR': fr,
++  'de-DE': de,
++  'vi-VN': vi,
++  'id-ID': id,
++  'ru-RU': ru,
++  'ko-KR': ko,
++};
++
++export default function RangeCalendar(props: ComponentProps<typeof Calendar>): ReactElement {
++  const { locale } = useLocale();
++  return <Calendar {...props} locale={calendarLocales[locale] ?? enUS} />;
++}
 diff --git a/client/plugin.ts b/client/plugin.ts
 index a1d2690aecc0c51f357ea49732ed608083c827be..064b48c2399ca569fb065ab814d38ec0510f4c42 100644
 --- a/client/plugin.ts
@@ -13,13 +141,15 @@ index a1d2690aecc0c51f357ea49732ed608083c827be..064b48c2399ca569fb065ab814d38ec0
  } from '@nocobase/app-client/plugins';
 -import { Bot } from 'lucide-react';
 +import { preferencesRoutes } from './settings.js';
- 
+-
++
  import { AgentHeaderButton } from './launchers/agent-header-button.js';
  import locales from './locales/index.js';
 @@ -51,18 +49,6 @@ function chatRoute(chatPath: string): AppClientRoutePageDefinition {
    };
  }
- 
+-
++
 -/** Personal settings › Account › Agent: open to every signed-in person, about themselves. */
 -const preferencesRoutes = definePersonalSettingsRoutes([
 -  {
@@ -40,9 +170,11 @@ index 880ef052bd64cf70bb9e8dc6fb153de89d4e5036..4594fd9b186107d70b66bbd33085cb0d
 --- a/client/query.tsx
 +++ b/client/query.tsx
 @@ -24,6 +24,10 @@ function retry(failures: number, error: unknown): boolean {
- 
+-
++
  let shared: QueryClient | undefined;
- 
+-
++
 +export function clearAgentsQueries(): void {
 +  shared?.clear();
 +}
@@ -52,7 +184,7 @@ index 880ef052bd64cf70bb9e8dc6fb153de89d4e5036..4594fd9b186107d70b66bbd33085cb0d
    shared ??= new QueryClient({
 diff --git a/client/settings.ts b/client/settings.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..f4d650beeb4d3e8ea638aea6662d7874672b0be4
+index 0000000000000000000000000000000000000000..357b215acd8945725b46f496627a27e2e28b24fb
 --- /dev/null
 +++ b/client/settings.ts
 @@ -0,0 +1,46 @@
