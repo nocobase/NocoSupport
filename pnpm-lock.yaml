@@ -14,6 +14,7 @@ patchedDependencies:
   '@nocobase/app-plugin-agents@2.0.0-beta.29': f56d4efd165ac6f659e6379ccc971579913d417367213669075298a42e1c8fc1
   '@nocobase/app-plugin-mail@1.0.0-beta.35': 6b0c3b4e054cbc972423a1a1265ee0baac9f36b90d805df7767aa0039e61eb0f
   '@nocobase/app-plugin-users@2.0.0-beta.29': f1f0e93f60659cb1b86f332661185e3483ceeb41e08cc9ff26b254cb19bea6d9
+  '@tiptap/markdown@3.30.2': 7dbd0575be6c92382c2ab5a54619cfa89fe1f61d8071aa132b66ef59d067686c
   knex@3.3.0: 28a3cc4dff49f9c8b97fa5035ec9a5f3b0e7770c51efb3b13fa7c07db1f569e7
 
 importers:
@@ -338,7 +339,7 @@ importers:
         version: 3.30.5(@tiptap/core@3.30.5(@tiptap/pm@3.30.5))
       '@tiptap/markdown':
         specifier: 3.30.2
-        version: 3.30.2(@tiptap/core@3.30.5(@tiptap/pm@3.30.5))(@tiptap/pm@3.30.5)
+        version: 3.30.2(patch_hash=7dbd0575be6c92382c2ab5a54619cfa89fe1f61d8071aa132b66ef59d067686c)(@tiptap/core@3.30.5(@tiptap/pm@3.30.5))(@tiptap/pm@3.30.5)
       '@tiptap/pm':
         specifier: 3.30.5
         version: 3.30.5
@@ -12810,7 +12811,7 @@ snapshots:
       '@tiptap/core': 3.30.5(@tiptap/pm@3.30.5)
       '@tiptap/pm': 3.30.5
 
-  '@tiptap/markdown@3.30.2(@tiptap/core@3.30.5(@tiptap/pm@3.30.5))(@tiptap/pm@3.30.5)':
+  '@tiptap/markdown@3.30.2(patch_hash=7dbd0575be6c92382c2ab5a54619cfa89fe1f61d8071aa132b66ef59d067686c)(@tiptap/core@3.30.5(@tiptap/pm@3.30.5))(@tiptap/pm@3.30.5)':
     dependencies:
       '@tiptap/core': 3.30.5(@tiptap/pm@3.30.5)
       '@tiptap/pm': 3.30.5

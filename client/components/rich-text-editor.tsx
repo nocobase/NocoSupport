@@ -59,7 +59,7 @@ import {
   editorMarkdown,
   mergeExtensions,
   richTextExtensions,
-} from './rich-text-markdown.js';
+} from './rich-text-extensions.js';
 
 export interface RichTextMention {
   /** The mention URL's kind, such as `user`. */
@@ -365,6 +365,9 @@ export function RichTextEditor({
   // Follow a value that did not come from this editor (cleared after sending, reloaded after a conflict).
   useEffect(() => {
     if (value === lastEmittedRef.current) return;
+    // Before a parser is installed the loader only passes controlled echoes.
+    // A later keystroke can already have advanced the ref before this effect.
+    if (value && !editor.markdown?.instance) return;
     lastEmittedRef.current = value;
     editor.commands.setContent(value, {
       contentType: 'markdown',

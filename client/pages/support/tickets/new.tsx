@@ -1,4 +1,3 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
@@ -6,7 +5,6 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useEffect, useMemo, useRef } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { Link, useLocation, useNavigate, useOutletContext } from 'react-router';
-import { z } from 'zod';
 
 import { FeedbackForm } from '#components/feedback-form';
 import { PropertyMultiSelect } from '#components/property-fields';
@@ -67,7 +65,14 @@ import type {
 } from './types.js';
 
 const FORM_ID = 'ticket-new-form';
-const named = z.object({ id: z.string(), name: z.string() });
+// The picker returns an object. Reject malformed selections as well as missing ones.
+function named(value: { id: string; name: string } | null): boolean {
+  return (
+    value !== null &&
+    typeof value.id === 'string' &&
+    typeof value.name === 'string'
+  );
+}
 const NOBODY = '__nobody__';
 
 interface NewTicketInput {
@@ -142,37 +147,6 @@ function NewTicketForm({
     [session],
   );
 
-  const schema = useMemo(
-    () =>
-      z.object({
-        company: named
-          .nullable()
-          .refine((value) => value !== null, t('tickets.form.companyRequired')),
-        contact: named
-          .nullable()
-          .refine((value) => value !== null, t('tickets.form.contactRequired')),
-        // Held by width, as the portal's and the web form's are: the same in every language.
-        title: z
-          .string()
-          .trim()
-          .min(1, t('tickets.form.titleRequired'))
-          .refine(
-            (value) => nameWidth(value) <= TICKET_TITLE_MAX,
-            t('support.nameTooLong', nameLimit(TICKET_TITLE_MAX)),
-          ),
-        description: z
-          .string()
-          .refine(
-            (value) => nameWidth(value.trim()) <= REQUEST_TEXT_MAX,
-            t('support.nameTooLong', nameLimit(REQUEST_TEXT_MAX)),
-          ),
-        priority: z.enum(PRIORITIES),
-        tagIds: z.array(z.string()),
-        owner: named.nullable(),
-      }),
-    [t],
-  );
-
   // What a new ticket starts from, and so what leaving loses nothing of.
   const blank = useMemo(
     () => ({
@@ -189,7 +163,6 @@ function NewTicketForm({
   );
   const form = useForm({
     shouldFocusError: false,
-    resolver: zodResolver(schema),
     defaultValues: blank,
   });
   // Opened by its URL, the dialog can mount before the session has answered: the owner becomes "me" once it has,
@@ -214,7 +187,7 @@ function NewTicketForm({
 
   const validatedSubmit = form.handleSubmit(async (values) => {
     await send({
-      title: values.title,
+      title: values.title.trim(),
       description: values.description.trim() ? values.description : null,
       companyId: values.company?.id ?? '',
       contactId: values.contact?.id ?? '',
@@ -424,6 +397,10 @@ function NewTicketForm({
         <Controller
           control={form.control}
           name='company'
+          rules={{
+            validate: (value) =>
+              named(value) || t('tickets.form.companyRequired'),
+          }}
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
               <FieldLabel htmlFor={`${FORM_ID}-company`}>
@@ -470,6 +447,10 @@ function NewTicketForm({
         <Controller
           control={form.control}
           name='contact'
+          rules={{
+            validate: (value) =>
+              named(value) || t('tickets.form.contactRequired'),
+          }}
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
               <FieldLabel htmlFor={`${FORM_ID}-contact`}>
@@ -515,6 +496,13 @@ function NewTicketForm({
         <Controller
           control={form.control}
           name='title'
+          rules={{
+            validate: (value) =>
+              !value.trim()
+                ? t('tickets.form.titleRequired')
+                : nameWidth(value.trim()) <= TICKET_TITLE_MAX ||
+                  t('support.nameTooLong', nameLimit(TICKET_TITLE_MAX)),
+          }}
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid} data-wide>
               <div className='flex items-center justify-between gap-3'>
@@ -539,6 +527,11 @@ function NewTicketForm({
         <Controller
           control={form.control}
           name='description'
+          rules={{
+            validate: (value) =>
+              nameWidth(value.trim()) <= REQUEST_TEXT_MAX ||
+              t('support.nameTooLong', nameLimit(REQUEST_TEXT_MAX)),
+          }}
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
               <div className='flex items-center justify-between gap-3'>
@@ -571,6 +564,7 @@ function NewTicketForm({
           <Controller
             control={form.control}
             name='priority'
+            rules={{ validate: (value) => PRIORITIES.includes(value) }}
             render={({ field }) => (
               <Field>
                 <FieldLabel htmlFor={`${FORM_ID}-priority`}>
@@ -612,6 +606,11 @@ function NewTicketForm({
           <Controller
             control={form.control}
             name='tagIds'
+            rules={{
+              validate: (value) =>
+                Array.isArray(value) &&
+                value.every((id) => typeof id === 'string'),
+            }}
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
                 <FieldLabel htmlFor={`${FORM_ID}-tags`}>
@@ -650,6 +649,7 @@ function NewTicketForm({
         <Controller
           control={form.control}
           name='owner'
+          rules={{ validate: (value) => value === null || named(value) }}
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
               <FieldLabel htmlFor={`${FORM_ID}-owner`}>

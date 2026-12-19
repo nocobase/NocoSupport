@@ -43,13 +43,24 @@ export function DescriptionEditor({
   const [loadedEditor, setLoadedEditor] = useState(
     () => loadedDescriptionEditor()?.DescriptionEditor,
   );
+  // Tiptap handles typing, rich paste and serialization synchronously. Only a
+  // document coming from outside the editor (initial draft, reset or reload)
+  // needs the Markdown lexer. Never parse a controlled echo of our own output.
+  const [emitted, setEmitted] = useState('');
+  const [parserReady, setParserReady] = useState(false);
+  const needsParser = !parserReady && !!props.value && props.value !== emitted;
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    if (loadedEditor || failed) return;
+    if ((loadedEditor && !needsParser) || failed) return;
     let live = true;
-    loadDescriptionEditor().then(
-      (module) => {
-        if (live) setLoadedEditor(() => module.DescriptionEditor);
+    void Promise.all([
+      loadDescriptionEditor(),
+      needsParser ? import('@tiptap/markdown') : undefined,
+    ]).then(
+      ([module]) => {
+        if (!live) return;
+        if (needsParser) setParserReady(true);
+        setLoadedEditor(() => module.DescriptionEditor);
       },
       () => {
         if (live) setFailed(true);
@@ -58,7 +69,7 @@ export function DescriptionEditor({
     return () => {
       live = false;
     };
-  }, [loadedEditor, failed]);
+  }, [loadedEditor, failed, needsParser]);
 
   // The loaded editor's handle, set by React as it attaches the editor. That happens before Tiptap has mounted its
   // view, when a focus would throw, so a focus kept for the editor is handed over in an effect, which runs after.
@@ -85,7 +96,8 @@ export function DescriptionEditor({
     loadedRef.current?.focus();
   }, [mounted]);
 
-  const LoadedEditor = loadedEditor;
+  if (!props.value && emitted) setEmitted('');
+  const LoadedEditor = needsParser ? undefined : loadedEditor;
   const height =
     props.compact && (props.oneLine || props.short) ? 'h-9' : 'h-32';
   if (!LoadedEditor && failed)
@@ -110,7 +122,14 @@ export function DescriptionEditor({
       </div>
     );
   return LoadedEditor ? (
-    <LoadedEditor ref={attach} {...props} />
+    <LoadedEditor
+      ref={attach}
+      {...props}
+      onChange={(markdown) => {
+        setEmitted(markdown);
+        props.onChange(markdown);
+      }}
+    />
   ) : (
     <Skeleton
       aria-hidden
