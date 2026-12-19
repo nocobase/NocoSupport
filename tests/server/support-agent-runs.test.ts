@@ -6858,6 +6858,12 @@ test('a sent reply with conflicting rejection records counts once under the last
     { mode: null, raw: 'failed', people: [null], cause: null },
     {
       mode: null,
+      raw: '{"mode":"suggest","sent":true} trailing text',
+      people: [null],
+      cause: null,
+    },
+    {
+      mode: null,
       raw: '{"sent":true,"mode":"auto",',
       people: [lead.user.id],
       cause: null,
@@ -6906,9 +6912,9 @@ test('a sent reply with conflicting rejection records counts once under the last
       });
     }
   }
-  // Eight rejections, less two distinct direct sends. A string or number is not a JSON boolean.
+  // Nine rejections, less two distinct direct sends. A string or number is not a JSON boolean.
   expect(await stats()).toMatchObject({
-    rejected: before.rejected + 6,
+    rejected: before.rejected + 7,
     direct: {
       flagged: before.direct.flagged + 1,
       handedOver: before.direct.handedOver + 1,
