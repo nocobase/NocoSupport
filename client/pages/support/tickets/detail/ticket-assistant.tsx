@@ -15,7 +15,7 @@ import { type ReactElement, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import { markFormSaved } from '#components/discard-guard';
-import { Markdown } from '#components/markdown';
+import { Markdown } from '#components/message-markdown';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { Spinner } from '#components/ui/spinner';

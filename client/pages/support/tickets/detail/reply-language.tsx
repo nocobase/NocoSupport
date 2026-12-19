@@ -3,7 +3,7 @@ import { LanguagesIcon, SparklesIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 
 import { LongText } from '#components/long-text';
-import { Markdown } from '#components/markdown';
+import { Markdown } from '#components/message-markdown';
 import { useRichTextFullscreen } from '#components/rich-text-fullscreen';
 import {
   AlertDialog,

@@ -1,13 +1,17 @@
 import { useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { type ReactElement, useCallback, useMemo, useState } from 'react';
-
 import {
-  FilePreviewDialog,
-  type FileRecord,
-} from '#extensions/nocobase-file-component-ui/index';
+  Suspense,
+  type ReactElement,
+  useCallback,
+  useMemo,
+  useState,
+} from 'react';
 
+import type { FileRecord } from '#extensions/nocobase-file-component-ui/index';
+
+import { FilePreviewDialog } from './lazy-file-preview.js';
 import type { AttachedFile } from './types.js';
 
 /**
@@ -95,20 +99,24 @@ export function useFilePreview(files: readonly AttachedFile[]): {
   return {
     open: setIndex,
     dialog: (
-      <FilePreviewDialog
-        files={records}
-        initialIndex={index ?? 0}
-        open={index !== null}
-        onOpenChange={(open) => {
-          if (!open) setIndex(null);
-        }}
-        onDownload={(record) =>
-          download({
-            filename: record.filename,
-            contentUrl: record.contentUrl ?? '',
-          })
-        }
-      />
+      <Suspense fallback={null}>
+        {index !== null ? (
+          <FilePreviewDialog
+            files={records}
+            initialIndex={index}
+            open
+            onOpenChange={(open) => {
+              if (!open) setIndex(null);
+            }}
+            onDownload={(record) =>
+              download({
+                filename: record.filename,
+                contentUrl: record.contentUrl ?? '',
+              })
+            }
+          />
+        ) : null}
+      </Suspense>
     ),
   };
 }

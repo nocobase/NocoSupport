@@ -3,7 +3,7 @@ import { ChevronRightIcon, CircleMinusIcon, RefreshCwIcon } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { useParams } from 'react-router';
 
-import { Markdown } from '#components/markdown';
+import { Markdown } from '#components/message-markdown';
 import { RouteDrawer } from '#components/route-drawer';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';

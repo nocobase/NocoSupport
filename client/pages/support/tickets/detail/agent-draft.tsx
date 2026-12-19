@@ -5,7 +5,7 @@ import { SparklesIcon } from 'lucide-react';
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
-import { Markdown } from '#components/markdown';
+import { Markdown } from '#components/message-markdown';
 import { Button } from '#components/ui/button';
 import { useListData } from '#hooks/use-list-data';
 

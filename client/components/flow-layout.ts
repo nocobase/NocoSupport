@@ -87,6 +87,128 @@ export function flowLabelLines(text: string): string[] {
   return lines;
 }
 
+function labelWidth(label: string): number {
+  return Math.min(
+    268,
+    [...label].reduce(
+      (total, char) => total + (char.charCodeAt(0) > 255 ? 14 : 7),
+      16,
+    ),
+  );
+}
+
+// Execution diagrams often reduce to two or three successive steps after
+// return transitions have moved to hover notes. Place these in one column.
+// Reserve an outer lane on either side for an unlabelled skip, and separate
+// parallel transitions by the width of their translated labels. Branching,
+// cycles and larger graphs still use ELK.
+function compactSequence(
+  graph: FlowDiagramGraph,
+): FlowDiagramLayout | undefined {
+  const { nodes, edges } = graph;
+  if (
+    nodes.length < 2 ||
+    nodes.length > 3 ||
+    nodes.some((node) => node.width !== 240 || node.height !== 80)
+  )
+    return;
+  const skips = edges.filter(
+    (edge) =>
+      nodes.length === 3 &&
+      edge.source === nodes[0].id &&
+      edge.target === nodes[2].id,
+  );
+  if (skips.length > 2 || skips.some((edge) => edge.label)) return;
+  const groups = nodes
+    .slice(1)
+    .map((node, i) =>
+      edges.filter(
+        (edge) => edge.source === nodes[i].id && edge.target === node.id,
+      ),
+    );
+  if (
+    groups.some((group) => group.length === 0 || group.length > 3) ||
+    groups.flat().length + skips.length !== edges.length
+  )
+    return;
+
+  const routes = new Map<string, FlowDiagramLayout['edges'][number]>();
+  const spacing = groups.map((group) =>
+    Math.max(
+      56,
+      ...group.map((edge) => (edge.label ? labelWidth(edge.label) + 16 : 0)),
+    ),
+  );
+  const center =
+    Math.max(
+      160,
+      ...groups.map((group, i) => (group.length * spacing[i]) / 2),
+    ) + 24;
+  let y = 12;
+  const placed = nodes.map((node, i) => {
+    const step = { ...node, x: center - 120, y, width: 240, height: 80 };
+    y += step.height;
+    const group = groups[i];
+    if (!group) return step;
+    const gap =
+      56 +
+      18 *
+        Math.max(
+          0,
+          ...group.map((edge) => flowLabelLines(edge.label ?? '').length),
+        );
+    group.forEach((edge, index) => {
+      const offset = index - (group.length - 1) / 2;
+      const x = center + offset * spacing[i];
+      const port = center + offset * 56;
+      routes.set(edge.id, {
+        ...edge,
+        points:
+          x === port
+            ? [
+                { x, y },
+                { x, y: y + gap },
+              ]
+            : [
+                { x: port, y },
+                { x: port, y: y + 16 },
+                { x, y: y + 16 },
+                { x, y: y + gap - 16 },
+                { x: port, y: y + gap - 16 },
+                { x: port, y: y + gap },
+              ],
+        labelPosition: edge.label ? { x, y: y + gap / 2 } : undefined,
+      });
+    });
+    y += gap;
+    return step;
+  });
+  skips.forEach((edge, i) => {
+    const side = i === 0 ? -1 : 1;
+    const x = center + side * (center - 12);
+    const port = center + side * 100;
+    const start = placed[0].y + 80;
+    const end = placed[2].y;
+    routes.set(edge.id, {
+      ...edge,
+      points: [
+        { x: port, y: start },
+        { x: port, y: start + 8 },
+        { x, y: start + 8 },
+        { x, y: end - 8 },
+        { x: port, y: end - 8 },
+        { x: port, y: end },
+      ],
+    });
+  });
+  return {
+    width: center * 2,
+    height: y + 12,
+    nodes: placed,
+    edges: edges.map((edge) => routes.get(edge.id)!),
+  };
+}
+
 type ElkConstructor = new (args?: ELKConstructorArguments) => ELK;
 let elkPromise: Promise<ELK> | undefined;
 
@@ -123,6 +245,10 @@ export async function layoutFlowDiagram(
     edgeIds.add(edge.id);
     if (!ids.has(edge.source) || !ids.has(edge.target))
       throw new Error(`Unknown endpoint: ${edge.id}`);
+  }
+  if (compact && direction === 'DOWN') {
+    const sequence = compactSequence(graph);
+    if (sequence) return sequence;
   }
   // Internal ids occupy their own namespace, regardless of caller-provided ids.
   const nodeIds = new Map(
@@ -196,13 +322,7 @@ export async function layoutFlowDiagram(
                 'elk.edgeLabels.placement': 'CENTER',
                 'elk.edgeLabels.inline': 'true',
               },
-              width: Math.min(
-                268,
-                [...edge.label].reduce(
-                  (total, char) => total + (char.charCodeAt(0) > 255 ? 14 : 7),
-                  16,
-                ),
-              ),
+              width: labelWidth(edge.label),
               height: flowLabelLines(edge.label).length * 18 + 8,
             },
           ]

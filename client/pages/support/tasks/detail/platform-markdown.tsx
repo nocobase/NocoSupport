@@ -1,6 +1,6 @@
 import { type ReactElement, type ReactNode, useState } from 'react';
 
-import { Markdown } from '#components/markdown';
+import { Markdown } from '#components/message-markdown';
 
 import { withMarkdownImages } from './platform-markdown-text.js';
 

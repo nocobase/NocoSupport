@@ -4,9 +4,9 @@ import {
   type LifecycleClient,
   LifecycleRequestError,
 } from '@nocobase/lifecycle/react';
-import { type ReactElement, useMemo, useState } from 'react';
+import { lazy, Suspense, type ReactElement, useMemo, useState } from 'react';
 
-import { DatePicker } from '#components/date-picker';
+import { Skeleton } from '#components/ui/skeleton';
 import type { PropertyOption } from '#components/property-fields';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
@@ -363,6 +363,10 @@ export function TicketStatusButton({
   );
 }
 
+const DatePicker = lazy(async () => ({
+  default: (await import('#components/date-picker')).DatePicker,
+}));
+
 /** Asks when a postponed ticket comes back, a future date and time, both required, and why, if anyone cares to say. */
 function PauseUntilDialog({
   onCancel,
@@ -441,13 +445,15 @@ function PauseUntilDialog({
                   {t('tickets.lifecycle.pausedUntilDate')}
                   <RequiredMark />
                 </FieldLabel>
-                <DatePicker
-                  id='ticket-pause-until-date'
-                  value={date}
-                  locale={dateLocale}
-                  onChange={setDate}
-                  className='w-full'
-                />
+                <Suspense fallback={<Skeleton className='h-9 w-full' />}>
+                  <DatePicker
+                    id='ticket-pause-until-date'
+                    value={date}
+                    locale={dateLocale}
+                    onChange={setDate}
+                    className='w-full'
+                  />
+                </Suspense>
               </Field>
               <Field data-invalid={error ? true : undefined}>
                 <FieldLabel htmlFor='ticket-pause-until-time'>
