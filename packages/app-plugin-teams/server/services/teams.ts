@@ -146,7 +146,7 @@ export class DefaultTeamsService implements TeamsService {
   removeChannel(connectionId: string): void {
     this.made.delete(connectionId);
     this.lastActivity.delete(connectionId);
-    this.deps.messaging().removeChannel(TEAMS_PLATFORM, connectionId);
+    this.deps.messaging().removeChannel?.(TEAMS_PLATFORM, connectionId);
   }
 
   channel(connectionId: string): TeamsChannel {

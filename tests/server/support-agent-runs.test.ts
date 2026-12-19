@@ -6855,6 +6855,13 @@ test('a sent reply with conflicting rejection records counts once under the last
     },
     { mode: 'suggest', sent: 'true', people: [lead.user.id], cause: null },
     { mode: 'test', sent: 1, people: [null], cause: null },
+    { mode: null, raw: 'failed', people: [null], cause: null },
+    {
+      mode: null,
+      raw: '{"sent":true,"mode":"auto",',
+      people: [lead.user.id],
+      cause: null,
+    },
   ].map((one) => ({ ...one, id: randomUUID() }));
   for (const [index, one] of cases.entries()) {
     const result = { mode: one.mode, sent: one.sent, text: 'Example' };
@@ -6865,7 +6872,7 @@ test('a sent reply with conflicting rejection records counts once under the last
         ticketId,
         capability: 'reply',
         status: 'succeeded',
-        result: index % 2 ? JSON.stringify(result) : result,
+        result: one.raw ?? (index % 2 ? JSON.stringify(result) : result),
         settingVersion: 1,
         trigger: 'ticketCreated',
         attempts: 1,
@@ -6899,9 +6906,9 @@ test('a sent reply with conflicting rejection records counts once under the last
       });
     }
   }
-  // Six rejections, less two distinct direct sends. A string or number is not a JSON boolean.
+  // Eight rejections, less two distinct direct sends. A string or number is not a JSON boolean.
   expect(await stats()).toMatchObject({
-    rejected: before.rejected + 4,
+    rejected: before.rejected + 6,
     direct: {
       flagged: before.direct.flagged + 1,
       handedOver: before.direct.handedOver + 1,
@@ -6916,7 +6923,7 @@ test('a sent reply with conflicting rejection records counts once under the last
     expect(listed.status).toBe(200);
     for (const one of cases) {
       const row = listed.body.data.find((r: Body) => r.id === one.id);
-      if ((one.mode === 'auto') !== (mode === 'auto'))
+      if (!one.mode || (one.mode === 'auto') !== (mode === 'auto'))
         expect(row).toBeUndefined();
       else {
         expect(row.reply.cause).toBe(one.cause);

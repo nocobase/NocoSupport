@@ -100,7 +100,7 @@ export class DefaultWechatService implements WechatService {
 
   removeChannel(connectionId: string): void {
     this.made.delete(connectionId);
-    this.deps.messaging().removeChannel(WECHAT_PLATFORM, connectionId);
+    this.deps.messaging().removeChannel?.(WECHAT_PLATFORM, connectionId);
   }
 
   channel(connectionId: string): WechatChannel {

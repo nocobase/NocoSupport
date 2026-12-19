@@ -156,7 +156,7 @@ export class DefaultWhatsappService implements WhatsappService {
 
   removeChannel(connectionId: string): void {
     this.made.delete(connectionId);
-    this.deps.messaging().removeChannel(WHATSAPP_PLATFORM, connectionId);
+    this.deps.messaging().removeChannel?.(WHATSAPP_PLATFORM, connectionId);
   }
 
   channel(connectionId: string): WhatsappChannel {

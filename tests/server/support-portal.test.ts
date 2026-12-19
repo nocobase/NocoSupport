@@ -6,7 +6,8 @@ import {
 } from '@nocobase/app-plugin-authentication/testing';
 import { findUndeclaredApiRoutes } from '@nocobase/app-server/router';
 import { createAppTest } from '@nocobase/app-testing/server';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication';
 
 import { createSupportTestServer } from '../helpers/support-test-server.js';
 
@@ -1671,4 +1672,63 @@ test('an account is deleted only once nothing rests on it, and a customer’s ne
   expect(after.participants.map((p: Body) => p.id)).not.toContain(
     agent.user.id,
   );
+});
+
+test('portal account email races roll back contact creation and edits', async ({
+  app,
+  testApp,
+  connection,
+}) => {
+  const { lead, agent, company, alice } = await world(testApp);
+  const { contact } = await admit(testApp, lead, alice);
+  const accounts = app.container.resolve(userAdministrationServiceToken);
+  const scoped = accounts.withConnection.bind(accounts);
+  // Force the real user email constraint inside the account write, after contact validation.
+  const scope = vi
+    .spyOn(accounts, 'withConnection')
+    .mockImplementation((tx) => {
+      const service = scoped(tx);
+      async function collide(): Promise<never> {
+        await tx.query
+          .updateTable('user')
+          .set({ email: lead.user.email })
+          .where('id', '=', agent.user.id)
+          .execute();
+        throw new Error('Expected a unique user email constraint');
+      }
+      vi.spyOn(service, 'create').mockImplementation(collide);
+      vi.spyOn(service, 'update').mockImplementation(collide);
+      return service;
+    });
+  const email = randomUUID() + '@customer.test';
+  const conflict = {
+    status: 409,
+    body: { error: { status: 'ALREADY_EXISTS', reason: 'PORTAL_EMAIL_TAKEN' } },
+  };
+  try {
+    expect(
+      await send(lead, 'POST', '/contacts', {
+        companyId: company.id,
+        name: 'New contact',
+        email,
+        portalAccess: true,
+      }),
+    ).toMatchObject(conflict);
+    expect(
+      await send(lead, 'PATCH', '/contacts/' + contact.id, {
+        version: contact.version,
+        email,
+      }),
+    ).toMatchObject(conflict);
+  } finally {
+    scope.mockRestore();
+  }
+  expect(
+    await connection.repository('contacts').exists({ filter: { email } }),
+  ).toBe(false);
+  expect(
+    await connection
+      .repository('contacts')
+      .findOne({ filter: { id: contact.id } }),
+  ).toMatchObject({ email: contact.email, version: contact.version });
 });

@@ -59,6 +59,14 @@ const historyFields = [
   'createdAt',
   'finishedAt',
 ];
+// A result can be an object, a string encoding an object, or plain text. Validate
+// the decoded string inside CASE so the optimizer cannot evaluate a partial cast
+// or JSON extraction on malformed input before a separate WHERE predicate.
+const postgresResult = `(case when pg_input_is_valid(payload #>> '{}', 'jsonb')
+  then cast(payload #>> '{}' as jsonb) end)`;
+const mysqlResult = `case when json_valid(json_unquote(payload))
+  then json_unquote(payload) end`;
+
 async function runPage(
   root: Root,
   {
@@ -122,9 +130,9 @@ async function runPage(
   // Results are JSON objects or a JSON string containing an object on older writes.
   const field =
     db.dialect === 'postgres'
-      ? "cast(payload #>> '{}' as jsonb) ->> 'mode'"
+      ? `${postgresResult} ->> 'mode'`
       : db.dialect === 'mysql'
-        ? "binary json_unquote(json_extract(json_unquote(payload), '$.mode'))"
+        ? `binary json_unquote(json_extract(${mysqlResult}, '$.mode'))`
         : "case when json_valid(json_extract(payload,'$')) then json_extract(json_extract(payload,'$'), '$.mode') end";
   const matches = client
     .from(source)
@@ -651,9 +659,9 @@ async function rejectionCounts(root: Root) {
     .where('s.status', '=', 'rejected');
   const sent =
     db.dialect === 'postgres'
-      ? "cast(cast(payload #>> '{}' as jsonb) -> 'sent' as text) = 'true'"
+      ? `cast(${postgresResult} -> 'sent' as text) = 'true'`
       : db.dialect === 'mysql'
-        ? "json_type(json_extract(json_unquote(payload),'$.sent')) = 'BOOLEAN' and json_extract(json_unquote(payload),'$.sent') = true"
+        ? `json_type(json_extract(${mysqlResult},'$.sent')) = 'BOOLEAN' and json_extract(${mysqlResult},'$.sent') = true`
         : "case when json_valid(json_extract(payload,'$')) then json_type(json_extract(payload,'$'),'$.sent') end = 'true'";
   // Deduplicate before grouping by cause. A run can have both kinds of rejection.
   const ranked = client
