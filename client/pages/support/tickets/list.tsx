@@ -1,3 +1,4 @@
+import { preloadNewTicket } from './preload-new-ticket.js';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnSort } from '@tanstack/react-table';
@@ -787,11 +788,6 @@ export function TicketList({
     action: 'create',
   });
   const canCreate = createPermission.can;
-  // Fetched ahead, so New ticket opens at the click.
-  useEffect(() => {
-    if (canCreate) void import('./new.js').catch(() => undefined);
-  }, [canCreate]);
-
   const query = useTicketQuery(view, ownOnly);
   const {
     ownScope,
@@ -882,6 +878,8 @@ export function TicketList({
   function renderEmptyList() {
     const createButton = (
       <Button
+        onPointerEnter={preloadNewTicket}
+        onFocus={preloadNewTicket}
         render={<Link to={{ pathname: 'new', search: location.search }} />}
         nativeButton={false}
       >

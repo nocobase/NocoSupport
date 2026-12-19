@@ -1,0 +1,54 @@
+diff --git a/dist/vite/runtime-modules.js b/dist/vite/runtime-modules.js
+index 02ea08af0b6e5c364b07ea77b80e158db1eaa2d1..871f77ca3579096f207dc0f82a34503920a0dc32 100644
+--- a/dist/vite/runtime-modules.js
++++ b/dist/vite/runtime-modules.js
+@@ -13,8 +13,9 @@
+ // Plugins share modules of their own through a Vite plugin whose `api.nocobaseSharedModules` maps each id to what to
+ // import; the approval plugin shares `@nocobase/approval-ui` this way.
+ import path from 'node:path';
+-import { collectSharedModules, createRuntimeModulesOutput, registrySource, RUNTIME_MODULES_DIR, } from './runtime-modules-output.js';
++import { SHARED_REGISTRY_GLOBAL, collectSharedModules, createRuntimeModulesOutput, registrySource, RUNTIME_MODULES_DIR, } from './runtime-modules-output.js';
+ export { analyzeSharedModules, collectSharedModules, createRuntimeModulesOutput, DEFAULT_SHARED_PACKAGES, inlineTheme, registrySource, RUNTIME_MODULES_DIR, SHARED_REGISTRY_GLOBAL, shimFileName, shimSource, } from './runtime-modules-output.js';
++const LOADERS_ID = '\0nocobase-runtime-module-loaders';
+ const REGISTRY_ID = '/@nocobase/runtime-modules/registry';
+ const RESOLVED_REGISTRY_ID = '\0nocobase-runtime-modules-registry';
+ function contributionsOf(config) {
+@@ -81,6 +82,7 @@ export function runtimeModules(options = {}) {
+             appRoot = path.resolve(options.appRoot ?? resolved.root);
+         },
+         resolveId(id) {
++            if (id === LOADERS_ID) return id;
+             const base = config.base;
+             if (id === REGISTRY_ID ||
+                 (base !== '/' && id === `${base.replace(/\/$/, '')}${REGISTRY_ID}`))
+@@ -88,9 +90,29 @@ export function runtimeModules(options = {}) {
+             return undefined;
+         },
+         async load(id) {
++            if (id === LOADERS_ID) {
++                const modules = await sharedModules();
++                return 'export default {\n' + modules.map((module) =>
++                    `  ${JSON.stringify(module.id)}: () => import(${JSON.stringify(module.import)}),`
++                ).join('\n') + '\n};';
++            }
+             if (id !== RESOLVED_REGISTRY_ID)
+                 return undefined;
+-            return registrySource(await sharedModules());
++            if (config.command !== 'build') return registrySource(await sharedModules());
++            // Keep the synchronous public registry. Only runtime shims need the import
++            // graph and the preload lists Vite generates for every shared component.
++            const ids = (await sharedModules()).map((module) => module.id);
++            return [
++                `const ids = Object.freeze(${JSON.stringify(ids)});`,
++                `globalThis.${SHARED_REGISTRY_GLOBAL} = Object.freeze({`,
++                '  ids,',
++                '  async load(id) {',
++                '    if (!ids.includes(id)) throw new Error(`The module "${id}" is not shared with runtime code.`);',
++                `    const { default: loaders } = await import(${JSON.stringify(LOADERS_ID)});`,
++                '    return loaders[id]();',
++                '  },',
++                '});',
++            ].join('\n');
+         },
+         transformIndexHtml: {
+             order: 'pre',

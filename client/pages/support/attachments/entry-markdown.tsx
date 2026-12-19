@@ -1,6 +1,6 @@
 import { type ReactElement, type ReactNode, useMemo, useState } from 'react';
 
-import { Markdown } from '#components/markdown';
+import { Markdown } from '#components/message-markdown';
 import { Button } from '#components/ui/button';
 
 import { useFileDownload, useFilePreview } from './download.js';

@@ -25,6 +25,11 @@ let root: string;
 
 beforeAll(async () => {
   root = await realpath(await mkdtemp(path.join(tmpdir(), 'asset-url-build-')));
+  await symlink(
+    path.join(appRoot, 'scripts'),
+    path.join(root, 'scripts'),
+    'junction',
+  );
   for (const file of ['vite.config.ts', 'package.json']) {
     await copyFile(path.join(appRoot, file), path.join(root, file));
   }

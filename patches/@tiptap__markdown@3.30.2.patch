@@ -1,0 +1,71 @@
+diff --git a/dist/full.js b/dist/full.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..fa0cda0df9a931c4ebe4f5e72b14ca0f61ac8d60
+--- /dev/null
++++ b/dist/full.js
+@@ -0,0 +1,4 @@
++import { marked } from "marked";
++import { installMarked } from "./index.js";
++installMarked(marked);
++export * from "./index.js";
+diff --git a/dist/index.js b/dist/index.js
+index 2626d82021300047fc9e46ba99487097719f8ef9..1b03a74ea6f308c1f825a04da9bd8f71ca0b0114 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -17,7 +17,9 @@ import {
+   marksEqual,
+   sortExtensions
+ } from "@tiptap/core";
+-import { marked } from "marked";
++// The lazy entry can serialize without a lexer. The default entry enables parsing.
++let marked;
++export function installMarked(parser) { marked = parser; }
+-
++
+ // src/utils.ts
+ import { attrsEqual } from "@tiptap/core";
+@@ -330,3 +332,3 @@
+     this.baseExtensions = (options == null ? void 0 : options.extensions) || [];
+-    if ((options == null ? void 0 : options.markedOptions) && typeof this.markedInstance.setOptions === "function") {
++    if ((options == null ? void 0 : options.markedOptions) && typeof this.markedInstance?.setOptions === "function") {
+       this.markedInstance.setOptions(options.markedOptions);
+@@ -515,6 +517,14 @@ var MarkdownManager = class {
+    * Parse markdown string into Tiptap JSON document using registered extension handlers.
+    */
+   parse(markdown) {
++    if (!this.hasMarked() && !markdown) return { type: "doc", content: [] };
++    if (!this.hasMarked() && marked) {
++      this.markedInstance = marked;
++      for (const extension of this.extensions) {
++        const tokenizer = getExtensionField(extension, "markdownTokenizer");
++        if (tokenizer) this.registerTokenizer(tokenizer);
++      }
++    }
+     if (!this.hasMarked()) {
+       throw new Error("No marked instance available for parsing");
+     }
+diff --git a/package.json b/package.json
+index 0d567201de6db683c852ec6647eb021a7c4ea4db..d035c83d89a80f74eb0e964493d0c09e707c06de 100644
+--- a/package.json
++++ b/package.json
+@@ -29,14 +29,18 @@
+   "module": "dist/index.js",
+   "types": "dist/index.d.ts",
+   "exports": {
++    "./lazy": {
++      "types": "./dist/index.d.ts",
++      "import": "./dist/index.js"
++    },
+     ".": {
+       "types": {
+         "import": "./dist/index.d.ts",
+         "require": "./dist/index.d.cts"
+       },
+       "import": {
+-        "browser": "./dist/index.js",
+-        "default": "./dist/index.js"
++        "browser": "./dist/full.js",
++        "default": "./dist/full.js"
+       },
+       "require": "./dist/index.cjs"
+     }

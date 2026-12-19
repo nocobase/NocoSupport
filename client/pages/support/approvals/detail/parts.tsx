@@ -2,7 +2,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement, ReactNode } from 'react';
 
 import { LongText } from '#components/long-text';
-import { Markdown } from '#components/markdown';
+import { Markdown } from '#components/message-markdown';
 
 import { EmptyValue } from '../../empty-value.js';
 

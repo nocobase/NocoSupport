@@ -1,5 +1,6 @@
 import { screen, waitFor } from '@testing-library/react';
-import { createRef } from 'react';
+import userEvent from '@testing-library/user-event';
+import { createRef, useState } from 'react';
 import { expect, it } from 'vitest';
 
 import {
@@ -26,6 +27,46 @@ const ranges = Range.prototype as Partial<
 ranges.getClientRects ??= () =>
   Object.assign([], { item: () => null }) as unknown as DOMRectList;
 ranges.getBoundingClientRect ??= () => emptyRect as DOMRect;
+
+it('keeps the same editable surface for typed text and paste, then reads a replacement draft', async () => {
+  function Controlled() {
+    const [value, setValue] = useState('');
+    return (
+      <>
+        <DescriptionEditor
+          id='draft'
+          label='Draft'
+          value={value}
+          onChange={setValue}
+        />
+        <output aria-label='Markdown'>{value}</output>
+        <button onClick={() => setValue('**Restored**')}>Restore</button>
+      </>
+    );
+  }
+  await renderSupport(<Controlled />, {
+    route: '/',
+    grants: {},
+    api: () => ({ data: null }),
+  });
+  const textbox = await screen.findByRole('textbox', { name: 'Draft' });
+  const user = userEvent.setup();
+  textbox.focus();
+  await user.keyboard('First ');
+  await user.paste('message');
+  await waitFor(() =>
+    expect(screen.getByLabelText('Markdown')).toHaveTextContent(
+      'First message',
+    ),
+  );
+  expect(screen.getByRole('textbox', { name: 'Draft' })).toBe(textbox);
+  await user.click(screen.getByText('Restore'));
+  await waitFor(() =>
+    expect(
+      screen.getByRole('textbox', { name: 'Draft' }).querySelector('strong'),
+    ).toHaveTextContent('Restored'),
+  );
+});
 
 it('loads the editor when first shown, and a box opened to write in takes the caret once it is there', async () => {
   const ref = createRef<DescriptionEditorHandle>();

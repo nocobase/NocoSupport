@@ -7,7 +7,7 @@ import type { ReactElement } from 'react';
 
 import type { InboxPartProps } from '#extensions/nocobase-inbox/registry';
 import { LongText } from '#components/long-text';
-import { Markdown } from '#components/markdown';
+import { Markdown } from '#components/message-markdown';
 import { PropertyCard, PropertyRow } from '#components/property-fields';
 import { RecordLink } from '#components/record-link';
 import { SessionExpiredAlert } from '#components/session-expired-alert';

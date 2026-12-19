@@ -212,7 +212,8 @@ it('opens how an output came about from its source, in one click, with every ste
   ).toBeTruthy();
   // The conclusion's words, the articles it rests on as the draft card shows them, and the rest of the result a click
   // away, without what the page already says: whether it could answer and at which level.
-  expect(within(drawer).getByText('Settings').tagName).toBe('STRONG');
+  // The drawer can show the steps before the Markdown renderer loads the conclusion.
+  expect((await within(drawer).findByText('Settings')).tagName).toBe('STRONG');
   expect(within(drawer).getByText(enUS.ticketAgent.draftSources)).toBeTruthy();
   expect(
     within(drawer)
@@ -344,7 +345,7 @@ it('shows the asker their question and the answer, and a colleague only the step
   expect(
     within(drawer).getByText(enUS.ticketAgent.tools.support_company_tickets),
   ).toBeTruthy();
-  expect(within(drawer).getByText('T-12').tagName).toBe('STRONG');
+  expect((await within(drawer).findByText('T-12')).tagName).toBe('STRONG');
   cleanup();
 
   const shared = {
@@ -972,7 +973,7 @@ it('tells in an investigation’s process what it read, what it never looked at 
     name: copy.conclusion,
   });
   expect(
-    within(conclusion).getByText('Exports fail after the upgrade.'),
+    await within(conclusion).findByText('Exports fail after the upgrade.'),
   ).toBeTruthy();
   expect(within(drawer).queryByText(/"noLinkedTask"/u)).toBeNull();
   expect(within(drawer).queryByText(copy.details)).toBeNull();

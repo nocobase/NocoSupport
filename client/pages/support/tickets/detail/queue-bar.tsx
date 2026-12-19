@@ -1,3 +1,4 @@
+import { preloadNewTicket } from '../preload-new-ticket.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ArrowDownUpIcon, ChevronDownIcon, SquarePlusIcon } from 'lucide-react';
 import { type ReactElement, useEffect, useRef } from 'react';
@@ -219,6 +220,8 @@ export function QueueBar({
               nativeButton={false}
               aria-label={t('tickets.create.action')}
               title={t('tickets.create.action')}
+              onPointerEnter={preloadNewTicket}
+              onFocus={preloadNewTicket}
               render={<Link to={tools.newTicket} />}
             >
               <SquarePlusIcon />

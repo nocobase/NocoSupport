@@ -49,6 +49,11 @@ describe('development client file watching', () => {
       await mkdir(path.dirname(file), { recursive: true });
       await writeFile(file, 'export const value = 1;\n');
     }
+    await symlink(
+      path.join(appRoot, 'scripts'),
+      path.join(root, 'scripts'),
+      'junction',
+    );
     for (const file of ['vite.config.ts', 'package.json']) {
       await copyFile(path.join(appRoot, file), path.join(root, file));
     }

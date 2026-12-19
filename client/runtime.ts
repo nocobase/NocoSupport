@@ -5,7 +5,7 @@ import {
   USER_CREATE_ROUTE_ID,
   USER_EDIT_ROUTE_ID,
   USERS_ROUTE_ID,
-} from '@nocobase/app-plugin-users/client';
+} from '@nocobase/app-plugin-users/client/routes';
 
 import { headerActionOverrides, headerActions } from './header-actions.js';
 import locales from './locales/index.js';

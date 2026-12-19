@@ -1,0 +1,48 @@
+diff --git a/client/user-scopes/built-in.ts b/client/user-scopes/built-in.ts
+index b6dad9e7ef6a52dc9695c4c1a6a55f7ef8a96580..a3857b1486888d0c182f3aeaf6b4c588418e02c1 100644
+--- a/client/user-scopes/built-in.ts
++++ b/client/user-scopes/built-in.ts
+@@ -1,10 +1,17 @@
++import { createElement, lazy, Suspense } from 'react';
++
+ import { USERS_NAMESPACE } from '../namespace.js';
+ import type { UserScopeTypeDefinition } from './registry.js';
+-import { RoleEditor, type RoleParams } from './role-editor.js';
+-import {
+-  SpecificUsersEditor,
+-  type SpecificUsersParams,
+-} from './specific-users-editor.js';
++import type { RoleParams } from './role-editor.js';
++import type { SpecificUsersParams } from './specific-users-editor.js';
++
++// The registry and validators are used at startup. Only a mounted condition needs its picker.
++const RoleEditor = lazy(async () => ({
++  default: (await import('./role-editor.js')).RoleEditor,
++}));
++const SpecificUsersEditor = lazy(async () => ({
++  default: (await import('./specific-users-editor.js')).SpecificUsersEditor,
++}));
+-
++
+ /** Specific people, chosen by name. Matches the server's built-in `users` type. */
+ export const specificUsersScopeType: UserScopeTypeDefinition<SpecificUsersParams> =
+@@ -18,7 +25,7 @@ export const specificUsersScopeType: UserScopeTypeDefinition<SpecificUsersParams
+     validate: (params): params is SpecificUsersParams =>
+       isRecord(params) && isStringArray(params.userIds),
+     isComplete: (params) => params.userIds.length > 0,
+-    Editor: SpecificUsersEditor,
++    Editor: (props) => createElement(Suspense, { fallback: null }, createElement(SpecificUsersEditor, props)),
+   };
+-
++
+ /**
+@@ -40,7 +47,7 @@ export const roleScopeType: UserScopeTypeDefinition<RoleParams> = {
+     (params.multiple === undefined || typeof params.multiple === 'boolean') &&
+     (params.multiple !== false || params.roles.length <= 1),
+   isComplete: (params) => Boolean(params.scope) && params.roles.length > 0,
+-  Editor: RoleEditor,
++  Editor: (props) => createElement(Suspense, { fallback: null }, createElement(RoleEditor, props)),
+ };
+-
++
+ function isRecord(value: unknown): value is Record<string, unknown> {
