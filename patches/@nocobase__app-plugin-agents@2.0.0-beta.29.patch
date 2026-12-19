@@ -1,0 +1,128 @@
+diff --git a/client/plugin.ts b/client/plugin.ts
+index a1d2690aecc0c51f357ea49732ed608083c827be..064b48c2399ca569fb065ab814d38ec0510f4c42 100644
+--- a/client/plugin.ts
++++ b/client/plugin.ts
+@@ -20,12 +20,10 @@
+ import {
+   defineAppRoutes,
+   defineClientPlugin,
+-  definePersonalSettingsRoutes,
+-  PERSONAL_SETTINGS_CATEGORIES,
+   type AppClientPluginFactory,
+   type AppClientRoutePageDefinition,
+ } from '@nocobase/app-client/plugins';
+-import { Bot } from 'lucide-react';
++import { preferencesRoutes } from './settings.js';
+ 
+ import { AgentHeaderButton } from './launchers/agent-header-button.js';
+ import locales from './locales/index.js';
+@@ -51,18 +49,6 @@ function chatRoute(chatPath: string): AppClientRoutePageDefinition {
+   };
+ }
+ 
+-/** Personal settings › Account › Agent: open to every signed-in person, about themselves. */
+-const preferencesRoutes = definePersonalSettingsRoutes([
+-  {
+-    name: 'agentPreferences',
+-    path: '/agent',
+-    parent: PERSONAL_SETTINGS_CATEGORIES.account,
+-    navigation: { title: 'me.navigation', icon: Bot, order: 400 },
+-    breadcrumb: { title: 'me.navigation' },
+-    componentLoader: () => import('./pages/me/index.js'),
+-  },
+-]);
+-
+ const factory = defineClientPlugin<AgentsClientOptions>({
+   packageName: '@nocobase/app-plugin-agents',
+   locales,
+diff --git a/client/query.tsx b/client/query.tsx
+index 880ef052bd64cf70bb9e8dc6fb153de89d4e5036..4594fd9b186107d70b66bbd33085cb0d48acae5d 100644
+--- a/client/query.tsx
++++ b/client/query.tsx
+@@ -24,6 +24,10 @@ function retry(failures: number, error: unknown): boolean {
+ 
+ let shared: QueryClient | undefined;
+ 
++export function clearAgentsQueries(): void {
++  shared?.clear();
++}
++
+ /** The cache every exported component shares; a hook used in another plugin's tree passes it to `useQuery`. */
+ export function agentsQueryClient(): QueryClient {
+   shared ??= new QueryClient({
+diff --git a/client/settings.ts b/client/settings.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..f4d650beeb4d3e8ea638aea6662d7874672b0be4
+--- /dev/null
++++ b/client/settings.ts
+@@ -0,0 +1,46 @@
++import {
++  defineClientPlugin,
++  definePersonalSettingsRoutes,
++  PERSONAL_SETTINGS_CATEGORIES,
++} from '@nocobase/app-client/plugins';
++import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
++import { Bot } from 'lucide-react';
++import { createElement, Fragment, useLayoutEffect, useState, type PropsWithChildren } from 'react';
++
++import locales from './locales/index.js';
++import { agentsSettingsRoutes } from './routes.js';
++import { clearAgentsQueries } from './query.js';
++
++/** Personal settings › Account › Agent: open to every signed-in person, about themselves. */
++export const preferencesRoutes = definePersonalSettingsRoutes([
++  {
++    name: 'agentPreferences',
++    path: '/agent',
++    parent: PERSONAL_SETTINGS_CATEGORIES.account,
++    navigation: { title: 'me.navigation', icon: Bot, order: 400 },
++    breadcrumb: { title: 'me.navigation' },
++    componentLoader: () => import('./pages/me/index.js'),
++  },
++]);
++
++// Settings pages bring their own query provider. Keep the identity boundary
++// from IdentityChat without mounting the conversation controller.
++function SettingsSession({ children }: PropsWithChildren) {
++  const { session, isPending } = useAuthentication();
++  const id = isPending ? null : session?.user.id;
++  const [ready, setReady] = useState<typeof id>(null);
++  useLayoutEffect(() => {
++    clearAgentsQueries();
++    setReady(id);
++    return clearAgentsQueries;
++  }, [id]);
++  if (id && id !== ready) return null;
++  return createElement(Fragment, { key: id }, children);
++}
++
++export default defineClientPlugin({
++  packageName: '@nocobase/app-plugin-agents',
++  locales,
++  routes: [agentsSettingsRoutes, preferencesRoutes],
++  layoutExtensions: [{ name: 'agents', provider: SettingsSession }],
++});
+diff --git a/dist/client/settings.d.ts b/dist/client/settings.d.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..4249576a66696495b7a657171fe0ee2adf2964e0
+--- /dev/null
++++ b/dist/client/settings.d.ts
+@@ -0,0 +1,3 @@
++import type { AppClientPluginFactory } from '@nocobase/app-client/plugins';
++declare const settings: AppClientPluginFactory;
++export default settings;
+diff --git a/package.json b/package.json
+index 8091d3491b1b31cc2dc083df6a16be94470fe8d8..3871fbaa845d3e7aa031bd2fa0943000ec7e23e8 100644
+--- a/package.json
++++ b/package.json
+@@ -275,6 +275,10 @@
+       "types": "./dist/client/config.d.ts",
+       "import": "./client/config.ts"
+     },
++    "./client/settings": {
++      "types": "./dist/client/settings.d.ts",
++      "import": "./client/settings.ts"
++    },
+     "./client/routes": {
+       "types": "./dist/client/routes.d.ts",
+       "import": "./client/routes.ts"

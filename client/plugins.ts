@@ -1,4 +1,4 @@
-import agents from '@nocobase/app-plugin-agents/client';
+import agentSettings from '@nocobase/app-plugin-agents/client/settings';
 import foundation from '@nocobase/app-plugin-foundation/client';
 import defaultAccess from '@nocobase/app-plugin-authz-default-access/client';
 import sharingRules from '@nocobase/app-plugin-authz-sharing-rules/client';
@@ -16,7 +16,7 @@ import { pagePermissionTitles } from './pages/settings/page-permission-titles.js
 import { permissionPageCatalog } from './pages/settings/permission-catalog.js';
 import { permissionWorkspaceSelection } from './pages/settings/permission-workspace.js';
 import databaseExplorer from '@nocobase/app-plugin-database-explorer/client';
-import users from '@nocobase/app-plugin-users/client';
+import users from '@nocobase/app-plugin-users/client/plugin';
 import notificationInApp from '@nocobase/app-plugin-notification-in-app/client';
 import i18n from '@nocobase/app-plugin-i18n/client';
 import notification from '@nocobase/app-plugin-notification/client';
@@ -66,10 +66,9 @@ const clientPlugins: AppClientPlugins = defineClientPlugins([
   file(),
   scheduler(),
   mail({ routes: { mail: false, mailTeam: false } }),
-  // The agents work on tickets, and colleagues ask them from the ticket's own assistant: the plugin's general ✦
-  // button, panel and conversation pages are left out. Its System settings › AI pages are excluded in
-  // `client/runtime.ts`, as the application routes Skills, Models and Usage under Agent management itself.
-  agents({ headerAction: false, panel: false, chatRoutes: false }),
+  // Ticket assistance has its own UI. The regular factory mounts ChatProvider even
+  // with panel, headerAction and chatRoutes disabled, pulling the AI SDK into login.
+  agentSettings(),
   // The application routes its page itself, over its two spaces.
   knowledge({ routes: false }),
   foundation(),
