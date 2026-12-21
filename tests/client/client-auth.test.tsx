@@ -99,9 +99,14 @@ describe('application authentication pages', () => {
 
   it('shows the NocoSupport logo, named for assistive technology', () => {
     renderAt('/', <LoginPage />);
-    expect(screen.getByRole('img', { name: 'NocoSupport' })).toHaveClass(
-      'h-[1.655rem]',
-    );
+    // One image per color scheme, of which the stylesheet shows one; the image's own room makes it taller than the
+    // 1.655rem the letters take.
+    const [light, dark, ...rest] = screen.getAllByRole('img', {
+      name: 'NocoSupport',
+    });
+    expect(light).toHaveClass('h-[2.648rem]', 'dark:hidden');
+    expect(dark).toHaveClass('h-[2.648rem]', 'hidden', 'dark:block');
+    expect(rest).toEqual([]);
   });
 
   it('puts NocoSupport at work beside the form on wide screens, in place of the NocoBase brand panel', () => {
