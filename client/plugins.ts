@@ -1,4 +1,5 @@
 import agentSettings from '@nocobase/app-plugin-agents/client/settings';
+import config from '@nocobase/app-plugin-config/client';
 import foundation from '@nocobase/app-plugin-foundation/client';
 import defaultAccess from '@nocobase/app-plugin-authz-default-access/client';
 import sharingRules from '@nocobase/app-plugin-authz-sharing-rules/client';
@@ -88,6 +89,8 @@ const clientPlugins: AppClientPlugins = defineClientPlugins([
   nocobaseStudio(),
   messaging(),
   demoMode(),
+  // System settings › Appearance: the title, logos, icon, watermark and the defaults everyone starts with.
+  config(),
 ]);
 
 export default clientPlugins;

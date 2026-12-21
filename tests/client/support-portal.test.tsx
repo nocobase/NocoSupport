@@ -257,13 +257,13 @@ describe('portal shell', () => {
     );
 
     const brand = await screen.findByRole('link', {
-      name: enUS['navigation.brandHome'],
+      name: 'NocoSupport home',
     });
     expect(brand).toHaveAttribute('href', '/portal');
     // The lockup, not the compact mark alone.
-    expect(brand.querySelector('svg')).toHaveAttribute(
-      'viewBox',
-      expect.stringMatching(/^0 0 121\./u),
+    expect(brand.querySelector('img')).toHaveAttribute(
+      'src',
+      expect.stringMatching(/\/assets\/nocosupport-logo\.svg$/u),
     );
     expect(screen.getByText(enUS.portal.header.title)).toBeInTheDocument();
     expect(await screen.findByText(me.company.name)).toBeInTheDocument();

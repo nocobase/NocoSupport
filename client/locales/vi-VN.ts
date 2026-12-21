@@ -2806,7 +2806,6 @@ const viVN: AppResource = {
     },
   },
   app: { ...system.app, title: 'NocoSupport' },
-  'navigation.brandHome': 'Trang chủ NocoSupport',
   'routeOverlay.openPage': 'Mở toàn trang',
   // The template's wording before it dropped this key; the sign-in flow here still reads it.
   'auth.preparingSession': 'Đang chuẩn bị phiên của bạn…',

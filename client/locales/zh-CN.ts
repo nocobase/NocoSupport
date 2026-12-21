@@ -2671,7 +2671,6 @@ const zhCN: AppResource = {
     },
   },
   app: { ...systemZhCN.app, title: 'NocoSupport' },
-  'navigation.brandHome': 'NocoSupport 首页',
   'routeOverlay.openPage': '在整页中打开',
   // The template's wording before it dropped this key; the sign-in flow here still reads it.
   'auth.preparingSession': '正在准备登录会话…',

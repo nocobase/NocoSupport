@@ -45,6 +45,8 @@ describe('plugins page integration', () => {
       'systemSettings.messages',
       'systemSettings.automation',
       'systemSettings.data',
+      // Appearance (`@nocobase/app-plugin-config`).
+      'systemSettings.application',
       'systemSettings.system',
     ]);
     expect(system?.modules.at(-1)?.route.name).toBe('plugins');
@@ -68,6 +70,19 @@ describe('plugins page integration', () => {
     const menu = (items: typeof catalog.navigation): readonly string[] =>
       items.flatMap((item) => [item.route.name, ...menu(item.children)]);
     expect(menu(catalog.navigation)).not.toContain('plugins');
+  });
+
+  it('lists Appearance in System settings and the role editor behind its page grant', async () => {
+    const { routes } = await resolveAppRuntime(appRuntime);
+    const application = permissionPageCatalog(routes).settings.find(
+      ({ route }) => route.name === 'systemSettings.application',
+    );
+    expect(application?.modules.map(({ target }) => target.path)).toEqual([
+      '/settings/appearance',
+    ]);
+    expect(application?.modules[0]?.route.authz).toEqual(
+      pageAccess('settings.appearance'),
+    );
   });
 
   it('sends the earlier Foundation and capability guide addresses to the plugins page', async () => {

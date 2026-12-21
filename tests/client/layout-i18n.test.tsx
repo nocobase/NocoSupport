@@ -1169,6 +1169,40 @@ describe('configured shell', () => {
     },
   );
 
+  it('brands the sidebar with the configured logo and title', async () => {
+    await setup(<AppLayout routes={[overview]} />, '/', {
+      app: {
+        title: 'Acme',
+        logo: { light: 'https://cdn.example/l.svg', dark: '/assets/d.svg' },
+      },
+    });
+    const home = screen.getAllByRole('link', { name: 'Acme home' })[0]!;
+    expect(home.querySelector('svg')).toBeNull();
+    const [light, dark] = home.querySelectorAll('img');
+    expect(light).toHaveAttribute('src', 'https://cdn.example/l.svg');
+    expect(light).toHaveClass('dark:hidden');
+    expect(dark).toHaveAttribute('src', expect.stringMatching(/d\.svg$/u));
+    // A logo that fails to load gives way to the title.
+    fireEvent.error(light!);
+    expect(home).toHaveTextContent('Acme');
+  });
+
+  // Application change: by default the NocoSupport logo, whatever the title.
+  it('keeps the NocoSupport logo with no logo set', async () => {
+    await setup(<AppLayout routes={[overview]} />, '/', {
+      app: { title: 'Acme' },
+    });
+    const home = screen.getAllByRole('link', { name: 'NocoSupport home' })[0]!;
+    expect(
+      [...home.querySelectorAll('img')].map((image) =>
+        image.getAttribute('src'),
+      ),
+    ).toEqual([
+      expect.stringMatching(/\/assets\/nocosupport-logo\.svg$/u),
+      expect.stringMatching(/\/assets\/nocosupport-logo-dark\.svg$/u),
+    ]);
+  });
+
   it('draws no watermark when it is left empty', async () => {
     await setup(<AppLayout routes={[overview]} />, '/', {
       app: { watermark: '' },

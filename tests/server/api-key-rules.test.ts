@@ -13,8 +13,9 @@ import { createStandaloneServer } from '../../server/standalone.js';
 const base = {
   app: { publicOrigin: 'http://localhost' },
   auth: { secret: 'test-auth-secret-at-least-32-characters' },
-  // The runtime configuration store is off in this application; a deployment that turns it on gets these.
-  config: { store: { type: 'database' } },
+  // This application locks the key rules to config.yml (server/config/config-store.ts); a deployment that unlocks them
+  // gets these.
+  config: { store: { type: 'database' }, locked: [] as string[] },
 };
 const json = (body: unknown, method: string) => ({
   method,
@@ -252,7 +253,7 @@ describe('without a configuration store', () => {
     config: {
       ...base,
       apiKeys: { personalMaxDays: 90 },
-      config: { store: { type: 'none' } },
+      config: { store: { type: 'none' }, locked: [] },
     },
     server: { env: { API_KEYS_PERSONAL_MAX_DAYS: '0' } },
   });

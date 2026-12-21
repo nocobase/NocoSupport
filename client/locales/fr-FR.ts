@@ -2882,7 +2882,6 @@ const frFR: AppResource = {
     },
   },
   app: { ...system.app, title: 'NocoSupport' },
-  'navigation.brandHome': 'Accueil NocoSupport',
   'routeOverlay.openPage': 'Ouvrir en pleine page',
   // The template's wording before it dropped this key; the sign-in flow here still reads it.
   'auth.preparingSession': 'Préparation de votre session…',

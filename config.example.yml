@@ -80,9 +80,9 @@ client:
     # Defaults apply only when no valid browser-local choice is saved.
     # defaultColorScheme: system # light | dark | system
     # defaultTheme: compact # ID from client/theme/theme-presets.ts
-    # The logo: one image for every place, or its variants. light and dark are the full logo of the expanded
-    # sidebar; mark and markDark the square mark of the collapsed sidebar and the sign-in pages. dark and mark fall
-    # back to light, markDark to mark, dark, then light. A path under public/ (/assets/...) or an https:// URL.
+    # The logo, by default NocoSupport's: one image for every place, or its variants. light and dark are the full logo of
+    # the expanded sidebar; mark and markDark the square mark of the collapsed sidebar and the sign-in pages. dark and
+    # mark fall back to light, markDark to mark, dark, then light. A path under public/ (/assets/...) or an https:// URL.
     # The mark (else light) is also the image of links shared elsewhere; a path becomes a full URL there once the
     # top-level app.publicOrigin is set.
     # logo: /assets/custom-logo.svg
@@ -404,13 +404,14 @@ logging:
 # supportEvals:
 #   onStart: off
 
-# The runtime configuration store is off in this application (server/config/config-store.ts): every setting comes from
-# this file and the environment. Set type to database, or APP_CONFIG_STORE=database, to let settings changed at runtime
-# be saved on the default database connection. Configure this section only as a deployment operator.
+# The runtime configuration store holds what administrators save on System settings › Appearance, over this file, on the
+# default database connection. Every other section is locked and comes from this file and the environment alone
+# (server/config/config-store.ts); a list set here replaces that one, so keep the sections it names. Set type to none, or
+# APP_CONFIG_STORE=none, to make Appearance read-only too. Configure this section only as a deployment operator.
 # config:
 #   store:
-#     type: none # none (default), database, or another registered store.
-#   locked: [audit.retentionDays, apiKeys.personalMaxDays]
+#     type: database # database (default), none, or another registered store.
+#   locked: [agents, api, apiKeys, audit, auth, concurrency, drive, logging, mail, mailers, notification, scheduler, users]
 #   notifier:
 #     adapter: inProcess # a registered adapter that reaches every instance, such as one a cluster plugin provides
 #   sync:

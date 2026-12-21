@@ -52,7 +52,9 @@ describe('application config', () => {
   beforeAll(async () => {
     configRoot = await mkdtemp(path.join(os.tmpdir(), 'app-config-test-'));
     configPath = path.join(configRoot, 'config.yml');
-    await writeFile(configPath, '{}');
+    // This application locks every section but Appearance's (server/config/config-store.ts); these tests read what the
+    // framework offers a deployment that unlocks them.
+    await writeFile(configPath, 'config:\n  locked: []\n');
   });
   afterAll(async () => {
     await rm(configRoot, { recursive: true, force: true });
@@ -230,7 +232,10 @@ describe('application config', () => {
     });
     await writeFile(
       file,
-      JSON.stringify({ drive: { disks: { custom: fs('storage/custom') } } }),
+      JSON.stringify({
+        config: { locked: [] },
+        drive: { disks: { custom: fs('storage/custom') } },
+      }),
     );
     const runtime = await resolveStandaloneAppRuntime(appRuntime, {
       rootDir: templateRootDir,
@@ -348,7 +353,7 @@ describe('application config', () => {
       await writeFile(
         file,
         'audit:\n  retentionDays: 45\n' +
-          (locked ? 'config:\n  locked: [audit.retentionDays]\n' : ''),
+          `config:\n  locked: [${locked ? 'audit.retentionDays' : ''}]\n`,
       );
       const runtime = await resolveStandaloneAppRuntime(appRuntime, {
         rootDir: templateRootDir,
@@ -397,7 +402,7 @@ describe('application config', () => {
     const publicOriginPath = path.join(configRoot, 'public-origin.yml');
     await writeFile(
       publicOriginPath,
-      'app:\n  publicOrigin: https://app.example.com\n',
+      'app:\n  publicOrigin: https://app.example.com\nconfig:\n  locked: []\n',
     );
     const runtime = await resolveStandaloneAppRuntime(appRuntime, {
       rootDir: templateRootDir,

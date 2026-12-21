@@ -2930,7 +2930,6 @@ const ruRU: AppResource = {
     },
   },
   app: { ...system.app, title: 'NocoSupport' },
-  'navigation.brandHome': 'Главная NocoSupport',
   'routeOverlay.openPage': 'Открыть на всю страницу',
   // The template's wording before it dropped this key; the sign-in flow here still reads it.
   'auth.preparingSession': 'Подготовка сеанса…',

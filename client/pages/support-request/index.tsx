@@ -8,7 +8,6 @@ import {
   useState,
 } from 'react';
 
-import { NocoSupportLogo } from '#components/brand-logo';
 import { Button } from '#components/ui/button';
 import {
   Field,
@@ -20,7 +19,9 @@ import { Input } from '#components/ui/input';
 import { Spinner } from '#components/ui/spinner';
 import { Textarea } from '#components/ui/textarea';
 import { useListData } from '#hooks/use-list-data';
+import { useShellConfig } from '#lib/shell-config';
 
+import { ThemedLogo } from '../../layouts/components/app-brand.js';
 import { inFrame } from '../../routing/embedding.js';
 import { reasonOf, statusOf } from '../support/errors.js';
 import { NameCounter } from '../support/name-input.js';
@@ -99,7 +100,7 @@ export default function SupportRequestPage(): ReactElement {
   return framed ? (
     <main className='mx-auto w-full max-w-xl px-4 py-6'>{body}</main>
   ) : (
-    <StandalonePage logoLabel={t('app.title')}>{body}</StandalonePage>
+    <StandalonePage>{body}</StandalonePage>
   );
 }
 
@@ -108,20 +109,43 @@ export default function SupportRequestPage(): ReactElement {
  * is. Inside another site's page it is that page's, and shows the form alone.
  */
 function StandalonePage({
-  logoLabel,
   children,
 }: {
-  readonly logoLabel: string;
   readonly children: ReactNode;
 }): ReactElement {
+  const { t } = useTranslation();
+  const { brand } = useShellConfig();
   return (
     <div className='min-h-svh bg-muted/50'>
       <main className='mx-auto flex w-full max-w-xl flex-col items-center gap-8 px-4 py-12 sm:py-16'>
-        <NocoSupportLogo
-          role='img'
-          aria-label={logoLabel}
-          className='h-[1.655rem] w-auto'
-        />
+        {brand.customLogo ? (
+          <div className='h-10 max-w-full'>
+            <ThemedLogo
+              alt={brand.title}
+              className='h-full w-auto object-contain'
+              dark={brand.logo.dark}
+              fallback={
+                <span className='flex h-full items-center font-heading text-xl font-semibold'>
+                  {brand.title}
+                </span>
+              }
+              light={brand.logo.light}
+            />
+          </div>
+        ) : (
+          // The default logo's image has room above and below, which the margin takes back, as on the sign-in page.
+          <ThemedLogo
+            alt={t('app.title')}
+            className='-my-2 h-[2.648rem] w-auto'
+            dark={brand.logo.dark}
+            fallback={
+              <span className='font-heading text-xl font-semibold'>
+                {t('app.title')}
+              </span>
+            }
+            light={brand.logo.light}
+          />
+        )}
         <div className='w-full rounded-2xl border bg-card p-6 shadow-sm sm:p-8'>
           {children}
         </div>

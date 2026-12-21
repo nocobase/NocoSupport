@@ -2640,7 +2640,6 @@ const zhTW: AppResource = {
     },
   },
   app: { ...system.app, title: 'NocoSupport' },
-  'navigation.brandHome': 'NocoSupport 首頁',
   'routeOverlay.openPage': '在整頁中開啟',
   // The template's wording before it dropped this key; the sign-in flow here still reads it.
   'auth.preparingSession': '正在準備登入工作階段…',

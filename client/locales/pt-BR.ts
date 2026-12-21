@@ -2855,7 +2855,6 @@ const ptBR: AppResource = {
     },
   },
   app: { ...system.app, title: 'NocoSupport' },
-  'navigation.brandHome': 'Início do NocoSupport',
   'routeOverlay.openPage': 'Abrir página inteira',
   // The template's wording before it dropped this key; the sign-in flow here still reads it.
   'auth.preparingSession': 'Preparando sua sessão…',

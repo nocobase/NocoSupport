@@ -2852,7 +2852,6 @@ const enUS = {
   },
   // The application's name, read out for the logo on the sign-in pages.
   app: { ...systemEnUS.app, title: 'NocoSupport' },
-  'navigation.brandHome': 'NocoSupport home',
   'routeOverlay.openPage': 'Open full page',
   // The users page lists staff and customer portal accounts apart (client/pages/settings/account-views.ts).
   // The template's wording before it dropped this key; the sign-in flow here still reads it.

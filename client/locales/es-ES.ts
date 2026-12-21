@@ -2862,7 +2862,6 @@ const esES: AppResource = {
     },
   },
   app: { ...system.app, title: 'NocoSupport' },
-  'navigation.brandHome': 'Inicio de NocoSupport',
   'routeOverlay.openPage': 'Abrir en página completa',
   // The template's wording before it dropped this key; the sign-in flow here still reads it.
   'auth.preparingSession': 'Preparando tu sesión…',

@@ -1,3 +1,8 @@
+import {
+  ClientApplicationContext,
+  createAppClientConfig,
+  type ClientApplication,
+} from '@nocobase/app-client';
 import { I18nRuntime } from '@nocobase/i18n';
 import { I18nProvider } from '@nocobase/i18n/client';
 import { act, fireEvent, render, screen } from '@testing-library/react';
@@ -160,6 +165,31 @@ describe('authentication translations', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+  it('shows the configured logo and title, or the NocoSupport logo with none set', async () => {
+    const value = await runtime();
+    const { unmount } = renderPage(value, <LoginPage />);
+    expect(
+      screen.getAllByRole('img', { name: 'NocoSupport' })[0],
+    ).toHaveAttribute('src', expect.stringMatching(/nocosupport-logo\.svg$/u));
+    unmount();
+
+    const app = {
+      config: createAppClientConfig({
+        rawConfig: { app: { title: 'Acme', logo: '/assets/acme.svg' } },
+      }),
+    } as unknown as ClientApplication;
+    renderPage(
+      value,
+      <ClientApplicationContext.Provider value={app}>
+        <LoginPage />
+      </ClientApplicationContext.Provider>,
+    );
+    expect(screen.getByText('Acme')).toBeVisible();
+    expect(
+      document.querySelector('img[src$="/assets/acme.svg"]'),
+    ).not.toBeNull();
+    expect(screen.queryByRole('img', { name: 'NocoSupport' })).toBeNull();
   });
   it('retranslates an existing password mismatch', async () => {
     const value = await runtime();

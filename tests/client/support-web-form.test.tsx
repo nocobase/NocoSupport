@@ -52,7 +52,8 @@ it('says so when the form is closed', async () => {
 it('shows its logo at its own address, and none inside another site’s page', async () => {
   await publicPage(true);
   await screen.findByRole('button', { name: 'Send' });
-  expect(screen.getByRole('img', { name: enUS.app.title })).toBeTruthy();
+  // One image per color scheme.
+  expect(screen.getAllByRole('img', { name: enUS.app.title })).toHaveLength(2);
   cleanup();
 
   // In a frame: another site's page is above it.
@@ -61,7 +62,7 @@ it('shows its logo at its own address, and none inside another site’s page', a
   try {
     await publicPage(true);
     await screen.findByRole('button', { name: 'Send' });
-    expect(screen.queryByRole('img', { name: enUS.app.title })).toBeNull();
+    expect(screen.queryAllByRole('img', { name: enUS.app.title })).toEqual([]);
   } finally {
     if (top) Object.defineProperty(window, 'top', top);
   }

@@ -1,4 +1,5 @@
 import { defineAppConfig } from '@nocobase/app-server/config';
+import { DEFAULT_LOGO } from '../../client/lib/default-logo.js';
 import {
   allowsCustomSidebarFooter,
   appEdition,
@@ -157,7 +158,11 @@ export function clientConfig(edition: ProductEdition | undefined) {
   const customFooter = allowsCustomSidebarFooter(edition);
   const declared = customFooter ? { ...fields, ...footerFields } : fields;
   return defineAppConfig<ClientSettings>({
-    defaults: { personalSettings: { openMode: 'page' } },
+    // Application addition: the NocoSupport logo is a default here, so Appearance shows it and can replace it.
+    defaults: {
+      app: { logo: DEFAULT_LOGO },
+      personalSettings: { openMode: 'page' },
+    },
     fields: declared,
     writable: Object.keys(declared),
     apply: Object.fromEntries(

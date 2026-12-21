@@ -2769,7 +2769,6 @@ const koKR: AppResource = {
     },
   },
   app: { ...system.app, title: 'NocoSupport' },
-  'navigation.brandHome': 'NocoSupport 홈',
   'routeOverlay.openPage': '전체 페이지 열기',
   // The template's wording before it dropped this key; the sign-in flow here still reads it.
   'auth.preparingSession': '세션을 준비하는 중…',

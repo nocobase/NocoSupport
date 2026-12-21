@@ -2831,7 +2831,6 @@ const idID: AppResource = {
     },
   },
   app: { ...system.app, title: 'NocoSupport' },
-  'navigation.brandHome': 'Beranda NocoSupport',
   'routeOverlay.openPage': 'Buka halaman penuh',
   // The template's wording before it dropped this key; the sign-in flow here still reads it.
   'auth.preparingSession': 'Menyiapkan sesi Anda…',

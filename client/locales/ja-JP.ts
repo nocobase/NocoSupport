@@ -2826,7 +2826,6 @@ const jaJP: AppResource = {
     },
   },
   app: { ...system.app, title: 'NocoSupport' },
-  'navigation.brandHome': 'NocoSupport ホーム',
   'routeOverlay.openPage': 'ページ全体で開く',
   // The template's wording before it dropped this key; the sign-in flow here still reads it.
   'auth.preparingSession': 'セッションを準備しています…',

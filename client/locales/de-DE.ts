@@ -2898,7 +2898,6 @@ const deDE: AppResource = {
     },
   },
   app: { ...system.app, title: 'NocoSupport' },
-  'navigation.brandHome': 'NocoSupport-Startseite',
   'routeOverlay.openPage': 'Ganze Seite öffnen',
   // The template's wording before it dropped this key; the sign-in flow here still reads it.
   'auth.preparingSession': 'Ihre Sitzung wird vorbereitet…',
