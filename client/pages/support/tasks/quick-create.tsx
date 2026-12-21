@@ -137,7 +137,7 @@ function QuickCreateForm({
   const now = useNow();
   const { session } = useAuthentication();
   const linkTickets = useCan({
-    resource: { type: 'composite', id: 'support.tickets' },
+    resource: { type: 'resource', id: 'support.tickets' },
     action: 'handle',
   });
   const outcome = usePendingOutcome<NewTaskInput>(

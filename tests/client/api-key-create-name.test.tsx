@@ -1,4 +1,5 @@
-// The API key create forms, ejected from @nocobase/app-plugin-api-keys into client/overrides/: the name is marked
+// The API key create forms of @nocobase/app-plugin-api-keys, whose release took over what this application had
+// ejected its own copies for: the name is marked
 // required with its label above it, and its error stands right under the field, marked invalid and focused.
 import {
   AuthenticationProvider,
@@ -27,12 +28,13 @@ vi.mock(
   }),
 );
 
-import PersonalKeyCreatePage from '../../client/overrides/@nocobase/app-plugin-api-keys/pages/personal-key-create.js';
-import SystemKeyCreatePage from '../../client/overrides/@nocobase/app-plugin-api-keys/pages/system-key-create.js';
+import PersonalKeyCreatePage from '../../node_modules/@nocobase/app-plugin-api-keys/client/pages/personal-key-create.js';
+import SystemKeyCreatePage from '../../node_modules/@nocobase/app-plugin-api-keys/client/pages/system-key-create.js';
 import packageMetadata from '../../package.json' with { type: 'json' };
 import enUS from '../../client/locales/en-US.js';
 import apiKeysEnUS from '../../node_modules/@nocobase/app-plugin-api-keys/client/locales/en-US.js';
 
+const NAME_MISSING = 'Enter a name.';
 const NAME_ERROR = 'Give the key a name of at most 100 characters.';
 const FAILED = 'Could not create the key.';
 const session = {
@@ -132,23 +134,24 @@ describe.each([
     const input = await screen.findByRole('textbox', { name: /^Name/ });
     await userEvent.click(screen.getByRole('button', { name: 'Create key' }));
 
-    const error = await screen.findByText(NAME_ERROR);
+    const error = await screen.findByText(NAME_MISSING);
     expect(error).toHaveAttribute('role', 'alert');
     expect(input.closest('[data-slot=field]')).toContainElement(error);
     expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(input).toHaveAttribute('aria-describedby', error.id);
     expect(input).toHaveFocus();
-    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    // A personal key also says that its permissions are missing, after the name.
+    expect(screen.getAllByRole('alert')[0]).toBe(error);
     expect(api).not.toHaveBeenCalledWith(
       expect.objectContaining({ method: 'POST' }),
     );
 
     // Typing takes the error off; submitting empty again brings it back with the focus.
     await userEvent.type(input, ' ');
-    expect(screen.queryByText(NAME_ERROR)).not.toBeInTheDocument();
+    expect(screen.queryByText(NAME_MISSING)).not.toBeInTheDocument();
     expect(input).not.toHaveAttribute('aria-invalid');
     await userEvent.click(screen.getByRole('button', { name: 'Create key' }));
-    expect(await screen.findByText(NAME_ERROR)).toBeInTheDocument();
+    expect(await screen.findByText(NAME_MISSING)).toBeInTheDocument();
     expect(input).toHaveFocus();
   });
 

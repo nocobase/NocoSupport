@@ -12,7 +12,7 @@ import { textLink } from '../text-link.js';
 export function ConnectionsNote(): ReactElement | null {
   const { t } = useTranslation();
   const access = useCan({
-    resource: { type: 'settings', id: 'connections' },
+    resource: { type: 'resource', id: 'connections' },
     action: 'read',
   });
   if (!access.can) return null;

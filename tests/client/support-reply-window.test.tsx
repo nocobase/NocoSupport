@@ -85,7 +85,7 @@ async function render(source: TicketSource, thread: Record<string, unknown>) {
   );
   await renderSupport(<Foot ticket={ticket} />, {
     api,
-    grants: { 'composite:support.tickets': ['view', 'handle'] },
+    grants: { 'resource:support.tickets': ['view', 'handle'] },
     route: '/tickets/all/t-1',
   });
 }

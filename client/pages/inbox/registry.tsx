@@ -1,17 +1,16 @@
 import {
-  infoCategory,
+  defaultInboxCategories,
   type InboxRegistry,
-} from '#extensions/nocobase-inbox/registry';
+} from '@nocobase/app-plugin-notification-in-app/client';
 
 import { supportRenderers } from './renderers/index.js';
 
 /**
- * The inbox's contributors: one category, the notifications, with a renderer per type the support feature sends. An
- * approval waiting on its approver is one of them (`approvalRequested`), decided on its own page, so the inbox has
- * neither a feed nor a category that waits, and the block draws no To do view.
+ * The in-app plugin's inbox with a renderer per notification type the support feature sends, in the plugin's own
+ * categories: an approval waiting on the viewer is a decision (`source.ts`), everything else information.
  */
 export const supportInboxRegistry: InboxRegistry = {
   renderers: supportRenderers,
   feeds: [],
-  categories: [infoCategory],
+  categories: defaultInboxCategories,
 };

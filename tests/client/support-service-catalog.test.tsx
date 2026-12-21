@@ -60,8 +60,8 @@ const premium = {
   companyCount: 0,
   version: 5,
 };
-const readWrite: Grants = { 'settings:support.services': ['read', 'update'] };
-const readOnly: Grants = { 'settings:support.services': ['read'] };
+const readWrite: Grants = { 'resource:support.services': ['read', 'update'] };
+const readOnly: Grants = { 'resource:support.services': ['read'] };
 
 let saveAnswer: (call: ApiCall) => unknown;
 const api = vi.fn((call: ApiCall) => {

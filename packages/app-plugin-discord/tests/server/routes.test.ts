@@ -38,7 +38,7 @@ const authorization: MiddlewareHandler = async (context, next) => {
       action: string;
     }) => {
       if (
-        resource.type !== 'settings' ||
+        resource.type !== 'resource' ||
         resource.id !== 'connections' ||
         !grants.includes(action)
       )

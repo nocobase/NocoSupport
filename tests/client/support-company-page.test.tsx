@@ -61,9 +61,9 @@ const contact = {
   updatedAt: '2026-10-01T08:00:00.000Z',
 };
 const all: Grants = {
-  'composite:support.companies': ['view', 'create', 'edit', 'delete'],
-  'composite:support.contacts': ['view', 'create', 'edit', 'delete'],
-  'composite:support.companyServices': ['view', 'create', 'edit', 'delete'],
+  'resource:support.companies': ['view', 'create', 'edit', 'delete'],
+  'resource:support.contacts': ['view', 'create', 'edit', 'delete'],
+  'resource:support.companyServices': ['view', 'create', 'edit', 'delete'],
 };
 
 let patchAnswer: (call: ApiCall) => unknown;
@@ -170,7 +170,7 @@ describe('company page', () => {
   it('puts the Tickets tab first and 附件 last, for who may view tickets', async () => {
     await render('/companies/c-1/contacts', {
       ...all,
-      'composite:support.tickets': ['view'],
+      'resource:support.tickets': ['view'],
     });
 
     const tabs = await screen.findByRole('navigation', {
@@ -186,8 +186,8 @@ describe('company page', () => {
 
   it('leaves out the services tab for who may not view services', async () => {
     await render('/companies/c-1', {
-      'composite:support.companies': ['view'],
-      'composite:support.contacts': ['view'],
+      'resource:support.companies': ['view'],
+      'resource:support.contacts': ['view'],
     });
 
     const tabs = await screen.findByRole('navigation', {
@@ -207,7 +207,7 @@ describe('company page', () => {
 
   it('opens 附件 when none of the other tabs may be seen', async () => {
     await render('/companies/c-1', {
-      'composite:support.companies': ['view'],
+      'resource:support.companies': ['view'],
     });
 
     // Every viewer of the company sees its files (attachments design §3.8), so there is always a tab to open.

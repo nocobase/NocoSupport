@@ -10,7 +10,7 @@ const system: SystemResource = {
   databaseExplorer: {
     title: 'Trình duyệt cơ sở dữ liệu',
     description:
-      'Duyệt các kết nối cơ sở dữ liệu, bảng và trường của ứng dụng.',
+      'Xem kết nối cơ sở dữ liệu, cấu trúc bảng, chỉ mục và ràng buộc (chỉ đọc).',
     connection: 'Kết nối',
     chooseConnection: 'Chọn kết nối',
     defaultConnection: 'Mặc định',
@@ -24,16 +24,16 @@ const system: SystemResource = {
     clearSearch: 'Xóa tìm kiếm',
     tableCount_one: '{{count}} bảng',
     tableCount_other: '{{count}} bảng',
-    tablesMatched_one: '{{count}} trên {{total}} bảng khớp',
-    tablesMatched_other: '{{count}} trên {{total}} bảng khớp',
+    tablesMatched_one: '{{count}} bảng khớp trên {{total}}',
+    tablesMatched_other: '{{count}} bảng khớp trên {{total}}',
     loadingTables_one: 'Đang tải bảng… đã đọc {{count}}',
     loadingTables_other: 'Đang tải bảng… đã đọc {{count}}',
     truncated_one:
-      'Chỉ liệt kê {{count}} bảng đầu tiên; tìm kiếm chỉ bao gồm bảng này.',
+      'Chỉ liệt kê {{count}} bảng đầu tiên; tìm kiếm chỉ áp dụng cho bảng đó.',
     truncated_other:
       'Chỉ liệt kê {{count}} bảng đầu tiên; tìm kiếm chỉ bao gồm các bảng này.',
     partial_one:
-      'Việc tải dừng sau {{count}} bảng; tìm kiếm chỉ bao gồm các bảng này.',
+      'Quá trình tải dừng sau {{count}} bảng; tìm kiếm chỉ áp dụng cho bảng đó.',
     partial_other:
       'Việc tải dừng sau {{count}} bảng; tìm kiếm chỉ bao gồm các bảng này.',
     selectedHidden: 'Bảng đang mở “{{table}}” không khớp với tìm kiếm.',
@@ -48,14 +48,14 @@ const system: SystemResource = {
     schema: 'Lược đồ',
     fields: 'Trường',
     fieldsOf: 'Các trường của {{table}}',
-    searchFields: 'Tìm theo tên, tiêu đề hoặc kiểu trường',
+    searchFields: 'Tìm theo tên, tiêu đề, mô tả hoặc kiểu trường',
     fieldCount_one: '{{count}} trường',
     fieldCount_other: '{{count}} trường',
-    fieldsMatched_one: '{{count}} trên {{total}} trường khớp',
-    fieldsMatched_other: '{{count}} trên {{total}} trường khớp',
+    fieldsMatched_one: '{{count}} trường khớp trên {{total}}',
+    fieldsMatched_other: '{{count}} trường khớp trên {{total}}',
     column: {
       field: 'Trường',
-      type: 'Kiểu',
+      type: 'Kiểu và thuộc tính',
       nullable: 'Cho phép null',
       references: 'Tham chiếu đến',
     },
@@ -90,6 +90,73 @@ const system: SystemResource = {
       noTables: 'Kết nối này không có bảng nào',
       noFields: 'Bảng này không có trường nào',
       noResults: 'Không có kết quả',
+      unresolvable:
+        'Định nghĩa đã lưu của bảng này không khớp với cơ sở dữ liệu nên không thể hiển thị. Hãy nhờ quản trị viên đối chiếu.',
+      nameConflict:
+        'Tên của một bảng không phù hợp quy tắc đặt tên của kết nối, hoặc hai bảng bị trùng tên theo quy tắc đó, nên không thể liệt kê các bảng. Hãy đổi tên bảng hoặc thay đổi cài đặt đặt tên của kết nối.',
+      tableNameConflict:
+        'Tên bảng này không phù hợp quy tắc đặt tên của kết nối hoặc trùng với bảng khác nên không thể hiển thị chi tiết. Hãy đổi tên bảng hoặc thay đổi cài đặt đặt tên của kết nối.',
+      readDenied: 'Tài khoản cơ sở dữ liệu không được phép đọc schema này',
+      invalidRequest: 'Cơ sở dữ liệu đã từ chối yêu cầu này',
+      timeout: 'Cơ sở dữ liệu không phản hồi kịp thời',
+    },
+    refresh: 'Làm mới',
+    tableComment: 'Ghi chú:',
+    structureView: 'Dạng xem cấu trúc',
+    view: { logical: 'Định nghĩa logic', physical: 'Cấu trúc vật lý' },
+    attribute: {
+      default: 'Mặc định {{value}}',
+      autoIncrement: 'Tự tăng',
+      unique: 'Duy nhất',
+      length: 'Độ dài {{value}}',
+      precision: 'Độ chính xác {{value}}',
+      values_one: '{{count}} tùy chọn',
+      values_other: '{{count}} tùy chọn',
+    },
+    relation: {
+      belongsTo: 'Nhiều-một',
+      hasOne: 'Một-một',
+      hasMany: 'Một-nhiều',
+      belongsToMany: 'Nhiều-nhiều',
+    },
+    indexes: 'Chỉ mục',
+    constraints: 'Ràng buộc',
+    itemCount_one: '{{count}} mục',
+    itemCount_other: '{{count}} mục',
+    index: { partial: 'Một phần', valid: 'Hợp lệ', invalid: 'Không hợp lệ' },
+    sql: {
+      viewDefinition: 'Định nghĩa view (SQL chỉ đọc)',
+      copy: 'Sao chép SQL',
+      copied: 'Đã sao chép SQL',
+      copyFailed: 'Không thể sao chép SQL',
+      expand: 'Hiện tất cả',
+      collapse: 'Thu gọn',
+    },
+    physical: {
+      loading: 'Đang đọc cấu trúc vật lý',
+      columns: 'Cột',
+      foreignKeys: 'Khóa ngoại',
+      indexes: 'Chỉ mục',
+      constraints: 'Ràng buộc duy nhất và kiểm tra',
+      noDefault: 'Không có mặc định',
+    },
+    warning: {
+      partial: 'Chỉ đọc được một phần {{aspect}}.',
+      incomplete: 'Chỉ đọc được một phần {{aspect}}.',
+      unsupported: 'Cơ sở dữ liệu này không cung cấp {{aspect}}.',
+      jsonDefault:
+        'Giá trị mặc định của trường JSON không phải JSON hợp lệ; hiển thị đúng như cơ sở dữ liệu ghi.',
+    },
+    aspect: {
+      columns: 'cột',
+      primaryKey: 'khóa chính',
+      uniqueConstraints: 'ràng buộc duy nhất',
+      indexes: 'chỉ mục',
+      foreignKeys: 'khóa ngoại',
+      checkConstraints: 'ràng buộc kiểm tra',
+      comments: 'chú thích',
+      viewDefinition: 'định nghĩa view',
+      unknown: 'cấu trúc',
     },
   },
   pendingFeedback: {
@@ -151,16 +218,6 @@ const system: SystemResource = {
     edgeHelp: 'Nhấn Enter hoặc Space để chọn một bước chuyển.',
   },
   settings: {
-    workflows: {
-      title: 'Quản lý quy trình',
-      description: 'Xem định nghĩa quy trình và lịch sử thực thi.',
-      definitions: 'Định nghĩa',
-      executions: 'Lần thực thi',
-      managementHint:
-        'Trong kho mã của dự án, hãy cho Agent biết quy trình bạn muốn tạo, sửa hoặc xóa.',
-      documentation: 'Xem tài liệu',
-      emptyExecutions: 'Chưa có lần thực thi quy trình nào được ghi lại.',
-    },
     listChanged: 'Danh sách đã thay đổi. Hãy thử lại.',
     setup: {
       title: 'Điều kiện tiên quyết của tính năng',
@@ -180,88 +237,10 @@ const system: SystemResource = {
     },
     permissionManagement: 'Quản lý quyền',
     defaultAccess: {
-      kindBusiness: 'thao tác nghiệp vụ',
-      kindTable: 'bảng dữ liệu',
-      kindLabel: '{{title}} ({{kind}})',
-      noResourcesShort: 'Không có đối tượng nào để cấu hình',
-      scopeInvalid:
-        'Chọn một phạm vi dữ liệu hợp lệ hoặc hoàn tất các điều kiện lọc của nó.',
-      deleteChanged:
-        'Quy tắc này đã thay đổi hoặc bị gỡ bỏ. Danh sách đã được làm mới; hãy xem lại trước khi xóa.',
-      filterDescription:
-        'Áp dụng điều kiện vào bản nháp quy tắc này, rồi lưu quy tắc để chúng có hiệu lực.',
-      fieldLabels: {
-        name: 'Tên',
-        id: 'ID',
-      },
-      delete: 'Xóa',
       title: 'Phạm vi dữ liệu mặc định',
-      description:
-        'Bổ sung quyền truy cập dữ liệu cho người dùng có quyền thao tác, kết hợp với phạm vi do vai trò cấp và tuân theo các quy tắc hạn chế.',
-      manage: 'Quản lý phạm vi dữ liệu mặc định',
-      new: 'Phạm vi mặc định mới',
-      edit: 'Chi tiết phạm vi mặc định',
-      resource: 'Đối tượng nghiệp vụ',
-      chooseResource: 'Chọn một đối tượng nghiệp vụ',
-      action: 'Thao tác',
-      scope: 'Phạm vi dữ liệu',
-      scopes: 'Thao tác và phạm vi dữ liệu',
-      none: 'Không có phạm vi mặc định',
-      all: 'Tất cả bản ghi',
-      custom: 'Bộ lọc tùy chỉnh',
-      records: 'Bản ghi đã chọn ({{count}})',
-      retained: 'Giữ cấu hình hiện có',
-      search: 'Tìm đối tượng nghiệp vụ hoặc mã',
-      noResources:
-        'Mọi đối tượng nghiệp vụ hiện có đều đã có quy tắc mặc định, hoặc chưa có đối tượng nào để cấu hình.',
-      unsupported:
-        'Quy tắc này có cấu hình không có trong danh mục plugin hiện tại. Cấu hình được giữ nguyên và chỉ hiển thị để xem.',
-      changed:
-        'Quy tắc này đã thay đổi hoặc bị gỡ bỏ trong lúc bạn chỉnh sửa. Hãy tải lại trước khi lưu. Bản nháp của bạn chưa được lưu.',
-      duplicate:
-        'Mã hoặc đối tượng nghiệp vụ này đã có quy tắc mặc định. Hãy dùng mã khác hoặc sửa quy tắc hiện có.',
-      invalid:
-        'Cấu hình không được chấp nhận. Hãy kiểm tra đối tượng nghiệp vụ, thao tác và phạm vi dữ liệu.',
-      keyRequired: 'Nhập một mã khác options, subjects hoặc records.',
-      resourceRequired: 'Chọn một đối tượng nghiệp vụ.',
-      reload: 'Tải lại quy tắc',
-      saved: 'Đã lưu phạm vi mặc định “{{name}}”',
-      deleted: 'Đã xóa phạm vi mặc định “{{name}}”',
-      deleteTitle: 'Xóa phạm vi mặc định “{{name}}”?',
-      deleteHint:
-        'Thao tác này gỡ bỏ quyền truy cập cơ bản do quy tắc này cung cấp. Quyền do vai trò cấp và các quy tắc khác vẫn được giữ. Không thể hoàn tác.',
-      back: 'Quay lại phạm vi mặc định',
-      open: 'Xem / sửa',
     },
-    scopeHintFor: 'Về phạm vi dữ liệu của {{name}}',
-    scopeExplanation:
-      'Mỗi phạm vi áp dụng cho dữ liệu tương ứng. Thao tác cũng phải vượt qua các bước kiểm tra quyền của nó.',
-    noAdditionalScopeHint:
-      'Vai trò này không thêm bản ghi nào. Quyền truy cập thực tế còn phụ thuộc vào các vai trò khác và các quy tắc mặc định, chia sẻ và hạn chế.',
-    systemToolsHint:
-      'Quản lý cấu hình hệ thống và công cụ. Hãy xem lại các khả năng mà mỗi thao tác bao gồm trước khi cấp quyền.',
-    userAccountsHint:
-      'Quản lý thông tin người dùng, bảo mật tài khoản và việc gán vai trò. Hãy xem xét riêng từng quyền.',
-    businessOperationsHint:
-      'Chọn các thao tác mà vai trò này được thực hiện và dữ liệu mà mỗi thao tác được dùng.',
-    roleAssignment: 'Gán vai trò',
-    accountSecurity: 'Bảo mật tài khoản',
-    userInformation: 'Thông tin người dùng',
-    unnamedPage: 'Trang chưa đặt tên ({{path}})',
-    revokeRoles: 'Thu hồi vai trò',
-    keyConflict: 'Mã vai trò này đã được sử dụng.',
-    userPermissions: 'Người dùng và tài khoản',
-    readUsers: 'Xem người dùng',
-    createUsers: 'Tạo người dùng',
-    updateUsers: 'Sửa người dùng',
-    inviteUsers: 'Mời người dùng',
-    deleteUsers: 'Xóa người dùng',
-    resetUserPassword: 'Đặt lại mật khẩu',
-    assignRole: 'Gán vai trò',
-    actionSaved: 'Đã cập nhật quyền truy cập của "{{name}}"',
     identityConflict: 'Email hoặc tên người dùng này đã được sử dụng.',
     signInAgain: 'Đăng nhập lại',
-    reload: 'Tải lại vai trò',
     title: 'Cài đặt hệ thống',
     back: 'Quay lại',
     navigation: 'Điều hướng cài đặt',
@@ -271,8 +250,13 @@ const system: SystemResource = {
       empty: 'Chưa có cài đặt cá nhân nào.',
       appearance: {
         title: 'Tùy chọn',
-        description:
-          'Giống các lựa chọn Ngôn ngữ và Giao diện trong menu tài khoản; chỉ áp dụng cho bạn trên trình duyệt này.',
+        description: 'Chọn ngôn ngữ giao diện, bảng màu và giao diện của bạn.',
+        pageDescription:
+          'Chọn ngôn ngữ giao diện, bảng màu và giao diện của riêng bạn. Thay đổi chỉ áp dụng cho tài khoản của bạn.',
+        languageSection: 'Ngôn ngữ',
+        language: 'Ngôn ngữ giao diện',
+        appearanceSection: 'Bảng màu và giao diện',
+        preset: 'Giao diện',
       },
     },
     home: {
@@ -282,49 +266,15 @@ const system: SystemResource = {
       'Đặt những gì mỗi vai trò có thể mở, thực hiện và dữ liệu có thể xem.',
     users: 'Người dùng',
     roles: 'Vai trò và quyền',
-    rolesDescription:
-      'Xác định những gì mỗi vai trò được truy cập và thực hiện.',
-    roleSearch: 'Tìm tên vai trò',
     newUser: 'Người dùng mới',
-    editUserFor: 'Sửa {{name}}',
     newRole: 'Vai trò mới',
     editRole: 'Sửa vai trò',
     name: 'Tên',
-    username: 'Tên người dùng',
-    email: 'Email',
-    password: 'Mật khẩu ban đầu',
-    roleType: 'Loại vai trò',
-    roleName: 'Tên vai trò',
-    key: 'Mã',
-    status: 'Trạng thái',
-    actions: 'Thao tác',
-    actionsFor: 'Thao tác cho {{name}}',
-    all: 'Tất cả trạng thái',
     enabled: 'Đã bật',
     disabled: 'Đã tắt',
-    clear: 'Xóa bộ lọc',
-    noResults: 'Không có kết quả phù hợp',
-    clearHint: 'Hãy thử tìm kiếm khác hoặc xóa bộ lọc.',
-    noUsers: 'Chưa có người dùng',
-    noRoles: 'Chưa có vai trò',
-    create: 'Tạo',
-    edit: 'Sửa',
-    save: 'Lưu',
     cancel: 'Hủy',
     saving: 'Đang lưu…',
     confirm: 'Xác nhận',
-    enable: 'Bật',
-    disable: 'Tắt',
-    revokeSessions: 'Thu hồi phiên',
-    created: 'Đã tạo người dùng "{{name}}"',
-    saved: 'Đã lưu "{{name}}"',
-    rolesSaved: 'Đã cập nhật vai trò của "{{name}}"',
-    required: 'Nhập giá trị cho trường này',
-    protected: 'Được bảo vệ',
-    custom: 'Tùy chỉnh',
-    protectedHint:
-      'Vai trò này được bảo vệ. Chỉ có thể thực hiện những thay đổi được cho phép rõ ràng.',
-    unsaved: 'Có thay đổi chưa lưu',
     discardTitle: 'Hủy các thay đổi?',
     discardHint: 'Các thay đổi chưa lưu của bạn sẽ bị mất.',
     failed: 'Không thể hoàn tất yêu cầu. Hãy thử lại.',
@@ -337,153 +287,13 @@ const system: SystemResource = {
     conflict:
       'Yêu cầu xung đột với dữ liệu hiện tại. Hãy xem bản ghi mới nhất trước khi thử lại.',
     sessionEnded: 'Phiên của bạn đã kết thúc. Hãy đăng nhập lại.',
-    previous: 'Trước',
-    next: 'Tiếp',
-    total_one: '{{count}} người dùng',
-    total_other: '{{count}} người dùng',
     access: 'Quyền truy cập',
-    expandPermissionGroup: 'Mở rộng {{name}}',
-    collapsePermissionGroup: 'Thu gọn {{name}}',
-    pagesOutsideNavigation: 'Trang ngoài thanh điều hướng',
-    configurationPermissions: 'Quyền cấu hình',
-    configurationPermissionsHint:
-      'Kiểm soát quyền truy cập và thao tác với thiết lập hệ thống, quản lý người dùng và cấu hình nghiệp vụ. Chỉ hiển thị các tính năng thực có của ứng dụng.',
-    permissionSearch: 'Tìm danh mục, nhóm hoặc quyền',
-    permissionAll: 'Tất cả',
-    permissionGranted: 'Đã cấp',
-    permissionUngranted: 'Chưa cấp',
-    permissionStatus: 'Trạng thái cấp quyền',
-    permissionClearSearch: 'Xóa tìm kiếm',
-    permissionCollapseAll: 'Thu gọn tất cả',
-    permissionExpandAll: 'Mở rộng tất cả',
-    enabledOnly: 'Chỉ mục đã bật',
-    noPermissions: 'Không có quyền nào để cấu hình',
-    permissionEmptyHint:
-      'Hãy nhờ nhà phát triển ứng dụng mở các quyền mà vai trò này có thể cấu hình.',
-    permissionReadOnlyHint: 'Các quyền này chỉ đọc.',
-    permissionManagedHint: 'Quyền này do ứng dụng quản lý.',
-    permissionSaveHint: 'Thay đổi quyền có hiệu lực sau khi lưu.',
-    permissionCategories: 'Danh mục quyền',
-    selectAllPermissions: 'Tất cả',
-    dataRanges: 'Phạm vi dữ liệu ({{count}})',
-    selectVisiblePermissions: 'Chọn các quyền đang hiển thị trong {{name}}',
-    permissionSummary: 'Đã bật {{enabled}}/{{total}}',
-    preservedRecordScope: 'Giữ cấu hình hiện có',
-    noRecordScope: 'Dùng quy tắc mặc định',
-    permissionFilter: {
-      limit: 'Tối đa 20 điều kiện',
-      configure: 'Điều kiện',
-      title: 'Cấu hình bộ lọc bản ghi',
-      description:
-        'Áp dụng điều kiện vào bản nháp vai trò, rồi lưu vai trò để chúng có hiệu lực.',
-      all: 'Khớp tất cả điều kiện',
-      any: 'Khớp bất kỳ điều kiện nào',
-      field: 'Trường',
-      operator: 'Toán tử',
-      valueType: 'Kiểu giá trị',
-      value: 'Giá trị',
-      text: 'Văn bản',
-      number: 'Số',
-      boolean: 'Đúng/Sai',
-      true: 'Có',
-      false: 'Không',
-      add: 'Thêm điều kiện',
-      remove: 'Gỡ',
-      cancel: 'Hủy',
-      apply: 'Áp dụng',
-      invalid:
-        'Chọn các trường hợp lệ và điền đầy đủ giá trị. Cần ít nhất một điều kiện.',
-      advanced:
-        'Bộ lọc hiện có này dùng điều kiện nâng cao. Nó sẽ được giữ nguyên trừ khi bạn chủ động cấu hình lại.',
-      reconfigure: 'Cấu hình lại',
-      operators: {
-        $eq: 'Bằng',
-        $ne: 'Không bằng',
-        $includes: 'Chứa',
-        $gt: 'Lớn hơn',
-        $gte: 'Tối thiểu',
-        $lt: 'Nhỏ hơn',
-        $lte: 'Tối đa',
-        $empty: 'Trống',
-        $notEmpty: 'Không trống',
-      },
-    },
-    copyOfRole: '{{name}} (bản sao)',
-    selectRole: 'Chọn vai trò',
-    duplicateRole: 'Nhân bản thành vai trò mới',
-    discardChanges: 'Hủy các thay đổi',
-    unrestrictedRole: 'Tất cả quyền',
-    openPage: 'Mở trang',
-    escalation: {
-      roles:
-        'Bất kỳ ai có thể tạo hoặc sửa vai trò đều có thể cấp bất kỳ quyền nào cho bất kỳ vai trò nào, kể cả vai trò của chính họ. Máy chủ không giới hạn họ trong các quyền họ đang có, vì vậy chỉ cấp quyền này cho quản trị viên đáng tin cậy.',
-      users:
-        'Gán vai trò sẽ trao cho người dùng mọi thứ mà các vai trò đó cho phép, kể cả vai trò quản trị viên. Chỉ cấp quyền này cho quản trị viên đáng tin cậy.',
-    },
-    permissionEditor: {
-      menusTab: 'Truy cập trang',
-      objectsTab: 'Thao tác',
-      settingsTab: 'Cài đặt hệ thống',
-      tabCount: '{{count}} / {{total}}',
-      noMenus: 'Không có trang',
-      emptyPage:
-        '“{{menu}}” đã mở cho vai trò này, nhưng vai trò này chưa thể xem {{object}}, nên trang sẽ trống.',
-      openView: 'Bật “{{action}}”',
-      opensWith: 'Hiển thị cùng “{{action}}”',
-      attention_one: '{{count}} trang cần chú ý',
-      attention_other: '{{count}} trang cần chú ý',
-      objects: 'Thao tác',
-      search: 'Tìm đối tượng hoặc thao tác',
-      clearSearch: 'Xóa tìm kiếm',
-      noResults: 'Không có đối tượng hoặc thao tác phù hợp',
-      empty:
-        'Ứng dụng này chưa khai báo thao tác nào. Các thao tác như “Xem khách hàng” được khai báo khi xây dựng một tính năng nghiệp vụ, sau đó hiển thị ở đây để bật cùng phạm vi dữ liệu.',
-      objectEnabled: 'Đã bật {{enabled}}/{{total}}',
-      objectOff: 'Tắt',
-      enableAll: 'Bật tất cả',
-      viewOnly: 'Chỉ xem',
-      disableAll: 'Tắt tất cả',
-      sameAsView: 'Giống quyền xem ({{scope}})',
-      sameAsObjectView: 'Giống quyền xem {{object}} ({{scope}})',
-      needsView: 'Cần quyền xem {{object}}',
-      scopeFor: 'Phạm vi dữ liệu của {{action}}',
-      scopeForSlot: '{{action}}: {{scope}}',
-      managed: 'Do ứng dụng quản lý',
-      unrestrictedTitle: 'Tất cả quyền (không giới hạn)',
-      unrestrictedDescription:
-        'Vai trò này mở mọi trang và thực hiện mọi thao tác trên tất cả dữ liệu, kể cả các trang và thao tác được thêm sau này. Không có gì cần thiết lập.',
-      confirmDisable_one:
-        'Tắt {{actions}} cũng sẽ tắt {{dependents}} phụ thuộc vào nó.',
-      confirmDisable_other:
-        'Tắt {{actions}} cũng sẽ tắt {{dependents}} phụ thuộc vào nó.',
-      confirm: 'Tắt',
-      dismiss: 'Đã hiểu',
-      noticeScopeReset_one:
-        '{{actions}} lại theo phạm vi của quyền xem ({{view}}).',
-      noticeScopeReset_other:
-        '{{actions}} lại theo phạm vi của quyền xem ({{view}}).',
-      noticeAutoEnabled: 'Đã bật thêm {{actions}} mà thao tác này cần.',
-      noticeStaysOff: '{{action}} vẫn tắt.',
-      noticeTurnOnFirst_one:
-        'Cần có {{actions}}, nhưng mục này không bao giờ được bật tự động. Hãy bật trước.',
-      noticeTurnOnFirst_other:
-        'Cần có {{actions}}, nhưng các mục này không bao giờ được bật tự động. Hãy bật trước.',
-      noticeManagedRequirement_one:
-        'Cần có {{actions}}, nhưng mục này do ứng dụng quản lý nên không thể bật ở đây.',
-      noticeManagedRequirement_other:
-        'Cần có {{actions}}, nhưng các mục này do ứng dụng quản lý nên không thể bật ở đây.',
-      noticeManagedDependent_one:
-        'Không tắt gì cả: {{actions}} do ứng dụng quản lý và cần đến nó.',
-      noticeManagedDependent_other:
-        'Không tắt gì cả: {{actions}} do ứng dụng quản lý và cần đến nó.',
-    },
-    recordScope: 'Phạm vi bản ghi',
-    levelFor: 'Phạm vi của {{name}}',
+    open: 'Mở cài đặt hệ thống',
+    leave: 'Thoát cài đặt hệ thống',
+    search: 'Tìm cài đặt',
+    clearSearch: 'Xóa tìm kiếm',
+    noMatches: 'Không có cài đặt phù hợp',
   },
-  'auth.preparingSession': 'Đang chuẩn bị phiên của bạn…',
-  'auth.connectionFailed': 'Không thể kết nối',
-  'auth.connectionFailedDescription':
-    'Không thể chuẩn bị kết nối thời gian thực. Hãy thử lại để vào ứng dụng hoặc đăng xuất.',
   'auth.passwordResetSuccess':
     'Mật khẩu của bạn đã được đặt lại. Hãy đăng nhập bằng mật khẩu mới.',
   'auth.requestNewResetLink': 'Yêu cầu liên kết đặt lại mới',
@@ -594,7 +404,7 @@ const system: SystemResource = {
   'status.reloadPage': 'Tải lại trang',
   'status.retryFailedDescription':
     'Vẫn không tải được. Tải lại toàn bộ trang có thể giúp ích; các thay đổi chưa lưu trên trang này có thể bị mất.',
-  'navigation.brandHome': 'Trang chủ NocoSupport',
+  'navigation.brandHome': 'Trang chủ {{title}}',
   'navigation.brandApps': 'Ứng dụng NocoBase',
   'routeOverlay.close': 'Đóng',
   'routeOverlay.discardTitle': 'Bỏ các thay đổi?',
@@ -610,7 +420,7 @@ const system: SystemResource = {
     buildReliableSystems: 'Xây dựng hệ thống nghiệp vụ đáng tin cậy',
   },
   home: {
-    platform: 'NocoBase · Nền tảng ứng dụng AI-native',
+    platform: 'Xây dựng hệ thống nghiệp vụ đáng tin cậy với AI + NocoBase',
     title: 'Hãy mô tả, agent của bạn sẽ xây dựng',
     description:
       'Ứng dụng này được phát triển bằng cách trò chuyện với coding agent của bạn. Hãy nói nhu cầu nghiệp vụ bằng lời đơn giản, agent sẽ viết các trang, mô hình dữ liệu, API và quy trình nghiệp vụ trong dự án này.',
@@ -638,189 +448,82 @@ const system: SystemResource = {
     },
     capabilitiesTitle: 'Tính năng có sẵn',
     capabilitiesDescription:
-      'Agent của bạn dùng trực tiếp các tính năng này thay vì xây dựng từ đầu. Mở một mục để lấy prompt bạn có thể chỉnh sửa và sao chép.',
-    viewPrompts: 'Xem prompt ({{count}})',
+      'Các tính năng này đã sẵn sàng để dùng, và agent của bạn sẽ tái sử dụng chúng khi xây dựng nghiệp vụ.',
     prompt: {
-      label: 'Prompt',
-      hint: 'Chỉnh sửa prompt cho phù hợp với doanh nghiệp trước khi sao chép. Thay đổi không được lưu sau khi đóng hộp thoại.',
       copy: 'Sao chép',
       copiedShort: 'Đã sao chép',
       copied: 'Đã sao chép prompt',
       copyFailed: 'Không thể sao chép. Hãy chọn văn bản và sao chép thủ công.',
-      reset: 'Khôi phục mặc định',
     },
     capabilities: {
       auth: {
         title: 'Xác thực',
         description:
-          'Đăng nhập, đăng ký, đặt lại mật khẩu và đăng nhập một lần (SSO) của công ty.',
-        prompts: {
-          disableSignUp: {
-            label: 'Đóng đăng ký',
-            text: 'Ứng dụng này chỉ dành cho nhân viên công ty. Quản trị viên tạo tất cả tài khoản.\nTắt tính năng tự đăng ký và bỏ liên kết đăng ký khỏi trang đăng nhập.\nNhân viên hiện có vẫn phải đăng nhập được bằng tài khoản và mật khẩu của mình.\nGiữ liên kết quên mật khẩu.',
-          },
-          companySso: {
-            label: 'SSO của công ty',
-            text: 'Cho phép nhân viên đăng nhập bằng nền tảng định danh của công ty qua OIDC.\n\nGiữ đăng nhập bằng tài khoản và mật khẩu, đồng thời thêm nút Tài khoản công ty.\nNút này mở nền tảng định danh của công ty. Sau khi đăng nhập thành công, quay về trang chủ của ứng dụng.\n\nCho phép lần đăng nhập đầu tiên tạo tài khoản ứng dụng, được nhận diện bằng mã định danh người dùng cố định của nền tảng.\nKhông tự động liên kết tài khoản theo tên hoặc email trùng khớp. Tài khoản mới dùng quyền mặc định của ứng dụng.\n\nLiệt kê các thông tin mà quản trị viên nền tảng định danh phải cung cấp và URL callback họ cần đăng ký.',
-          },
-          apiKeys: {
-            label: 'Khóa API',
-            text: 'Thêm mục Khóa tích hợp vào menu người dùng, dùng tính năng khóa API có sẵn của ứng dụng.\nNhân viên chỉ quản lý các khóa do mình tạo, nhập mục đích và thời hạn hiệu lực tính theo ngày.\nChỉ hiển thị toàn bộ khóa một lần sau khi tạo, kèm lời nhắc sao chép và lưu lại ngay.\nLiệt kê tên, một đoạn nhận dạng, trạng thái, ngày hết hạn và lần dùng gần nhất của mỗi khóa, và cho phép thu hồi sau khi xác nhận.\nKhông bao giờ hiển thị toàn bộ khóa trong danh sách, nhật ký hay chi tiết.',
-          },
-        },
-      },
-      dataSources: {
-        title: 'Nguồn dữ liệu',
-        description:
-          'Chọn cơ sở dữ liệu của ứng dụng và dùng dữ liệu nghiệp vụ từ các cơ sở dữ liệu bên ngoài hiện có.',
-        prompts: {
-          postgres: {
-            label: 'Đổi cơ sở dữ liệu',
-            text: 'Chuyển cơ sở dữ liệu của ứng dụng từ SQLite sang PostgreSQL.\nĐọc thông tin kết nối từ cấu hình chạy của máy chủ, không phải từ mã nguồn.\nGiải thích cần cài driver cơ sở dữ liệu nào và cần điền những thiết lập nào, đồng thời nhắc tôi rằng dữ liệu hiện có không được tự động di chuyển.',
-          },
-          externalDatabase: {
-            label: 'Cơ sở dữ liệu ngoài',
-            text: 'Kết nối cơ sở dữ liệu tài chính hiện có của công ty làm nguồn dữ liệu bên ngoài chỉ đọc; không sửa đổi các bảng của nó.\nĐối chiếu bản ghi theo mã nhà cung cấp và thêm mục Thanh toán vào chi tiết nhà cung cấp, hiển thị chu kỳ thanh toán, hạn mức tín dụng và trạng thái thanh toán, có ghi rõ nguồn.\nTiếp tục đọc thông tin liên hệ của nhà cung cấp từ cơ sở dữ liệu của ứng dụng, và đọc dữ liệu thanh toán trực tiếp từ cơ sở dữ liệu bên ngoài mà không nhập vào.\nĐọc thông tin xác thực kết nối từ cấu hình chạy của máy chủ.',
-          },
-        },
+          'Đăng nhập, đăng ký, đặt lại mật khẩu, xác minh hai bước và đăng nhập một lần (SSO) của công ty.',
       },
       authorization: {
         title: 'Phân quyền',
         description:
-          'Kiểm soát ai được mở trang nào, thực hiện thao tác nào và xem bản ghi nào.',
-        prompts: {
-          jobs: {
-            label: 'Vị trí công việc',
-            text: 'Tạo các vị trí Người đề nghị mua hàng và Người duyệt đơn cho ứng dụng.\nNgười đề nghị mua hàng được vào trang đơn hàng và xem các đơn do mình đề nghị.\nNgười duyệt đơn được vào trang đơn hàng, xem đơn và phê duyệt hoặc từ chối các đơn đang chờ.\nChỉ quản trị viên ứng dụng được thay đổi quyền và phân công.\nDùng tính năng phân quyền có sẵn của ứng dụng để quản trị viên có thể điều chỉnh quyền và phân công người sau này.',
-          },
-          dataScopes: {
-            label: 'Phạm vi dữ liệu',
-            text: 'Chỉ cho người đề nghị mua hàng xem đơn của chính mình, dùng trường người đề nghị của đơn để xác định quyền sở hữu.\nNgười duyệt đơn được xem mọi đơn và xử lý các phê duyệt đang chờ.\nQuản trị viên có thể điều chỉnh phạm vi xem đơn của từng vị trí trong bộ quyền của vị trí đó.',
-          },
-          restrictions: {
-            label: 'Giới hạn',
-            text: 'Bob tạm thời hỗ trợ duyệt đơn mua hàng và chỉ được xem các đơn từ 2.000 trở xuống.\nThêm giới hạn số tiền vào thao tác Xem đơn của anh ấy, giữ nguyên vị trí và phạm vi dữ liệu hiện có.\nÁp dụng giới hạn cho đơn của chính anh ấy và các đơn được chia sẻ với anh ấy.\nQuản trị viên có thể đổi số tiền hoặc gỡ quy tắc; trước khi gỡ, hãy giải thích rằng phạm vi anh ấy xem được có thể rộng hơn.',
-          },
-        },
+          'Kiểm soát ai được mở trang nào, thực hiện thao tác nào và xem dữ liệu nào.',
       },
       workflow: {
         title: 'Quy trình',
         description:
-          'Đưa bản ghi nghiệp vụ qua các giai đoạn, có chờ đợi, hết thời gian, thử lại và lịch sử ai đã làm gì.',
-        prompts: {
-          stages: {
-            label: 'Giai đoạn',
-            text: 'Thêm quy trình cho đơn mua hàng: Chờ phê duyệt → Chờ mua → Đã nhận hàng → Hoàn tất.\nNgười duyệt phê duyệt hoặc từ chối; từ chối phải có lý do và trả đơn về cho người đề nghị để sửa và gửi lại.\nSau khi người mua hàng đặt mua, đơn ở trạng thái chờ mua; xác nhận giao hàng kèm biên nhận có chữ ký sẽ chuyển đơn sang Đã nhận hàng, và xác nhận của người đề nghị sẽ hoàn tất đơn.\nChi tiết đơn chỉ hiển thị các thao tác của giai đoạn hiện tại, và chỉnh sửa thông thường không thể thay đổi giai đoạn.\nKiểm tra giai đoạn và thông tin bắt buộc trên máy chủ, và không bao giờ ghi đè kết quả người khác đã gửi.',
-          },
-          backgroundExport: {
-            label: 'Xuất dữ liệu nền',
-            text: 'Thêm trang báo cáo đơn hàng để xuất các đơn hiện có ra CSV.\nSau khi gửi, yêu cầu xuất chờ được xử lý, được tạo ở chế độ nền và hoàn tất kèm liên kết tải xuống.\nHiển thị giai đoạn hiện tại, tên tệp, số đơn đã xuất, cùng bản ghi gửi và bản ghi xử lý của hệ thống.\nThử lại việc tạo bị lỗi theo quy tắc, và giữ lỗi cuối cùng để người phụ trách xử lý; chạy lại không được tạo trùng tệp báo cáo.\nGiữ tiến độ và kết quả hiển thị sau khi làm mới trang, và chỉ cho phép người được cấp quyền xuất đơn.',
-          },
-          history: {
-            label: 'Lịch sử',
-            text: 'Hiển thị giai đoạn hiện tại và lịch sử xử lý trong chi tiết đơn.\nMỗi mục cho biết ai đã thực hiện, khi nào, thao tác gì, giai đoạn trước và sau, cùng lý do từ chối hoặc biên nhận có chữ ký nếu có.\nĐánh dấu các thao tác tự động là do hệ thống thực hiện.\nGiữ tiến độ và lịch sử sau khi làm mới trang, để có thể xem lại toàn bộ quy trình khi đã hoàn tất.',
-          },
-        },
+          'Chuyển bản ghi nghiệp vụ qua các giai đoạn, có chờ, hết thời gian và thử lại.',
       },
       scheduler: {
-        title: 'Tác vụ định kỳ',
+        title: 'Tác vụ theo lịch',
         description:
-          'Chạy công việc nghiệp vụ vào thời điểm định sẵn, xem lần chạy kế tiếp và kết quả.',
-        prompts: {
-          reminder: {
-            label: 'Nhắc nhở hằng ngày',
-            text: 'Thêm lời nhắc Đơn đang chờ vào ứng dụng đơn hàng hiện có.\n\nLúc 09:00 giờ Bắc Kinh mỗi ngày làm việc, tìm các đơn đang chờ phê duyệt, nhóm theo người duyệt và gửi cho mỗi người duyệt một thông báo trong ứng dụng.\nNêu số đơn đang chờ và liên kết đến danh sách đơn đang chờ. Không gửi gì khi không có đơn đang chờ.\nQuản trị viên có thể xem lịch chạy và bản ghi thực thi, cũng như tạm dừng hoặc tiếp tục lời nhắc.',
-          },
-          weeklyReport: {
-            label: 'Báo cáo tuần',
-            text: 'Lúc 08:00 giờ Bắc Kinh mỗi thứ Hai, tạo bản tổng hợp doanh số tuần trước và thông báo cho quản lý bán hàng.\nBao gồm doanh thu bán hàng, số đơn và tổng theo khu vực. Quản trị viên có thể xem tác vụ và bản ghi thực thi.',
-          },
-        },
+          'Chạy công việc nghiệp vụ theo lịch, xem lần chạy tiếp theo và kết quả của từng tác vụ.',
       },
       notification: {
         title: 'Thông báo',
         description:
-          'Gửi tin nhắn trong ứng dụng, email hoặc tin nhắn bot nhóm khi có sự kiện xảy ra.',
-        prompts: {
-          inApp: {
-            label: 'Tin nhắn trong ứng dụng',
-            text: 'Thêm phê duyệt đơn hàng vào ứng dụng hiện tại và thông báo kết quả cho người đề nghị qua tin nhắn trong ứng dụng.\n\nĐơn hàng gồm số đơn, tên, người đề nghị, số tiền và trạng thái phê duyệt.\nNgười đề nghị có thể xem đơn của mình. Người duyệt có thể xem các đơn đang chờ và phê duyệt hoặc từ chối. Dùng lại tính năng đơn hàng và phê duyệt hiện có nếu có.\n\nSau khi phê duyệt hoặc từ chối, chỉ gửi một tin nhắn trong ứng dụng cho người đề nghị của đơn.\nTiêu đề cho biết đơn được phê duyệt hay bị từ chối. Nội dung gồm số đơn, tên đơn và kết quả phê duyệt.\nNhấp vào tin nhắn sẽ mở chi tiết đơn tương ứng.\nKhông gửi khi phê duyệt còn đang chờ. Chỉ thông báo một lần cho cùng một kết quả phê duyệt.\nLỗi gửi thông báo không ảnh hưởng đến kết quả phê duyệt đã lưu.',
-          },
-          email: {
-            label: 'Email',
-            text: 'Thêm email vào các thông báo phê duyệt đơn hàng hiện có, dùng kênh email đã cấu hình của ứng dụng.\n\nSau khi đơn được phê duyệt hoặc bị từ chối, gửi kết quả đến email tài khoản của người đề nghị.\nĐưa số đơn vào tiêu đề, tên đơn và kết quả vào nội dung.\nGiữ các tin nhắn trong ứng dụng hiện có. Nếu người đề nghị không có địa chỉ email, chỉ gửi tin nhắn trong ứng dụng.\nLỗi gửi email không được ảnh hưởng đến kết quả phê duyệt hay tin nhắn trong ứng dụng.',
-          },
-        },
+          'Gửi tin nhắn qua hộp thư đến, email hoặc bot chat khi có sự kiện nghiệp vụ.',
       },
       mail: {
         title: 'Email',
         description:
-          'Kết nối hộp thư cá nhân, rồi đọc, trả lời và gửi email công việc.',
-        prompts: {
-          providers: {
-            label: 'Nhà cung cấp email',
-            text: 'Cấu hình mailbox.org cho ứng dụng trong mail.providers của cấu hình máy chủ:\n- Máy chủ nhận thư IMAP: imap.mailbox.org, cổng 993, SSL/TLS.\n- Máy chủ gửi thư SMTP: smtp.mailbox.org, cổng 465, SSL/TLS.\nNgười dùng tự nhập địa chỉ email, tên người dùng và mật khẩu của mình trên trang tài khoản hộp thư và chọn ngày bắt đầu đồng bộ lần đầu; không bao giờ ghi mật khẩu hộp thư vào cấu hình hay mã nguồn.',
-          },
-          mailCenter: {
-            label: 'Trung tâm email',
-            text: 'Email được tích hợp sẵn trong ứng dụng này; hãy dùng lại thay vì xây dựng lại hay cài thêm plugin khác.\nThêm các trang Trung tâm email và Tài khoản hộp thư vào thanh điều hướng, dùng trang làm việc email và trang tài khoản hộp thư mà tính năng email cung cấp.\nNgười dùng có thể kết nối hộp thư của mình, đồng bộ thư đến, đọc thư và tệp đính kèm, và trả lời, giữ nguyên tiêu đề gốc và ngữ cảnh cuộc hội thoại, gửi thư trả lời đến người gửi ban đầu.\nMỗi người dùng làm việc với các hộp thư đã kết nối của riêng mình.',
-          },
-          correspondence: {
-            label: 'Email khách hàng',
-            text: 'Thêm mục thư từ vào chi tiết khách hàng, dùng lại các thành phần đọc và soạn email có sẵn của ứng dụng.\nHiển thị các thư có người gửi hoặc người nhận trùng với địa chỉ email liên hệ của khách hàng hiện tại. Nhân viên bán hàng có thể đọc thư, xem tệp đính kèm và trả lời bằng hộp thư đã kết nối của mình.',
-          },
-        },
+          'Kết nối hộp thư Gmail, Microsoft 365 hoặc IMAP để đọc, trả lời và gửi email nghiệp vụ.',
       },
       file: {
-        title: 'Tệp',
-        description:
-          'Tải tệp lên, đính kèm vào bản ghi, xem trước hoặc tải xuống.',
-        prompts: {
-          attachments: {
-            label: 'Tệp đính kèm',
-            text: 'Thêm tệp đính kèm mua hàng vào ứng dụng quản lý đơn hàng hiện có của tôi.\n\nThêm khu vực tệp đính kèm vào chi tiết đơn. Mỗi đơn có thể có nhiều tệp, gồm PDF, hình ảnh và DOCX.\nHiển thị tên tệp và kích thước, kèm các thao tác xem trước, tải xuống và gỡ tệp đính kèm.\nSau khi tải lên, cho phép người dùng lưu tệp đính kèm vào đơn hiện tại. Giữ chúng khi mở lại đơn.\nBất kỳ ai có quyền truy cập đơn đều có thể xem và tải xuống tệp đính kèm của đơn. Người đề nghị và người duyệt có thể thêm hoặc gỡ tệp đính kèm.\nGỡ tệp đính kèm chỉ hủy liên kết tệp với đơn hiện tại; vẫn giữ lại tệp.',
-          },
-          avatar: {
-            label: 'Ảnh đại diện',
-            text: 'Thêm ảnh đại diện cho mỗi nhân viên, mỗi nhân viên một ảnh.\nHỗ trợ tải lên và thay ảnh đại diện, và hiển thị ảnh trong danh sách và chi tiết nhân viên.\nDùng ảnh đại diện mới sau khi thay và giữ ảnh hiển thị sau khi làm mới trang.',
-          },
-        },
+        title: 'Lưu trữ tệp',
+        description: 'Chọn nơi lưu tệp đính kèm và tệp đã tải lên.',
       },
-      i18n: {
-        title: 'Ngôn ngữ',
+      agents: {
+        title: 'AI Agent',
         description:
-          'Chuyển ngôn ngữ giao diện, thêm ngôn ngữ và đặt ngôn ngữ mặc định.',
-        prompts: {
-          addLanguage: {
-            label: 'Thêm ngôn ngữ',
-            text: 'Thêm tiếng Tây Ban Nha vào ứng dụng của tôi. Dịch giao diện và thông báo của máy chủ, và thêm tiếng Tây Ban Nha vào menu ngôn ngữ.',
-          },
-          defaultLanguage: {
-            label: 'Ngôn ngữ mặc định',
-            text: 'Đặt tiếng Trung giản thể làm ngôn ngữ mặc định của ứng dụng cho những người chưa chọn ngôn ngữ. Giữ tiếng Anh trong menu ngôn ngữ.',
-          },
-        },
+          'Trợ lý tích hợp để trò chuyện, có kỹ năng, lựa chọn mô hình và theo dõi mức sử dụng.',
       },
-      theme: {
-        title: 'Giao diện',
+      knowledge: {
+        title: 'Cơ sở tri thức',
         description:
-          'Điều chỉnh màu sắc, phông chữ và mật độ, và chuyển giữa chế độ sáng và tối.',
-        prompts: {
-          changeTheme: {
-            label: 'Đổi giao diện',
-            text: 'Cập nhật giao diện Gọn: dùng màu xanh dương làm màu chính và tăng nhẹ độ bo góc. Giữ nguyên phông chữ, cỡ chữ và khoảng cách gọn hiện tại.',
-          },
-          newTheme: {
-            label: 'Giao diện mới',
-            text: 'Tạo giao diện Rừng xanh với màu xanh lá làm màu chính, nền dịu, góc bo vừa phải và đổ bóng nhẹ.',
-          },
-        },
+          'Sắp xếp tài liệu và quy chuẩn của nhóm, tìm kiếm theo ngữ nghĩa và cung cấp làm ngữ cảnh cho AI Agent.',
+      },
+      users: {
+        title: 'Người dùng',
+        description: 'Mời thành viên, quản lý tài khoản và phòng ban.',
+      },
+      apiKeys: {
+        title: 'Khóa API',
+        description:
+          'Cấp khóa cho tích hợp và tập lệnh, xem hoặc thu hồi bất cứ lúc nào.',
+      },
+      databaseExplorer: {
+        title: 'Trình khám phá cơ sở dữ liệu',
+        description:
+          'Xem bảng, trường, chỉ mục và ràng buộc của các cơ sở dữ liệu ứng dụng (chỉ đọc).',
+      },
+      appearance: {
+        title: 'Giao diện và ngôn ngữ',
+        description:
+          'Chuyển giao diện, chế độ sáng hoặc tối và ngôn ngữ giao diện.',
       },
     },
   },
   appearance: {
     title: 'Hiển thị',
-    mode: 'Chế độ màu',
+    mode: 'Bảng màu',
     preset: 'Giao diện',
     light: 'Sáng',
     dark: 'Tối',
@@ -829,6 +532,7 @@ const system: SystemResource = {
       default: 'Rộng rãi',
       compact: 'Gọn',
     },
+    saveFailed: 'Không thể lưu tùy chọn của bạn. Vui lòng thử lại.',
   },
   app: {
     title: 'NocoSupport',
@@ -910,6 +614,13 @@ const system: SystemResource = {
     rangePlaceholder: 'Chọn khoảng ngày',
     clear: 'Xóa',
   },
+  'network.offline': 'Bạn đang ngoại tuyến. Hãy kiểm tra kết nối mạng.',
+  'network.unstable':
+    'Kết nối mạng không ổn định nên trang tạm thời không tự cập nhật được. Đang kết nối lại…',
+  'network.retry': 'Thử lại ngay',
+  'network.showMore': 'Hiện toàn bộ thông báo',
+  'network.showLess': 'Thu gọn',
+  'navigation.contentFailed': 'Không thể tải điều hướng này.',
 };
 
 export default system;

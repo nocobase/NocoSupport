@@ -26,7 +26,7 @@ const REFRESH_MS = 30_000;
 export function useGroupChannels(): readonly GroupChannel[] | undefined {
   const api = useApiClient();
   const access = useCan({
-    resource: { type: 'settings', id: 'support.imGroups' },
+    resource: { type: 'resource', id: 'support.imGroups' },
     action: 'read',
   });
   const query = useQuery({

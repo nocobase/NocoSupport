@@ -46,7 +46,7 @@ function MergeForm({ onBusy }: { onBusy: (v: boolean) => void }) {
   const navigate = useNavigate();
   const location = useLocation();
   const permission = useCan({
-    resource: { type: 'settings', id: 'support.mailOperations' },
+    resource: { type: 'resource', id: 'support.mailOperations' },
     action: 'merge',
   });
   const [target, setTarget] = useState<Named | null>(null);

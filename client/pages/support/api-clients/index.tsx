@@ -64,11 +64,11 @@ export default function ApiClientsPage(): ReactElement {
   const navigate = useNavigate();
   const format = useTicketFormat();
   const can = useCan({
-    resource: { type: 'settings', id: 'support.apiClients' },
+    resource: { type: 'resource', id: 'support.apiClients' },
     action: 'update',
   });
   const impact = useCan({
-    resource: { type: 'settings', id: 'support.workflows' },
+    resource: { type: 'resource', id: 'support.workflows' },
     action: 'read',
   });
   const request = useListData<{ data: ApiClient[] }>('supportApiClients');

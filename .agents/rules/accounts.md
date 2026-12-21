@@ -12,4 +12,12 @@ The Users plugin deletes an account only when some role scope implements both `a
 
 On deletion, `onDelete` removes what only served the account: its ticket participations, assistant conversation links and portal read marks. History, such as timeline entries, approval comments and edits (`approvalComments.authorId`, `approvalActivities.actorId`), settings changes and who started an evaluation (`supportEvalRuns.startedById`, `supportEvalJobs.startedById`), keeps naming it; the plugin keeps the identity, which can no longer sign in or appear in lists.
 
-A new table holding a user id belongs in one of those two places: a reason to refuse while it holds open work, or a cleanup in `onDelete`. The user management pages offer no delete button; deletion is an administrator's API call for now.
+A new table holding a user id belongs in one of those two places: a reason to refuse while it holds open work, or a cleanup in `onDelete`. An administrator deletes a colleague's account from its row menu in User management. The refusals above answer `FAILED_PRECONDITION`; the plugin's dialog words them generally, so its text before confirming (`overrides` of the Users plugin in `client/locales`) says what to hand over.
+
+## User management
+
+The pages are the Users plugin's. The application overrides only the list (`client/overrides/@nocobase/app-plugin-users/pages/users/users.tsx`, ejected with `pnpm nocobase plugin eject users settingsUsers`; its changes are commented `Application change`), to list colleagues and customer portal accounts on two tabs. What the tabs add lives in `client/pages/settings/account-views.ts`:
+
+- A tab is the `customerPortal` role scope's filter in the address (`roleScope=customerPortal&role=staff` or `customer`, answered in `server/providers/support.ts`); an address naming no role opens on the staff.
+- The customers' tab shows each account's company in place of its roles, and offers no New user, Invite users or Delete: a customer's account comes from its contact, where its access is turned off.
+- The forms and the role filter leave the `customerPortal` scope out, as its roles follow the contact.

@@ -1763,7 +1763,7 @@ test('the group chats item manages every chat channel’s groups, a person chann
     title: 'Group keeper',
     grants: [
       {
-        resource: { type: 'settings', id: 'support.imGroups' },
+        resource: { type: 'resource', id: 'support.imGroups' },
         actions: [{ action: 'read' }, { action: 'update' }],
       },
     ],

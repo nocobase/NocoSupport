@@ -839,7 +839,7 @@ test('the rule editor reads tags and services with the rules settings item alone
     title: 'Assignment rule editor',
     grants: [
       {
-        resource: { type: 'settings', id: 'support.assignmentRules' },
+        resource: { type: 'resource', id: 'support.assignmentRules' },
         actions: [{ action: 'read' }, { action: 'update' }],
       },
     ],

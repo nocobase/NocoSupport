@@ -123,7 +123,7 @@ function WebhookPanel({
   const toaster = useToaster();
   const { reload } = useOutletContext<ApiClientsOutletContext>();
   const can = useCan({
-    resource: { type: 'settings', id: 'support.apiClients' },
+    resource: { type: 'resource', id: 'support.apiClients' },
     action: 'update',
   });
   const editable = can.can && !client.revokedAt;

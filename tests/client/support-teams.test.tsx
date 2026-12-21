@@ -15,8 +15,8 @@ afterEach(cleanup);
 
 const APP = '11111111-1111-1111-1111-111111111111';
 const TENANT = '22222222-2222-2222-2222-222222222222';
-const manager: Grants = { 'settings:support.teams': ['read', 'update'] };
-const reader: Grants = { 'settings:support.teams': ['read'] };
+const manager: Grants = { 'resource:support.teams': ['read', 'update'] };
+const reader: Grants = { 'resource:support.teams': ['read'] };
 const unset = {
   configured: false,
   enabled: false,

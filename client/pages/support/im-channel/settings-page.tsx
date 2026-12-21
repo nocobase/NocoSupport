@@ -47,7 +47,7 @@ export function ImChannelSettingsPage<
 }): ReactElement {
   const { t } = useTranslation();
   const { can: editable } = useCan({
-    resource: { type: 'settings', id: `support.${channel}` },
+    resource: { type: 'resource', id: `support.${channel}` },
     action: 'update',
   });
   const base = IM_GROUP_BASES[channel];

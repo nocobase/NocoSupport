@@ -102,7 +102,7 @@ export const JOBS_POLL_MS = 3000;
 /** Whether this person may start and cancel evaluations: the Agent settings' `evaluate`, as the server checks. */
 export function useCanEvaluate(): boolean {
   return useCan({
-    resource: { type: 'settings', id: 'support.agent' },
+    resource: { type: 'resource', id: 'support.agent' },
     action: 'evaluate',
   }).can;
 }

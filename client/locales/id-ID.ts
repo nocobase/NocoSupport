@@ -1,5 +1,4 @@
 // The application's own copy in Indonesian; same keys and order as en-US.ts.
-import inbox from '../extensions/nocobase-inbox/locales/id-ID.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/id-ID.js';
 import type { AppResource } from './en-US.js';
 import system from './template/id-ID.js';
@@ -2592,16 +2591,11 @@ const idID: AppResource = {
     },
   },
   ...system,
-  ...inbox,
   fileUi: {
     ...fileUi.fileUi,
     'files.previewUnavailable':
       'Berkas ini tidak dapat dipratinjau di sini; unduh untuk membukanya.',
   },
-  'inbox.description':
-    'Persetujuan yang menunggu keputusan Anda dan notifikasi untuk Anda.',
-  'inbox.outcomes.approved': 'Disetujui',
-  'inbox.outcomes.rejected': 'Ditolak',
   integrations: {
     setUp: 'Siapkan',
     manage: 'Kelola',
@@ -2839,55 +2833,11 @@ const idID: AppResource = {
   app: { ...system.app, title: 'NocoSupport' },
   'navigation.brandHome': 'Beranda NocoSupport',
   'routeOverlay.openPage': 'Buka halaman penuh',
+  // The template's wording before it dropped this key; the sign-in flow here still reads it.
+  'auth.preparingSession': 'Menyiapkan sesi Anda…',
   settings: {
     ...system.settings,
-    assignedRoles: 'Peran yang diberikan',
-    backToSource: 'Kembali ke halaman sebelumnya',
-    editUser: 'Edit pengguna',
-    noAssignedRoles: 'Tidak ada peran yang diberikan',
-    noRoleAccess:
-      'Pengguna ini masih dapat masuk dan memakai fungsi dasar akun. Peran tidak memberikan akses bisnis.',
-    noRolesFound: 'Tidak ada peran yang ditemukan.',
-    revokeRoleHint:
-      'Akses yang diberikan oleh peran yang tercantum akan dicabut.',
-    revokeRoleTitle: 'Cabut peran dari "{{name}}"?',
-    roleFilterIncomplete:
-      'Pilih cakupan peran dan peran sekaligus, atau hapus filter.',
-    searchRoles: 'Cari peran',
-    selectRoles: 'Pilih peran',
-    total_one: '{{count}} pengguna',
-    total_other: '{{count}} pengguna',
-    usersDescription: 'Kelola akun, akses, dan sesi aktif.',
-    invalidEmail: 'Masukkan alamat email yang valid',
-    userActionSaved: {
-      disable: 'Pengguna "{{name}}" dinonaktifkan',
-      enable: 'Pengguna "{{name}}" diaktifkan',
-      revokeSessions: 'Sesi aktif "{{name}}" dicabut',
-    },
-    roleFilter: 'Filter berdasarkan peran',
-    disableTitle: 'Nonaktifkan pengguna "{{name}}"?',
-    disableHint:
-      'Pengguna ini tidak akan dapat masuk dan sesi yang ada akan berakhir.',
-    enableTitle: 'Aktifkan pengguna "{{name}}"?',
-    enableHint: 'Pengguna ini akan dapat masuk lagi.',
-    revokeTitle: 'Cabut sesi "{{name}}"?',
-    revokeHint: 'Pengguna ini perlu masuk lagi.',
-    passwordPolicy: 'Kata sandi tidak memenuhi kebijakan kata sandi saat ini.',
     categories: { business: 'Konfigurasi bisnis' },
-    resetPassword: {
-      action: 'Atur ulang kata sandi',
-      title: 'Atur ulang kata sandi "{{name}}"',
-      description:
-        'Beri tahu kata sandi baru melalui cara yang aman; mereka dapat mengubahnya dari menu akun setelah masuk.',
-      new: 'Kata sandi baru',
-      hint: 'Minimal 8 karakter',
-      confirm: 'Konfirmasi kata sandi baru',
-      save: 'Atur ulang kata sandi',
-      tooShort: 'Kata sandi baru minimal 8 karakter',
-      tooLong: 'Kata sandi baru maksimal 128 karakter',
-      mismatch: 'Kedua kata sandi tidak cocok',
-      saved: 'Kata sandi "{{name}}" telah diatur ulang',
-    },
     userViews: {
       label: 'Jenis akun',
       staff: 'Staf',
@@ -2922,7 +2872,6 @@ const idID: AppResource = {
       tasks: 'Tugas',
       approvals: 'Persetujuan',
     },
-    sections: { support: 'Dukungan' },
     companies: { title: 'Perusahaan' },
     contacts: { title: 'Kontak' },
     companyServices: { title: 'Layanan milik pelanggan' },
@@ -5862,6 +5811,13 @@ const idID: AppResource = {
       page: {
         description:
           'Semua yang menghubungkan sistem dukungan dengan sistem lain, dikelompokkan berdasarkan kegunaannya.',
+      },
+    },
+    // What the deletion guard (`server/providers/support.ts`) asks for, said before it refuses.
+    '@nocobase/app-plugin-users': {
+      management: {
+        deleteHint:
+          'Akun akan dihapus dan tidak bisa masuk lagi. Tindakan ini tidak dapat dibatalkan. Orang yang masih menangani tiket terbuka, tugas, persetujuan tertunda, perusahaan, atau kontak tidak dapat dihapus: alihkan terlebih dahulu.',
       },
     },
   },

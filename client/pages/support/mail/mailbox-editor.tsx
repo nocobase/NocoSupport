@@ -161,7 +161,7 @@ function MailboxForm({
   // Submitted with a required field empty: each one says so under itself.
   const [missing, setMissing] = useState(false);
   const connect = useCan({
-    resource: { type: 'settings', id: 'support.mailboxes' },
+    resource: { type: 'resource', id: 'support.mailboxes' },
     action: 'connect',
   });
   const action = useSubmission();

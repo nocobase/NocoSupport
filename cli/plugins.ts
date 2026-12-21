@@ -4,7 +4,6 @@ import {
   type AppCliPlugins,
 } from '@nocobase/app-cli';
 import agents from '@nocobase/app-plugin-agents/cli';
-import scheduler from '@nocobase/app-plugin-scheduler/cli';
 import demoMode from '@nocobase/app-plugin-demo-mode/cli';
 
 // The application's own build step, declared as a plugin entry since build hooks are contributed only by plugins: it
@@ -24,7 +23,6 @@ const supportBuild = defineCliPlugin({
 // Array order is command registration order. A plugin contributes its commands
 // by appearing in this list; removing its entry and its import removes them.
 const cliPlugins: AppCliPlugins = defineCliPlugins([
-  scheduler,
   agents,
   supportBuild,
   demoMode,

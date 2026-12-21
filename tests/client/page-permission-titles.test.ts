@@ -34,13 +34,20 @@ const application = resolveAppClientContributions([
     routes: createApplicationRoutes(),
   },
 ]);
-const pages = flatten(application.routes).filter(
-  (route) =>
-    route.source === 'application' &&
-    route.componentLoader &&
-    typeof route.authz === 'object' &&
-    route.authz.resource.type === 'page',
-);
+const pages = flatten(application.routes)
+  .flatMap((route) =>
+    (typeof route.authz === 'object' && !('resource' in route.authz)
+      ? route.authz
+      : [route.authz]
+    ).map((authz) => ({ ...route, authz })),
+  )
+  .filter(
+    (route) =>
+      route.source === 'application' &&
+      route.componentLoader &&
+      typeof route.authz === 'object' &&
+      route.authz.resource.type === 'page',
+  );
 
 describe('page permission labels', () => {
   it('names every application page permission and translates it in both languages', () => {
@@ -213,7 +220,7 @@ describe('page permission labels', () => {
           {
             ...overlay,
             authz: {
-              resource: { type: 'settings', id: 'members' },
+              resource: { type: 'resource', id: 'members' },
               action: 'read',
             },
           },

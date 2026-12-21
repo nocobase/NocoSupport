@@ -81,7 +81,7 @@ export default function CompanyTicketsTab(): ReactElement {
   // Back from a ticket's page: focus its row again, or the company's name when the row is gone (A6; no search here).
   useFocusOnReturn(useOutlet() !== null, focusTitle);
   const createPermission = useCan({
-    resource: { type: 'composite', id: 'support.tickets' },
+    resource: { type: 'resource', id: 'support.tickets' },
     action: 'create',
   });
 

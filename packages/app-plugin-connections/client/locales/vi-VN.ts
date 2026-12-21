@@ -1,6 +1,10 @@
 import type { ConnectionsResource } from './en-US.js';
 
 const viVN: ConnectionsResource = {
+  authz: {
+    settings: { connections: 'Kết nối' },
+    actions: { read: 'Xem', manage: 'Quản lý' },
+  },
   navigation: {
     integrations: 'Tích hợp',
     connections: 'Kết nối',

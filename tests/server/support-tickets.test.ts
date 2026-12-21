@@ -16,6 +16,7 @@ import { expect, vi } from 'vitest';
 import renameMigration from '../../database/main/migrations/202611050003_rename_ticket_pending_to_open.js';
 import { lifecycleSweepToken } from '../../server/providers/lifecycles.js';
 import { changes } from '../../server/providers/support-live.js';
+import { resourceGrant } from '../helpers/support-grants.js';
 import { createSupportTestServer } from '../helpers/support-test-server.js';
 import { ticketsResource } from '../../server/support/resources.js';
 import * as tickets from '../../server/support/tickets.js';
@@ -1582,24 +1583,24 @@ test('the seed gives agents and supervisors their ticket grants', async ({
   const all = 'allRecords';
   expect(grants['support-agent']).toEqual(
     expect.arrayContaining([
-      ticketsResource.reference().grant({
+      resourceGrant(ticketsResource, {
         view: { tickets: all },
-        create: { tickets: all },
+        create: {},
         handle: { tickets: all },
       }),
     ]),
   );
   expect(grants['support-supervisor']).toEqual(
     expect.arrayContaining([
-      ticketsResource.reference().grant({
+      resourceGrant(ticketsResource, {
         view: { tickets: all },
-        create: { tickets: all },
+        create: {},
         handle: { tickets: all },
         assign: { tickets: all },
         delete: { tickets: all },
       }),
       {
-        resource: { type: 'settings', id: 'support.workflows' },
+        resource: { type: 'resource', id: 'support.workflows' },
         actions: [{ action: 'read' }, { action: 'update' }],
       },
     ]),
@@ -1843,6 +1844,10 @@ test('company and contact pickers enforce access and filter the choices', async 
     status: 200,
     body: { data: [{ id: other.id, name, owner: { id: lead.user.id } }] },
   });
+  // Searching needs no more than the grant the picker is under, whoever holds it.
+  expect((await send(lead, 'GET', companies)).body.data).toMatchObject([
+    { id: other.id },
+  ]);
   // Group bindings use the same two picker routes under each channel's own settings grant.
   const channels = [
     'supportFeishu',

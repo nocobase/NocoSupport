@@ -48,7 +48,7 @@ async function setup(grants: Grants, platform = 'slack') {
 }
 
 it('edits the platform’s auto-replies for one who may update its Support settings', async () => {
-  const api = await setup({ 'settings:support.slack': ['read', 'update'] });
+  const api = await setup({ 'resource:support.slack': ['read', 'update'] });
   // The switch turns only the new ticket confirmation on and off, so it sits in that text's label.
   expect(
     await screen.findByRole('switch', { name: copy.ackEnabled }),
@@ -66,7 +66,7 @@ it('shows nothing to one who may not read the platform’s Support settings, or 
   const api = await setup({});
   expect(screen.queryByRole('switch', { name: copy.ackEnabled })).toBeNull();
   cleanup();
-  await setup({ 'settings:support.github': ['read', 'update'] }, 'github');
+  await setup({ 'resource:support.github': ['read', 'update'] }, 'github');
   expect(screen.queryByRole('switch', { name: copy.ackEnabled })).toBeNull();
   expect(api).not.toHaveBeenCalled();
 });
@@ -87,7 +87,7 @@ it('opens standalone and shared replies in Japanese without replacing other lang
     {
       route: '/settings/connections/connection-1',
       locale: 'ja-JP',
-      grants: { 'settings:support.slack': ['read', 'update'] },
+      grants: { 'resource:support.slack': ['read', 'update'] },
       api: () => ({ data: { ackEnabled: true, texts } }),
     },
   );

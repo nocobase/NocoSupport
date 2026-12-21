@@ -143,34 +143,34 @@ describe('app client routes', () => {
         ...contactTabs('contact-detail', true),
       ].map((name) => ({ name, authorizedAs: null })),
       // Insights, beside the customers: read with the Agent settings item until it has a grant of its own.
-      { name: 'insights', authorizedAs: 'settings:support.agent' },
+      { name: 'insights', authorizedAs: 'resource:support.agent' },
       // The catalog and the tags head System settings (their navigation order), before the template's pages.
-      { name: 'formRequests', authorizedAs: 'settings:support.formRequests' },
+      { name: 'formRequests', authorizedAs: 'resource:support.formRequests' },
       ...skipped(['formRequestDetail']),
       // A Channels page's settings open in a drawer over it, under the settings' own item.
       {
         name: 'formRequestsSettings',
-        authorizedAs: 'settings:support.webForm',
+        authorizedAs: 'resource:support.webForm',
       },
-      { name: 'pendingMail', authorizedAs: 'settings:support.pendingMail' },
+      { name: 'pendingMail', authorizedAs: 'resource:support.pendingMail' },
       ...skipped(['pendingMailDetail']),
       ...[
         'pendingMailSettings',
         'pendingMailSettingsMailboxNew',
         'pendingMailSettingsMailboxEdit',
         'pendingMailSettingsMailboxServerEdit',
-      ].map((name) => ({ name, authorizedAs: 'settings:support.mailboxes' })),
+      ].map((name) => ({ name, authorizedAs: 'resource:support.mailboxes' })),
       // Service → Channels: each group channel's groups, under their own item rather than each channel's, with a
       // group's company in a drawer over the page, as a company opens elsewhere.
       ...['feishu', 'slack', 'discord', 'teams', 'whatsapp', 'wechat'].flatMap(
         (channel) => [
           ...[`${channel}Groups`, `${channel}GroupsBinding`].map((name) => ({
             name,
-            authorizedAs: 'settings:support.imGroups',
+            authorizedAs: 'resource:support.imGroups',
           })),
           {
             name: `${channel}GroupsSettings`,
-            authorizedAs: `settings:support.${channel}`,
+            authorizedAs: `resource:support.${channel}`,
           },
           ...[
             `${channel}GroupsCompany`,
@@ -182,16 +182,16 @@ describe('app client routes', () => {
         ],
       ),
       // Agent settings, first in the section.
-      { name: 'supportAgent', authorizedAs: 'settings:support.agent' },
+      { name: 'supportAgent', authorizedAs: 'resource:support.agent' },
       // One capability's results taken apart, over the settings and read as they are.
       { name: 'agentResults', authorizedAs: null },
       { name: 'agentResultsRun', authorizedAs: null },
       // A skill and an evaluation set opened from Agent settings: the skill under the skill library's grant.
-      { name: 'agentSettingsSkill', authorizedAs: 'settings:agents.skills' },
+      { name: 'agentSettingsSkill', authorizedAs: 'settings.skills' },
       { name: 'agentSettingsEvalSet', authorizedAs: null },
       {
         name: 'agentSettingsEvalSetSkill',
-        authorizedAs: 'settings:agents.skills',
+        authorizedAs: 'settings.skills',
       },
       // Then the knowledge base, its gaps (one opening in a drawer that grants
       // nothing of its own) and the external documents.
@@ -202,8 +202,8 @@ describe('app client routes', () => {
       // A source is added and edited in a drawer, by those who may edit the knowledge base.
       { name: 'knowledgeSourceNew', authorizedAs: 'kb:kb.knowledge' },
       { name: 'knowledgeSourceEdit', authorizedAs: 'kb:kb.knowledge' },
-      { name: 'agentRuns', authorizedAs: 'settings:support.agent' },
-      { name: 'replyReviews', authorizedAs: 'settings:support.agent' },
+      { name: 'agentRuns', authorizedAs: 'resource:support.agent' },
+      { name: 'replyReviews', authorizedAs: 'resource:support.agent' },
       // The agents' pages' addresses from before they moved to System settings › AI: each redirects there, where the
       // page checks its grant.
       ...skipped([
@@ -221,15 +221,15 @@ describe('app client routes', () => {
       // System settings: its home lists what the viewer may open and grants nothing; the Business category first.
       { name: 'settingsHome', authorizedAs: null },
       // Services are created and edited in place, so the catalog has no child routes.
-      { name: 'serviceCatalog', authorizedAs: 'settings:support.services' },
+      { name: 'serviceCatalog', authorizedAs: 'resource:support.services' },
       // A new tag is created in a dialog; tags are edited in place.
       ...['ticketTags', 'ticketTagsNew'].map((name) => ({
         name,
-        authorizedAs: 'settings:support.tags',
+        authorizedAs: 'resource:support.tags',
       })),
       // Assignment rules (preset workflows design §5): read opens it, update the editor pages.
       ...['assignmentRules', 'assignmentRulesNew', 'assignmentRulesEdit'].map(
-        (name) => ({ name, authorizedAs: 'settings:support.assignmentRules' }),
+        (name) => ({ name, authorizedAs: 'resource:support.assignmentRules' }),
       ),
       // Settings → Connections: the Connections plugin's page, routed by the application (`connections({ routes: false })`),
       // with Support's groups and cards.
@@ -237,7 +237,7 @@ describe('app client routes', () => {
         'connectionsSettings',
         'connectionsSettingsConnect',
         'connectionsSettingsDetail',
-      ].map((name) => ({ name, authorizedAs: 'settings:connections' })),
+      ].map((name) => ({ name, authorizedAs: 'resource:connections' })),
       // The channels' pages in the order the Connections page shows the channels.
       ...[
         'supportMailboxes',
@@ -245,19 +245,19 @@ describe('app client routes', () => {
         'supportMailboxLog',
         'supportMailboxEdit',
         'supportMailboxServerEdit',
-      ].map((name) => ({ name, authorizedAs: 'settings:support.mailboxes' })),
-      { name: 'supportWebForm', authorizedAs: 'settings:support.webForm' },
-      { name: 'supportDiscord', authorizedAs: 'settings:support.discord' },
-      { name: 'supportSlack', authorizedAs: 'settings:support.slack' },
-      { name: 'supportTeams', authorizedAs: 'settings:support.teams' },
-      { name: 'supportWhatsapp', authorizedAs: 'settings:support.whatsapp' },
-      { name: 'supportFeishu', authorizedAs: 'settings:support.feishu' },
-      { name: 'supportWechat', authorizedAs: 'settings:support.wechat' },
+      ].map((name) => ({ name, authorizedAs: 'resource:support.mailboxes' })),
+      { name: 'supportWebForm', authorizedAs: 'resource:support.webForm' },
+      { name: 'supportDiscord', authorizedAs: 'resource:support.discord' },
+      { name: 'supportSlack', authorizedAs: 'resource:support.slack' },
+      { name: 'supportTeams', authorizedAs: 'resource:support.teams' },
+      { name: 'supportWhatsapp', authorizedAs: 'resource:support.whatsapp' },
+      { name: 'supportFeishu', authorizedAs: 'resource:support.feishu' },
+      { name: 'supportWechat', authorizedAs: 'resource:support.wechat' },
       ...[
         'supportApiClients',
         'supportApiClientNew',
         'supportApiClientWebhook',
-      ].map((name) => ({ name, authorizedAs: 'settings:support.apiClients' })),
+      ].map((name) => ({ name, authorizedAs: 'resource:support.apiClients' })),
       // Ticket push: read opens it, update the dialogs that add and edit a rule.
       ...[
         'channelNotifications',
@@ -265,7 +265,7 @@ describe('app client routes', () => {
         'channelNotificationsEdit',
       ].map((name) => ({
         name,
-        authorizedAs: 'settings:support.channelNotifications',
+        authorizedAs: 'resource:support.channelNotifications',
       })),
       // The two overviews Connections replaced: each only leads to it.
       { name: 'supportChannelsOverview', authorizedAs: null },
@@ -281,20 +281,20 @@ describe('app client routes', () => {
       // AI follows Business: the evaluations, last in the category (order 1), in System settings › AI (the Agents plugin's Models, Skills and Usage are its own pages there): a set's cases, its history and one evaluation open over them and grant
       // nothing of their own; starting one takes the Agent settings' evaluate, and a skill opened in a drawer the
       // skill library's own grant.
-      { name: 'agentEvals', authorizedAs: 'settings:support.agent' },
-      { name: 'agentEvalRun', authorizedAs: 'settings:support.agent' },
+      { name: 'agentEvals', authorizedAs: 'resource:support.agent' },
+      { name: 'agentEvalRun', authorizedAs: 'resource:support.agent' },
       { name: 'agentEvalSetDrawer', authorizedAs: null },
       {
         name: 'agentEvalSetDrawerSkill',
-        authorizedAs: 'settings:agents.skills',
+        authorizedAs: 'settings.skills',
       },
       { name: 'agentEvalSet', authorizedAs: null },
-      { name: 'agentEvalSetSkill', authorizedAs: 'settings:agents.skills' },
+      { name: 'agentEvalSetSkill', authorizedAs: 'settings.skills' },
       { name: 'agentEvalHistoryDrawer', authorizedAs: null },
       { name: 'agentEvalHistoryDrawerRun', authorizedAs: null },
       { name: 'agentEvalSetHistory', authorizedAs: null },
       { name: 'agentEvalSetHistoryRun', authorizedAs: null },
-      { name: 'agentEvalSkill', authorizedAs: 'settings:agents.skills' },
+      { name: 'agentEvalSkill', authorizedAs: 'settings.skills' },
       { name: 'agentEvalDrawer', authorizedAs: null },
       { name: 'agentEval', authorizedAs: null },
       // The built-in categories follow in their order: Accounts and permissions, from the Users and authorization
@@ -311,12 +311,11 @@ describe('app client routes', () => {
         'workflowTicketExecutionLegacy',
         'workflowDefinition',
         'workflowExecution',
-      ].map((name) => ({ name, authorizedAs: 'settings:support.workflows' })),
+      ].map((name) => ({ name, authorizedAs: 'resource:support.workflows' })),
+      { name: 'databaseExplorer', authorizedAs: 'settings.databaseExplorer' },
       // System settings › Mail's old address, which goes to the support mailboxes, whose page checks the grant.
       { name: 'mailSettingsLegacy', authorizedAs: null },
       // Demo data has a page on a public demo deployment (Demo Mode) only, behind the plugin's grant.
-      // The template's Database Explorer, last in the System category.
-      { name: 'databaseExplorer', authorizedAs: 'database-explorer' },
       // Personal settings belong to whoever is signed in, so they stay out of page authorization.
       { name: 'personalSettingsHome', authorizedAs: null },
       { name: 'personalAppearance', authorizedAs: null },
@@ -348,7 +347,7 @@ describe('app client routes', () => {
       expect(pagePaths(resolveRoutes().routes)).not.toContain(path);
     const built = resolveAppClientContributions([
       registeredPluginRoutes('@nocobase/app-plugin-users'),
-      authorizationPages(),
+      ...authorizationPages(),
     ]);
     expect(pageAuthorizations(built.routes)).toEqual(
       systemSettingsAuthorizations,
@@ -381,38 +380,36 @@ describe('app client routes', () => {
 
 /** Accounts and permissions: the Users and authorization plugins' System settings pages, in depth-first order. */
 const systemSettingsAuthorizations = [
-  { name: 'settingsUsers', authorizedAs: 'user:*' },
-  { name: 'settingsUserCreate', authorizedAs: 'user:*' },
-  { name: 'settingsUser', authorizedAs: 'user:*' },
-  { name: 'settingsUserEdit', authorizedAs: 'user:*' },
+  { name: 'settingsUsers', authorizedAs: 'settings.users' },
+  { name: 'settingsUserCreate', authorizedAs: 'resource:users' },
+  { name: 'settingsUser', authorizedAs: 'settings.users' },
+  { name: 'settingsUserEdit', authorizedAs: 'settings.users' },
   {
     name: 'settingsRoles',
-    authorizedAs: 'settings:authorization.permission-sets',
+    authorizedAs: 'settings.roles',
   },
   {
     name: 'settingsRoleCreate',
-    authorizedAs: 'settings:authorization.permission-sets',
+    authorizedAs: 'resource:authorization.roles',
   },
   {
     name: 'settingsRoleEdit',
-    authorizedAs: 'settings:authorization.permission-sets',
+    authorizedAs: 'settings.roles',
   },
-  ...[
-    'settingsDefaultAccess',
-    'settingsDefaultAccessCreate',
-    'settingsDefaultAccessEdit',
-  ].map((name) => ({
-    name,
-    authorizedAs: 'settings:authorization.default-access',
-  })),
+  { name: 'settingsDefaultAccess', authorizedAs: 'settings.defaultAccess' },
+  {
+    name: 'settingsDefaultAccessCreate',
+    authorizedAs: 'resource:authorization.defaultAccess',
+  },
+  { name: 'settingsDefaultAccessEdit', authorizedAs: 'settings.defaultAccess' },
   // Each kind of data rule opens at its own address, guarded by its own read permission.
   {
     name: 'settingsSharingRules',
-    authorizedAs: 'settings:authorization.sharing-rules',
+    authorizedAs: 'settings.sharingRules',
   },
   {
     name: 'settingsRestrictionRules',
-    authorizedAs: 'settings:authorization.restriction-rules',
+    authorizedAs: 'settings.restrictionRules',
   },
   // Reading anyone's permissions is for an unrestricted role only.
   { name: 'settingsPermissionCheck', authorizedAs: 'unrestricted' },
@@ -427,7 +424,7 @@ function resolveRoutes() {
       source: 'application',
     },
     registeredPluginRoutes('@nocobase/app-plugin-users'),
-    authorizationPages(),
+    ...authorizationPages(),
   ]);
 }
 
@@ -466,9 +463,11 @@ function pageAuthorizations(
                 ? null
                 : route.authz === 'unrestricted'
                   ? 'unrestricted'
-                  : route.authz.resource.type === 'page'
-                    ? route.authz.resource.id
-                    : `${route.authz.resource.type}:${route.authz.resource.id}`,
+                  : !('resource' in route.authz)
+                    ? JSON.stringify(route.authz)
+                    : route.authz.resource.type === 'page'
+                      ? route.authz.resource.id
+                      : `${route.authz.resource.type}:${route.authz.resource.id}`,
           },
         ]
       : []),

@@ -623,7 +623,7 @@ function useTicketPage({
     revision: `${request.revision}:${ticket?.version ?? ''}`,
   });
   const mergeGrant = useCan({
-    resource: { type: 'settings', id: 'support.mailOperations' },
+    resource: { type: 'resource', id: 'support.mailOperations' },
     action: 'merge',
   });
   const canMerge =

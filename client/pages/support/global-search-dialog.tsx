@@ -264,7 +264,7 @@ function useSources(): readonly Source[] {
   const page = (id: string) =>
     ({ resource: { type: 'page', id }, action: 'access' }) as const;
   const view = (id: string) =>
-    ({ resource: { type: 'composite', id }, action: 'view' }) as const;
+    ({ resource: { type: 'resource', id }, action: 'view' }) as const;
   const tickets = useCan(page('support.tickets')).can;
   const tasks = useCan(page('support.tasks')).can;
   const allTasks = useCan(view('support.tasks')).can;

@@ -1,5 +1,4 @@
 // Russian copy of the application's own user interface.
-import inbox from '../extensions/nocobase-inbox/locales/ru-RU.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/ru-RU.js';
 import type { AppResource } from './en-US.js';
 import system from './template/ru-RU.js';
@@ -2665,16 +2664,11 @@ const ruRU: AppResource = {
     },
   },
   ...system,
-  ...inbox,
   fileUi: {
     ...fileUi.fileUi,
     'files.previewUnavailable':
       'Этот файл нельзя просмотреть здесь; скачайте его, чтобы открыть.',
   },
-  'inbox.description':
-    'Согласования, ожидающие вашего решения, и уведомления для вас.',
-  'inbox.outcomes.approved': 'Одобрено',
-  'inbox.outcomes.rejected': 'Отклонено',
   integrations: {
     setUp: 'Настроить',
     manage: 'Управлять',
@@ -2938,58 +2932,11 @@ const ruRU: AppResource = {
   app: { ...system.app, title: 'NocoSupport' },
   'navigation.brandHome': 'Главная NocoSupport',
   'routeOverlay.openPage': 'Открыть на всю страницу',
+  // The template's wording before it dropped this key; the sign-in flow here still reads it.
+  'auth.preparingSession': 'Подготовка сеанса…',
   settings: {
     ...system.settings,
-    assignedRoles: 'Назначенные роли',
-    backToSource: 'Вернуться на предыдущую страницу',
-    editUser: 'Изменить пользователя',
-    noAssignedRoles: 'Нет назначенных ролей',
-    noRoleAccess:
-      'Этот пользователь по-прежнему может входить и пользоваться основными функциями учётной записи. Роли не дают ему доступа к бизнес-данным.',
-    noRolesFound: 'Роли не найдены.',
-    revokeRoleHint:
-      'Доступ, предоставленный перечисленными ролями, будет отозван.',
-    revokeRoleTitle: 'Отозвать роли у «{{name}}»?',
-    roleFilterIncomplete:
-      'Выберите и область ролей, и роль, или сбросьте фильтры.',
-    searchRoles: 'Поиск ролей',
-    selectRoles: 'Выберите роли',
-    total_one: '{{count}} пользователь',
-    total_other: 'Пользователей: {{count}}',
-    total_few: 'Пользователей: {{count}}',
-    total_many: 'Пользователей: {{count}}',
-    usersDescription:
-      'Управление учётными записями, доступом и активными сеансами.',
-    invalidEmail: 'Введите корректный адрес эл. почты',
-    userActionSaved: {
-      disable: 'Пользователь «{{name}}» отключён',
-      enable: 'Пользователь «{{name}}» включён',
-      revokeSessions: 'Активные сеансы «{{name}}» завершены',
-    },
-    roleFilter: 'Фильтр по роли',
-    disableTitle: 'Отключить пользователя «{{name}}»?',
-    disableHint:
-      'Пользователь не сможет войти, а текущие сеансы будут завершены.',
-    enableTitle: 'Включить пользователя «{{name}}»?',
-    enableHint: 'Пользователь снова сможет входить.',
-    revokeTitle: 'Завершить сеансы «{{name}}»?',
-    revokeHint: 'Пользователю нужно будет войти снова.',
-    passwordPolicy: 'Пароль не соответствует текущей политике паролей.',
     categories: { business: 'Бизнес-настройки' },
-    resetPassword: {
-      action: 'Сбросить пароль',
-      title: 'Сброс пароля «{{name}}»',
-      description:
-        'Сообщите новый пароль надёжным способом; после входа пользователь может сменить его в меню учётной записи.',
-      new: 'Новый пароль',
-      hint: 'Не менее 8 символов',
-      confirm: 'Подтвердите новый пароль',
-      save: 'Сбросить пароль',
-      tooShort: 'Новый пароль должен содержать не менее 8 символов',
-      tooLong: 'Новый пароль может содержать не более 128 символов',
-      mismatch: 'Пароли не совпадают',
-      saved: 'Пароль «{{name}}» сброшен',
-    },
     userViews: {
       label: 'Виды учётных записей',
       staff: 'Сотрудники',
@@ -3024,7 +2971,6 @@ const ruRU: AppResource = {
       tasks: 'Задачи',
       approvals: 'Согласования',
     },
-    sections: { support: 'Поддержка' },
     companies: { title: 'Компании' },
     contacts: { title: 'Контакты' },
     companyServices: { title: 'Услуги клиентов' },
@@ -5992,6 +5938,13 @@ const ruRU: AppResource = {
       page: {
         description:
           'Всё, что связывает систему поддержки с другими системами, сгруппировано по назначению.',
+      },
+    },
+    // What the deletion guard (`server/providers/support.ts`) asks for, said before it refuses.
+    '@nocobase/app-plugin-users': {
+      management: {
+        deleteHint:
+          'Учётная запись будет удалена и больше не сможет войти. Это действие нельзя отменить. Нельзя удалить того, кто ещё отвечает за открытые тикеты, задачи, ожидающие согласования, компании или контакты: сначала передайте их.',
       },
     },
   },

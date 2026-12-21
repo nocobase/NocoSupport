@@ -2,6 +2,12 @@
 import type { AppServerResource } from './en-US.js';
 
 const ptBR: AppServerResource = {
+  scheduler: {
+    prune: {
+      title: 'Limpar os recibos de envio',
+      description: 'Exclui os recibos expirados que evitam envios duplicados.',
+    },
+  },
   accounts: {
     chatServiceAccount:
       'Você não pode excluir a conta de serviço deste canal de chat. O canal mantém a conta após a desconexão para usá-la novamente quando se reconectar.',

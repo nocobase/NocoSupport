@@ -1,4 +1,5 @@
-// Ejected from @nocobase/app-plugin-mail@1.0.0-beta.35: server/routes/accounts/connect-account.ts (sha256:67415fa19bfd) units: mailConnectAccount
+// Ejected from @nocobase/app-plugin-mail@3.0.0-beta.2: server/routes/accounts/connect-account.ts (sha256:261757daa908) units: mailConnectAccount
+import { requireSignInSession } from '@nocobase/app-plugin-api-keys/server';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -11,17 +12,17 @@ import {
 import { Hono } from 'hono';
 import {
   mailServiceToken,
-  MAIL_ACCESS,
   ConnectAccountInput,
   MailAccountSchema,
   providerRateLimited,
   providerUnavailable,
   describeMailRoute,
-  requireMailAccess,
   connectSyncFolders,
   operationContext,
   handleMailApiError,
   mailJsonBodyLimit,
+  MAIL_ACCESS,
+  requireMailAccess,
 } from '@nocobase/app-plugin-mail/server/route-kit';
 import { requireMailProvider } from '../../../../../routes/support/mail-provider.js';
 
@@ -29,17 +30,17 @@ const mailConnectAccount: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const authentication = container.resolve(authenticationToken);
     const authorization = container.resolve(authorizationToken);
-    const access = MAIL_ACCESS.workspace;
     const mail = container.resolve(mailServiceToken);
 
     return new Hono().onError(handleMailApiError).post(
-      '/mail/accounts/connect',
+      '/me/mail/accounts/connect',
       authentication.required(),
+      requireSignInSession(),
       authorization.middleware(),
+      requireMailAccess(MAIL_ACCESS.workspace),
       mailJsonBodyLimit,
-      requireMailAccess(access),
       describeMailRoute(
-        access,
+        'session',
         'mailConnectAccount',
         'Connect an account with credentials',
         { '201': dataResponse(MailAccountSchema) },

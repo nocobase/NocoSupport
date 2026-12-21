@@ -41,7 +41,7 @@ const page = (rows: unknown[], total = rows.length) => ({
   meta: { page: 1, pageSize: 20, total },
 });
 const all: Grants = {
-  'composite:support.companies': ['view', 'create', 'edit', 'delete'],
+  'resource:support.companies': ['view', 'create', 'edit', 'delete'],
 };
 
 let listAnswer: (call: ApiCall) => unknown;
@@ -185,7 +185,7 @@ describe('companies list', () => {
   it('filters by where the service stands, only for who may see services', async () => {
     await render('/companies?service=expired', {
       ...all,
-      'composite:support.companyServices': ['view'],
+      'resource:support.companyServices': ['view'],
     });
     expect(
       await screen.findByRole('button', {
@@ -487,7 +487,7 @@ describe('companies list', () => {
   it('asks for permission instead of offering to create without it', async () => {
     listAnswer = () => page([]);
     await render('/companies', {
-      'composite:support.companies': ['view'],
+      'resource:support.companies': ['view'],
     });
 
     expect(
@@ -579,7 +579,7 @@ describe('companies list', () => {
 
   it('leaves the row menu out without delete permission', async () => {
     await render('/companies', {
-      'composite:support.companies': ['view', 'create'],
+      'resource:support.companies': ['view', 'create'],
     });
 
     expect(

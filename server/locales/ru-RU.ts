@@ -2,6 +2,13 @@
 import type { AppServerResource } from './en-US.js';
 
 const ruRU: AppServerResource = {
+  scheduler: {
+    prune: {
+      title: 'Очистка квитанций отправки',
+      description:
+        'Удаляет просроченные квитанции, которые предотвращают повторную отправку.',
+    },
+  },
   accounts: {
     chatServiceAccount:
       'Удалить служебную учётную запись этого канала чата нельзя. После отключения канал сохраняет её, чтобы использовать при повторном подключении.',

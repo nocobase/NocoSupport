@@ -197,7 +197,7 @@ export function AssistantConversation({
   // A draft opens in the Tasks card's own New task, so it is offered on the card's terms: handle the ticket, create
   // tasks, and for an issue the platform connected. `POST /tasks` checks all of it again on Create.
   const createTasks = useCan({
-    resource: { type: 'composite', id: 'support.tasks' },
+    resource: { type: 'resource', id: 'support.tasks' },
     action: 'create',
   });
   const canDraft = canHandle && createTasks.can;

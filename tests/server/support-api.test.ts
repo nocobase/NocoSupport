@@ -292,11 +292,9 @@ test('declares every route; only who may manage access sees it, and a key is sho
     'DELETE',
     `/users/${account.serviceUserId}?confirm=true`,
   );
-  expect(refused.body.error).toMatchObject({
-    reason: 'SERVICE_ACCOUNT_IN_USE',
-    message:
-      'This account is how a connected integration acts: remove the integration instead.',
-  });
+  // User management knows people only, so an integration's account is not there to delete.
+  expect(refused.status).toBe(404);
+  expect(refused.body.error.reason).toBe('USER_NOT_FOUND');
 
   // Repeating the request finds the access and has no secret to answer; the list never shows one.
   const replay = await send(

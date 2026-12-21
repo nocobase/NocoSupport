@@ -248,7 +248,7 @@ export default function ConnectionsPage(): ReactElement {
   const api = useApiClient();
   const forms = useService(connectionFormsToken);
   const manage = useCan({
-    resource: { type: 'settings', id: CONNECTIONS_SETTINGS },
+    resource: { type: 'resource', id: CONNECTIONS_SETTINGS },
     action: 'manage',
   });
   const loadConnections = useCallback(
@@ -1155,7 +1155,7 @@ export function ConnectionDetailPage(): ReactElement {
   const navigate = useNavigate();
   const outlet = useOutletContext<ConnectionsOutlet | undefined>();
   const manage = useCan({
-    resource: { type: 'settings', id: CONNECTIONS_SETTINGS },
+    resource: { type: 'resource', id: CONNECTIONS_SETTINGS },
     action: 'manage',
   });
   const loadConnection = useCallback(

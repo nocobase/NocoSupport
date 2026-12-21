@@ -54,11 +54,11 @@ export default function WorkflowDefinitionPage(): ReactElement {
   const title = useWorkflowTitle();
   const labels = useLifecycleLabels(lifecycle);
   const update = useCan({
-    resource: { type: 'settings', id: 'support.workflows' },
+    resource: { type: 'resource', id: 'support.workflows' },
     action: 'update',
   });
   const assignmentRulesRead = useCan({
-    resource: { type: 'settings', id: 'support.assignmentRules' },
+    resource: { type: 'resource', id: 'support.assignmentRules' },
     action: 'read',
   });
   const location = useLocation();

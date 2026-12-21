@@ -146,7 +146,7 @@ test('approver candidates cost the same statements however many colleagues there
     key: 'counted-decider',
     grants: [
       {
-        resource: { type: 'composite', id: APPROVALS_RESOURCE },
+        resource: { type: 'resource', id: APPROVALS_RESOURCE },
         actions: [{ action: 'decide' }],
       },
     ],

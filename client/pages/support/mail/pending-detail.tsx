@@ -190,11 +190,11 @@ function usePendingMail({
   const location = useLocation();
   const parent = useOutletContext<{ reload(): void }>();
   const canClaim = useCan({
-    resource: { type: 'settings', id: 'support.pendingMail' },
+    resource: { type: 'resource', id: 'support.pendingMail' },
     action: 'claim',
   });
   const canIgnore = useCan({
-    resource: { type: 'settings', id: 'support.pendingMail' },
+    resource: { type: 'resource', id: 'support.pendingMail' },
     action: 'ignore',
   });
   // A sender who is already a contact starts the form chosen: their company and themselves.
@@ -242,7 +242,7 @@ function usePendingMail({
   // The new ticket's owner, nobody unless chosen; someone else only for who may assign tickets, as when creating one.
   const [owner, setOwner] = useState<Named | null>(null);
   const assign = useCan({
-    resource: { type: 'composite', id: 'support.tickets' },
+    resource: { type: 'resource', id: 'support.tickets' },
     action: 'assign',
   });
   const { session } = useAuthentication();

@@ -10,7 +10,7 @@ const system: SystemResource = {
   databaseExplorer: {
     title: 'Explorador de base de datos',
     description:
-      'Explora las conexiones de base de datos, las tablas y los campos de la aplicación.',
+      'Consulta en modo de solo lectura las conexiones de base de datos, la estructura de las tablas, los índices y las restricciones.',
     connection: 'Conexión',
     chooseConnection: 'Elige una conexión',
     defaultConnection: 'Predeterminada',
@@ -24,16 +24,16 @@ const system: SystemResource = {
     clearSearch: 'Borrar búsqueda',
     tableCount_one: '{{count}} tabla',
     tableCount_other: '{{count}} tablas',
-    tablesMatched_one: '{{count}} de {{total}} tablas coincide',
-    tablesMatched_other: '{{count}} de {{total}} tablas coinciden',
+    tablesMatched_one: '{{count}} tabla coincidente de {{total}}',
+    tablesMatched_other: '{{count}} tablas coincidentes de {{total}}',
     loadingTables_one: 'Cargando tablas… {{count}} leídas hasta ahora',
     loadingTables_other: 'Cargando tablas… {{count}} leídas hasta ahora',
     truncated_one:
-      'Solo se muestra la primera tabla ({{count}}); la búsqueda solo la incluye a ella.',
+      'Solo se muestra la primera tabla ({{count}}); la búsqueda solo incluye esa tabla.',
     truncated_other:
       'Solo se muestran las primeras {{count}} tablas; la búsqueda solo incluye estas tablas.',
     partial_one:
-      'La carga se detuvo tras {{count}} tabla; la búsqueda solo incluye estas tablas.',
+      'La carga se detuvo tras {{count}} tabla; la búsqueda solo incluye esa tabla.',
     partial_other:
       'La carga se detuvo tras {{count}} tablas; la búsqueda solo incluye estas tablas.',
     selectedHidden: 'La tabla abierta «{{table}}» no coincide con la búsqueda.',
@@ -48,14 +48,14 @@ const system: SystemResource = {
     schema: 'Esquema',
     fields: 'Campos',
     fieldsOf: 'Campos de {{table}}',
-    searchFields: 'Buscar por nombre, título o tipo de campo',
+    searchFields: 'Buscar por nombre, título, descripción o tipo de campo',
     fieldCount_one: '{{count}} campo',
     fieldCount_other: '{{count}} campos',
-    fieldsMatched_one: '{{count}} de {{total}} campos coincide',
-    fieldsMatched_other: '{{count}} de {{total}} campos coinciden',
+    fieldsMatched_one: '{{count}} campo coincidente de {{total}}',
+    fieldsMatched_other: '{{count}} campos coincidentes de {{total}}',
     column: {
       field: 'Campo',
-      type: 'Tipo',
+      type: 'Tipo y atributos',
       nullable: 'Admite nulos',
       references: 'Referencia a',
     },
@@ -90,6 +90,74 @@ const system: SystemResource = {
       noTables: 'Esta conexión no tiene tablas',
       noFields: 'Esta tabla no tiene campos',
       noResults: 'Sin resultados',
+      unresolvable:
+        'La definición guardada de esta tabla no coincide con la base de datos, por lo que no se puede mostrar. Pide a un administrador que las concilie.',
+      nameConflict:
+        'El nombre de una tabla no cumple las reglas de nomenclatura de la conexión, o dos tablas obtienen el mismo nombre con ellas, por lo que no se pueden listar las tablas. Cambia el nombre de la tabla o ajusta la configuración de nombres de la conexión.',
+      tableNameConflict:
+        'El nombre de esta tabla no cumple las reglas de nomenclatura de la conexión u obtiene el mismo nombre que otra tabla, por lo que no se pueden mostrar sus detalles. Cambia el nombre de la tabla o ajusta la configuración de nombres de la conexión.',
+      readDenied:
+        'La cuenta de base de datos no tiene permiso para leer este esquema',
+      invalidRequest: 'La base de datos rechazó esta solicitud',
+      timeout: 'La base de datos no respondió a tiempo',
+    },
+    refresh: 'Actualizar',
+    tableComment: 'Comentario:',
+    structureView: 'Vista de estructura',
+    view: { logical: 'Definición lógica', physical: 'Estructura física' },
+    attribute: {
+      default: 'Valor predeterminado {{value}}',
+      autoIncrement: 'Autoincremental',
+      unique: 'Único',
+      length: 'Longitud {{value}}',
+      precision: 'Precisión {{value}}',
+      values_one: '{{count}} opción',
+      values_other: '{{count}} opciones',
+    },
+    relation: {
+      belongsTo: 'Muchos a uno',
+      hasOne: 'Uno a uno',
+      hasMany: 'Uno a muchos',
+      belongsToMany: 'Muchos a muchos',
+    },
+    indexes: 'Índices',
+    constraints: 'Restricciones',
+    itemCount_one: '{{count}} elemento',
+    itemCount_other: '{{count}} elementos',
+    index: { partial: 'Parcial', valid: 'Válido', invalid: 'No válido' },
+    sql: {
+      viewDefinition: 'Definición de la vista (SQL de solo lectura)',
+      copy: 'Copiar SQL',
+      copied: 'SQL copiado',
+      copyFailed: 'No se pudo copiar el SQL',
+      expand: 'Mostrar todo',
+      collapse: 'Mostrar menos',
+    },
+    physical: {
+      loading: 'Leyendo la estructura física',
+      columns: 'Columnas',
+      foreignKeys: 'Claves foráneas',
+      indexes: 'Índices',
+      constraints: 'Restricciones únicas y de comprobación',
+      noDefault: 'Sin valor predeterminado',
+    },
+    warning: {
+      partial: 'Solo se pudo leer una parte de {{aspect}}.',
+      incomplete: 'Solo se pudo leer una parte de {{aspect}}.',
+      unsupported: 'Esta base de datos no informa de {{aspect}}.',
+      jsonDefault:
+        'El valor predeterminado de un campo JSON no es un JSON válido; se muestra tal como lo escribió la base de datos.',
+    },
+    aspect: {
+      columns: 'las columnas',
+      primaryKey: 'la clave primaria',
+      uniqueConstraints: 'las restricciones únicas',
+      indexes: 'los índices',
+      foreignKeys: 'las claves foráneas',
+      checkConstraints: 'las restricciones de comprobación',
+      comments: 'los comentarios',
+      viewDefinition: 'la definición de la vista',
+      unknown: 'la estructura',
     },
   },
   pendingFeedback: {
@@ -151,18 +219,6 @@ const system: SystemResource = {
     edgeHelp: 'Pulsa Intro o Espacio para seleccionar una transición.',
   },
   settings: {
-    workflows: {
-      title: 'Gestión de flujos de trabajo',
-      description:
-        'Consulte las definiciones de flujos de trabajo y el historial de ejecuciones.',
-      definitions: 'Definiciones',
-      executions: 'Ejecuciones',
-      managementHint:
-        'En el repositorio de su proyecto, indique al agente qué flujo de trabajo desea crear, cambiar o eliminar.',
-      documentation: 'Ver la documentación',
-      emptyExecutions:
-        'Aún no se ha registrado ninguna ejecución de flujos de trabajo.',
-    },
     listChanged: 'La lista ha cambiado. Inténtalo de nuevo.',
     setup: {
       title: 'Requisitos previos de la función',
@@ -182,89 +238,10 @@ const system: SystemResource = {
     },
     permissionManagement: 'Gestión de permisos',
     defaultAccess: {
-      kindBusiness: 'operaciones de negocio',
-      kindTable: 'tabla de datos',
-      kindLabel: '{{title}} ({{kind}})',
-      noResourcesShort: 'No hay objetos configurables disponibles',
-      scopeInvalid:
-        'Elige un ámbito de datos válido o completa sus condiciones de filtro.',
-      deleteChanged:
-        'Esta regla ha cambiado o se ha eliminado. La lista se ha actualizado; revísala antes de eliminar.',
-      filterDescription:
-        'Aplica las condiciones a este borrador de regla y, después, guarda la regla para que surtan efecto.',
-      fieldLabels: {
-        name: 'Nombre',
-        id: 'ID',
-      },
-      delete: 'Eliminar',
       title: 'Ámbitos de datos predeterminados',
-      description:
-        'Añade acceso a datos para los usuarios con permiso de operación, combinado con los ámbitos concedidos por los roles y sujeto a las reglas de restricción.',
-      manage: 'Gestionar ámbitos de datos predeterminados',
-      new: 'Nuevo ámbito predeterminado',
-      edit: 'Detalles del ámbito predeterminado',
-      resource: 'Objeto de negocio',
-      chooseResource: 'Elige un objeto de negocio',
-      action: 'Operación',
-      scope: 'Ámbito de datos',
-      scopes: 'Operaciones y ámbitos de datos',
-      none: 'Sin ámbito predeterminado',
-      all: 'Todos los registros',
-      custom: 'Filtro personalizado',
-      records: 'Registros seleccionados ({{count}})',
-      retained: 'Conservar la configuración existente',
-      search: 'Buscar objetos de negocio o claves',
-      noResources:
-        'Todos los objetos de negocio disponibles ya tienen una regla predeterminada, o no hay objetos configurables registrados.',
-      unsupported:
-        'Esta regla incluye configuración que no figura en el catálogo actual de plugins. Se conserva y se muestra en modo de solo lectura.',
-      changed:
-        'Esta regla ha cambiado o se ha eliminado mientras la editabas. Vuelve a cargarla antes de guardar. Tu borrador no se ha guardado.',
-      duplicate:
-        'Esta clave u objeto de negocio ya tiene una regla predeterminada. Usa otra clave o edita la regla existente.',
-      invalid:
-        'La configuración no es válida. Revisa el objeto de negocio, la operación y el ámbito de datos.',
-      keyRequired:
-        'Introduce una clave distinta de options, subjects o records.',
-      resourceRequired: 'Elige un objeto de negocio.',
-      reload: 'Volver a cargar la regla',
-      saved: 'Ámbito predeterminado “{{name}}” guardado',
-      deleted: 'Ámbito predeterminado “{{name}}” eliminado',
-      deleteTitle: '¿Eliminar el ámbito predeterminado “{{name}}”?',
-      deleteHint:
-        'Se quitará el acceso básico que concede esta regla. Los permisos concedidos por roles y las demás reglas se mantienen. Esta acción no se puede deshacer.',
-      back: 'Volver a los ámbitos predeterminados',
-      open: 'Ver / editar',
     },
-    scopeHintFor: 'Acerca del alcance de datos de {{name}}',
-    scopeExplanation:
-      'Cada alcance se aplica a sus datos correspondientes. La operación también debe superar sus comprobaciones de autorización.',
-    noAdditionalScopeHint:
-      'Este rol no añade registros. El acceso efectivo también depende de otros roles y de las reglas predeterminadas, de uso compartido y de restricción.',
-    systemToolsHint:
-      'Gestiona la configuración y las herramientas del sistema. Revisa las capacidades que incluye cada acción antes de conceder el acceso.',
-    userAccountsHint:
-      'Gestiona la información de los usuarios, la seguridad de las cuentas y la asignación de roles. Revisa cada permiso por separado.',
-    businessOperationsHint:
-      'Elige las operaciones que puede realizar este rol y los datos que puede usar cada operación.',
-    roleAssignment: 'Asignación de roles',
-    accountSecurity: 'Seguridad de la cuenta',
-    userInformation: 'Información del usuario',
-    unnamedPage: 'Página sin nombre ({{path}})',
-    revokeRoles: 'Revocar roles',
-    keyConflict: 'Esta clave de rol ya está en uso.',
-    userPermissions: 'Usuarios y cuentas',
-    readUsers: 'Ver usuarios',
-    createUsers: 'Crear usuarios',
-    updateUsers: 'Editar usuarios',
-    inviteUsers: 'Invitar usuarios',
-    deleteUsers: 'Eliminar usuarios',
-    resetUserPassword: 'Restablecer contraseña',
-    assignRole: 'Asignar roles',
-    actionSaved: 'Acceso de "{{name}}" actualizado',
     identityConflict: 'Este correo o nombre de usuario ya está en uso.',
     signInAgain: 'Volver a iniciar sesión',
-    reload: 'Volver a cargar el rol',
     title: 'Configuración del sistema',
     back: 'Volver',
     navigation: 'Navegación de la configuración',
@@ -275,7 +252,13 @@ const system: SystemResource = {
       appearance: {
         title: 'Preferencias',
         description:
-          'Las mismas opciones que Idioma y Tema en el menú de la cuenta; se aplican a usted en este navegador.',
+          'Elige el idioma de la interfaz, el modo de color y el tema.',
+        pageDescription:
+          'Elige tu propio idioma de interfaz, modo de color y tema. Los cambios solo se aplican a tu cuenta.',
+        languageSection: 'Idioma',
+        language: 'Idioma de la interfaz',
+        appearanceSection: 'Modo de color y tema',
+        preset: 'Tema',
       },
     },
     home: {
@@ -285,48 +268,15 @@ const system: SystemResource = {
       'Define qué puede abrir y hacer cada rol, y qué datos puede ver.',
     users: 'Usuarios',
     roles: 'Roles y permisos',
-    rolesDescription: 'Define a qué puede acceder y qué puede hacer cada rol.',
-    roleSearch: 'Buscar por nombre de rol',
     newUser: 'Nuevo usuario',
-    editUserFor: 'Editar {{name}}',
     newRole: 'Nuevo rol',
     editRole: 'Editar rol',
     name: 'Nombre',
-    username: 'Nombre de usuario',
-    email: 'Correo',
-    password: 'Contraseña inicial',
-    roleType: 'Tipo de rol',
-    roleName: 'Nombre del rol',
-    key: 'Clave',
-    status: 'Estado',
-    actions: 'Acciones',
-    actionsFor: 'Acciones de {{name}}',
-    all: 'Todos los estados',
     enabled: 'Habilitado',
     disabled: 'Deshabilitado',
-    clear: 'Borrar filtros',
-    noResults: 'No hay resultados coincidentes',
-    clearHint: 'Prueba con otra búsqueda o borra los filtros.',
-    noUsers: 'Aún no hay usuarios',
-    noRoles: 'Aún no hay roles',
-    create: 'Crear',
-    edit: 'Editar',
-    save: 'Guardar',
     cancel: 'Cancelar',
     saving: 'Guardando…',
     confirm: 'Confirmar',
-    enable: 'Habilitar',
-    disable: 'Deshabilitar',
-    revokeSessions: 'Revocar sesiones',
-    created: 'Usuario "{{name}}" creado',
-    saved: '"{{name}}" guardado',
-    rolesSaved: 'Roles de "{{name}}" actualizados',
-    required: 'Introduce un valor para este campo',
-    protected: 'Protegido',
-    custom: 'Personalizado',
-    protectedHint:
-      'Este rol está protegido. Solo están disponibles los cambios permitidos expresamente.',
-    unsaved: 'Cambios sin guardar',
     discardTitle: '¿Descartar los cambios?',
     discardHint: 'Se perderán los cambios sin guardar.',
     failed: 'No se ha podido completar la solicitud. Inténtalo de nuevo.',
@@ -339,164 +289,13 @@ const system: SystemResource = {
     conflict:
       'La solicitud entra en conflicto con los datos actuales. Revisa la versión más reciente antes de volver a intentarlo.',
     sessionEnded: 'Tu sesión ha finalizado. Vuelve a iniciar sesión.',
-    previous: 'Anterior',
-    next: 'Siguiente',
-    total_one: '{{count}} usuario',
-    total_other: '{{count}} usuarios',
     access: 'Acceso',
-    expandPermissionGroup: 'Expandir {{name}}',
-    collapsePermissionGroup: 'Contraer {{name}}',
-    pagesOutsideNavigation: 'Páginas fuera de la navegación',
-    configurationPermissions: 'Permisos de configuración',
-    configurationPermissionsHint:
-      'Controla el acceso y las acciones de los ajustes del sistema, la gestión de usuarios y la configuración del negocio. Solo se muestran funciones reales de la aplicación.',
-    permissionSearch: 'Buscar categorías, grupos o permisos',
-    permissionAll: 'Todos',
-    permissionGranted: 'Concedido',
-    permissionUngranted: 'No concedido',
-    permissionStatus: 'Estado de autorización',
-    permissionClearSearch: 'Borrar búsqueda',
-    permissionCollapseAll: 'Contraer todo',
-    permissionExpandAll: 'Expandir todo',
-    enabledOnly: 'Solo habilitados',
-    noPermissions: 'No hay permisos que configurar',
-    permissionEmptyHint:
-      'Pide al desarrollador de la aplicación que exponga los permisos que este rol puede configurar.',
-    permissionReadOnlyHint: 'Estos permisos son de solo lectura.',
-    permissionManagedHint: 'La aplicación gestiona este permiso.',
-    permissionSaveHint: 'Los cambios de permisos se aplican al guardar.',
-    permissionCategories: 'Categorías de permisos',
-    selectAllPermissions: 'Todos',
-    dataRanges: 'Alcances de datos ({{count}})',
-    selectVisiblePermissions: 'Seleccionar los permisos visibles de {{name}}',
-    permissionSummary: '{{enabled}} de {{total}} habilitados',
-    preservedRecordScope: 'Conservar la configuración existente',
-    noRecordScope: 'Usar las reglas predeterminadas',
-    permissionFilter: {
-      limit: 'Hasta 20 condiciones',
-      configure: 'Condiciones',
-      title: 'Configurar el filtro de registros',
-      description:
-        'Aplica las condiciones al borrador del rol y, después, guarda el rol para que surtan efecto.',
-      all: 'Cumplir todas las condiciones',
-      any: 'Cumplir cualquier condición',
-      field: 'Campo',
-      operator: 'Operador',
-      valueType: 'Tipo de valor',
-      value: 'Valor',
-      text: 'Texto',
-      number: 'Número',
-      boolean: 'Booleano',
-      true: 'Sí',
-      false: 'No',
-      add: 'Añadir condición',
-      remove: 'Quitar',
-      cancel: 'Cancelar',
-      apply: 'Aplicar',
-      invalid:
-        'Elige campos válidos y completa todos los valores. Incluye al menos una condición.',
-      advanced:
-        'Este filtro existente usa condiciones avanzadas. Se conservará salvo que lo vuelvas a configurar expresamente.',
-      reconfigure: 'Volver a configurar',
-      operators: {
-        $eq: 'Es igual a',
-        $ne: 'No es igual a',
-        $includes: 'Contiene',
-        $gt: 'Mayor que',
-        $gte: 'Como mínimo',
-        $lt: 'Menor que',
-        $lte: 'Como máximo',
-        $empty: 'Está vacío',
-        $notEmpty: 'No está vacío',
-      },
-    },
-    copyOfRole: '{{name}} (copia)',
-    selectRole: 'Selecciona un rol',
-    duplicateRole: 'Duplicar como rol nuevo',
-    discardChanges: 'Descartar cambios',
-    unrestrictedRole: 'Todos los permisos',
-    openPage: 'Abrir página',
-    escalation: {
-      roles:
-        'Quien pueda crear o modificar roles puede otorgar cualquier permiso a cualquier rol, incluido el suyo. El servidor no lo limita a los permisos que ya tiene, así que concédelo solo a administradores de confianza.',
-      users:
-        'Asignar roles da a los usuarios todo lo que esos roles permiten, incluidos los roles de administrador. Concédelo solo a administradores de confianza.',
-    },
-    permissionEditor: {
-      menusTab: 'Acceso a páginas',
-      objectsTab: 'Operaciones',
-      settingsTab: 'Configuración del sistema',
-      tabCount: '{{count}} / {{total}}',
-      noMenus: 'No hay páginas',
-      emptyPage:
-        '“{{menu}}” está abierta para este rol, pero aún no puede ver {{object}}, así que la página se abre vacía.',
-      openView: 'Activar “{{action}}”',
-      opensWith: 'Se muestra con “{{action}}”',
-      attention_one: '{{count}} página requiere atención',
-      attention_other: '{{count}} páginas requieren atención',
-      objects: 'Operaciones',
-      search: 'Buscar objetos u operaciones',
-      clearSearch: 'Borrar búsqueda',
-      noResults: 'No hay objetos ni operaciones que coincidan',
-      empty:
-        'Esta aplicación aún no declara operaciones. Las operaciones como “Ver clientes” se declaran al desarrollar una función de negocio y luego aparecen aquí para activarlas con un ámbito de datos.',
-      objectEnabled: '{{enabled}} de {{total}} activadas',
-      objectOff: 'Desactivado',
-      enableAll: 'Activar todo',
-      viewOnly: 'Solo ver',
-      disableAll: 'Desactivar todo',
-      sameAsView: 'Igual que ver ({{scope}})',
-      sameAsObjectView: 'Igual que ver {{object}} ({{scope}})',
-      needsView: 'Requiere ver {{object}}',
-      scopeFor: 'Ámbito de datos de {{action}}',
-      scopeForSlot: '{{action}}: {{scope}}',
-      managed: 'Gestionado por la aplicación',
-      unrestrictedTitle: 'Todos los permisos (sin restricciones)',
-      unrestrictedDescription:
-        'Este rol abre todas las páginas y realiza todas las operaciones sobre todos los datos, incluidas las páginas y operaciones que se añadan después. No hay nada que configurar.',
-      confirmDisable_one:
-        'Desactivar {{actions}} también desactiva {{dependents}}, que lo necesita.',
-      confirmDisable_other:
-        'Desactivar {{actions}} también desactiva {{dependents}}, que lo necesitan.',
-      confirm: 'Desactivar',
-      dismiss: 'Entendido',
-      noticeScopeReset_one:
-        '{{actions}} vuelve a seguir el ámbito de ver ({{view}}).',
-      noticeScopeReset_other:
-        '{{actions}} vuelven a seguir el ámbito de ver ({{view}}).',
-      noticeAutoEnabled: 'También se activó lo que esto necesita: {{actions}}.',
-      noticeStaysOff: '{{action}} sigue desactivado.',
-      noticeTurnOnFirst_one:
-        'Necesita {{actions}}, que nunca se activa automáticamente. Actívalo primero.',
-      noticeTurnOnFirst_other:
-        'Necesita {{actions}}, que nunca se activan automáticamente. Actívalos primero.',
-      noticeManagedRequirement_one:
-        'Necesita {{actions}}, que gestiona la aplicación y no se puede activar aquí.',
-      noticeManagedRequirement_other:
-        'Necesita {{actions}}, que gestiona la aplicación y no se pueden activar aquí.',
-      noticeManagedDependent_one:
-        'No se desactivó nada: {{actions}} lo gestiona la aplicación y lo necesita.',
-      noticeManagedDependent_other:
-        'No se desactivó nada: {{actions}} los gestiona la aplicación y lo necesitan.',
-      attention_many: '{{count}} páginas requieren atención',
-      confirmDisable_many:
-        'Desactivar {{actions}} también desactiva {{dependents}}, que lo necesitan.',
-      noticeScopeReset_many:
-        '{{actions}} vuelven a seguir el ámbito de ver ({{view}}).',
-      noticeTurnOnFirst_many:
-        'Necesita {{actions}}, que nunca se activan automáticamente. Actívalos primero.',
-      noticeManagedRequirement_many:
-        'Necesita {{actions}}, que gestiona la aplicación y no se pueden activar aquí.',
-      noticeManagedDependent_many:
-        'No se desactivó nada: {{actions}} los gestiona la aplicación y lo necesitan.',
-    },
-    recordScope: 'Alcance de registros',
-    levelFor: 'Alcance de {{name}}',
+    open: 'Abrir la configuración del sistema',
+    leave: 'Salir de la configuración del sistema',
+    search: 'Buscar en la configuración',
+    clearSearch: 'Borrar búsqueda',
+    noMatches: 'No hay ajustes coincidentes',
   },
-  'auth.preparingSession': 'Preparando tu sesión…',
-  'auth.connectionFailed': 'No se pudo conectar',
-  'auth.connectionFailedDescription':
-    'No se pudo preparar la conexión en tiempo real. Vuelve a intentarlo para entrar en la aplicación o cierra la sesión.',
   'auth.passwordResetSuccess':
     'Se ha restablecido tu contraseña. Inicia sesión con la nueva contraseña.',
   'auth.requestNewResetLink': 'Solicitar un nuevo enlace de restablecimiento',
@@ -610,7 +409,7 @@ const system: SystemResource = {
   'status.reloadPage': 'Recargar página',
   'status.retryFailedDescription':
     'Sigue sin poder cargarse. Recargar toda la página puede ayudar; los cambios no guardados de esta página podrían perderse.',
-  'navigation.brandHome': 'Inicio de NocoSupport',
+  'navigation.brandHome': 'Inicio de {{title}}',
   'navigation.brandApps': 'Aplicaciones de NocoBase',
   'routeOverlay.close': 'Cerrar',
   'routeOverlay.discardTitle': '¿Descartar los cambios?',
@@ -627,7 +426,7 @@ const system: SystemResource = {
     buildReliableSystems: 'Construye sistemas de negocio fiables',
   },
   home: {
-    platform: 'NocoBase · Plataforma de aplicaciones nativa de IA',
+    platform: 'Construye sistemas de negocio fiables con AI + NocoBase',
     title: 'Descríbelo y tu Agent lo construye',
     description:
       'Esta aplicación se desarrolla conversando con tu Coding Agent. Cuéntale con palabras sencillas lo que necesita el negocio y escribirá las páginas, los modelos de datos, las API y los procesos de negocio en este proyecto.',
@@ -655,190 +454,84 @@ const system: SystemResource = {
     },
     capabilitiesTitle: 'Capacidades integradas',
     capabilitiesDescription:
-      'Tu Agent las usa directamente en lugar de crearlas desde cero. Abre una para obtener un prompt que puedes editar y copiar.',
-    viewPrompts: 'Ver prompts ({{count}})',
+      'Estas funciones ya están listas para usar, y tu Agent las reutiliza cuando construye el negocio.',
     prompt: {
-      label: 'Prompt',
-      hint: 'Edita el prompt para adaptarlo a tu negocio antes de copiarlo. Los cambios no se guardan al cerrar el cuadro de diálogo.',
       copy: 'Copiar',
       copiedShort: 'Copiado',
       copied: 'Prompt copiado',
       copyFailed:
         'No se puede copiar. Selecciona el texto y cópialo manualmente.',
-      reset: 'Restaurar predeterminado',
     },
     capabilities: {
       auth: {
         title: 'Autenticación',
         description:
-          'Inicio de sesión, registro, restablecimiento de contraseña e inicio de sesión único corporativo.',
-        prompts: {
-          disableSignUp: {
-            label: 'Cerrar el registro',
-            text: 'Esta aplicación es solo para empleados de la empresa. Los administradores crean todas las cuentas.\nDesactiva el autorregistro y quita el enlace de registro de la página de inicio de sesión.\nLos empleados existentes deben poder seguir iniciando sesión con sus cuentas y contraseñas.\nMantén el enlace de contraseña olvidada.',
-          },
-          companySso: {
-            label: 'SSO corporativo',
-            text: 'Permite que los empleados inicien sesión con la plataforma de identidad de la empresa mediante OIDC.\n\nMantén el inicio de sesión con cuenta y contraseña y añade un botón Cuenta corporativa.\nEl botón abre la plataforma de identidad de la empresa. Tras iniciar sesión correctamente, vuelve a la página de inicio de la aplicación.\n\nPermite que el primer inicio de sesión cree una cuenta en la aplicación, identificada por el identificador de usuario estable de la plataforma.\nNo vincules cuentas automáticamente por coincidencia de nombre o correo electrónico. Las cuentas nuevas usan los permisos predeterminados de la aplicación.\n\nEnumera la información que debe proporcionar el administrador de la plataforma de identidad y la URL de retorno que debe registrar.',
-          },
-          apiKeys: {
-            label: 'Claves de API',
-            text: 'Añade una entrada Claves de integración al menú de usuario, usando la capacidad de claves de API integrada en la aplicación.\nLos empleados gestionan solo las claves que han creado, indicando una finalidad y un periodo de validez en días.\nMuestra la clave completa una sola vez tras crearla, con un aviso para copiarla y guardarla de inmediato.\nMuestra en la lista el nombre de cada clave, un fragmento identificable, el estado, la caducidad y el último uso, y permite revocarla tras una confirmación.\nNo muestres nunca la clave completa en la lista, los registros ni los detalles.',
-          },
-        },
-      },
-      dataSources: {
-        title: 'Fuentes de datos',
-        description:
-          'Elige la base de datos de la aplicación y usa datos de negocio de bases de datos externas existentes.',
-        prompts: {
-          postgres: {
-            label: 'Cambiar de base de datos',
-            text: 'Cambia la base de datos de la aplicación de SQLite a PostgreSQL.\nLee los datos de conexión de la configuración de ejecución del servidor, no del código fuente.\nExplica qué controlador de base de datos hay que instalar y qué ajustes hay que rellenar, y recuérdame que los datos existentes no se migran automáticamente.',
-          },
-          externalDatabase: {
-            label: 'Base de datos externa',
-            text: 'Conecta la base de datos financiera existente de la empresa como fuente de datos externa de solo lectura; no modifiques sus tablas.\nRelaciona los registros por número de proveedor y añade una sección Liquidación a los detalles del proveedor que muestre el ciclo de liquidación, el límite de crédito y el estado de liquidación, indicando su origen.\nSigue leyendo los datos de contacto del proveedor de la base de datos de la aplicación y lee los datos de liquidación directamente de la base de datos externa sin importarlos.\nLee las credenciales de conexión de la configuración de ejecución del servidor.',
-          },
-        },
+          'Inicio de sesión, registro, restablecimiento de contraseña, verificación en dos pasos e inicio de sesión único corporativo.',
       },
       authorization: {
         title: 'Permisos',
         description:
-          'Controla quién puede abrir qué páginas, ejecutar qué acciones y ver qué registros.',
-        prompts: {
-          jobs: {
-            label: 'Puestos',
-            text: 'Crea los puestos Solicitante de compras y Revisor de pedidos para la aplicación.\nLos solicitantes de compras pueden entrar en la página de pedidos y ver los pedidos que han solicitado.\nLos revisores de pedidos pueden entrar en la página de pedidos, ver pedidos y aprobar o rechazar los pedidos pendientes.\nSolo los administradores de la aplicación pueden cambiar los permisos y las asignaciones.\nUsa la capacidad de autorización existente de la aplicación para que los administradores puedan ajustar los permisos y asignar personas más adelante.',
-          },
-          dataScopes: {
-            label: 'Ámbitos de datos',
-            text: 'Haz que los solicitantes de compras vean solo sus propios pedidos, usando el campo de solicitante del pedido para determinar a quién pertenece.\nLos revisores de pedidos pueden ver todos los pedidos y tramitar las aprobaciones pendientes.\nLos administradores pueden ajustar el ámbito de visualización de pedidos de cada puesto en su conjunto de permisos.',
-          },
-          restrictions: {
-            label: 'Restricciones',
-            text: 'Bob está ayudando temporalmente a revisar pedidos de compra y solo puede ver pedidos de 2.000 o menos.\nAñade un límite de importe a su acción Ver pedidos, manteniendo su puesto y sus ámbitos de datos actuales.\nAplica el límite a sus propios pedidos y a los pedidos compartidos con él.\nLos administradores pueden cambiar el importe o quitar la regla; antes de quitarla, explica que su ámbito visible puede ampliarse.',
-          },
-        },
+          'Controla quién abre qué páginas, realiza qué acciones y ve qué datos.',
       },
       workflow: {
         title: 'Flujos de trabajo',
         description:
-          'Haz avanzar los registros de negocio por etapas, con esperas, tiempos de espera agotados, reintentos y un historial de quién hizo qué.',
-        prompts: {
-          stages: {
-            label: 'Etapas',
-            text: 'Añade un proceso a los pedidos de compra: Pendiente de aprobación → Pendiente de compra → Recibido → Completado.\nLos revisores aprueban o rechazan; un rechazo exige un motivo y devuelve el pedido al solicitante para que lo corrija y lo vuelva a enviar.\nCuando el comprador realiza la compra, el pedido queda pendiente de compra; confirmar la entrega con un albarán firmado lo pasa a Recibido, y la confirmación del solicitante lo completa.\nLos detalles del pedido ofrecen solo las acciones de la etapa actual, y las ediciones normales no pueden cambiar la etapa.\nComprueba las etapas y la información obligatoria en el servidor, y no sobrescribas nunca un resultado que otra persona ya haya enviado.',
-          },
-          backgroundExport: {
-            label: 'Exportación en segundo plano',
-            text: 'Añade una página de informe de pedidos que exporte los pedidos existentes a CSV.\nTras el envío, la exportación queda a la espera de procesarse, se genera en segundo plano y termina con un enlace de descarga.\nMuestra la etapa actual, el nombre del archivo, el número de pedidos exportados y los registros de envío y de procesamiento del sistema.\nReintenta según las reglas las generaciones fallidas y conserva el fallo definitivo para que lo gestione el responsable; volver a ejecutarla no debe crear archivos de informe duplicados.\nMantén visibles el progreso y el resultado tras actualizar la página, y permite exportar pedidos solo a las personas autorizadas.',
-          },
-          history: {
-            label: 'Historial',
-            text: 'Muestra la etapa actual y el historial de procesamiento en los detalles del pedido.\nCada entrada muestra quién actuó, cuándo, la acción, la etapa anterior y la posterior, y el motivo del rechazo o el albarán firmado, si los hay.\nMarca las acciones realizadas automáticamente como hechas por el sistema.\nConserva el progreso y el historial tras actualizar la página, para poder revisar todo el proceso una vez completado.',
-          },
-        },
+          'Haz avanzar los registros de negocio por etapas, con esperas, tiempos de espera y reintentos.',
       },
       scheduler: {
-        title: 'Tareas programadas',
+        title: 'Trabajos programados',
         description:
-          'Ejecuta trabajo de negocio a horas fijas y consulta la próxima ejecución y sus resultados.',
-        prompts: {
-          reminder: {
-            label: 'Recordatorio diario',
-            text: 'Añade un recordatorio de pedidos pendientes a la aplicación de pedidos existente.\n\nA las 09:00, hora de Pekín, cada día laborable, busca los pedidos pendientes de aprobación, agrúpalos por revisor y envía a cada revisor una notificación en la aplicación.\nIncluye el número de pedidos pendientes y un enlace a la lista de pedidos pendientes. No envíes nada si no hay pedidos pendientes.\nLos administradores pueden ver la programación y los registros de ejecución, y pausar o reanudar los recordatorios.',
-          },
-          weeklyReport: {
-            label: 'Informe semanal',
-            text: 'A las 08:00, hora de Pekín, cada lunes, genera el resumen de ventas de la semana anterior y avisa al responsable de ventas.\nIncluye los ingresos por ventas, el número de pedidos y los totales por región. Los administradores pueden ver la tarea y los registros de ejecución.',
-          },
-        },
+          'Ejecuta tareas de negocio según un calendario y consulta cuándo se ejecuta cada trabajo y cómo ha ido.',
       },
       notification: {
         title: 'Notificaciones',
         description:
-          'Envía mensajes en la aplicación, correos electrónicos o mensajes de bots de grupo cuando ocurre algo.',
-        prompts: {
-          inApp: {
-            label: 'Mensaje en la aplicación',
-            text: 'Añade la aprobación de pedidos a la aplicación actual y notifica los resultados a los solicitantes mediante mensajes en la aplicación.\n\nLos pedidos incluyen un número, un nombre, un solicitante, un importe y un estado de aprobación.\nLos solicitantes pueden ver sus propios pedidos. Los revisores pueden ver los pedidos pendientes y aprobarlos o rechazarlos. Reutiliza las funciones de pedidos y aprobación existentes, si las hay.\n\nTras la aprobación o el rechazo, envía un único mensaje en la aplicación solo al solicitante del pedido.\nEl título indica si el pedido se ha aprobado o rechazado. El cuerpo incluye el número del pedido, el nombre y el resultado de la aprobación.\nAl hacer clic en el mensaje se abren los detalles del pedido correspondiente.\nNo envíes nada mientras la aprobación esté pendiente. Notifica solo una vez el mismo resultado de aprobación.\nUn fallo en la notificación no afecta al resultado de aprobación guardado.',
-          },
-          email: {
-            label: 'Correo electrónico',
-            text: 'Añade el correo electrónico a las notificaciones de aprobación de pedidos existentes, usando el canal de correo electrónico configurado en la aplicación.\n\nCuando un pedido se apruebe o se rechace, envía el resultado al correo electrónico de la cuenta del solicitante.\nIncluye el número del pedido en el asunto y el nombre del pedido y el resultado en el cuerpo.\nMantén los mensajes en la aplicación existentes. Si el solicitante no tiene dirección de correo electrónico, envía solo el mensaje en la aplicación.\nUn fallo en el correo electrónico no debe afectar al resultado de la aprobación ni al mensaje en la aplicación.',
-          },
-        },
+          'Envía mensajes por la bandeja de entrada, el correo o bots de chat cuando ocurran eventos de negocio.',
       },
       mail: {
-        title: 'Correo',
+        title: 'Correo electrónico',
         description:
-          'Conecta buzones personales y lee, responde y envía correo de negocio.',
-        prompts: {
-          providers: {
-            label: 'Proveedor de correo',
-            text: 'Configura mailbox.org para la aplicación en mail.providers de la configuración del servidor:\n- Servidor de entrada IMAP: imap.mailbox.org, puerto 993, SSL/TLS.\n- Servidor de salida SMTP: smtp.mailbox.org, puerto 465, SSL/TLS.\nLos usuarios introducen su propia dirección de correo, nombre de usuario y contraseña en la página de cuentas de buzón y eligen la fecha desde la que se hará la primera sincronización; no escribas nunca las contraseñas de los buzones en la configuración ni en el código fuente.',
-          },
-          mailCenter: {
-            label: 'Centro de correo',
-            text: 'El correo está integrado en esta aplicación; reutilízalo en lugar de volver a crearlo o de instalar otro plugin.\nAñade a la navegación las páginas Centro de correo y Cuentas de buzón, usando el espacio de trabajo de correo y las páginas de cuentas de buzón que proporciona la capacidad de correo.\nLos usuarios pueden conectar sus propios buzones, sincronizar los mensajes entrantes, leer los mensajes y sus adjuntos y responder, conservando el asunto original y el contexto de la conversación y dirigiendo la respuesta al remitente original.\nCada usuario trabaja con sus propios buzones conectados.',
-          },
-          correspondence: {
-            label: 'Correos de clientes',
-            text: 'Añade una sección de correspondencia a los detalles del cliente, reutilizando los componentes de lectura y redacción de correo integrados en la aplicación.\nMuestra los mensajes cuyo remitente o destinatario coincida con las direcciones de correo de los contactos del cliente actual. Los comerciales pueden leer los mensajes, ver los adjuntos y responder usando sus propios buzones conectados.',
-          },
-        },
+          'Conecta buzones de Gmail, Microsoft 365 o IMAP para leer, responder y enviar correo de negocio.',
       },
       file: {
-        title: 'Archivos',
+        title: 'Almacenamiento de archivos',
         description:
-          'Sube archivos, adjúntalos a registros y previsualízalos o descárgalos.',
-        prompts: {
-          attachments: {
-            label: 'Adjuntos',
-            text: 'Añade adjuntos de compra a mi aplicación de gestión de pedidos existente.\n\nAñade una zona de adjuntos a los detalles del pedido. Cada pedido puede tener varios archivos, incluidos PDF, imágenes y DOCX.\nMuestra los nombres y tamaños de archivo, con acciones para previsualizar, descargar y quitar adjuntos.\nTras subirlos, permite a los usuarios guardar los adjuntos en el pedido actual. Mantenlos disponibles cuando se vuelva a abrir el pedido.\nCualquier persona con acceso a un pedido puede ver y descargar sus adjuntos. Los solicitantes y los revisores pueden añadir o quitar adjuntos.\nQuitar un adjunto solo lo desvincula del pedido actual; conserva el archivo.',
-          },
-          avatar: {
-            label: 'Avatar',
-            text: 'Añade un avatar a cada empleado, con una imagen por empleado.\nPermite subir y sustituir el avatar, y muéstralo en las listas y los detalles de empleados.\nUsa el nuevo avatar tras sustituirlo y mantenlo visible después de actualizar la página.',
-          },
-        },
+          'Elige dónde se guardan los adjuntos y los archivos subidos.',
       },
-      i18n: {
-        title: 'Idiomas',
+      agents: {
+        title: 'Agent de IA',
         description:
-          'Cambia el idioma de la interfaz, añade idiomas y define el predeterminado.',
-        prompts: {
-          addLanguage: {
-            label: 'Añadir un idioma',
-            text: 'Añade el español a mi aplicación. Traduce la interfaz y los mensajes del servidor, y añade el español al menú de idiomas.',
-          },
-          defaultLanguage: {
-            label: 'Idioma predeterminado',
-            text: 'Haz que el chino simplificado sea el idioma predeterminado de la aplicación para quienes no hayan elegido ninguno. Mantén el inglés disponible en el menú de idiomas.',
-          },
-        },
+          'El asistente integrado para conversar, con skills, elección de modelo y seguimiento del uso.',
       },
-      theme: {
-        title: 'Temas',
+      knowledge: {
+        title: 'Base de conocimiento',
         description:
-          'Ajusta los colores, las fuentes y la densidad, y cambia entre claro y oscuro.',
-        prompts: {
-          changeTheme: {
-            label: 'Cambiar un tema',
-            text: 'Actualiza el tema Compacto: usa el azul como color principal y aumenta ligeramente el radio de las esquinas. Mantén las fuentes, los tamaños de texto y el espaciado compacto actuales.',
-          },
-          newTheme: {
-            label: 'Nuevo tema',
-            text: 'Crea un tema Bosque con el verde como color principal, fondos suaves, esquinas moderadamente redondeadas y sombras sutiles.',
-          },
-        },
+          'Organiza documentos y pautas del equipo, búscalos por significado y ofrécelos como contexto al Agent de IA.',
+      },
+      users: {
+        title: 'Usuarios',
+        description: 'Invita a miembros y gestiona cuentas y departamentos.',
+      },
+      apiKeys: {
+        title: 'Claves de API',
+        description:
+          'Emite claves para integraciones y scripts, y consúltalas o revócalas en cualquier momento.',
+      },
+      databaseExplorer: {
+        title: 'Explorador de base de datos',
+        description:
+          'Consulta en modo de solo lectura las tablas, los campos, los índices y las restricciones de las bases de datos de la aplicación.',
+      },
+      appearance: {
+        title: 'Apariencia e idioma',
+        description:
+          'Cambia el tema, el modo claro u oscuro y el idioma de la interfaz.',
       },
     },
   },
   appearance: {
     title: 'Apariencia',
-    mode: 'Modo de color',
+    mode: 'Esquema de color',
     preset: 'Tema',
     light: 'Claro',
     dark: 'Oscuro',
@@ -847,6 +540,7 @@ const system: SystemResource = {
       default: 'Amplio',
       compact: 'Compacto',
     },
+    saveFailed: 'No se pudo guardar tu preferencia. Inténtalo de nuevo.',
   },
   app: {
     title: 'NocoSupport',
@@ -929,6 +623,13 @@ const system: SystemResource = {
     rangePlaceholder: 'Elige un intervalo de fechas',
     clear: 'Borrar',
   },
+  'network.offline': 'No tienes conexión. Comprueba tu conexión de red.',
+  'network.unstable':
+    'La conexión de red es inestable, por lo que las páginas no pueden actualizarse automáticamente por ahora. Reconectando…',
+  'network.retry': 'Reintentar ahora',
+  'network.showMore': 'Mostrar el aviso completo',
+  'network.showLess': 'Mostrar menos',
+  'navigation.contentFailed': 'No se pudo cargar esta navegación.',
 };
 
 export default system;

@@ -15,8 +15,8 @@ import { renderSupport, type Grants } from '../helpers/support-client.js';
 
 afterEach(cleanup);
 
-const manager: Grants = { 'settings:support.imGroups': ['read', 'update'] };
-const reader: Grants = { 'settings:support.imGroups': ['read'] };
+const manager: Grants = { 'resource:support.imGroups': ['read', 'update'] };
+const reader: Grants = { 'resource:support.imGroups': ['read'] };
 const feishuGroup = {
   id: 'group-1',
   chatId: 'oc_1',
@@ -139,7 +139,7 @@ it('lists one channel’s groups under its own name, with what waits; reading is
 
 it('links to the settings, in a drawer over the page, for who may read them, with no setup guide of its own', async () => {
   await setup(
-    { ...reader, 'settings:support.feishu': ['read'] },
+    { ...reader, 'resource:support.feishu': ['read'] },
     { feishu: [] },
     '/channel-groups/feishu',
   );
@@ -327,7 +327,7 @@ it('leaves a channel’s settings with its connection, and says where its groups
     </Routes>,
     {
       api,
-      grants: { 'settings:support.feishu': ['read', 'update'] },
+      grants: { 'resource:support.feishu': ['read', 'update'] },
       route: '/settings/feishu',
     },
   );

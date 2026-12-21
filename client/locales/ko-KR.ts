@@ -1,5 +1,4 @@
 // The application's own copy in Korean; keys, nesting and order follow en-US.ts.
-import inbox from '../extensions/nocobase-inbox/locales/ko-KR.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/ko-KR.js';
 import type { AppResource } from './en-US.js';
 import system from './template/ko-KR.js';
@@ -2534,15 +2533,11 @@ const koKR: AppResource = {
     },
   },
   ...system,
-  ...inbox,
   fileUi: {
     ...fileUi.fileUi,
     'files.previewUnavailable':
       '이 파일은 여기서 미리 볼 수 없습니다. 내려받아 여세요.',
   },
-  'inbox.description': '결정을 기다리는 승인과 나에게 온 알림입니다.',
-  'inbox.outcomes.approved': '승인됨',
-  'inbox.outcomes.rejected': '반려됨',
   integrations: {
     setUp: '설정',
     manage: '관리',
@@ -2776,52 +2771,11 @@ const koKR: AppResource = {
   app: { ...system.app, title: 'NocoSupport' },
   'navigation.brandHome': 'NocoSupport 홈',
   'routeOverlay.openPage': '전체 페이지 열기',
+  // The template's wording before it dropped this key; the sign-in flow here still reads it.
+  'auth.preparingSession': '세션을 준비하는 중…',
   settings: {
     ...system.settings,
-    assignedRoles: '할당된 역할',
-    backToSource: '이전 페이지로 돌아가기',
-    editUser: '사용자 편집',
-    noAssignedRoles: '할당된 역할 없음',
-    noRoleAccess:
-      '이 사용자는 로그인하고 계정 기본 기능을 사용할 수 있습니다. 역할로 부여된 업무 접근 권한은 없습니다.',
-    noRolesFound: '역할을 찾을 수 없습니다.',
-    revokeRoleHint: '목록의 역할로 부여된 접근 권한이 제거됩니다.',
-    revokeRoleTitle: '"{{name}}"의 역할을 회수할까요?',
-    roleFilterIncomplete: '역할 범위와 역할을 모두 선택하거나 필터를 지우세요.',
-    searchRoles: '역할 검색',
-    selectRoles: '역할 선택',
-    total_one: '사용자 {{count}}명',
-    total_other: '사용자 {{count}}명',
-    usersDescription: '계정, 접근 권한, 활성 세션을 관리합니다.',
-    invalidEmail: '올바른 이메일 주소를 입력하세요',
-    userActionSaved: {
-      disable: '사용자 "{{name}}"을(를) 비활성화했습니다',
-      enable: '사용자 "{{name}}"을(를) 활성화했습니다',
-      revokeSessions: '"{{name}}"의 활성 세션을 해지했습니다',
-    },
-    roleFilter: '역할로 필터',
-    disableTitle: '사용자 "{{name}}"을(를) 비활성화할까요?',
-    disableHint: '이 사용자는 로그인할 수 없으며 기존 세션이 종료됩니다.',
-    enableTitle: '사용자 "{{name}}"을(를) 활성화할까요?',
-    enableHint: '이 사용자가 다시 로그인할 수 있습니다.',
-    revokeTitle: '"{{name}}"의 세션을 해지할까요?',
-    revokeHint: '이 사용자는 다시 로그인해야 합니다.',
-    passwordPolicy: '비밀번호가 현재 비밀번호 정책을 충족하지 않습니다.',
     categories: { business: '업무 구성' },
-    resetPassword: {
-      action: '비밀번호 재설정',
-      title: '"{{name}}"의 비밀번호 재설정',
-      description:
-        '새 비밀번호를 안전한 방법으로 알려 주세요. 로그인한 뒤 계정 메뉴에서 바꿀 수 있습니다.',
-      new: '새 비밀번호',
-      hint: '8자 이상',
-      confirm: '새 비밀번호 확인',
-      save: '비밀번호 재설정',
-      tooShort: '새 비밀번호는 8자 이상이어야 합니다',
-      tooLong: '새 비밀번호는 최대 128자입니다',
-      mismatch: '두 비밀번호가 일치하지 않습니다',
-      saved: '"{{name}}"의 비밀번호를 재설정했습니다',
-    },
     userViews: {
       label: '계정 종류',
       staff: '직원',
@@ -2857,7 +2811,6 @@ const koKR: AppResource = {
       tasks: '작업',
       approvals: '승인',
     },
-    sections: { support: '지원' },
     companies: { title: '회사' },
     contacts: { title: '연락처' },
     companyServices: { title: '고객의 서비스' },
@@ -5730,6 +5683,13 @@ const koKR: AppResource = {
       page: {
         description:
           '지원 시스템을 다른 시스템과 잇는 모든 연결을 용도별로 묶었습니다.',
+      },
+    },
+    // What the deletion guard (`server/providers/support.ts`) asks for, said before it refuses.
+    '@nocobase/app-plugin-users': {
+      management: {
+        deleteHint:
+          '계정이 삭제되어 더 이상 로그인할 수 없습니다. 이 작업은 되돌릴 수 없습니다. 완료되지 않은 티켓이나 작업, 대기 중인 승인, 회사 또는 연락처를 담당하는 사람은 삭제할 수 없으니 먼저 인계하세요.',
       },
     },
   },

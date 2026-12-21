@@ -9,7 +9,8 @@ import type { SystemResource } from '../system/en-US.js';
 const system: SystemResource = {
   databaseExplorer: {
     title: 'Penjelajah basis data',
-    description: 'Telusuri koneksi basis data, tabel, dan field aplikasi.',
+    description:
+      'Telusuri koneksi basis data, struktur tabel, indeks, dan batasan (read-only).',
     connection: 'Koneksi',
     chooseConnection: 'Pilih koneksi',
     defaultConnection: 'Default',
@@ -23,16 +24,16 @@ const system: SystemResource = {
     clearSearch: 'Hapus pencarian',
     tableCount_one: '{{count}} tabel',
     tableCount_other: '{{count}} tabel',
-    tablesMatched_one: '{{count}} dari {{total}} tabel cocok',
-    tablesMatched_other: '{{count}} dari {{total}} tabel cocok',
+    tablesMatched_one: '{{count}} tabel cocok dari {{total}}',
+    tablesMatched_other: '{{count}} tabel cocok dari {{total}}',
     loadingTables_one: 'Memuat tabel… {{count}} sudah dibaca',
     loadingTables_other: 'Memuat tabel… {{count}} sudah dibaca',
     truncated_one:
-      'Hanya {{count}} tabel pertama yang ditampilkan; pencarian hanya mencakup tabel ini.',
+      'Hanya {{count}} tabel pertama yang ditampilkan; pencarian hanya mencakup tabel tersebut.',
     truncated_other:
       'Hanya {{count}} tabel pertama yang ditampilkan; pencarian hanya mencakup tabel-tabel ini.',
     partial_one:
-      'Pemuatan berhenti setelah {{count}} tabel; pencarian hanya mencakup tabel-tabel ini.',
+      'Pemuatan berhenti setelah {{count}} tabel; pencarian hanya mencakup tabel tersebut.',
     partial_other:
       'Pemuatan berhenti setelah {{count}} tabel; pencarian hanya mencakup tabel-tabel ini.',
     selectedHidden:
@@ -48,14 +49,14 @@ const system: SystemResource = {
     schema: 'Skema',
     fields: 'Field',
     fieldsOf: 'Field dari {{table}}',
-    searchFields: 'Cari berdasarkan nama, judul, atau tipe field',
+    searchFields: 'Cari berdasarkan nama, judul, deskripsi, atau tipe field',
     fieldCount_one: '{{count}} field',
     fieldCount_other: '{{count}} field',
-    fieldsMatched_one: '{{count}} dari {{total}} field cocok',
-    fieldsMatched_other: '{{count}} dari {{total}} field cocok',
+    fieldsMatched_one: '{{count}} field cocok dari {{total}}',
+    fieldsMatched_other: '{{count}} field cocok dari {{total}}',
     column: {
       field: 'Field',
-      type: 'Tipe',
+      type: 'Tipe dan atribut',
       nullable: 'Boleh kosong',
       references: 'Merujuk ke',
     },
@@ -90,6 +91,73 @@ const system: SystemResource = {
       noTables: 'Koneksi ini tidak memiliki tabel',
       noFields: 'Tabel ini tidak memiliki field',
       noResults: 'Tidak ada hasil',
+      unresolvable:
+        'Definisi tabel yang tersimpan tidak cocok dengan basis data sehingga tidak dapat ditampilkan. Minta administrator untuk menyelaraskannya.',
+      nameConflict:
+        'Nama sebuah tabel tidak sesuai aturan penamaan koneksi, atau dua tabel mendapat nama yang sama menurut aturan tersebut, sehingga tabel tidak dapat didaftarkan. Ganti nama tabel atau ubah pengaturan penamaan koneksi.',
+      tableNameConflict:
+        'Nama tabel ini tidak sesuai aturan penamaan koneksi atau sama dengan tabel lain, sehingga detailnya tidak dapat ditampilkan. Ganti nama tabel atau ubah pengaturan penamaan koneksi.',
+      readDenied: 'Akun basis data tidak diizinkan membaca skema ini',
+      invalidRequest: 'Basis data menolak permintaan ini',
+      timeout: 'Basis data tidak merespons tepat waktu',
+    },
+    refresh: 'Muat ulang',
+    tableComment: 'Komentar:',
+    structureView: 'Tampilan struktur',
+    view: { logical: 'Definisi logis', physical: 'Struktur fisik' },
+    attribute: {
+      default: 'Default {{value}}',
+      autoIncrement: 'Auto-increment',
+      unique: 'Unik',
+      length: 'Panjang {{value}}',
+      precision: 'Presisi {{value}}',
+      values_one: '{{count}} opsi',
+      values_other: '{{count}} opsi',
+    },
+    relation: {
+      belongsTo: 'Many to one',
+      hasOne: 'One to one',
+      hasMany: 'One to many',
+      belongsToMany: 'Many to many',
+    },
+    indexes: 'Indeks',
+    constraints: 'Batasan',
+    itemCount_one: '{{count}} item',
+    itemCount_other: '{{count}} item',
+    index: { partial: 'Parsial', valid: 'Valid', invalid: 'Tidak valid' },
+    sql: {
+      viewDefinition: 'Definisi view (SQL read-only)',
+      copy: 'Salin SQL',
+      copied: 'SQL disalin',
+      copyFailed: 'Tidak dapat menyalin SQL',
+      expand: 'Tampilkan semua',
+      collapse: 'Tampilkan lebih sedikit',
+    },
+    physical: {
+      loading: 'Membaca struktur fisik',
+      columns: 'Kolom',
+      foreignKeys: 'Foreign key',
+      indexes: 'Indeks',
+      constraints: 'Batasan unik dan check',
+      noDefault: 'Tanpa default',
+    },
+    warning: {
+      partial: 'Hanya sebagian {{aspect}} yang dapat dibaca.',
+      incomplete: 'Hanya sebagian {{aspect}} yang dapat dibaca.',
+      unsupported: 'Basis data ini tidak melaporkan {{aspect}}.',
+      jsonDefault:
+        'Default field JSON bukan JSON yang valid; ditampilkan apa adanya dari basis data.',
+    },
+    aspect: {
+      columns: 'kolom',
+      primaryKey: 'primary key',
+      uniqueConstraints: 'batasan unik',
+      indexes: 'indeks',
+      foreignKeys: 'foreign key',
+      checkConstraints: 'batasan check',
+      comments: 'komentar',
+      viewDefinition: 'definisi view',
+      unknown: 'struktur',
     },
   },
   pendingFeedback: {
@@ -151,16 +219,6 @@ const system: SystemResource = {
     edgeHelp: 'Tekan Enter atau Spasi untuk memilih transisi.',
   },
   settings: {
-    workflows: {
-      title: 'Manajemen alur kerja',
-      description: 'Lihat definisi alur kerja dan riwayat eksekusi.',
-      definitions: 'Definisi',
-      executions: 'Eksekusi',
-      managementHint:
-        'Di repositori proyek Anda, beri tahu Agen alur kerja yang ingin Anda buat, ubah, atau hapus.',
-      documentation: 'Lihat dokumentasi',
-      emptyExecutions: 'Belum ada eksekusi alur kerja yang tercatat.',
-    },
     listChanged: 'Daftar telah berubah. Coba lagi.',
     setup: {
       title: 'Prasyarat fitur',
@@ -180,88 +238,10 @@ const system: SystemResource = {
     },
     permissionManagement: 'Manajemen izin',
     defaultAccess: {
-      kindBusiness: 'operasi bisnis',
-      kindTable: 'tabel data',
-      kindLabel: '{{title}} ({{kind}})',
-      noResourcesShort: 'Tidak ada objek yang dapat dikonfigurasi',
-      scopeInvalid:
-        'Pilih cakupan data yang valid atau lengkapi kondisi filternya.',
-      deleteChanged:
-        'Aturan ini telah diubah atau dihapus. Daftar telah dimuat ulang; periksa lagi sebelum menghapus.',
-      filterDescription:
-        'Terapkan kondisi pada draf aturan ini, lalu simpan aturan agar kondisinya berlaku.',
-      fieldLabels: {
-        name: 'Nama',
-        id: 'ID',
-      },
-      delete: 'Hapus',
       title: 'Cakupan data default',
-      description:
-        'Menambahkan akses data bagi pengguna yang memiliki izin operasi, digabungkan dengan cakupan dari peran dan tetap tunduk pada aturan pembatasan.',
-      manage: 'Kelola cakupan data default',
-      new: 'Cakupan default baru',
-      edit: 'Detail cakupan default',
-      resource: 'Objek bisnis',
-      chooseResource: 'Pilih objek bisnis',
-      action: 'Operasi',
-      scope: 'Cakupan data',
-      scopes: 'Operasi dan cakupan data',
-      none: 'Tanpa cakupan default',
-      all: 'Semua data',
-      custom: 'Filter kustom',
-      records: 'Data terpilih ({{count}})',
-      retained: 'Pertahankan konfigurasi yang ada',
-      search: 'Cari objek bisnis atau kunci',
-      noResources:
-        'Setiap objek bisnis yang tersedia sudah memiliki aturan default, atau tidak ada objek yang dapat dikonfigurasi.',
-      unsupported:
-        'Aturan ini berisi konfigurasi yang tidak ada di katalog plugin saat ini. Konfigurasi tersebut dipertahankan dan hanya dapat dilihat.',
-      changed:
-        'Aturan ini diubah atau dihapus saat Anda mengedit. Muat ulang sebelum menyimpan. Draf Anda belum disimpan.',
-      duplicate:
-        'Kunci atau objek bisnis ini sudah memiliki aturan default. Gunakan kunci lain atau edit aturan yang ada.',
-      invalid:
-        'Konfigurasi tidak diterima. Periksa objek bisnis, operasi, dan cakupan datanya.',
-      keyRequired: 'Masukkan kunci selain options, subjects, atau records.',
-      resourceRequired: 'Pilih objek bisnis.',
-      reload: 'Muat ulang aturan',
-      saved: 'Cakupan default “{{name}}” disimpan',
-      deleted: 'Cakupan default “{{name}}” dihapus',
-      deleteTitle: 'Hapus cakupan default “{{name}}”?',
-      deleteHint:
-        'Ini menghapus akses dasar yang diberikan aturan ini. Pemberian dari peran dan aturan lain tetap ada. Tindakan ini tidak dapat dibatalkan.',
-      back: 'Kembali ke cakupan default',
-      open: 'Lihat / edit',
     },
-    scopeHintFor: 'Tentang rentang data untuk {{name}}',
-    scopeExplanation:
-      'Setiap rentang berlaku untuk datanya masing-masing. Operasinya juga harus lolos pemeriksaan otorisasinya.',
-    noAdditionalScopeHint:
-      'Peran ini tidak menambahkan data. Akses sebenarnya juga bergantung pada peran lain serta aturan default, berbagi, dan pembatasan.',
-    systemToolsHint:
-      'Kelola konfigurasi dan alat sistem. Periksa kemampuan yang dicakup setiap tindakan sebelum memberikan akses.',
-    userAccountsHint:
-      'Kelola informasi pengguna, keamanan akun, dan penetapan peran. Periksa setiap izin secara terpisah.',
-    businessOperationsHint:
-      'Pilih operasi yang dapat dilakukan peran ini dan data yang dapat digunakan setiap operasi.',
-    roleAssignment: 'Penetapan peran',
-    accountSecurity: 'Keamanan akun',
-    userInformation: 'Informasi pengguna',
-    unnamedPage: 'Halaman tanpa nama ({{path}})',
-    revokeRoles: 'Cabut peran',
-    keyConflict: 'Kunci peran ini sudah digunakan.',
-    userPermissions: 'Pengguna dan akun',
-    readUsers: 'Lihat pengguna',
-    createUsers: 'Buat pengguna',
-    updateUsers: 'Edit pengguna',
-    inviteUsers: 'Undang pengguna',
-    deleteUsers: 'Hapus pengguna',
-    resetUserPassword: 'Atur ulang kata sandi',
-    assignRole: 'Tetapkan peran',
-    actionSaved: 'Akses untuk "{{name}}" diperbarui',
     identityConflict: 'Email atau nama pengguna ini sudah digunakan.',
     signInAgain: 'Masuk lagi',
-    reload: 'Muat ulang peran',
     title: 'Pengaturan sistem',
     back: 'Kembali',
     navigation: 'Navigasi pengaturan',
@@ -271,8 +251,13 @@ const system: SystemResource = {
       empty: 'Belum ada pengaturan pribadi.',
       appearance: {
         title: 'Preferensi',
-        description:
-          'Pilihan yang sama dengan Bahasa dan Tema di menu akun; berlaku untuk Anda di browser ini.',
+        description: 'Pilih bahasa antarmuka, skema warna, dan tema.',
+        pageDescription:
+          'Pilih bahasa antarmuka, skema warna, dan tema Anda sendiri. Perubahan hanya berlaku untuk akun Anda.',
+        languageSection: 'Bahasa',
+        language: 'Bahasa antarmuka',
+        appearanceSection: 'Skema warna dan tema',
+        preset: 'Tema',
       },
     },
     home: {
@@ -282,49 +267,15 @@ const system: SystemResource = {
       'Atur apa yang dapat dibuka dan dilakukan setiap peran, serta data yang dapat dilihatnya.',
     users: 'Pengguna',
     roles: 'Peran dan izin',
-    rolesDescription:
-      'Tentukan apa yang dapat diakses dan dilakukan setiap peran.',
-    roleSearch: 'Cari nama peran',
     newUser: 'Pengguna baru',
-    editUserFor: 'Edit {{name}}',
     newRole: 'Peran baru',
     editRole: 'Edit peran',
     name: 'Nama',
-    username: 'Nama pengguna',
-    email: 'Email',
-    password: 'Kata sandi awal',
-    roleType: 'Jenis peran',
-    roleName: 'Nama peran',
-    key: 'Kunci',
-    status: 'Status',
-    actions: 'Tindakan',
-    actionsFor: 'Tindakan untuk {{name}}',
-    all: 'Semua status',
     enabled: 'Aktif',
     disabled: 'Nonaktif',
-    clear: 'Hapus filter',
-    noResults: 'Tidak ada hasil yang cocok',
-    clearHint: 'Coba pencarian lain atau hapus filter.',
-    noUsers: 'Belum ada pengguna',
-    noRoles: 'Belum ada peran',
-    create: 'Buat',
-    edit: 'Edit',
-    save: 'Simpan',
     cancel: 'Batal',
     saving: 'Menyimpan…',
     confirm: 'Konfirmasi',
-    enable: 'Aktifkan',
-    disable: 'Nonaktifkan',
-    revokeSessions: 'Cabut sesi',
-    created: 'Pengguna "{{name}}" dibuat',
-    saved: '"{{name}}" disimpan',
-    rolesSaved: 'Peran "{{name}}" diperbarui',
-    required: 'Masukkan nilai untuk kolom ini',
-    protected: 'Dilindungi',
-    custom: 'Kustom',
-    protectedHint:
-      'Peran ini dilindungi. Hanya perubahan yang diizinkan secara eksplisit yang tersedia.',
-    unsaved: 'Perubahan belum disimpan',
     discardTitle: 'Buang perubahan?',
     discardHint: 'Perubahan Anda yang belum disimpan akan hilang.',
     failed: 'Permintaan tidak dapat diselesaikan. Coba lagi.',
@@ -337,153 +288,13 @@ const system: SystemResource = {
     conflict:
       'Permintaan bertentangan dengan data saat ini. Tinjau data terbaru sebelum mencoba lagi.',
     sessionEnded: 'Sesi Anda telah berakhir. Masuk lagi.',
-    previous: 'Sebelumnya',
-    next: 'Berikutnya',
-    total_one: '{{count}} pengguna',
-    total_other: '{{count}} pengguna',
     access: 'Akses',
-    expandPermissionGroup: 'Bentangkan {{name}}',
-    collapsePermissionGroup: 'Ciutkan {{name}}',
-    pagesOutsideNavigation: 'Halaman di luar navigasi',
-    configurationPermissions: 'Izin konfigurasi',
-    configurationPermissionsHint:
-      'Mengatur akses dan tindakan untuk pengaturan sistem, pengelolaan pengguna, dan konfigurasi bisnis. Hanya fitur aplikasi yang benar-benar ada yang ditampilkan.',
-    permissionSearch: 'Cari kategori, grup, atau izin',
-    permissionAll: 'Semua',
-    permissionGranted: 'Diberikan',
-    permissionUngranted: 'Belum diberikan',
-    permissionStatus: 'Status otorisasi',
-    permissionClearSearch: 'Hapus pencarian',
-    permissionCollapseAll: 'Ciutkan semua',
-    permissionExpandAll: 'Bentangkan semua',
-    enabledOnly: 'Hanya yang aktif',
-    noPermissions: 'Tidak ada izin untuk dikonfigurasi',
-    permissionEmptyHint:
-      'Minta pengembang aplikasi membuka izin yang dapat dikonfigurasi untuk peran ini.',
-    permissionReadOnlyHint: 'Izin ini hanya baca.',
-    permissionManagedHint: 'Izin ini dikelola oleh aplikasi.',
-    permissionSaveHint: 'Perubahan izin berlaku setelah disimpan.',
-    permissionCategories: 'Kategori izin',
-    selectAllPermissions: 'Semua',
-    dataRanges: 'Rentang data ({{count}})',
-    selectVisiblePermissions: 'Pilih izin yang terlihat di {{name}}',
-    permissionSummary: '{{enabled}} dari {{total}} aktif',
-    preservedRecordScope: 'Pertahankan konfigurasi yang ada',
-    noRecordScope: 'Gunakan aturan default',
-    permissionFilter: {
-      limit: 'Maksimal 20 kondisi',
-      configure: 'Kondisi',
-      title: 'Konfigurasi filter data',
-      description:
-        'Terapkan kondisi pada draf peran, lalu simpan peran agar kondisinya berlaku.',
-      all: 'Cocok dengan semua kondisi',
-      any: 'Cocok dengan salah satu kondisi',
-      field: 'Kolom',
-      operator: 'Operator',
-      valueType: 'Jenis nilai',
-      value: 'Nilai',
-      text: 'Teks',
-      number: 'Angka',
-      boolean: 'Boolean',
-      true: 'Ya',
-      false: 'Tidak',
-      add: 'Tambah kondisi',
-      remove: 'Hapus',
-      cancel: 'Batal',
-      apply: 'Terapkan',
-      invalid:
-        'Pilih kolom yang valid dan lengkapi semua nilai. Sertakan minimal satu kondisi.',
-      advanced:
-        'Filter yang ada ini memakai kondisi lanjutan. Filter ini dipertahankan kecuali Anda mengonfigurasinya ulang secara eksplisit.',
-      reconfigure: 'Konfigurasi ulang',
-      operators: {
-        $eq: 'Sama dengan',
-        $ne: 'Tidak sama dengan',
-        $includes: 'Berisi',
-        $gt: 'Lebih dari',
-        $gte: 'Minimal',
-        $lt: 'Kurang dari',
-        $lte: 'Maksimal',
-        $empty: 'Kosong',
-        $notEmpty: 'Tidak kosong',
-      },
-    },
-    copyOfRole: '{{name}} (salinan)',
-    selectRole: 'Pilih peran',
-    duplicateRole: 'Duplikat sebagai peran baru',
-    discardChanges: 'Buang perubahan',
-    unrestrictedRole: 'Semua izin',
-    openPage: 'Buka halaman',
-    escalation: {
-      roles:
-        'Siapa pun yang dapat membuat atau mengubah peran dapat memberikan izin apa pun kepada peran mana pun, termasuk perannya sendiri. Server tidak membatasinya pada izin yang ia miliki, jadi berikan ini hanya kepada administrator tepercaya.',
-      users:
-        'Menetapkan peran memberi pengguna semua yang diizinkan oleh peran tersebut, termasuk peran administrator. Berikan ini hanya kepada administrator tepercaya.',
-    },
-    permissionEditor: {
-      menusTab: 'Akses halaman',
-      objectsTab: 'Operasi',
-      settingsTab: 'Pengaturan sistem',
-      tabCount: '{{count}} / {{total}}',
-      noMenus: 'Tidak ada halaman',
-      emptyPage:
-        '“{{menu}}” terbuka untuk peran ini, tetapi peran ini belum dapat melihat {{object}}, sehingga halamannya kosong.',
-      openView: 'Aktifkan “{{action}}”',
-      opensWith: 'Ditampilkan bersama “{{action}}”',
-      attention_one: '{{count}} halaman perlu diperhatikan',
-      attention_other: '{{count}} halaman perlu diperhatikan',
-      objects: 'Operasi',
-      search: 'Cari objek atau operasi',
-      clearSearch: 'Hapus pencarian',
-      noResults: 'Tidak ada objek atau operasi yang cocok',
-      empty:
-        'Aplikasi ini belum mendeklarasikan operasi apa pun. Operasi seperti “Lihat pelanggan” dideklarasikan saat fitur bisnis dibuat, lalu muncul di sini untuk diaktifkan dengan cakupan data.',
-      objectEnabled: '{{enabled}} dari {{total}} aktif',
-      objectOff: 'Nonaktif',
-      enableAll: 'Aktifkan semua',
-      viewOnly: 'Hanya lihat',
-      disableAll: 'Nonaktifkan semua',
-      sameAsView: 'Sama dengan lihat ({{scope}})',
-      sameAsObjectView: 'Sama dengan lihat {{object}} ({{scope}})',
-      needsView: 'Memerlukan lihat {{object}}',
-      scopeFor: 'Cakupan data {{action}}',
-      scopeForSlot: '{{action}}: {{scope}}',
-      managed: 'Dikelola oleh aplikasi',
-      unrestrictedTitle: 'Semua izin (tanpa batasan)',
-      unrestrictedDescription:
-        'Peran ini membuka setiap halaman dan menjalankan setiap operasi pada semua data, termasuk halaman dan operasi yang ditambahkan nanti. Tidak ada yang perlu diatur.',
-      confirmDisable_one:
-        'Menonaktifkan {{actions}} juga menonaktifkan {{dependents}} yang bergantung padanya.',
-      confirmDisable_other:
-        'Menonaktifkan {{actions}} juga menonaktifkan {{dependents}} yang bergantung padanya.',
-      confirm: 'Nonaktifkan',
-      dismiss: 'Mengerti',
-      noticeScopeReset_one:
-        '{{actions}} kembali mengikuti cakupan lihat ({{view}}).',
-      noticeScopeReset_other:
-        '{{actions}} kembali mengikuti cakupan lihat ({{view}}).',
-      noticeAutoEnabled: '{{actions}} yang diperlukan juga diaktifkan.',
-      noticeStaysOff: '{{action}} tetap nonaktif.',
-      noticeTurnOnFirst_one:
-        'Ini memerlukan {{actions}}, yang tidak pernah diaktifkan secara otomatis. Aktifkan terlebih dahulu.',
-      noticeTurnOnFirst_other:
-        'Ini memerlukan {{actions}}, yang tidak pernah diaktifkan secara otomatis. Aktifkan terlebih dahulu.',
-      noticeManagedRequirement_one:
-        'Ini memerlukan {{actions}}, yang dikelola oleh aplikasi dan tidak dapat diaktifkan di sini.',
-      noticeManagedRequirement_other:
-        'Ini memerlukan {{actions}}, yang dikelola oleh aplikasi dan tidak dapat diaktifkan di sini.',
-      noticeManagedDependent_one:
-        'Tidak ada yang dinonaktifkan: {{actions}} dikelola oleh aplikasi dan memerlukannya.',
-      noticeManagedDependent_other:
-        'Tidak ada yang dinonaktifkan: {{actions}} dikelola oleh aplikasi dan memerlukannya.',
-    },
-    recordScope: 'Cakupan data',
-    levelFor: 'Cakupan "{{name}}"',
+    open: 'Buka pengaturan sistem',
+    leave: 'Keluar dari pengaturan sistem',
+    search: 'Cari pengaturan',
+    clearSearch: 'Hapus pencarian',
+    noMatches: 'Tidak ada pengaturan yang cocok',
   },
-  'auth.preparingSession': 'Menyiapkan sesi Anda…',
-  'auth.connectionFailed': 'Tidak dapat terhubung',
-  'auth.connectionFailedDescription':
-    'Koneksi waktu nyata tidak dapat disiapkan. Coba lagi untuk masuk ke aplikasi, atau keluar.',
   'auth.passwordResetSuccess':
     'Kata sandi Anda telah diatur ulang. Masuk dengan kata sandi baru Anda.',
   'auth.requestNewResetLink': 'Minta tautan atur ulang baru',
@@ -595,7 +406,7 @@ const system: SystemResource = {
   'status.reloadPage': 'Muat ulang halaman',
   'status.retryFailedDescription':
     'Masih belum dapat dimuat. Memuat ulang seluruh halaman mungkin membantu; perubahan yang belum disimpan di halaman ini bisa hilang.',
-  'navigation.brandHome': 'Beranda NocoSupport',
+  'navigation.brandHome': 'Beranda {{title}}',
   'navigation.brandApps': 'Aplikasi NocoBase',
   'routeOverlay.close': 'Tutup',
   'routeOverlay.discardTitle': 'Buang perubahan?',
@@ -613,7 +424,7 @@ const system: SystemResource = {
     buildReliableSystems: 'Bangun sistem bisnis yang andal',
   },
   home: {
-    platform: 'NocoBase · Platform aplikasi berbasis AI',
+    platform: 'Bangun sistem bisnis yang andal dengan AI + NocoBase',
     title: 'Jelaskan, dan agen Anda yang membangunnya',
     description:
       'Aplikasi ini dikembangkan dengan berbicara kepada agen coding Anda. Sampaikan kebutuhan bisnis dengan bahasa sehari-hari, dan agen akan menulis halaman, model data, API, dan proses bisnis di proyek ini.',
@@ -641,190 +452,84 @@ const system: SystemResource = {
     },
     capabilitiesTitle: 'Kapabilitas bawaan',
     capabilitiesDescription:
-      'Agen Anda langsung menggunakan ini alih-alih membangunnya dari nol. Buka salah satunya untuk mendapatkan prompt yang dapat Anda edit dan salin.',
-    viewPrompts: 'Lihat prompt ({{count}})',
+      'Fitur-fitur ini siap digunakan, dan agen Anda memakainya kembali saat membangun bisnis.',
     prompt: {
-      label: 'Prompt',
-      hint: 'Edit prompt agar sesuai dengan bisnis Anda sebelum menyalin. Perubahan tidak disimpan setelah dialog ditutup.',
       copy: 'Salin',
       copiedShort: 'Disalin',
       copied: 'Prompt disalin',
       copyFailed:
         'Tidak dapat menyalin. Pilih teksnya dan salin secara manual.',
-      reset: 'Pulihkan bawaan',
     },
     capabilities: {
       auth: {
         title: 'Autentikasi',
         description:
-          'Masuk, pendaftaran, atur ulang kata sandi, dan single sign-on perusahaan.',
-        prompts: {
-          disableSignUp: {
-            label: 'Tutup pendaftaran',
-            text: 'Aplikasi ini hanya untuk karyawan perusahaan. Administrator membuat semua akun.\nNonaktifkan pendaftaran mandiri dan hapus tautan pendaftaran dari halaman masuk.\nKaryawan yang sudah ada tetap harus dapat masuk dengan akun dan kata sandi mereka.\nPertahankan tautan lupa kata sandi.',
-          },
-          companySso: {
-            label: 'SSO perusahaan',
-            text: 'Izinkan karyawan masuk dengan platform identitas perusahaan kami menggunakan OIDC.\n\nPertahankan masuk dengan akun dan kata sandi, lalu tambahkan tombol Akun perusahaan.\nTombol tersebut membuka platform identitas perusahaan. Setelah berhasil masuk, kembali ke beranda aplikasi.\n\nIzinkan masuk pertama kali membuat akun aplikasi, yang diidentifikasi dengan pengenal pengguna platform yang stabil.\nJangan menautkan akun secara otomatis dengan mencocokkan nama atau email. Akun baru menggunakan izin bawaan aplikasi.\n\nSebutkan informasi yang harus diberikan administrator platform identitas dan URL callback yang perlu mereka daftarkan.',
-          },
-          apiKeys: {
-            label: 'Kunci API',
-            text: 'Tambahkan entri Kunci integrasi ke menu pengguna, menggunakan kapabilitas kunci API bawaan aplikasi.\nKaryawan hanya mengelola kunci yang mereka buat, dengan mengisi tujuan dan masa berlaku dalam hari.\nTampilkan kunci lengkap hanya sekali setelah dibuat, dengan pesan untuk segera menyalin dan menyimpannya.\nTampilkan nama, fragmen pengenal, status, masa berlaku, dan penggunaan terakhir setiap kunci, dan izinkan pencabutannya setelah konfirmasi.\nJangan pernah menampilkan kunci lengkap di daftar, log, atau detail.',
-          },
-        },
-      },
-      dataSources: {
-        title: 'Sumber data',
-        description:
-          'Pilih database aplikasi dan gunakan data bisnis dari database eksternal yang sudah ada.',
-        prompts: {
-          postgres: {
-            label: 'Ganti database',
-            text: 'Ganti database aplikasi dari SQLite ke PostgreSQL.\nBaca detail koneksi dari konfigurasi runtime server, bukan dari kode sumber.\nJelaskan driver database mana yang perlu dipasang dan pengaturan mana yang perlu diisi, serta ingatkan saya bahwa data yang sudah ada tidak dimigrasikan secara otomatis.',
-          },
-          externalDatabase: {
-            label: 'Database eksternal',
-            text: 'Hubungkan database keuangan perusahaan yang sudah ada sebagai sumber data eksternal hanya-baca; jangan ubah tabelnya.\nCocokkan data berdasarkan nomor pemasok dan tambahkan bagian Penyelesaian di detail pemasok yang menampilkan siklus penyelesaian, batas kredit, dan status penyelesaian, dengan label sumbernya.\nTetap baca detail kontak pemasok dari database aplikasi, dan baca data penyelesaian langsung dari database eksternal tanpa mengimpornya.\nBaca kredensial koneksi dari konfigurasi runtime server.',
-          },
-        },
+          'Masuk, pendaftaran, atur ulang kata sandi, verifikasi dua faktor, dan single sign-on perusahaan.',
       },
       authorization: {
         title: 'Izin',
         description:
-          'Atur siapa yang dapat membuka halaman mana, menjalankan tindakan mana, dan melihat data mana.',
-        prompts: {
-          jobs: {
-            label: 'Jabatan',
-            text: 'Buat jabatan Pemohon pembelian dan Peninjau pesanan untuk aplikasi.\nPemohon pembelian dapat membuka halaman pesanan dan melihat pesanan yang mereka ajukan.\nPeninjau pesanan dapat membuka halaman pesanan, melihat pesanan, serta menyetujui atau menolak pesanan yang menunggu.\nHanya administrator aplikasi yang dapat mengubah izin dan penugasan.\nGunakan kapabilitas otorisasi aplikasi yang sudah ada agar administrator dapat menyesuaikan izin dan menugaskan orang nanti.',
-          },
-          dataScopes: {
-            label: 'Cakupan data',
-            text: 'Izinkan pemohon pembelian hanya melihat pesanan mereka sendiri, menggunakan kolom pemohon pada pesanan untuk menentukan kepemilikan.\nPeninjau pesanan dapat melihat semua pesanan dan memproses persetujuan yang menunggu.\nAdministrator dapat menyesuaikan cakupan tampilan pesanan setiap jabatan di set izinnya.',
-          },
-          restrictions: {
-            label: 'Pembatasan',
-            text: 'Bob untuk sementara membantu meninjau pesanan pembelian dan hanya boleh melihat pesanan senilai 2.000 atau kurang.\nTambahkan batas jumlah pada tindakan Lihat pesanan miliknya, dengan tetap mempertahankan jabatan dan cakupan datanya yang sudah ada.\nTerapkan batas tersebut pada pesanannya sendiri dan pesanan yang dibagikan kepadanya.\nAdministrator dapat mengubah jumlahnya atau menghapus aturan; sebelum menghapus, jelaskan bahwa cakupan yang dapat dilihatnya mungkin bertambah.',
-          },
-        },
+          'Kendalikan siapa yang dapat membuka halaman mana, melakukan tindakan apa, dan melihat data apa.',
       },
       workflow: {
         title: 'Alur kerja',
         description:
-          'Gerakkan data bisnis melalui tahap-tahap, dengan penantian, batas waktu, percobaan ulang, dan riwayat siapa melakukan apa.',
-        prompts: {
-          stages: {
-            label: 'Tahap',
-            text: 'Tambahkan proses pada pesanan pembelian: Menunggu persetujuan → Menunggu pembelian → Diterima → Selesai.\nPeninjau menyetujui atau menolak; penolakan wajib disertai alasan dan mengembalikan pesanan ke pemohon untuk direvisi dan diajukan ulang.\nSetelah pembeli melakukan pembelian, pesanan berstatus menunggu pembelian; konfirmasi pengiriman dengan tanda terima yang ditandatangani memindahkannya ke Diterima, dan konfirmasi pemohon menyelesaikannya.\nDetail pesanan hanya menawarkan tindakan tahap saat ini, dan pengeditan biasa tidak dapat mengubah tahap.\nPeriksa tahap dan informasi wajib di server, dan jangan pernah menimpa hasil yang sudah dikirim orang lain.',
-          },
-          backgroundExport: {
-            label: 'Ekspor di latar belakang',
-            text: 'Tambahkan halaman laporan pesanan yang mengekspor pesanan yang ada ke CSV.\nSetelah diajukan, ekspor menunggu untuk diproses, dibuat di latar belakang, dan selesai dengan tautan unduhan.\nTampilkan tahap saat ini, nama file, jumlah pesanan yang diekspor, serta catatan pengajuan dan pemrosesan sistem.\nCoba ulang pembuatan yang gagal sesuai aturan, dan simpan kegagalan akhir untuk ditangani pemiliknya; menjalankannya lagi tidak boleh membuat file laporan ganda.\nPertahankan kemajuan dan hasil tetap terlihat setelah halaman dimuat ulang, dan hanya izinkan orang yang berwenang untuk mengekspor pesanan.',
-          },
-          history: {
-            label: 'Riwayat',
-            text: 'Tampilkan tahap saat ini dan riwayat pemrosesan di detail pesanan.\nSetiap entri menunjukkan siapa yang bertindak, kapan, tindakannya, tahap sebelum dan sesudahnya, serta alasan penolakan atau tanda terima yang ditandatangani, jika ada.\nTandai tindakan yang dilakukan secara otomatis sebagai dilakukan oleh sistem.\nPertahankan kemajuan dan riwayat setelah halaman dimuat ulang, sehingga seluruh proses dapat ditinjau setelah selesai.',
-          },
-        },
+          'Pindahkan data bisnis antartahap, dengan jeda tunggu, batas waktu, dan percobaan ulang.',
       },
       scheduler: {
         title: 'Tugas terjadwal',
         description:
-          'Jalankan pekerjaan bisnis pada waktu yang ditentukan, dan lihat jadwal berikutnya beserta hasilnya.',
-        prompts: {
-          reminder: {
-            label: 'Pengingat harian',
-            text: 'Tambahkan Pengingat pesanan tertunda ke aplikasi pesanan yang sudah ada.\n\nPukul 09.00 waktu Beijing setiap hari kerja, cari pesanan yang menunggu persetujuan, kelompokkan menurut peninjau, dan kirim satu notifikasi dalam aplikasi ke setiap peninjau.\nSertakan jumlah pesanan tertunda dan tautan ke daftar pesanan tertunda. Jangan kirim apa pun jika tidak ada pesanan tertunda.\nAdministrator dapat melihat jadwal dan catatan eksekusi, serta menjeda atau melanjutkan pengingat.',
-          },
-          weeklyReport: {
-            label: 'Laporan mingguan',
-            text: 'Pukul 08.00 waktu Beijing setiap Senin, buat ringkasan penjualan minggu lalu dan beri tahu manajer penjualan.\nSertakan pendapatan penjualan, jumlah pesanan, dan total per wilayah. Administrator dapat melihat tugas dan catatan eksekusinya.',
-          },
-        },
+          'Jalankan pekerjaan bisnis sesuai jadwal, dan lihat kapan tiap tugas berjalan berikutnya serta hasilnya.',
       },
       notification: {
         title: 'Notifikasi',
         description:
-          'Kirim pesan dalam aplikasi, email, atau pesan bot grup saat sesuatu terjadi.',
-        prompts: {
-          inApp: {
-            label: 'Pesan dalam aplikasi',
-            text: 'Tambahkan persetujuan pesanan ke aplikasi saat ini dan beri tahu pemohon hasilnya melalui pesan dalam aplikasi.\n\nPesanan mencakup nomor, nama, pemohon, jumlah, dan status persetujuan.\nPemohon dapat melihat pesanan mereka sendiri. Peninjau dapat melihat pesanan yang menunggu serta menyetujui atau menolaknya. Gunakan kembali fitur pesanan dan persetujuan yang ada jika tersedia.\n\nSetelah disetujui atau ditolak, kirim satu pesan dalam aplikasi hanya kepada pemohon pesanan.\nJudulnya menunjukkan apakah pesanan disetujui atau ditolak. Isinya mencakup nomor pesanan, nama, dan hasil persetujuan.\nMengklik pesan membuka detail pesanan yang bersangkutan.\nJangan kirim selama persetujuan masih menunggu. Beri tahu hanya sekali untuk hasil persetujuan yang sama.\nKegagalan notifikasi tidak memengaruhi hasil persetujuan yang telah disimpan.',
-          },
-          email: {
-            label: 'Email',
-            text: 'Tambahkan email ke notifikasi persetujuan pesanan yang sudah ada, menggunakan saluran email yang telah dikonfigurasi di aplikasi.\n\nSetelah pesanan disetujui atau ditolak, kirim hasilnya ke email akun pemohon.\nSertakan nomor pesanan di subjek serta nama pesanan dan hasilnya di isi email.\nPertahankan pesan dalam aplikasi yang sudah ada. Jika pemohon tidak memiliki alamat email, kirim hanya pesan dalam aplikasi.\nKegagalan email tidak boleh memengaruhi hasil persetujuan atau pesan dalam aplikasi.',
-          },
-        },
+          'Kirim pesan melalui kotak masuk, email, atau bot obrolan saat peristiwa bisnis terjadi.',
       },
       mail: {
         title: 'Email',
         description:
-          'Hubungkan kotak surat pribadi, lalu baca, balas, dan kirim email bisnis.',
-        prompts: {
-          providers: {
-            label: 'Penyedia email',
-            text: 'Konfigurasikan mailbox.org untuk aplikasi di mail.providers pada konfigurasi server:\n- Server masuk IMAP: imap.mailbox.org, port 993, SSL/TLS.\n- Server keluar SMTP: smtp.mailbox.org, port 465, SSL/TLS.\nPengguna memasukkan alamat email, nama pengguna, dan kata sandi mereka sendiri di halaman akun kotak surat dan memilih tanggal mulai sinkronisasi pertama; jangan pernah menulis kata sandi kotak surat ke konfigurasi atau kode sumber.',
-          },
-          mailCenter: {
-            label: 'Pusat email',
-            text: 'Email sudah tersedia di aplikasi ini; gunakan kembali alih-alih membangunnya lagi atau memasang plugin lain.\nTambahkan halaman Pusat email dan Akun kotak surat ke navigasi, menggunakan halaman ruang kerja email dan akun kotak surat yang disediakan kapabilitas email.\nPengguna dapat menghubungkan kotak surat mereka sendiri, menyinkronkan pesan masuk, membaca pesan dan lampiran, serta membalas dengan mempertahankan subjek asli dan konteks percakapan, dan membalas ke pengirim asli.\nSetiap pengguna bekerja dengan kotak surat yang mereka hubungkan sendiri.',
-          },
-          correspondence: {
-            label: 'Email pelanggan',
-            text: 'Tambahkan bagian korespondensi ke detail pelanggan, dengan menggunakan kembali komponen baca dan tulis email bawaan aplikasi.\nTampilkan pesan yang pengirim atau penerimanya cocok dengan alamat email kontak pelanggan saat ini. Tenaga penjualan dapat membaca pesan, melihat lampiran, dan membalas menggunakan kotak surat yang mereka hubungkan sendiri.',
-          },
-        },
+          'Hubungkan kotak surat Gmail, Microsoft 365, atau IMAP untuk membaca, membalas, dan mengirim email bisnis.',
       },
       file: {
-        title: 'File',
+        title: 'Penyimpanan file',
         description:
-          'Unggah file, lampirkan ke data, dan pratinjau atau unduh.',
-        prompts: {
-          attachments: {
-            label: 'Lampiran',
-            text: 'Tambahkan lampiran pembelian ke aplikasi manajemen pesanan saya yang sudah ada.\n\nTambahkan area lampiran ke detail pesanan. Setiap pesanan dapat memiliki beberapa file, termasuk PDF, gambar, dan DOCX.\nTampilkan nama file dan ukurannya, dengan tindakan untuk mempratinjau, mengunduh, dan menghapus lampiran.\nSetelah mengunggah, izinkan pengguna menyimpan lampiran ke pesanan saat ini. Pastikan lampiran tetap tersedia saat pesanan dibuka kembali.\nSiapa pun yang memiliki akses ke pesanan dapat melihat dan mengunduh lampirannya. Pemohon dan peninjau dapat menambahkan atau menghapus lampiran.\nMenghapus lampiran hanya melepas tautannya dari pesanan saat ini; file tetap disimpan.',
-          },
-          avatar: {
-            label: 'Avatar',
-            text: 'Tambahkan avatar untuk setiap karyawan, dengan satu gambar per karyawan.\nDukung pengunggahan dan penggantian avatar, dan tampilkan di daftar dan detail karyawan.\nGunakan avatar baru setelah diganti dan pastikan tetap terlihat setelah halaman dimuat ulang.',
-          },
-        },
+          'Pilih tempat penyimpanan lampiran dan file yang diunggah.',
       },
-      i18n: {
-        title: 'Bahasa',
+      agents: {
+        title: 'AI Agent',
         description:
-          'Ganti bahasa antarmuka, tambahkan bahasa, dan atur bahasa bawaan.',
-        prompts: {
-          addLanguage: {
-            label: 'Tambah bahasa',
-            text: 'Tambahkan bahasa Spanyol ke aplikasi saya. Terjemahkan antarmuka dan pesan server, dan tambahkan bahasa Spanyol ke menu bahasa.',
-          },
-          defaultLanguage: {
-            label: 'Bahasa bawaan',
-            text: 'Jadikan bahasa Tionghoa Sederhana sebagai bahasa bawaan aplikasi bagi orang yang belum memilih bahasa. Tetap sediakan bahasa Inggris di menu bahasa.',
-          },
-        },
+          'Asisten bawaan untuk diajak mengobrol, dengan skill, pilihan model, dan pelacakan penggunaan.',
       },
-      theme: {
-        title: 'Tema',
+      knowledge: {
+        title: 'Basis pengetahuan',
         description:
-          'Sesuaikan warna, font, dan kerapatan, serta beralih antara terang dan gelap.',
-        prompts: {
-          changeTheme: {
-            label: 'Ubah tema',
-            text: 'Perbarui tema Ringkas: gunakan biru sebagai warna utama dan sedikit perbesar radius sudut. Pertahankan font, ukuran teks, dan jarak ringkas yang sekarang.',
-          },
-          newTheme: {
-            label: 'Tema baru',
-            text: 'Buat tema Hutan dengan hijau sebagai warna utama, latar belakang lembut, sudut yang cukup membulat, dan bayangan halus.',
-          },
-        },
+          'Susun dokumen dan pedoman tim, cari berdasarkan makna, dan berikan sebagai konteks kepada AI Agent.',
+      },
+      users: {
+        title: 'Pengguna',
+        description: 'Undang anggota serta kelola akun dan departemen.',
+      },
+      apiKeys: {
+        title: 'Kunci API',
+        description:
+          'Terbitkan kunci untuk integrasi dan skrip, lalu tinjau atau cabut kapan saja.',
+      },
+      databaseExplorer: {
+        title: 'Database Explorer',
+        description:
+          'Telusuri tabel, field, indeks, dan batasan basis data aplikasi (read-only).',
+      },
+      appearance: {
+        title: 'Tampilan dan bahasa',
+        description:
+          'Ganti tema, mode terang atau gelap, dan bahasa antarmuka.',
       },
     },
   },
   appearance: {
     title: 'Tampilan',
-    mode: 'Mode warna',
+    mode: 'Skema warna',
     preset: 'Tema',
     light: 'Terang',
     dark: 'Gelap',
@@ -833,6 +538,7 @@ const system: SystemResource = {
       default: 'Lega',
       compact: 'Ringkas',
     },
+    saveFailed: 'Tidak dapat menyimpan preferensi Anda. Silakan coba lagi.',
   },
   app: {
     title: 'NocoSupport',
@@ -915,6 +621,13 @@ const system: SystemResource = {
     rangePlaceholder: 'Pilih rentang tanggal',
     clear: 'Hapus',
   },
+  'network.offline': 'Anda sedang offline. Periksa koneksi jaringan Anda.',
+  'network.unstable':
+    'Koneksi jaringan tidak stabil, sehingga halaman belum dapat diperbarui otomatis. Menyambung kembali…',
+  'network.retry': 'Coba lagi sekarang',
+  'network.showMore': 'Tampilkan pemberitahuan lengkap',
+  'network.showLess': 'Tampilkan lebih sedikit',
+  'navigation.contentFailed': 'Tidak dapat memuat navigasi ini.',
 };
 
 export default system;

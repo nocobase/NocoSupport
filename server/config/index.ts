@@ -1,5 +1,6 @@
 import { defineAuditConfig, type AuditConfig } from '@nocobase/audit';
 import agents from './agents.js';
+import apiKeys from './api-keys.js';
 import mailers from './mailers.js';
 import {
   defaultAppConfigs,
@@ -23,6 +24,8 @@ import scheduler from './scheduler.js';
 import caching from './caching.js';
 import realtime from './realtime.js';
 import i18n from './i18n.js';
+import client from './client.js';
+import config from './config-store.js';
 import app from './app.js';
 import api from './api.js';
 import database from './database.js';
@@ -48,6 +51,7 @@ const audit = defineAuditConfig();
 
 const defaultConfigs: AppConfigFactory<{
   agents: ReturnType<typeof agents>;
+  apiKeys: ReturnType<typeof apiKeys>;
   mailers: ReturnType<typeof mailers>;
   auth: ReturnType<typeof auth>;
   authorization: ReturnType<typeof authorization>;
@@ -67,6 +71,8 @@ const defaultConfigs: AppConfigFactory<{
   caching: ReturnType<typeof caching>;
   realtime: ReturnType<typeof realtime>;
   i18n: ReturnType<typeof i18n>;
+  client: ReturnType<typeof client>;
+  config: ReturnType<typeof config>;
   app: ReturnType<typeof app>;
   api: ReturnType<typeof api>;
   audit: AuditConfig;
@@ -89,6 +95,7 @@ const defaultConfigs: AppConfigFactory<{
   demoMode: ReturnType<typeof demoMode>;
 }> = defaultAppConfigs({
   agents,
+  apiKeys,
   mailers,
   auth,
   authorization,
@@ -108,6 +115,8 @@ const defaultConfigs: AppConfigFactory<{
   caching,
   realtime,
   i18n,
+  client,
+  config,
   app,
   api,
   audit,

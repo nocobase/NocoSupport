@@ -3165,7 +3165,7 @@ test('mailbox connection derives a service actor, and ticket mail operations res
   let grants: unknown = stored.grants;
   while (typeof grants === 'string') grants = JSON.parse(grants);
   const narrowed = (grants as Record<string, any>[]).map((grant) =>
-    grant.resource.type === 'composite' &&
+    grant.resource.type === 'resource' &&
     grant.resource.id === 'support.tickets'
       ? {
           ...grant,

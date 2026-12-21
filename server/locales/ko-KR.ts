@@ -2,6 +2,12 @@
 import type { AppServerResource } from './en-US.js';
 
 const koKR: AppServerResource = {
+  scheduler: {
+    prune: {
+      title: '제출 기록 정리',
+      description: '중복 제출을 막는 데 쓰인 만료된 기록을 삭제합니다.',
+    },
+  },
   accounts: {
     chatServiceAccount:
       '이 채팅 채널의 서비스 계정은 삭제할 수 없습니다. 다시 연결할 때 같은 계정을 사용할 수 있도록 연결을 끊은 후에도 계정이 유지됩니다.',

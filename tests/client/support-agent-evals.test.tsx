@@ -25,8 +25,8 @@ import { hintOf } from '../helpers/hint.js';
 afterEach(cleanup);
 
 const copy = enUS.agentEvals;
-const reader: Grants = { 'settings:support.agent': ['read'] };
-const evaluator: Grants = { 'settings:support.agent': ['read', 'evaluate'] };
+const reader: Grants = { 'resource:support.agent': ['read'] };
+const evaluator: Grants = { 'resource:support.agent': ['read', 'evaluate'] };
 
 const setInfo = (evalSet: string, cases: number) => ({
   evalSet,

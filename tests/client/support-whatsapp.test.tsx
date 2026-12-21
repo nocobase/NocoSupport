@@ -16,8 +16,8 @@ import {
 
 afterEach(cleanup);
 
-const manager: Grants = { 'settings:support.whatsapp': ['read', 'update'] };
-const reader: Grants = { 'settings:support.whatsapp': ['read'] };
+const manager: Grants = { 'resource:support.whatsapp': ['read', 'update'] };
+const reader: Grants = { 'resource:support.whatsapp': ['read'] };
 const unset = {
   configured: false,
   phoneNumberId: null,

@@ -354,6 +354,45 @@ describe('entry counts', () => {
     ).toBeNull();
   });
 
+  it('shows the count a route declares, nothing at zero or none, and lets the layout replace it', () => {
+    const declared = (
+      name: string,
+      badge: { count: number; tone?: 'attention' | 'danger' } | undefined,
+    ): RouteNavigationItem => ({
+      route: {
+        ...page(name),
+        navigation: { title: name, badge: () => badge },
+      },
+      children: [],
+    });
+    const items = [
+      declared('mail', { count: 3, tone: 'attention' }),
+      declared('tasks', { count: 0 }),
+      declared('drafts', undefined),
+      declared('alerts', { count: 7 }),
+      declared('reconnect', { count: 1, tone: 'danger' }),
+    ];
+    const badgeOf = (name: string) =>
+      screen
+        .getByRole('link', { name })
+        .parentElement?.querySelector('[data-slot="sidebar-menu-badge"]');
+    const { unmount } = render(shell(items), { wrapper: I18n });
+    expect(badgeOf('mail · 3')).toHaveTextContent('3');
+    // Application change: a count has no background; one that needs attention is in the primary color.
+    expect(badgeOf('mail · 3')).toHaveClass('text-primary');
+    expect(badgeOf('tasks')).toBeNull();
+    expect(badgeOf('drafts')).toBeNull();
+    expect(badgeOf('alerts · 7')).not.toHaveClass('text-primary');
+    // Something that stops working until the viewer acts is red.
+    expect(badgeOf('reconnect · 1')).toHaveClass('text-destructive');
+    unmount();
+    render(shell(items, undefined, true, { alerts: 2, mail: 0 }), {
+      wrapper: I18n,
+    });
+    expect(badgeOf('alerts · 2')).toHaveTextContent('2');
+    expect(badgeOf('mail')).toBeNull();
+  });
+
   it('names work under way by its hint', () => {
     render(shell(entries, undefined, true, badges), { wrapper: I18n });
     const runs = screen.getByRole('link', { name: 'runs · 2 running' });
@@ -564,9 +603,8 @@ describe('sidebar shell', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Navigation' });
     expect(sheet).toHaveAttribute('data-sidebar', 'sidebar');
     await user.click(within(sheet).getByRole('link', { name: 'Home' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-    );
+    // A followed link removes the drawer at once, without waiting for its exit animation.
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Open navigation' }));
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', {

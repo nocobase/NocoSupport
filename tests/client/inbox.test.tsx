@@ -12,6 +12,7 @@ import {
   renderWithApp,
   type ApiCall,
 } from '@nocobase/app-testing/client';
+import inAppNotification from '@nocobase/app-plugin-notification-in-app/client/plugin';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 
@@ -41,7 +42,7 @@ const messages = [
 ];
 
 const api = vi.fn(({ path }: ApiCall) => {
-  // A colleague without approvals grants: no Needs my decision feed, only the in-app items.
+  // A colleague without approvals grants: nothing waits, only the in-app items.
   if (path === 'authorization/permissions')
     return { data: { unrestricted: false, permissions: [] } };
   if (path === 'notificationInApp/unreadCount') return { data: { count: 2 } };
@@ -62,6 +63,7 @@ function renderInbox() {
     </AuthenticationProvider>,
     {
       route: '/inbox',
+      plugins: [inAppNotification()],
       namespace: packageMetadata.name,
       namespaces: { [packageMetadata.name]: locales },
       fetch: answerApi(api),
@@ -89,9 +91,9 @@ function renderInbox() {
 it("lists the plugin's messages as notifications and marks one read when it is opened", async () => {
   await renderInbox();
   expect(
-    await screen.findByRole('heading', { name: /Notifications/u }),
+    await screen.findByRole('heading', { name: 'Inbox', level: 1 }),
   ).toBeInTheDocument();
-  expect(screen.getByText('Backup finished')).toBeInTheDocument();
+  expect(await screen.findByText('Backup finished')).toBeInTheDocument();
   // Nothing is selected until the viewer picks an item; selecting one shows it and marks it read.
   expect(screen.getByText('Select an item to view it')).toBeInTheDocument();
   fireEvent.click(screen.getAllByText('Weekly report is ready')[0]!);

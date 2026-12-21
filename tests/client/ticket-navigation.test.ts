@@ -204,7 +204,7 @@ describe('connections in the sidebar', () => {
               path: '/settings/connections',
               componentLoader: page,
               authz: {
-                resource: { type: 'settings', id: 'connections' },
+                resource: { type: 'resource', id: 'connections' },
                 action: 'read',
               },
               navigation: { title: 'navigation.connections' },
@@ -214,7 +214,7 @@ describe('connections in the sidebar', () => {
               path: '/settings/api-access',
               componentLoader: page,
               authz: {
-                resource: { type: 'settings', id: 'a' },
+                resource: { type: 'resource', id: 'a' },
                 action: 'read',
               },
               navigation: { title: 'navigation.apiClients' },
@@ -224,7 +224,7 @@ describe('connections in the sidebar', () => {
               path: '/settings/support-mailboxes',
               componentLoader: page,
               authz: {
-                resource: { type: 'settings', id: 'm' },
+                resource: { type: 'resource', id: 'm' },
                 action: 'read',
               },
               navigation: { title: 'mail.mailboxes' },
@@ -234,7 +234,7 @@ describe('connections in the sidebar', () => {
               path: '/settings/integrations/github',
               componentLoader: page,
               authz: {
-                resource: { type: 'settings', id: 'g' },
+                resource: { type: 'resource', id: 'g' },
                 action: 'read',
               },
               navigation: { title: 'navigation.github' },
@@ -308,14 +308,14 @@ describe('what came in through a channel, in the sidebar', () => {
           name: 'formRequests',
           path: '/form-requests',
           componentLoader: page,
-          authz: { resource: { type: 'settings', id: 'f' }, action: 'read' },
+          authz: { resource: { type: 'resource', id: 'f' }, action: 'read' },
           navigation: { title: 'formRequests.title' },
         }),
         route({
           name: 'pendingMail',
           path: '/pending-mail',
           componentLoader: page,
-          authz: { resource: { type: 'settings', id: 'p' }, action: 'read' },
+          authz: { resource: { type: 'resource', id: 'p' }, action: 'read' },
           navigation: { title: 'mail.pending' },
         }),
       ],

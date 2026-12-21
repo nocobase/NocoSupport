@@ -25,7 +25,12 @@ import {
   supportMailServersToken,
   supportMailToken,
 } from '../../providers/support-mail.js';
-import { handleMailApiError } from '@nocobase/app-plugin-mail/server/route-kit';
+import {
+  createMailOAuthBrowserBinding,
+  handleMailApiError,
+  isHttpsOrigin,
+  setMailOAuthBrowserBindingCookie,
+} from '@nocobase/app-plugin-mail/server/route-kit';
 import {
   isBlockedMailTarget,
   MAIL_TARGET_BLOCKED,
@@ -256,7 +261,7 @@ const permission =
   async (c, next) => {
     await c
       .get('authz')
-      .require({ resource: { type: 'settings', id }, action });
+      .require({ resource: { type: 'resource', id }, action });
     return next();
   };
 /**
@@ -765,6 +770,9 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
             initialSyncReceivedAfter: new Date().toISOString(),
           }),
         });
+        const origin =
+          app.config.get<string>('app.publicOrigin') ??
+          new URL(c.req.url).origin;
         const callback =
           app.config.get<string>('mail.oauthCallbackUrl') ??
           '/mail/oauth/callback';
@@ -772,21 +780,26 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
           ? callback
           : new URL(
               `${app.publicBasePath}${callback.startsWith('/') ? callback : `/${callback}`}`,
-              app.config.get<string>('app.publicOrigin') ??
-                new URL(c.req.url).origin,
+              origin,
             ).href;
-        return c.json({
-          data: await app.container
-            .resolve(mailServiceToken)
-            .startAuthorization(
-              { actorId },
-              {
-                provider,
-                redirectUri,
-                initialSyncReceivedAfter: intent.data.initialSyncReceivedAfter,
-              },
-            ),
+        // The callback completes only in the browser that started here, which presents this cookie.
+        const browserBinding = createMailOAuthBrowserBinding();
+        const started = await app.container
+          .resolve(mailServiceToken)
+          .startAuthorization(
+            { actorId },
+            {
+              provider,
+              redirectUri,
+              initialSyncReceivedAfter: intent.data.initialSyncReceivedAfter,
+              browserBinding,
+            },
+          );
+        setMailOAuthBrowserBindingCookie(c, started.state, browserBinding, {
+          callbackUrl: redirectUri,
+          secure: isHttpsOrigin(origin),
         });
+        return c.json({ data: started });
       },
     );
     for (const method of ['post', 'put'] as const) {
@@ -971,7 +984,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
       async (c) => {
         const { id } = c.req.valid('param');
         const manage = await c.get('authz').can({
-          resource: { type: 'settings', id: MAILBOX_SETTINGS },
+          resource: { type: 'resource', id: MAILBOX_SETTINGS },
           action: 'update',
         });
         const rows = await service().mailboxLog(id, 'syncRuns');
@@ -1010,7 +1023,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
       async (c) => {
         const { id } = c.req.valid('param');
         const manage = await c.get('authz').can({
-          resource: { type: 'settings', id: MAILBOX_SETTINGS },
+          resource: { type: 'resource', id: MAILBOX_SETTINGS },
           action: 'update',
         });
         const rows = await service().mailboxLog(id, 'submissions');

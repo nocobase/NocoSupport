@@ -31,7 +31,7 @@ export function ConnectionAutoRepliesTab({
   const channel = Object.hasOwn(CHANNELS, connection.platform)
     ? CHANNELS[connection.platform]
     : undefined;
-  const item = { type: 'settings', id: `support.${connection.platform}` };
+  const item = { type: 'resource', id: `support.${connection.platform}` };
   const read = useCan({ resource: item, action: 'read' });
   const update = useCan({ resource: item, action: 'update' });
   if (!channel || !read.can) return null;

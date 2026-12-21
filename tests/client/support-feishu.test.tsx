@@ -14,8 +14,8 @@ import {
 
 afterEach(cleanup);
 
-const manager: Grants = { 'settings:support.feishu': ['read', 'update'] };
-const reader: Grants = { 'settings:support.feishu': ['read'] };
+const manager: Grants = { 'resource:support.feishu': ['read', 'update'] };
+const reader: Grants = { 'resource:support.feishu': ['read'] };
 const unset = {
   configured: false,
   appId: null,

@@ -370,7 +370,7 @@ export function workflowRoutes(
         }),
         Promise.all(workflow.groups.map((group) => groupView(workflow, group))),
         c.get('authz').can({
-          resource: { type: 'settings', id: WORKFLOWS_SETTINGS },
+          resource: { type: 'resource', id: WORKFLOWS_SETTINGS },
           action: 'update',
         }),
       ]);

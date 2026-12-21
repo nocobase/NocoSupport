@@ -124,7 +124,7 @@ export function reportRoutes(
   const root = () => database.connection();
   const readReport: MiddlewareHandler<SupportEnv> = async (c, next) => {
     await c.get('authz').require({
-      resource: { type: 'settings', id: AGENT_SETTINGS },
+      resource: { type: 'resource', id: AGENT_SETTINGS },
       action: 'read',
     });
     return next();

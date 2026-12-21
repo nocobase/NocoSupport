@@ -1,6 +1,10 @@
 import type { ConnectionsResource } from './en-US.js';
 
 const idID: ConnectionsResource = {
+  authz: {
+    settings: { connections: 'Koneksi' },
+    actions: { read: 'Lihat', manage: 'Kelola' },
+  },
   navigation: {
     integrations: 'Integrasi',
     connections: 'Koneksi',

@@ -2585,7 +2585,7 @@ test('the assistant writes notes and tags as the person, on this ticket only, an
         title: 'Ticket viewer',
         grants: [
           {
-            resource: { type: 'composite', id: 'support.tickets' },
+            resource: { type: 'resource', id: 'support.tickets' },
             actions: [
               {
                 action: 'view',
@@ -5804,10 +5804,7 @@ test('company ticket tools and drawer references apply the same record scope on 
   };
   const authorization = {
     identity: { principal: { type: 'user', id: agent.user.id } },
-    authorize: async () => ({
-      effect: 'allow',
-      conditions: { database: { tickets: policy } },
-    }),
+    policies: async () => ({ tickets: policy }),
   } as unknown as AuthorizationContext;
   const tool = app.container
     .resolve(agentsToken)

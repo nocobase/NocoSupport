@@ -112,7 +112,7 @@ async function world(testApp: TestApp) {
         title: `Evaluation reader ${n}`,
         grants: [
           {
-            resource: { type: 'settings', id: 'support.agent' },
+            resource: { type: 'resource', id: 'support.agent' },
             actions: [{ action: 'read' }],
           },
         ],

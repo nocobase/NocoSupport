@@ -19,7 +19,7 @@ export function ChannelSettingsLink({
   const { t } = useTranslation();
   const location = useLocation();
   const access = useCan({
-    resource: { type: 'settings', id: settings },
+    resource: { type: 'resource', id: settings },
     action: 'read',
   });
   if (!access.can) return null;

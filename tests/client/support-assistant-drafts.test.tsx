@@ -16,8 +16,8 @@ afterEach(cleanup);
 const fromTicket = { id: 't-1', number: 63, title: 'Exports time out' };
 const createTasks: Grants = {
   'page:support.tasks': ['access'],
-  'composite:support.tasks': ['view', 'create'],
-  'composite:support.tickets': ['view', 'handle'],
+  'resource:support.tasks': ['view', 'create'],
+  'resource:support.tickets': ['view', 'handle'],
 };
 
 const message = (drafts: unknown[]) => ({
@@ -152,7 +152,7 @@ it('opens a drafted GitHub issue in New GitHub issue, its repository left to cho
 it('offers no way to a draft to whoever may not create tasks or handle the ticket, nor to an issue on a platform not connected', async () => {
   const withoutCreate = apiFor([taskDraft]);
   await render(withoutCreate, {
-    'composite:support.tickets': ['view', 'handle'],
+    'resource:support.tickets': ['view', 'handle'],
   });
   expect(await screen.findByText(message([]).text)).toBeInTheDocument();
   expect(screen.queryByText(taskDraft.title)).not.toBeInTheDocument();

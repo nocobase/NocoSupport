@@ -25,7 +25,7 @@ export function useFormRequestsTotal(): number | undefined {
 export function useFormChannelOn(): boolean | undefined {
   const api = useApiClient();
   const access = useCan({
-    resource: { type: 'settings', id: 'support.formRequests' },
+    resource: { type: 'resource', id: 'support.formRequests' },
     action: 'read',
   });
   const query = useQuery({

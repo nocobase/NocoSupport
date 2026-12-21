@@ -4,6 +4,7 @@ import {
   Fragment,
   useContext,
   useMemo,
+  useState,
   type CSSProperties,
   type ReactElement,
   type ReactNode,
@@ -13,9 +14,11 @@ import { Outlet, useLocation } from 'react-router';
 
 import { BrandWatermark } from '#components/brand-watermark';
 import { Breadcrumbs } from '#components/breadcrumbs';
+import { NetworkStatusBar } from '#components/network-status-bar';
 import { PageContainerClassContext } from '#components/page-container-context';
 
 import { PersonalSettingsDialog } from '../routing/personal-settings-dialog.js';
+import { ThemeAccountSync } from '../theme/theme-account.js';
 import { RouteTreeProvider } from '../routing/route-context.js';
 import { RouteLeaveBoundary } from '../routing/route-leave-boundary.js';
 
@@ -24,6 +27,8 @@ import {
   AppLayoutProviders,
   PageBreadcrumbProvider,
   PersonalSettingsBackground,
+  resolveSettingsMenu,
+  useMenuFolds,
 } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { AppBrand } from './components/app-brand.js';
@@ -43,6 +48,16 @@ import {
 import { settingsPage } from '../pages/support/settings-layout.js';
 import { AppSidebarFooter } from './components/sidebar-footer.js';
 import { SettingsBack } from './components/settings-back.js';
+import {
+  SettingsNavigation,
+  SettingsSearch,
+} from './components/settings-navigation.js';
+import {
+  personalSettingsMenu,
+  systemSettingsMenu,
+} from '../config/settings-menu.js';
+import { brandImageSrc } from '#lib/brand-image';
+import { useShellConfig } from '#lib/shell-config';
 import { PersonalSettingsIdentity } from './components/personal-settings-identity.js';
 import {
   buildPersonalSettingsNavigation,
@@ -81,6 +96,8 @@ export function AppLayout({
 
   const { t } = useTranslation();
   const { pathname, search } = useLocation();
+  // `client.systemSettings.entry` and `client.app.watermark` from config.yml, rendered into the page.
+  const { systemSettings, brand } = useShellConfig();
   // The router already gathers settings pages under the Settings group; a layout given the registered routes does too.
   const routes = useMemo(() => withSettingsShell(registered), [registered]);
   const { items, denied, loading } = useRouteNavigation(routes);
@@ -125,6 +142,30 @@ export function AppLayout({
     inSettings ? settingsItems : extendMenu,
   );
   const badges = useContext(AppNavigationBadgesContext);
+  const inSystemSettings = inSettings && !inPersonalSettings;
+  const settingsMenuNodes = useMemo(
+    () =>
+      inSettings
+        ? resolveSettingsMenu(
+            settingsItems,
+            inPersonalSettings ? personalSettingsMenu : systemSettingsMenu,
+          )
+        : [],
+    [inSettings, inPersonalSettings, settingsItems],
+  );
+  // The System settings search lives above the menu, outside its scrolling; leaving System settings clears it.
+  const [settingsQuery, setSettingsQuery] = useState('');
+  if (!inSystemSettings && settingsQuery) setSettingsQuery('');
+  // What the viewer folded, held here because the phone's sheet unmounts its menu each time it closes; each settings
+  // area keeps its own.
+  const systemFolds = useMenuFolds(
+    inSystemSettings ? settingsMenuNodes : [],
+    inSystemSettings ? selectedKey : undefined,
+  );
+  const personalFolds = useMenuFolds(
+    inPersonalSettings ? settingsMenuNodes : [],
+    inPersonalSettings ? selectedKey : undefined,
+  );
   // A page within the theme's maximum content width unless its route spans the whole column (`layout: 'fullWidth'`).
   const fullWidth = useMemo(
     () =>
@@ -143,6 +184,8 @@ export function AppLayout({
     // The shell owns the business route tree used by its pages and navigation; the plugins' layout providers wrap all
     // of it, so the header, the pages and the asides share them.
     <AppLayoutProviders>
+      {/* The signed-in person's saved color mode and preset; choices made in the shell are saved to their account. */}
+      <ThemeAccountSync />
       <RouteTreeProvider routes={routes} access={access}>
         <PageBreadcrumbProvider>
           <AppSidebarProvider>
@@ -152,11 +195,29 @@ export function AppLayout({
               <AppSidebar
                 action={<SearchBrandButton />}
                 label={navigationLabel}
+                // Settings keep the way back and the search or the person's identity in view above their menu.
+                top={
+                  inSettings ? (
+                    <>
+                      <SettingsBack />
+                      {inPersonalSettings ? (
+                        <PersonalSettingsIdentity />
+                      ) : (
+                        <SettingsSearch
+                          value={settingsQuery}
+                          onChange={setSettingsQuery}
+                        />
+                      )}
+                    </>
+                  ) : undefined
+                }
                 footer={
                   <>
                     {/* The System settings entry stays in view at the bottom of the sidebar, outside the scrolling menu. */}
-                    {!inSettings && settingsEntry.length ? (
-                      <div className='shrink-0 border-t border-sidebar-border'>
+                    {!inSettings &&
+                    systemSettings.entry === 'sidebar' &&
+                    settingsEntry.length ? (
+                      <div className='app-navigation shrink-0 border-t border-sidebar-border'>
                         <NavigationMenu
                           items={settingsEntry}
                           label={t('settings.title')}
@@ -168,17 +229,33 @@ export function AppLayout({
                   </>
                 }
               >
-                {inSettings ? <SettingsBack /> : null}
-                {inPersonalSettings ? <PersonalSettingsIdentity /> : null}
-                <NavigationMenu
-                  items={inSettings ? menuItems : extendMenu(menuItems)}
-                  label={navigationLabel}
-                  selectedKey={selectedKey}
-                  before={inSettings ? undefined : <SearchNavButton />}
-                  badges={badges}
-                />
+                {/* Application change: the application's own menu is drawn by `NavigationMenu`, whose sections, folds and
+                    summed counts the template's composed menu (`client/config/app-menu.ts`) has no place for. */}
+                {inSettings ? (
+                  <SettingsNavigation
+                    // Each settings area starts with its own folded containers.
+                    key={inPersonalSettings ? 'personal' : 'system'}
+                    nodes={settingsMenuNodes}
+                    label={navigationLabel}
+                    selectedKey={selectedKey}
+                    query={inSystemSettings ? settingsQuery : ''}
+                    folds={inPersonalSettings ? personalFolds : systemFolds}
+                  />
+                ) : (
+                  <NavigationMenu
+                    items={extendMenu(menuItems)}
+                    label={navigationLabel}
+                    selectedKey={selectedKey}
+                    before={<SearchNavButton />}
+                    badges={badges}
+                  />
+                )}
               </AppSidebar>
-              <div className='group/shell flex min-w-0 flex-1 flex-col'>
+              {/* The template's column, which `client.layout.sidebarVariant: inset` raises as a card beside the sidebar. */}
+              <div
+                data-slot='sidebar-inset'
+                className='group/shell relative flex min-h-0 min-w-0 flex-1 flex-col bg-background md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:overflow-hidden md:peer-data-[variant=inset]:rounded-xl md:peer-data-[variant=inset]:bg-card md:peer-data-[variant=inset]:shadow-sm md:peer-data-[variant=inset]:ring-1 md:peer-data-[variant=inset]:ring-border md:peer-data-[variant=inset]:[--background:var(--card)] md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-2'
+              >
                 {/* Application change: a little lower on a phone, where every row of height counts (13 rather than 16). */}
                 <LayoutHeader className='sticky top-0 z-40 justify-between gap-2 max-md:h-13'>
                   <div className='flex min-w-0 items-center gap-3'>
@@ -202,13 +279,33 @@ export function AppLayout({
                       className='max-md:[&_[data-slot=breadcrumb-page]]:hidden max-md:group-has-[[data-page-back]]/shell:[&_[data-parent-arrow]]:hidden'
                     />
                   </div>
-                  <HeaderActions />
+                  {/* System settings is the built-in `systemSettings` header action: shown by default with
+                      `entry: header`, otherwise only where `headerActionsMenu` names it. */}
+                  <HeaderActions
+                    systemSettings={
+                      settingsEntry.length === 0
+                        ? false
+                        : systemSettings.entry === 'header'
+                          ? 'default'
+                          : 'optional'
+                    }
+                  />
                 </LayoutHeader>
+                {/* A lasting network problem, in the column's flow below the header: the content row below gives up its
+                    height, so the notice never covers the navigation, the page or its sticky action bars. */}
+                <NetworkStatusBar />
                 {/* The content row: the page, and beside it the asides plugins register, which take the width they need
                     while the page narrows. */}
                 <div className='relative flex min-h-0 flex-1'>
                   <main className='app-brand-surface relative isolate min-h-0 min-w-0 flex-1 overflow-hidden'>
-                    <BrandWatermark className='-z-10' />
+                    {brand.watermark ? (
+                      <BrandWatermark
+                        className='-z-10'
+                        {...(brand.watermark.kind === 'image'
+                          ? { src: brandImageSrc(brand.watermark.url) }
+                          : {})}
+                      />
+                    ) : null}
                     {/* main only positions; the page scrolls in here, so a child page layer laid over main is neither
                         moved by the page's scrolling nor stretched by its height. */}
                     {/* Application change (`.agents/rules/shell.md`): `app-scroll` marks the page's scrolling area for
@@ -234,9 +331,7 @@ export function AppLayout({
                             data-slot='app-content'
                             style={fullWidth ? FULL_WIDTH : CONTENT_WIDTH}
                           >
-                            <SettingsColumn
-                              active={inSettings && !inPersonalSettings}
-                            >
+                            <SettingsColumn active={inSystemSettings}>
                               <RouteLeaveBoundary hidden={loading}>
                                 <Outlet />
                               </RouteLeaveBoundary>

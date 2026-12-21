@@ -167,24 +167,28 @@ export function ListFeedback({
   const ownEmpty = state === 'empty' && empty ? empty : null;
   const showEmptyAction = state === 'empty' && emptyAction !== undefined;
 
+  const status = (
+    <Empty
+      role={isError ? 'alert' : 'status'}
+      className='min-h-24 flex-row flex-none gap-2 rounded-none border-0 px-4 py-6 text-pretty text-card-foreground'
+    >
+      <EmptyMedia className='mb-0 size-4 text-muted-foreground'>
+        <Icon aria-hidden='true' className='size-4' />
+      </EmptyMedia>
+      <EmptyTitle className='text-sm font-medium text-muted-foreground'>
+        {ownEmpty ?? t(key, { defaultValue: fallback })}
+      </EmptyTitle>
+    </Empty>
+  );
+  if (!showEmptyAction) return status;
+
+  // One element, so a host's `space-y-*` or `gap-*` spacing does not open a gap between the status and its content.
   return (
-    <>
-      <Empty
-        role={isError ? 'alert' : 'status'}
-        className='min-h-24 flex-row flex-none gap-2 rounded-none border-0 px-4 py-6 text-pretty text-card-foreground'
-      >
-        <EmptyMedia className='mb-0 size-4 text-muted-foreground'>
-          <Icon aria-hidden='true' className='size-4' />
-        </EmptyMedia>
-        <EmptyTitle className='text-sm font-medium text-muted-foreground'>
-          {ownEmpty ?? t(key, { defaultValue: fallback })}
-        </EmptyTitle>
-      </Empty>
-      {showEmptyAction ? (
-        <EmptyContent className='max-w-full px-4 pb-4 text-center'>
-          {emptyAction}
-        </EmptyContent>
-      ) : null}
-    </>
+    <div className='min-w-0'>
+      {status}
+      <EmptyContent className='max-w-full px-4 pb-4 text-center'>
+        {emptyAction}
+      </EmptyContent>
+    </div>
   );
 }

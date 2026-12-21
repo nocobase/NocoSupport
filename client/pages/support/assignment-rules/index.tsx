@@ -90,7 +90,7 @@ export default function AssignmentRulesPage(): ReactElement {
   const format = useRuleFormat();
   const headingRef = useRef<HTMLSpanElement>(null);
   const update = useCan({
-    resource: { type: 'settings', id: 'support.assignmentRules' },
+    resource: { type: 'resource', id: 'support.assignmentRules' },
     action: 'update',
   });
   const canUpdate = update.can;

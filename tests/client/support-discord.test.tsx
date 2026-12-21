@@ -14,8 +14,8 @@ import {
 afterEach(cleanup);
 
 const ROLE = '100000000000000005';
-const manager: Grants = { 'settings:support.discord': ['read', 'update'] };
-const reader: Grants = { 'settings:support.discord': ['read'] };
+const manager: Grants = { 'resource:support.discord': ['read', 'update'] };
+const reader: Grants = { 'resource:support.discord': ['read'] };
 const unset = {
   configured: false,
   enabled: false,

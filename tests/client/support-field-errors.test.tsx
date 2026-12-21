@@ -69,8 +69,8 @@ test('a select error clears as soon as a value is picked', async () => {
     {
       route: '/companies/c-1/services/new',
       grants: {
-        'composite:support.companies': ['view'],
-        'composite:support.companyServices': ['view', 'create'],
+        'resource:support.companies': ['view'],
+        'resource:support.companyServices': ['view', 'create'],
       },
       api,
     },

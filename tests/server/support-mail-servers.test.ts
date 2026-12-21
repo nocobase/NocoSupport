@@ -1,4 +1,4 @@
-import tls from 'node:tls';
+import { promises as dns } from 'node:dns';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
@@ -24,6 +24,8 @@ vi.mock('node:dns/promises', async (original) => ({
 const incoming = '93.184.216.34';
 const outgoing = '93.184.216.35';
 beforeEach(() => {
+  // Mail resolves through the `node:dns` object, this application through `node:dns/promises`: one answer for both.
+  vi.spyOn(dns, 'lookup').mockImplementation(lookup as never);
   lookup
     .mockReset()
     .mockImplementation(async (host: string) => [
@@ -391,9 +393,9 @@ test('rejects restricted addresses before writing any server, including inline s
   await remove(admin, id);
 });
 
-// Stub only the two protocol handshakes, leaving Mail's provider resolution, client
-// construction, error mapping and the application's real routes in the test.
-test('checks both effective endpoints again before either handshake and preserves public TLS names and diagnostics', async ({
+// Mail checks the address as the socket resolves it, so a refused one is never dialed. The handshakes are stubbed only
+// for the endpoint a case is not about, leaving Mail's own check, provider resolution and error mapping in the test.
+test('refuses either effective endpoint as it is dialed and preserves public TLS names and diagnostics', async ({
   testApp,
   onTestFinished,
 }) => {
@@ -427,31 +429,7 @@ test('checks both effective endpoints again before either handshake and preserve
       pathToFileURL(requireMail.resolve('nodemailer/package.json')),
     ).href
   );
-  const socket = vi.spyOn(tls, 'connect').mockImplementation(() => {
-    throw new Error('Unexpected socket');
-  });
-  onTestFinished(() => socket.mockRestore());
-  const imap = vi
-    .spyOn(ImapFlow.prototype, 'connect')
-    .mockResolvedValue(undefined);
-  const logout = vi
-    .spyOn(ImapFlow.prototype, 'logout')
-    .mockResolvedValue(undefined);
-  const verify = vi
-    .fn()
-    .mockRejectedValue(
-      Object.assign(new Error('TLS failed'), { code: 'ETLS' }),
-    );
-  const smtp = vi
-    .spyOn(nodemailer, 'createTransport')
-    .mockReturnValue({ verify, close: vi.fn() });
-  onTestFinished(() => {
-    imap.mockRestore();
-    logout.mockRestore();
-    smtp.mockRestore();
-  });
-
-  for (const host of [input.imapHost, input.smtpHost]) {
+  const resolves = (host: string) =>
     lookup.mockImplementation(async (name: string) =>
       name === host
         ? [
@@ -460,6 +438,7 @@ test('checks both effective endpoints again before either handshake and preserve
           ]
         : [{ address: outgoing, family: 4 }],
     );
+  const refused = async () => {
     const result = await connect();
     expect(result.status).toBe(400);
     expect(JSON.stringify(result.body)).toContain(
@@ -468,34 +447,55 @@ test('checks both effective endpoints again before either handshake and preserve
     expect(JSON.stringify(result.body)).not.toMatch(
       /169\.254|ConnectionRefused|TlsFailed/,
     );
-  }
+  };
+  resolves(input.imapHost);
+  await refused();
   lookup.mockRejectedValue(
     Object.assign(new Error('Unknown host'), { code: 'ENOTFOUND' }),
   );
   const unknown = await connect();
   expect(unknown.status).toBe(503);
   expect(JSON.stringify(unknown.body)).toContain('imapHostNotFound');
-  expect(imap).not.toHaveBeenCalled();
-  expect(smtp).not.toHaveBeenCalled();
+
+  const imap = vi
+    .spyOn(ImapFlow.prototype, 'connect')
+    .mockResolvedValue(undefined);
+  const logout = vi
+    .spyOn(ImapFlow.prototype, 'logout')
+    .mockResolvedValue(undefined);
+  onTestFinished(() => {
+    imap.mockRestore();
+    logout.mockRestore();
+  });
+  resolves(input.smtpHost);
+  await refused();
+  imap.mockClear();
+
+  const verify = vi
+    .fn()
+    .mockRejectedValue(
+      Object.assign(new Error('TLS failed'), { code: 'ETLS' }),
+    );
+  const smtp = vi
+    .spyOn(nodemailer, 'createTransport')
+    .mockReturnValue({ verify, close: vi.fn() });
+  onTestFinished(() => smtp.mockRestore());
 
   lookup.mockImplementation(async (name: string) => [
     { address: name === input.imapHost ? incoming : outgoing, family: 4 },
   ]);
   const result = await connect();
   expect(imap.mock.contexts[0]).toMatchObject({
-    host: incoming,
-    servername: input.imapHost,
+    host: input.imapHost,
     port: 993,
   });
   expect(smtp).toHaveBeenCalledWith(
     expect.objectContaining({
-      host: outgoing,
-      servername: input.smtpHost,
+      host: input.smtpHost,
       port: 465,
     }),
   );
   expect(verify).toHaveBeenCalledOnce();
-  expect(socket).not.toHaveBeenCalled();
   expect(JSON.stringify(result.body)).toContain('smtpTlsFailed');
 
   // Let verification succeed, then deny any new sockets opened by the initial background sync.
@@ -509,7 +509,6 @@ test('checks both effective endpoints again before either handshake and preserve
     type: 'imap-smtp',
     name: key,
   });
-  expect(socket).not.toHaveBeenCalled();
   await testApp.application.container
     .resolve(mailServiceToken)
     .removeAccount({ actorId: user.body.data.id }, connected.body.data.id);

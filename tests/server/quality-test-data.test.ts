@@ -110,8 +110,11 @@ test('builds the quality dataset at startup, matching what the API enforces', as
   expect(adminGrants).not.toContain('*');
   for (const { key, grants } of manifest.identities)
     for (const grant of grants)
+      // An action may itself be named by reach, such as an agent workspace's `edit.related`.
       expect(adminGrants, `${key}'s ${grant}`).toContain(
-        grant.includes(':') ? grant : grant.replace(/\.related$/, ''),
+        grant.includes(':') || adminGrants.includes(grant)
+          ? grant
+          : grant.replace(/\.related$/, ''),
       );
   expect(identity('agent').grants).toEqual(
     expect.arrayContaining([
@@ -210,7 +213,7 @@ test('builds the quality dataset at startup, matching what the API enforces', as
   expect(keys.filter((key) => !documented(key))).toEqual([]);
   // The administrator also holds the actions the document names that only the agents plugin's caller gate answers.
   expect(adminGrants).toEqual(
-    expect.arrayContaining(['user/read', 'agents.agents/view']),
+    expect.arrayContaining(['users/view', 'agents.agents/view']),
   );
 
   const sessions = new Map<string, Session>();

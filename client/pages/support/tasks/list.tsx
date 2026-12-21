@@ -143,7 +143,7 @@ interface TaskTabCounts {
 /** How many there are in each tab, for the tabs to say. Who cannot view them all has their own. */
 function useTaskTabCounts(active: boolean): TaskTabCounts {
   const viewAll = useCan({
-    resource: { type: 'composite', id: 'support.tasks' },
+    resource: { type: 'resource', id: 'support.tasks' },
     action: 'view',
   });
   const mineCount = useListData<ListBody<TaskSummary>>(
@@ -347,7 +347,7 @@ function TaskList({
   const { active } = useListLocation();
   const canViewAll = counts.viewAll;
   const createPermission = useCan({
-    resource: { type: 'composite', id: 'support.tasks' },
+    resource: { type: 'resource', id: 'support.tasks' },
     action: 'create',
   });
   const canCreate = createPermission.can;
@@ -389,11 +389,11 @@ function TaskList({
     reloadCounts();
   }, [reloadRows, reloadProbe, reloadCounts]);
   const handle = useCan({
-    resource: { type: 'composite', id: 'support.tasks' },
+    resource: { type: 'resource', id: 'support.tasks' },
     action: 'handle',
   });
   const deletePermission = useCan({
-    resource: { type: 'composite', id: 'support.tasks' },
+    resource: { type: 'resource', id: 'support.tasks' },
     action: 'delete',
   });
   // The task whose Delete was chosen on its row, asked about before it goes.

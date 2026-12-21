@@ -14,8 +14,8 @@ import {
 
 afterEach(cleanup);
 
-const manager: Grants = { 'settings:support.wechat': ['read', 'update'] };
-const reader: Grants = { 'settings:support.wechat': ['read'] };
+const manager: Grants = { 'resource:support.wechat': ['read', 'update'] };
+const reader: Grants = { 'resource:support.wechat': ['read'] };
 const unset = {
   configured: false,
   enabled: false,

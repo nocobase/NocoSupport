@@ -8,6 +8,7 @@ import { findUndeclaredApiRoutes } from '@nocobase/app-server/router';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { expect } from 'vitest';
 
+import { resourceGrant } from '../helpers/support-grants.js';
 import { createSupportTestServer } from '../helpers/support-test-server.js';
 import {
   companiesResource,
@@ -650,21 +651,21 @@ test('the seeded permission sets grant what the declarations define', async ({
   const services = { companyServices: all, services: all };
   expect(grants['support-supervisor']).toEqual(
     expect.arrayContaining([
-      companiesResource.reference().grant({
+      resourceGrant(companiesResource, {
         view: { companies: all },
-        create: { companies: all },
+        create: {},
         edit: { companies: all },
         delete: { companies: all },
       }),
-      contactsResource.reference().grant({
+      resourceGrant(contactsResource, {
         view: contacts,
-        create: contacts,
+        create: { companies: all },
         edit: contacts,
         delete: { contacts: all },
       }),
-      companyServicesResource.reference().grant({
+      resourceGrant(companyServicesResource, {
         view: { ...services, companies: all },
-        create: { ...services, companies: all },
+        create: { services: all, companies: all },
         edit: services,
         delete: services,
       }),
@@ -672,12 +673,14 @@ test('the seeded permission sets grant what the declarations define', async ({
   );
   expect(grants['support-agent']).toEqual(
     expect.arrayContaining([
-      contactsResource
-        .reference()
-        .grant({ view: contacts, create: contacts, edit: contacts }),
-      companyServicesResource
-        .reference()
-        .grant({ view: { ...services, companies: all } }),
+      resourceGrant(contactsResource, {
+        view: contacts,
+        create: { companies: all },
+        edit: contacts,
+      }),
+      resourceGrant(companyServicesResource, {
+        view: { ...services, companies: all },
+      }),
     ]),
   );
 });

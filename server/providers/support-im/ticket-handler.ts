@@ -161,7 +161,7 @@ async function tellUnbound(
       >(grants);
       return (list ?? []).some(
         (grant) =>
-          grant.resource?.type === 'settings' &&
+          grant.resource?.type === 'resource' &&
           settings.has(String(grant.resource.id)) &&
           (grant.actions ?? []).some((a) => a.action === 'update'),
       );

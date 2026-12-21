@@ -29,7 +29,7 @@ const routes = defineAppRoutes([
         path: '/workflows',
         auth: 'required',
         authz: {
-          resource: { type: 'settings', id: 'workflow-management' },
+          resource: { type: 'resource', id: 'workflow-management' },
           action: 'read',
         },
         navigation: { title: 'navigation.workflows' },

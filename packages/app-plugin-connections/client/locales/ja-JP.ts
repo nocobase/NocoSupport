@@ -1,6 +1,10 @@
 import type { ConnectionsResource } from './en-US.js';
 
 const jaJP: ConnectionsResource = {
+  authz: {
+    settings: { connections: '接続' },
+    actions: { read: '閲覧', manage: '管理' },
+  },
   navigation: {
     integrations: '連携',
     connections: '接続',

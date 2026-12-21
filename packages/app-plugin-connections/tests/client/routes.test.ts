@@ -14,7 +14,7 @@ describe('@nocobase/app-plugin-connections client routes', () => {
           parent: 'integrations',
           path: '/connections',
           authz: {
-            resource: { type: 'settings', id: 'connections' },
+            resource: { type: 'resource', id: 'connections' },
             action: 'read',
           },
         }),

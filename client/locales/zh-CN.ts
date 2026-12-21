@@ -1,4 +1,3 @@
-import inbox from '../extensions/nocobase-inbox/locales/zh-CN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/zh-CN.js';
 import type { AppResource } from './en-US.js';
 import systemZhCN from './system/zh-CN.js';
@@ -2450,16 +2449,10 @@ const zhCN: AppResource = {
   },
   // The template's own copy; see `./en-US.ts`.
   ...systemZhCN,
-  // The inbox block (`client/extensions/nocobase-inbox/`), which the template no longer ships and this application
-  // keeps for its own inbox page; the template's copy dropped its words with it.
-  ...inbox,
   fileUi: {
     ...fileUi.fileUi,
     'files.previewUnavailable': '这种文件不能在线预览，可以下载后查看。',
   },
-  'inbox.description': '等你决定的审批和发给你的通知。',
-  'inbox.outcomes.approved': '已通过',
-  'inbox.outcomes.rejected': '已拒绝',
   integrations: {
     setUp: '设置',
     manage: '管理',
@@ -2680,54 +2673,11 @@ const zhCN: AppResource = {
   app: { ...systemZhCN.app, title: 'NocoSupport' },
   'navigation.brandHome': 'NocoSupport 首页',
   'routeOverlay.openPage': '在整页中打开',
+  // The template's wording before it dropped this key; the sign-in flow here still reads it.
+  'auth.preparingSession': '正在准备登录会话…',
   settings: {
     ...systemZhCN.settings,
-    // Application change: keys the user pages this application keeps (`client/pages/settings/users.tsx`,
-    // `user-form.tsx`) still read, which the template's settings copy dropped once the Users plugin took the pages over;
-    // and its own Business category.
-    assignedRoles: '已分配角色',
-    backToSource: '返回原页面',
-    editUser: '编辑用户',
-    noAssignedRoles: '未分配角色',
-    noRoleAccess: '此用户仍可登录并使用账号基础功能，角色未授予业务访问。',
-    noRolesFound: '没有匹配的角色。',
-    revokeRoleHint: '将移除所列角色授予的访问权限。',
-    revokeRoleTitle: '撤销“{{name}}”的角色？',
-    roleFilterIncomplete: '请同时指定角色范围与角色，或清除筛选条件。',
-    searchRoles: '搜索角色',
-    selectRoles: '选择角色',
-    total_one: '共 {{count}} 位用户',
-    total_other: '共 {{count}} 位用户',
-    usersDescription: '管理用户账户、角色及登录会话。',
-    invalidEmail: '请输入有效邮箱',
-    userActionSaved: {
-      disable: '已禁用用户“{{name}}”',
-      enable: '已启用用户“{{name}}”',
-      revokeSessions: '已撤销“{{name}}”的登录会话',
-    },
-    roleFilter: '按角色筛选',
-    disableTitle: '禁用用户“{{name}}”？',
-    disableHint: '该用户将无法登录，现有会话将失效。',
-    enableTitle: '启用用户“{{name}}”？',
-    enableHint: '该用户可以重新登录。',
-    revokeTitle: '撤销用户“{{name}}”的会话？',
-    revokeHint: '该用户需要重新登录。',
-    passwordPolicy: '密码不符合当前密码策略。',
     categories: { business: '业务配置' },
-    resetPassword: {
-      action: '重置密码',
-      title: '重置“{{name}}”的密码',
-      description:
-        '请通过安全的方式告诉对方新密码，对方登录后可在账号菜单里自行修改。',
-      new: '新密码',
-      hint: '至少 8 个字符',
-      confirm: '确认新密码',
-      save: '重置密码',
-      tooShort: '新密码至少 8 个字符',
-      tooLong: '新密码最多 128 个字符',
-      mismatch: '两次输入的密码不一致',
-      saved: '已重置“{{name}}”的密码',
-    },
     userViews: {
       label: '账号类别',
       staff: '员工',
@@ -2762,7 +2712,6 @@ const zhCN: AppResource = {
       tasks: '任务',
       approvals: '审批',
     },
-    sections: { support: '服务' },
     companies: { title: '公司' },
     contacts: { title: '联系人' },
     companyServices: { title: '客户的服务' },
@@ -5514,6 +5463,13 @@ const zhCN: AppResource = {
     '@nocobase/app-plugin-connections': {
       page: {
         description: '支持系统和外部系统之间的所有连接，按用途分组。',
+      },
+    },
+    // What the deletion guard (`server/providers/support.ts`) asks for, said before it refuses.
+    '@nocobase/app-plugin-users': {
+      management: {
+        deleteHint:
+          '账号将被删除且无法再登录，此操作不可撤销。如果此人还负责未完成的工单、任务、待审批、公司或联系人，请先交接，否则不能删除。',
       },
     },
   },

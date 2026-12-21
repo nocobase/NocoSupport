@@ -36,7 +36,7 @@ export const agent = { id: 'agent-1', name: 'Agent One' } as const;
 
 export type Grants = Readonly<Record<string, readonly string[]>>;
 
-/** `{ 'composite:support.companies': ['view'] }` as the snapshot `/authorization/permissions` answers. */
+/** `{ 'resource:support.companies': ['view'] }` as the snapshot `/authorization/permissions` answers. */
 function snapshot(grants: Grants): AuthorizationSnapshot {
   return {
     unrestricted: false,

@@ -1,4 +1,4 @@
-// Ejected from @nocobase/app-plugin-mail@1.0.0-beta.35: server/routes/messages/save-draft.ts (sha256:524bce30b6d2) units: mailSaveDraft
+// Ejected from @nocobase/app-plugin-mail@3.0.0-beta.2: server/routes/messages/save-draft.ts (sha256:652cbc2dcd3c) units: mailSaveDraft
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -31,10 +31,10 @@ const mailSaveDraft: AppApiRouteContribution<AppPluginApplication> =
 
     return new Hono().onError(handleMailApiError).post(
       '/mail/messages/saveDraft',
-      authentication.required(),
+      authentication.required({ scopedKeys: true }),
       authorization.middleware(),
-      mailJsonBodyLimit,
       requireMailAccess(access),
+      mailJsonBodyLimit,
       describeMailRoute(
         access,
         'mailSaveDraft',

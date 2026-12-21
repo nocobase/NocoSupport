@@ -100,19 +100,19 @@ export default function CompaniesPage(): ReactElement {
   const filterRef = useRef<HTMLButtonElement>(null);
 
   const createPermission = useCan({
-    resource: { type: 'composite', id: 'support.companies' },
+    resource: { type: 'resource', id: 'support.companies' },
     action: 'create',
   });
   const servicesView = useCan({
-    resource: { type: 'composite', id: 'support.companyServices' },
+    resource: { type: 'resource', id: 'support.companyServices' },
     action: 'view',
   });
   const editPermission = useCan({
-    resource: { type: 'composite', id: 'support.companies' },
+    resource: { type: 'resource', id: 'support.companies' },
     action: 'edit',
   });
   const deletePermission = useCan({
-    resource: { type: 'composite', id: 'support.companies' },
+    resource: { type: 'resource', id: 'support.companies' },
     action: 'delete',
   });
   const canCreate = createPermission.can;

@@ -412,11 +412,11 @@ export function CustomerCard({
 }): ReactElement {
   const { t } = useTranslation();
   const companiesView = useCan({
-    resource: { type: 'composite', id: 'support.companies' },
+    resource: { type: 'resource', id: 'support.companies' },
     action: 'view',
   });
   const contactsView = useCan({
-    resource: { type: 'composite', id: 'support.contacts' },
+    resource: { type: 'resource', id: 'support.contacts' },
     action: 'view',
   });
   const api = useApiClient();

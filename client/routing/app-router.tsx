@@ -25,6 +25,7 @@ import { StandalonePageLayout } from './standalone-page-layout.js';
 import { SessionPreparation } from './session-preparation.js';
 import { SettingsRedirect } from './settings-redirect.js';
 import { SETTINGS_REDIRECTS } from '#lib/settings-redirects';
+import { useShellConfig } from '#lib/shell-config';
 
 /** The top-level route group of the customer portal (client/routes.ts). */
 const PORTAL_ROUTE = 'portal';
@@ -69,9 +70,14 @@ function RequiredPageLayout({
 }
 
 export function AppRouter({ clientRoutes }: AppRouterProps): ReactElement {
+  // `client.systemSettings.enabled: false` mounts no System settings page, so `/settings` is not found.
+  const settingsEnabled = useShellConfig().systemSettings.enabled;
   const routeGroups = useMemo(() => {
     // Settings pages render in the same shell, under the application's own Settings group.
-    const routes = withSettingsShell(clientRoutes);
+    const mounted = settingsEnabled
+      ? clientRoutes
+      : clientRoutes.filter((route) => route.surface !== 'systemSettings');
+    const routes = withSettingsShell(mounted);
     // Application change (portal design §3.1): the top-level group `portal` renders in the portal shell, every
     // other signed-in route in the staff shell. The template has one signed-in shell; customers must never see
     // the staff sidebar. Recorded in .agents/rules/shell.md.
@@ -91,12 +97,15 @@ export function AppRouter({ clientRoutes }: AppRouterProps): ReactElement {
       ),
       required,
       hasStandalone: hasStandaloneRoutes(required),
+      hasSystemSettings: mounted.some(
+        (route) => route.surface === 'systemSettings',
+      ),
       portal: filterRouteTree(
         routes.filter((route) => route.name === PORTAL_ROUTE),
         (route) => route.auth === 'required',
       ),
     };
-  }, [clientRoutes]);
+  }, [clientRoutes, settingsEnabled]);
 
   return (
     <>
@@ -174,7 +183,7 @@ export function AppRouter({ clientRoutes }: AppRouterProps): ReactElement {
         </Route>
 
         {/* Settings pages moved under `/settings` keep their former URLs (`#lib/settings-redirects`). */}
-        {clientRoutes.some((route) => route.surface === 'systemSettings') &&
+        {routeGroups.hasSystemSettings &&
           SETTINGS_REDIRECTS.map(([from]) => (
             // `/users/*` also matches `/users` itself.
             <Route

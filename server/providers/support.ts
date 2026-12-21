@@ -168,6 +168,7 @@ async function chatAccountMessage(
   return i18n.getFixedT('nocosupport', locale)('accounts.chatServiceAccount');
 }
 
+/** Refuses with `FAILED_PRECONDITION` (the Users plugin's reading of 409): the account's state forbids it, not the input. */
 async function assertNothingRestsOn(
   connection: DatabaseConnection,
   userId: string,
@@ -177,6 +178,7 @@ async function assertNothingRestsOn(
     throw new UserRoleScopeError(
       'CUSTOMER_ACCOUNT_DELETE',
       'This account belongs to a customer portal contact: turn portal access off on the contact instead.',
+      409,
     );
   const any = async (
     table: string,
@@ -203,6 +205,7 @@ async function assertNothingRestsOn(
     throw new UserRoleScopeError(
       'USER_HAS_OPEN_WORK',
       'This person still owns open tickets, tasks, pending approvals, companies or contacts, or an external document source syncs as them: hand them over first.',
+      409,
     );
   for (const table of SERVICE_ACCOUNT_TABLES)
     if (await any(table, 'serviceUserId'))
@@ -211,6 +214,7 @@ async function assertNothingRestsOn(
         Object.values(SUPPORT_CHANNEL_CONNECTIONS).includes(table)
           ? await chatMessage()
           : 'This account is how a connected integration acts: remove the integration instead.',
+        409,
       );
 }
 
@@ -348,27 +352,16 @@ export default class SupportProvider extends ServiceProvider<Application> {
       ),
     );
 
-    authz.ui.sections.add({
-      name: 'support',
-      title: supportTitle('sections.support'),
-      parent: 'business',
-    });
-    const section = { section: 'support' };
-    authz.ui.place(authz.compositeResources.define(ticketsResource), section);
-    authz.ui.place(authz.compositeResources.define(tasksResource), section);
-    authz.ui.place(authz.compositeResources.define(approvalsResource), section);
-    authz.ui.place(authz.compositeResources.define(companiesResource), section);
-    authz.ui.place(authz.compositeResources.define(contactsResource), section);
-    authz.ui.place(
-      authz.compositeResources.define(companyServicesResource),
-      section,
-    );
+    for (const resource of [
+      ticketsResource,
+      tasksResource,
+      approvalsResource,
+      companiesResource,
+      contactsResource,
+      companyServicesResource,
+    ])
+      authz.resources.define(resource);
 
-    authz.ui.sections.add({
-      name: 'support.admin',
-      title: supportTitle('sections.support'),
-      parent: 'administration',
-    });
     for (const [id, key] of [
       [SERVICES_SETTINGS, 'services'],
       [TAGS_SETTINGS, 'tags'],
@@ -390,20 +383,20 @@ export default class SupportProvider extends ServiceProvider<Application> {
       [AGENT_SETTINGS, 'agent'],
       [HELP_CENTER_SETTINGS, 'helpCenter'],
     ] as const) {
-      authz.settings.add({
+      authz.resources.define({
         id,
+        surface: 'settings',
         title: supportTitle(`settings.${key}`),
-        actions: [
-          { name: 'read', title: supportTitle('actions.read') },
-          { name: 'update', title: supportTitle('actions.update') },
+        actions: {
+          read: { title: supportTitle('actions.read') },
+          update: { title: supportTitle('actions.update') },
           // Starting an evaluation from the Evaluations page calls the real model and is charged: its own action, so
           // reading the results does not let anyone run them (`202611190201_support_agent_evaluate_permission`).
           ...(id === AGENT_SETTINGS
-            ? [{ name: 'evaluate', title: supportTitle('actions.evaluate') }]
-            : []),
-        ],
+            ? { evaluate: { title: supportTitle('actions.evaluate') } }
+            : {}),
+        },
       });
-      authz.ui.place({ type: 'settings', id }, { section: 'support.admin' });
     }
   }
 }

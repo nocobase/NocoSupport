@@ -16,8 +16,12 @@ import {
 } from '@nocobase/app-plugin-api-keys/server';
 import { knowledgeToken } from '@nocobase/app-plugin-knowledge/server/tokens';
 import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication';
-import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
+import {
+  authorizationToken,
+  type AppAuthorization,
+} from '@nocobase/app-plugin-authorization/server';
 import type { ResourceRef } from '@nocobase/authorization';
+import { actionAccess } from '@nocobase/authorization/core';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 import { apiDocsToken } from '@nocobase/app-server/router';
 import { userManagementServiceToken } from '@nocobase/app-plugin-users/server/tokens';
@@ -774,8 +778,9 @@ async function pageRecords(
   // A personal key holds at least one permission, and one that is its owner in full is refused unless the rules allow
   // it: this one may view one thing the administrator can, an action of no risk outside the record businesses.
   const grantable = await keys.grantable(administrator, identity);
+  const authorization = container.resolve(authorizationToken);
   const viewable = grantable.grants
-    .filter((grant) => grant.resource.type !== 'composite')
+    .filter((grant) => !isBusiness(authorization, grant.resource))
     .flatMap((grant) =>
       grant.actions
         .filter((action) => !action.humanOnly && !action.risk)
@@ -813,6 +818,13 @@ async function pageRecords(
   };
 }
 
+/** Whether an id is one of the business objects rather than a settings item. */
+const isBusiness = (
+  authorization: AppAuthorization,
+  { type, id }: ResourceRef,
+): boolean =>
+  type === 'resource' && authorization.resources.get(id)?.surface === 'app';
+
 /**
  * The permissions a person holds as the running permission sets give them: `<resource>/<action>` for a business
  * action, `.related` where a record scope limits it to some records, and `<type>:<id>/<action>` for pages and settings.
@@ -821,59 +833,43 @@ async function grantsOf(app: Application, userId: string): Promise<string[]> {
   const authorization = app.container.resolve(authorizationToken);
   const authz = await readerAuthorization(authorization, userId);
   const snapshot = await authz.snapshot();
+  const grants: string[] = [];
   // The unrestricted set lists nothing, and a scan reads a wildcard as no grant: name every registered action it is
-  // permitted, the composites' and the catalog types' (settings, knowledge, mail), as the other identities' grants
-  // name them. Record types such as pages have no list of ids; manifestOf adds those.
+  // permitted, as the other identities' grants name them. Record types such as pages have no list of ids; manifestOf
+  // adds those.
   if (snapshot.unrestricted) {
-    const candidates: {
-      resource: ResourceRef;
-      action: string;
-      grant: string;
-    }[] = [];
-    for (const composite of authorization.compositeResources.list())
-      for (const { name } of composite.actions)
-        candidates.push({
-          resource: { type: 'composite', id: composite.name },
-          action: name,
-          grant: `${composite.name}/${name}`,
-        });
     for (const type of authorization.resourceTypes.list())
       for (const item of type.items?.list() ?? [])
-        for (const { name } of item.actions)
-          candidates.push({
-            resource: { type: type.type, id: item.id },
-            action: name,
-            grant: `${type.type}:${item.id}/${name}`,
-          });
-    const grants: string[] = [];
-    for (const { resource, action, grant } of candidates)
-      if (await authz.can({ resource, action })) grants.push(grant);
-    return grants.sort();
+        for (const { name } of item.actions) {
+          const resource = { type: type.type, id: item.id };
+          if (await authz.can({ resource, action: name }))
+            grants.push(
+              isBusiness(authorization, resource)
+                ? `${item.id}/${name}`
+                : `${type.type}:${item.id}/${name}`,
+            );
+        }
+    return [...new Set(grants)].sort();
   }
-  const grants: string[] = [];
   for (const { resource, actions } of snapshot.permissions)
     for (const action of actions) {
-      if (resource.type !== 'composite') {
+      if (!isBusiness(authorization, resource)) {
         grants.push(`${resource.type}:${resource.id}/${action}`);
         continue;
       }
-      const decision = await authz.authorize({
-        resource: { type: 'composite', id: resource.id },
-        action,
-      });
-      const database = (decision.conditions as { database?: unknown })
-        ?.database as Record<string, unknown> | undefined;
-      const related = Object.values(database ?? {}).some(
-        (policy) =>
-          typeof policy === 'object' &&
-          policy !== null &&
-          Object.values(policy as Record<string, unknown>).some(
-            (node) =>
-              typeof node === 'object' &&
-              node !== null &&
-              'scope' in node &&
-              node.scope !== true,
-          ),
+      // An action over no records, such as the knowledge base's, has no policies to read a scope from.
+      const scoped = authorization.resources.getAction(resource.id, action)
+        ?.grants.length;
+      const policies = scoped
+        ? await authz.policies(actionAccess(resource.id, action))
+        : {};
+      const related = Object.values(policies).some((policy) =>
+        Object.values(policy).some(
+          (node: unknown) =>
+            typeof node === 'object' &&
+            node !== null &&
+            (node as { scope?: unknown }).scope !== true,
+        ),
       );
       grants.push(`${resource.id}/${action}${related ? '.related' : ''}`);
     }
@@ -882,7 +878,7 @@ async function grantsOf(app: Application, userId: string): Promise<string[]> {
 
 /**
  * The business actions the API document's operations name (`x-cli.action`) that a person holds: a page's or a setting's
- * (`<type>:<id>/<action>`) and a composite's through the permission sets, any other through the agents plugin's caller
+ * (`<type>:<id>/<action>`) and a business object's through the permission sets, any other through the agents plugin's caller
  * gate, which also answers the agents' own actions and this application's command-line ones.
  */
 async function documentedActionsHeld(
@@ -913,11 +909,8 @@ async function documentedActionsHeld(
       /^(?:([^:/]+):)?(.+)\/([^/]+)$/.exec(action) ?? [];
     const holds = type
       ? await authz.can({ resource: { type, id }, action: name })
-      : id && authorization.compositeResources.getAction(id, name)
-        ? await authz.can({
-            resource: { type: 'composite', id },
-            action: name,
-          })
+      : id && authorization.resources.getAction(id, name)
+        ? await authz.can(actionAccess(id, name))
         : gate.has(action);
     if (holds) held.push(action);
   }

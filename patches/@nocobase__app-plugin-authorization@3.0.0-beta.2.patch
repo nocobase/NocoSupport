@@ -1,0 +1,134 @@
+diff --git a/client/settings/readable-rule-tabs.ts b/client/settings/readable-rule-tabs.ts
+index b563a0e..6da529c 100644
+--- a/client/settings/readable-rule-tabs.ts
++++ b/client/settings/readable-rule-tabs.ts
+@@ -1,5 +1,4 @@
+ import { useApiClient } from '@nocobase/app-client';
+-import { SYSTEM_SETTINGS_ROUTE_PATH } from '@nocobase/app-client/plugins';
+ import { useEffect, useState, useSyncExternalStore } from 'react';
+ 
+ import type { AuthorizationOptionsResponse } from '../authorization-client.js';
+@@ -29,51 +28,7 @@ const availability = new WeakMap<
+ 
+ export type RuleTab = AuthorizationContentTab<AuthorizationRuleTabProps>;
+ 
+-/**
+- * The kinds of rule with an address of their own, each guarded by the kind's read permission (see `routes.ts`). Another
+- * kind opens under Default access with `?rule=`.
+- */
+-const RULE_PATHS: Readonly<Record<string, string>> = {
+-  'default-access': '/default-access',
+-  'sharing-rules': '/sharing-rules',
+-  'restriction-rules': '/restriction-rules',
+-};
+-
+-/** Where a kind of rule opens, with any further query, such as a rule's side sheet. */
+-export function ruleTabHref(
+-  key: string,
+-  search: Readonly<Record<string, string>> = {},
+-): string {
+-  const path = RULE_PATHS[key];
+-  const query = new URLSearchParams(path ? search : { rule: key, ...search });
+-  const suffix = query.toString() ? `?${query}` : '';
+-  return `${SYSTEM_SETTINGS_ROUTE_PATH}${path ?? RULE_PATHS['default-access']}${suffix}`;
+-}
+-
+-/** The kind of rule an address names by its own path, if any. */
+-export function ruleKeyOfPath(pathname: string): string | undefined {
+-  return Object.keys(RULE_PATHS).find((key) =>
+-    pathname.replace(/\/+$/, '').endsWith(RULE_PATHS[key] ?? ''),
+-  );
+-}
+-
+-/**
+- * The kind of rule an address opens, including a rule's own address below it and a kind named by `?rule=` under
+- * Default access, or `undefined` for any other address.
+- */
+-export function ruleKindOfAddress(
+-  pathname: string,
+-  search: string,
+-): string | undefined {
+-  const prefix = `${SYSTEM_SETTINGS_ROUTE_PATH}/`;
+-  if (!pathname.startsWith(prefix)) return undefined;
+-  const segment = `/${pathname.slice(prefix.length).split('/')[0]}`;
+-  const kind = Object.keys(RULE_PATHS).find(
+-    (key) => RULE_PATHS[key] === segment,
+-  );
+-  if (kind !== 'default-access') return kind;
+-  return new URLSearchParams(search).get('rule') ?? kind;
+-}
++export { ruleTabHref, ruleKeyOfPath, ruleKindOfAddress } from './rule-address.js';
+ 
+ /**
+  * The registered kinds of rule the person may read, in order, or `undefined` until every answer is known. Data rules
+diff --git a/client/settings/rule-address-fallback.tsx b/client/settings/rule-address-fallback.tsx
+index d2dd678..1940514 100644
+--- a/client/settings/rule-address-fallback.tsx
++++ b/client/settings/rule-address-fallback.tsx
+@@ -12,11 +12,8 @@ import type { AuthorizationClient } from '../authorization-client.js';
+ import { useAuthorizationClient } from '../use-authorization-client.js';
+ import type { AuthorizationPageTab } from './extensions.js';
+ import { pageTabHref } from './localized-text.js';
+-import {
+-  ruleKindOfAddress,
+-  ruleTabHref,
+-  type RuleTab,
+-} from './readable-rule-tabs.js';
++import { ruleKindOfAddress, ruleTabHref } from './rule-address.js';
++import type { RuleTab } from './readable-rule-tabs.js';
+ import { DATA_RULES_TAB } from './tab-keys.js';
+ import { useAuthorizationSettings } from './use-authorization-settings.js';
+ 
+diff --git a/client/settings/rule-address.ts b/client/settings/rule-address.ts
+new file mode 100644
+index 0000000..8ee292e
+--- /dev/null
++++ b/client/settings/rule-address.ts
+@@ -0,0 +1,47 @@
++import { SYSTEM_SETTINGS_ROUTE_PATH } from '@nocobase/app-client/plugins';
++
++/**
++ * The kinds of rule with an address of their own, each guarded by the kind's read permission (see `routes.ts`). Another
++ * kind opens under Default access with `?rule=`.
++ */
++const RULE_PATHS: Readonly<Record<string, string>> = {
++  'default-access': '/default-access',
++  'sharing-rules': '/sharing-rules',
++  'restriction-rules': '/restriction-rules',
++};
++
++/** Where a kind of rule opens, with any further query, such as a rule's side sheet. */
++export function ruleTabHref(
++  key: string,
++  search: Readonly<Record<string, string>> = {},
++): string {
++  const path = RULE_PATHS[key];
++  const query = new URLSearchParams(path ? search : { rule: key, ...search });
++  const suffix = query.toString() ? `?${query}` : '';
++  return `${SYSTEM_SETTINGS_ROUTE_PATH}${path ?? RULE_PATHS['default-access']}${suffix}`;
++}
++
++/** The kind of rule an address names by its own path, if any. */
++export function ruleKeyOfPath(pathname: string): string | undefined {
++  return Object.keys(RULE_PATHS).find((key) =>
++    pathname.replace(/\/+$/, '').endsWith(RULE_PATHS[key] ?? ''),
++  );
++}
++
++/**
++ * The kind of rule an address opens, including a rule's own address below it and a kind named by `?rule=` under
++ * Default access, or `undefined` for any other address.
++ */
++export function ruleKindOfAddress(
++  pathname: string,
++  search: string,
++): string | undefined {
++  const prefix = `${SYSTEM_SETTINGS_ROUTE_PATH}/`;
++  if (!pathname.startsWith(prefix)) return undefined;
++  const segment = `/${pathname.slice(prefix.length).split('/')[0]}`;
++  const kind = Object.keys(RULE_PATHS).find(
++    (key) => RULE_PATHS[key] === segment,
++  );
++  if (kind !== 'default-access') return kind;
++  return new URLSearchParams(search).get('rule') ?? kind;
++}

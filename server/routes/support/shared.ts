@@ -5,6 +5,7 @@ import type {
 } from '@nocobase/app-plugin-authorization/server';
 import { ApiError } from '@nocobase/app-server/router';
 import {
+  actionAccess,
   AuthorizationDeniedError,
   type AuthorizationDecision,
 } from '@nocobase/authorization/core';
@@ -21,6 +22,7 @@ import type { FilterBuilder, FilterNode } from '@nocobase/repository-input';
 import type { Context, MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
+import { READ_BACK } from '../../support/resources.js';
 import { nameWidth, REQUEST_TEXT_WIDTH } from '../../support/values.js';
 
 export const SUPPORT_DOMAIN = 'support';
@@ -48,6 +50,26 @@ interface ActionChoice {
   action: string;
 }
 
+/**
+ * What `action` lets the caller see of the rows it reaches: a write's rows show the fields and relations View shows,
+ * within the write's own row scope. A create reaches no existing row, so it reads back only what the caller created.
+ */
+function withReadBack(
+  collection: SupportCollection,
+  policy: RepositoryPolicy,
+  userId: string,
+): RepositoryPolicy {
+  const shown = READ_BACK[collection];
+  if (!shown) return policy;
+  const write = [policy.update, policy.delete].find(
+    (rule) => typeof rule === 'object',
+  );
+  if (write) return { ...policy, read: { scope: write.scope, ...shown } };
+  return policy.create
+    ? { ...policy, read: { scope: { createdById: userId }, ...shown } }
+    : policy;
+}
+
 /** The policy of each collection an action needs, or the decision that refused it. */
 export async function authorizeAction<K extends SupportCollection>(
   authz: AuthorizationContext,
@@ -57,18 +79,24 @@ export async function authorizeAction<K extends SupportCollection>(
   | { policies: Policies<K>; decision?: never }
   | { policies?: never; decision: AuthorizationDecision }
 > {
-  const decision = await authz.authorize({
-    resource: { type: 'composite', id: resource },
-    action,
-  });
-  const database = (decision.conditions as { database?: unknown } | undefined)
-    ?.database as Partial<Record<string, RepositoryPolicy | false>> | undefined;
-  if (decision.effect === 'deny' || !database) return { decision };
+  let held: Readonly<Record<string, RepositoryPolicy>>;
+  try {
+    held = await authz.policies(actionAccess(resource, action));
+  } catch (error) {
+    if (error instanceof AuthorizationDeniedError)
+      return { decision: error.decision };
+    throw error;
+  }
   const policies = {} as Policies<K>;
   for (const collection of collections) {
-    const policy = database[collection];
-    if (!policy) return { decision };
-    policies[collection] = policy;
+    const policy = held[collection];
+    if (!policy)
+      throw new Error(`${resource}.${action} declares no ${collection}.`);
+    policies[collection] = withReadBack(
+      collection,
+      policy,
+      authz.identity.principal.id,
+    );
   }
   return { policies };
 }
@@ -117,7 +145,7 @@ export function requireSettings(
   return async (c, next) => {
     await c
       .get('authz')
-      .require({ resource: { type: 'settings', id }, action });
+      .require({ resource: { type: 'resource', id }, action });
     return next();
   };
 }
@@ -132,7 +160,7 @@ export function requireAnySettings(
     let denial: Awaited<ReturnType<typeof authz.authorize>> | undefined;
     for (const id of ids) {
       const decision = await authz.authorize({
-        resource: { type: 'settings', id },
+        resource: { type: 'resource', id },
         action,
       });
       if (decision.effect !== 'deny') return next();
@@ -155,7 +183,7 @@ export function requireActionOrSettings(
     for (const choice of choices)
       if ((await authorizeAction(authz, choice, [])).policies) return next();
     const decision = await authz.authorize({
-      resource: { type: 'settings', id: settings.id },
+      resource: { type: 'resource', id: settings.id },
       action: settings.action,
     });
     if (decision.effect !== 'deny') return next();

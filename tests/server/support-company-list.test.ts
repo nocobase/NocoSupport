@@ -346,7 +346,7 @@ test('without ticket view the list has no ticket counts and orders by update', a
     key: 'companies-reader',
     grants: [
       {
-        resource: { type: 'composite', id: 'support.companies' },
+        resource: { type: 'resource', id: 'support.companies' },
         actions: [
           {
             action: 'view',
@@ -358,7 +358,7 @@ test('without ticket view the list has no ticket counts and orders by update', a
         ],
       },
       {
-        resource: { type: 'composite', id: 'support.contacts' },
+        resource: { type: 'resource', id: 'support.contacts' },
         actions: [
           {
             action: 'view',

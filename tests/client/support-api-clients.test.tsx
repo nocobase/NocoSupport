@@ -51,8 +51,8 @@ const failedDelivery = {
   createdAt: '2026-11-05T10:00:00.000Z',
   deliveredAt: null,
 };
-const manager: Grants = { 'settings:support.apiClients': ['read', 'update'] };
-const reader: Grants = { 'settings:support.apiClients': ['read'] };
+const manager: Grants = { 'resource:support.apiClients': ['read', 'update'] };
+const reader: Grants = { 'resource:support.apiClients': ['read'] };
 
 function Pages() {
   return (
@@ -109,7 +109,7 @@ it('holds the priority by impact inside the page, for who may read the workflow 
     business: 'urgent',
   };
   const api = await setup(
-    { ...reader, 'settings:support.workflows': ['read'] },
+    { ...reader, 'resource:support.workflows': ['read'] },
     [client],
     (call) =>
       call.path === 'supportSettings/portalImpact'

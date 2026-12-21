@@ -1,3 +1,11 @@
+import {
+  childRouteParentPath,
+  matchRouteTree,
+  relativeRoutePath,
+  selectNavigationId,
+  stripOptionalRouteItems,
+  type MatchedAppClientRoute,
+} from '@nocobase/app-client';
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import {
   useAuthorizationRevision,
@@ -5,7 +13,7 @@ import {
   type AuthorizationRequirement,
 } from '@nocobase/app-plugin-authorization/client';
 import { useEffect, useMemo, useState } from 'react';
-import { matchPath, matchRoutes, type RouteObject } from 'react-router';
+import { matchPath } from 'react-router';
 
 import { EMPTY_ARRAY } from '#lib/constants';
 import {
@@ -22,11 +30,19 @@ import {
 
 // Keep the application transform independent of the shell that calls it.
 import { routeKey, type RouteNavigationItem } from './navigation-item.js';
-export { routeKey, type RouteNavigationItem };
+export {
+  childRouteParentPath,
+  matchRouteTree,
+  relativeRoutePath,
+  routeKey,
+  type MatchedAppClientRoute,
+  type RouteNavigationItem,
+};
 
 /**
  * Navigation helpers take the registered routes as they are or already gathered (`withSettingsShell`): settings pages
- * always appear under the application's Settings group.
+ * always appear under the application's Settings group. Routes declared with `navigation.visibility: 'optional'` are
+ * left out.
  */
 export function buildRouteNavigation(
   registered: readonly AppClientRegisteredRoute[],
@@ -35,8 +51,10 @@ export function buildRouteNavigation(
   const routes = withSettingsShell(registered);
   // Personal settings open from the account menu, never from the application's menu.
   return organizeNavigation(
-    visibleRouteNavigation(routes, denied).filter(
-      (item) => !isPersonalSettingsShell(item.route),
+    stripOptionalRouteItems(
+      visibleRouteNavigation(routes, denied).filter(
+        (item) => !isPersonalSettingsShell(item.route),
+      ),
     ),
   );
 }
@@ -188,35 +206,7 @@ export function selectedNavigationId(
   };
   const active = filtered(items) ?? represented(items);
   if (active) return routeKey(active);
-  const pages = navigationPages(items);
-  const visible = new Set(pages.map(routeKey));
-  const selected =
-    matches
-      ?.map(({ route }) => route)
-      .reverse()
-      .find(
-        (route) =>
-          route.componentLoader &&
-          route.navigation &&
-          visible.has(routeKey(route)),
-      ) ??
-    (matches
-      ? undefined
-      : pages
-          .filter((route) =>
-            matchPath({ path: route.path, end: false }, pathname),
-          )
-          .sort((a, b) => b.path.length - a.path.length)[0]);
-  return selected ? routeKey(selected) : undefined;
-}
-
-function navigationPages(
-  items: readonly RouteNavigationItem[],
-): AppClientRegisteredRoute[] {
-  return items.flatMap(({ route, children }) => [
-    ...(route.componentLoader ? [route] : []),
-    ...navigationPages(children),
-  ]);
+  return selectNavigationId(routes, pathname, items);
 }
 
 const NONE_DENIED: ReadonlySet<string> = new Set();
@@ -283,55 +273,6 @@ export function useRouteNavigation(
     items: loading ? [] : buildRouteNavigation(routes, denied),
     denied,
   };
-}
-
-export function matchRouteTree(
-  routes: readonly AppClientRegisteredRoute[],
-  pathname: string,
-) {
-  const toMatch = (
-    nodes: readonly AppClientRegisteredRoute[],
-    parentPath = '',
-  ): RouteObject[] =>
-    nodes.map((route) => ({
-      path: relativeRoutePath(route, parentPath),
-      handle: route,
-      children: toMatch(
-        route.children ?? EMPTY_ARRAY,
-        childRouteParentPath(route, parentPath),
-      ),
-    }));
-  return matchRoutes(toMatch(routes), pathname)?.map((match) => ({
-    ...match,
-    route: match.route.handle as AppClientRegisteredRoute,
-  }));
-}
-
-/**
- * A registered route's path relative to its parent's, as the router nests it. Registered paths are absolute; a route at
- * its parent's own path (a group's home page, a pathless group) nests with an empty path.
- */
-export function relativeRoutePath(
-  route: AppClientRegisteredRoute,
-  parentPath: string,
-): string {
-  if (!parentPath) return route.path;
-  if (
-    route.path === parentPath ||
-    parentPath.startsWith(`${route.path.replace(/\/$/, '')}/`)
-  )
-    return '';
-  return route.path.slice(parentPath === '/' ? 1 : parentPath.length + 1);
-}
-
-/** The path a route's children are relative to. */
-export function childRouteParentPath(
-  route: AppClientRegisteredRoute,
-  parentPath: string,
-): string {
-  return parentPath.startsWith(`${route.path.replace(/\/$/, '')}/`)
-    ? parentPath
-    : route.path;
 }
 
 /** Pure groups can span shells; a page and its descendants always share their shell. */

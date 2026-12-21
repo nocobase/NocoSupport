@@ -61,7 +61,7 @@ export function createDiscordRoutes(
   const routes = new Hono<AuthorizationEnv>();
   const canRead = createMiddleware<AuthorizationEnv>(async (context, next) => {
     await context.get('authz').require({
-      resource: { type: 'settings', id: CONNECTIONS_SETTINGS },
+      resource: { type: 'resource', id: CONNECTIONS_SETTINGS },
       action: 'read',
     });
     await next();

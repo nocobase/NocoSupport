@@ -10,6 +10,7 @@ import { expect } from 'vitest';
 
 import { createStandaloneServer } from '../../server/standalone.js';
 import { companiesResource } from '../../server/support/resources.js';
+import { resourceGrant } from '../helpers/support-grants.js';
 
 const test = createAppTest({
   createServer: createStandaloneServer,
@@ -120,9 +121,7 @@ test('a company logo: set, read, replaced and removed with the company’s permi
     key: 'company-logo-viewer',
     title: 'Company viewer',
     grants: [
-      companiesResource
-        .reference()
-        .grant({ view: { companies: 'allRecords' } }),
+      resourceGrant(companiesResource, { view: { companies: 'allRecords' } }),
     ],
   });
   expect(viewerSet.status).toBe(201);

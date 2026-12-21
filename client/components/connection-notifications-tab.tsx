@@ -48,7 +48,7 @@ interface DeliveryList {
   };
 }
 
-const NOTIFICATION_SETTINGS = { type: 'settings', id: 'notification' };
+const NOTIFICATION_SETTINGS = { type: 'resource', id: 'notification' };
 const DELIVERIES = 'notifications/deliveries';
 /** The most failed deliveries one retry sends again; a target with more is retried again for the rest. */
 const RETRY_PAGE = 100;

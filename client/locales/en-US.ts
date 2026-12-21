@@ -1,4 +1,3 @@
-import inbox from '../extensions/nocobase-inbox/locales/en-US.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/en-US.js';
 import type { LocaleResource } from '@nocobase/i18n';
 
@@ -2602,9 +2601,6 @@ const enUS = {
   // The template's own copy: the shell, the sign-in pages, shared components and the homepage. Keep it in
   // `./system/` so a template upgrade can replace it without touching the application's copy below.
   ...systemEnUS,
-  // The inbox block (`client/extensions/nocobase-inbox/`), which the template no longer ships and this application
-  // keeps for its own inbox page; the template's copy dropped its words with it.
-  ...inbox,
   // The file UI's own words, with one override: a file it cannot preview is said one way everywhere (attachments
   // design §7).
   fileUi: {
@@ -2614,10 +2610,6 @@ const enUS = {
   },
   // The account menu's entry to the personal notification settings (inbox design §8.1).
   // The inbox block's words the support inbox rewords (inbox design §11.1).
-  'inbox.description':
-    'Approvals waiting for your decision and notifications for you.',
-  'inbox.outcomes.approved': 'Approved',
-  'inbox.outcomes.rejected': 'Rejected',
   // The application's copy goes here, one group per feature. A shared group such as `navigation` is extended by
   // spreading the system one first, `navigation: { ...systemEnUS.navigation, orders: 'Orders' }`, since a group
   // written here replaces the system group of the same name rather than merging with it.
@@ -2862,58 +2854,12 @@ const enUS = {
   app: { ...systemEnUS.app, title: 'NocoSupport' },
   'navigation.brandHome': 'NocoSupport home',
   'routeOverlay.openPage': 'Open full page',
-  // The users page lists staff and customer portal accounts apart (client/pages/settings/users.tsx).
+  // The users page lists staff and customer portal accounts apart (client/pages/settings/account-views.ts).
+  // The template's wording before it dropped this key; the sign-in flow here still reads it.
+  'auth.preparingSession': 'Preparing your session…',
   settings: {
     ...systemEnUS.settings,
-    // Application change: keys the user pages this application keeps (`client/pages/settings/users.tsx`,
-    // `user-form.tsx`) still read, which the template's settings copy dropped once the Users plugin took the pages over;
-    // and its own Business category.
-    assignedRoles: 'Assigned roles',
-    backToSource: 'Return to previous page',
-    editUser: 'Edit user',
-    noAssignedRoles: 'No assigned roles',
-    noRoleAccess:
-      'This user can still sign in and use account basics. No business access is granted by roles.',
-    noRolesFound: 'No roles found.',
-    revokeRoleHint: 'Access granted by the listed roles will be removed.',
-    revokeRoleTitle: 'Revoke roles from "{{name}}"?',
-    roleFilterIncomplete:
-      'Choose both a role scope and a role, or clear the filters.',
-    searchRoles: 'Search roles',
-    selectRoles: 'Select roles',
-    total_one: '{{count}} user',
-    total_other: '{{count}} users',
-    usersDescription: 'Manage accounts, access and active sessions.',
-    invalidEmail: 'Enter a valid email address',
-    userActionSaved: {
-      disable: 'Disabled user "{{name}}"',
-      enable: 'Enabled user "{{name}}"',
-      revokeSessions: 'Revoked active sessions for "{{name}}"',
-    },
-    roleFilter: 'Filter by role',
-    disableTitle: 'Disable user "{{name}}"?',
-    disableHint:
-      'This user will be unable to sign in and existing sessions will end.',
-    enableTitle: 'Enable user "{{name}}"?',
-    enableHint: 'This user will be able to sign in again.',
-    revokeTitle: 'Revoke sessions for "{{name}}"?',
-    revokeHint: 'This user will need to sign in again.',
-    passwordPolicy: 'Password does not meet the current password policy.',
     categories: { business: 'Business configuration' },
-    resetPassword: {
-      action: 'Reset password',
-      title: 'Reset the password of "{{name}}"',
-      description:
-        'Tell them the new password by a safe means; they can change it from their account menu after signing in.',
-      new: 'New password',
-      hint: 'At least 8 characters',
-      confirm: 'Confirm new password',
-      save: 'Reset password',
-      tooShort: 'The new password needs at least 8 characters',
-      tooLong: 'The new password can have at most 128 characters',
-      mismatch: 'The two passwords do not match',
-      saved: 'The password of "{{name}}" was reset',
-    },
     userViews: {
       label: 'Kinds of account',
       staff: 'Staff',
@@ -2949,7 +2895,6 @@ const enUS = {
       tasks: 'Tasks',
       approvals: 'Approvals',
     },
-    sections: { support: 'Support' },
     companies: { title: 'Companies' },
     contacts: { title: 'Contacts' },
     companyServices: { title: "Customers' services" },
@@ -5843,6 +5788,13 @@ const enUS = {
       page: {
         description:
           'Everything that joins the support system to another one, grouped by what it is for.',
+      },
+    },
+    // What the deletion guard (`server/providers/support.ts`) asks for, said before it refuses.
+    '@nocobase/app-plugin-users': {
+      management: {
+        deleteHint:
+          'The account is removed and can no longer sign in. This cannot be undone. A person who still owns open tickets, tasks, pending approvals, companies or contacts cannot be deleted: hand them over first.',
       },
     },
   },

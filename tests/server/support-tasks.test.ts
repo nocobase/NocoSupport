@@ -9,6 +9,7 @@ import { createAppTest } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
 import { expect } from 'vitest';
 
+import { resourceGrant } from '../helpers/support-grants.js';
 import { createSupportTestServer } from '../helpers/support-test-server.js';
 import { lifecycleRuntimeToken } from '../../server/providers/lifecycles.js';
 import { tasksResource } from '../../server/support/resources.js';
@@ -779,9 +780,9 @@ test('the seed gives agents and supervisors their task grants', async ({
   expect(grants['support-agent']).toEqual(
     expect.arrayContaining([
       page,
-      tasksResource.reference().grant({
+      resourceGrant(tasksResource, {
         view: { tasks: all },
-        create: { tasks: all },
+        create: {},
         handle: { tasks: 'support.tasksInvolved' },
       }),
     ]),
@@ -789,9 +790,9 @@ test('the seed gives agents and supervisors their task grants', async ({
   expect(grants['support-supervisor']).toEqual(
     expect.arrayContaining([
       page,
-      tasksResource.reference().grant({
+      resourceGrant(tasksResource, {
         view: { tasks: all },
-        create: { tasks: all },
+        create: {},
         handle: { tasks: all },
         delete: { tasks: all },
       }),

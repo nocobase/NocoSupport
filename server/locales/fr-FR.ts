@@ -2,6 +2,13 @@
 import type { AppServerResource } from './en-US.js';
 
 const frFR: AppServerResource = {
+  scheduler: {
+    prune: {
+      title: 'Nettoyer les reçus d’envoi',
+      description:
+        'Supprime les reçus expirés qui évitent les envois en double.',
+    },
+  },
   accounts: {
     chatServiceAccount:
       'Vous ne pouvez pas supprimer le compte de service de ce canal de discussion. Le canal conserve ce compte après la déconnexion pour le réutiliser à la reconnexion.',

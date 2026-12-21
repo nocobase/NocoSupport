@@ -62,7 +62,7 @@ export function createChatsRoutes(
   const gate = (action: 'read' | 'manage') =>
     createMiddleware<AuthorizationEnv>(async (context, next) => {
       await context.get('authz').require({
-        resource: { type: 'settings', id: CONNECTIONS_SETTINGS },
+        resource: { type: 'resource', id: CONNECTIONS_SETTINGS },
         action,
       });
       await next();

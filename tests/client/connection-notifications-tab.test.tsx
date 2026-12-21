@@ -113,7 +113,7 @@ async function setup(grants: Grants, view: ConnectionView = feishu) {
 }
 
 it('lists the groups a Feishu bot posted to, with their counts and a link to each in the log', async () => {
-  await setup({ 'settings:notification': ['read'] });
+  await setup({ 'resource:notification': ['read'] });
   const row = (await screen.findByText('Support team')).closest(
     'li',
   ) as HTMLElement;
@@ -130,7 +130,7 @@ it('lists the groups a Feishu bot posted to, with their counts and a link to eac
 });
 
 it('retries a target’s failed deliveries for one who may manage notifications', async () => {
-  const api = await setup({ 'settings:notification': ['read', 'manage'] });
+  const api = await setup({ 'resource:notification': ['read', 'manage'] });
   const row = (await screen.findByText('Support team')).closest(
     'li',
   ) as HTMLElement;
@@ -149,7 +149,7 @@ it('retries a target’s failed deliveries for one who may manage notifications'
 });
 
 it('reads a Discord bot’s channels', async () => {
-  await setup({ 'settings:notification': ['read'] }, connection('discord', {}));
+  await setup({ 'resource:notification': ['read'] }, connection('discord', {}));
   expect(await screen.findByText('#alerts · Acme')).toBeInTheDocument();
 });
 

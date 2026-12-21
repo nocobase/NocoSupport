@@ -1,5 +1,4 @@
 // The application's own copy in Vietnamese, key for key as en-US.ts.
-import inbox from '../extensions/nocobase-inbox/locales/vi-VN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/vi-VN.js';
 import type { AppResource } from './en-US.js';
 import system from './template/vi-VN.js';
@@ -2567,16 +2566,11 @@ const viVN: AppResource = {
     },
   },
   ...system,
-  ...inbox,
   fileUi: {
     ...fileUi.fileUi,
     'files.previewUnavailable':
       'Không thể xem trước tệp này ở đây; hãy tải xuống để mở.',
   },
-  'inbox.description':
-    'Các phê duyệt đang chờ bạn quyết định và thông báo gửi cho bạn.',
-  'inbox.outcomes.approved': 'Đã phê duyệt',
-  'inbox.outcomes.rejected': 'Đã từ chối',
   integrations: {
     setUp: 'Thiết lập',
     manage: 'Quản lý',
@@ -2814,55 +2808,11 @@ const viVN: AppResource = {
   app: { ...system.app, title: 'NocoSupport' },
   'navigation.brandHome': 'Trang chủ NocoSupport',
   'routeOverlay.openPage': 'Mở toàn trang',
+  // The template's wording before it dropped this key; the sign-in flow here still reads it.
+  'auth.preparingSession': 'Đang chuẩn bị phiên của bạn…',
   settings: {
     ...system.settings,
-    assignedRoles: 'Vai trò đã gán',
-    backToSource: 'Quay lại trang trước',
-    editUser: 'Sửa người dùng',
-    noAssignedRoles: 'Chưa gán vai trò',
-    noRoleAccess:
-      'Người dùng này vẫn có thể đăng nhập và dùng các chức năng cơ bản của tài khoản. Các vai trò không cấp quyền truy cập nghiệp vụ nào.',
-    noRolesFound: 'Không tìm thấy vai trò nào.',
-    revokeRoleHint:
-      'Quyền truy cập do các vai trò được liệt kê cấp sẽ bị gỡ bỏ.',
-    revokeRoleTitle: 'Thu hồi vai trò của "{{name}}"?',
-    roleFilterIncomplete:
-      'Chọn cả phạm vi vai trò và vai trò, hoặc xóa bộ lọc.',
-    searchRoles: 'Tìm vai trò',
-    selectRoles: 'Chọn vai trò',
-    total_one: '{{count}} người dùng',
-    total_other: '{{count}} người dùng',
-    usersDescription: 'Quản lý tài khoản, quyền truy cập và phiên đăng nhập.',
-    invalidEmail: 'Nhập địa chỉ email hợp lệ',
-    userActionSaved: {
-      disable: 'Đã vô hiệu hóa người dùng "{{name}}"',
-      enable: 'Đã kích hoạt người dùng "{{name}}"',
-      revokeSessions: 'Đã thu hồi các phiên đăng nhập của "{{name}}"',
-    },
-    roleFilter: 'Lọc theo vai trò',
-    disableTitle: 'Vô hiệu hóa người dùng "{{name}}"?',
-    disableHint:
-      'Người dùng này sẽ không thể đăng nhập và các phiên hiện tại sẽ kết thúc.',
-    enableTitle: 'Kích hoạt người dùng "{{name}}"?',
-    enableHint: 'Người dùng này sẽ có thể đăng nhập lại.',
-    revokeTitle: 'Thu hồi các phiên của "{{name}}"?',
-    revokeHint: 'Người dùng này sẽ cần đăng nhập lại.',
-    passwordPolicy: 'Mật khẩu không đáp ứng chính sách mật khẩu hiện tại.',
     categories: { business: 'Cấu hình nghiệp vụ' },
-    resetPassword: {
-      action: 'Đặt lại mật khẩu',
-      title: 'Đặt lại mật khẩu của "{{name}}"',
-      description:
-        'Hãy báo mật khẩu mới cho họ bằng cách an toàn; họ có thể đổi mật khẩu từ menu tài khoản sau khi đăng nhập.',
-      new: 'Mật khẩu mới',
-      hint: 'Ít nhất 8 ký tự',
-      confirm: 'Xác nhận mật khẩu mới',
-      save: 'Đặt lại mật khẩu',
-      tooShort: 'Mật khẩu mới cần ít nhất 8 ký tự',
-      tooLong: 'Mật khẩu mới có thể dài tối đa 128 ký tự',
-      mismatch: 'Hai mật khẩu không khớp',
-      saved: 'Đã đặt lại mật khẩu của "{{name}}"',
-    },
     userViews: {
       label: 'Loại tài khoản',
       staff: 'Nhân viên',
@@ -2898,7 +2848,6 @@ const viVN: AppResource = {
       tasks: 'Công việc',
       approvals: 'Phê duyệt',
     },
-    sections: { support: 'Hỗ trợ' },
     companies: { title: 'Công ty' },
     contacts: { title: 'Liên hệ' },
     companyServices: { title: 'Dịch vụ của khách hàng' },
@@ -5803,6 +5752,13 @@ const viVN: AppResource = {
       page: {
         description:
           'Mọi kết nối giữa hệ thống hỗ trợ và các hệ thống khác, nhóm theo mục đích sử dụng.',
+      },
+    },
+    // What the deletion guard (`server/providers/support.ts`) asks for, said before it refuses.
+    '@nocobase/app-plugin-users': {
+      management: {
+        deleteHint:
+          'Tài khoản sẽ bị xóa và không thể đăng nhập nữa. Không thể hoàn tác thao tác này. Không thể xóa người còn phụ trách ticket đang mở, công việc, phê duyệt đang chờ, công ty hoặc liên hệ: hãy bàn giao trước.',
       },
     },
   },

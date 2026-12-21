@@ -12,6 +12,18 @@ import shell from '../../client/pages/settings/shell-routes.js';
 import { createApplicationRoutes } from '../../client/routes.js';
 import { overviewRoute } from '../../client/lib/navigation-transform.js';
 import {
+  buildDefaultSettingsMenu,
+  divider,
+  firstSettingsMenuPage,
+  group,
+  item,
+  normalizeSettingsMenu,
+  remaining,
+  resolveSettingsMenu,
+  submenu,
+  type SettingsMenuNode,
+} from '@nocobase/app-client';
+import {
   buildRouteNavigation,
   buildSettingsCatalog,
   buildSettingsNavigation,
@@ -37,7 +49,7 @@ function resolve(...extra: AppClientRouteContribution[]) {
       routes: [shell, ...extra],
     },
     users,
-    authorizationPages(),
+    ...authorizationPages(),
   ]).routes;
 }
 
@@ -80,22 +92,19 @@ describe('System settings navigation', () => {
       [
         'settingsUsers',
         '/settings/users',
-        { resource: { type: 'user', id: '*' }, action: 'read' },
+        { resource: { type: 'page', id: 'settings.users' }, action: 'access' },
       ],
       [
         'settingsRoles',
         '/settings/roles',
-        {
-          resource: { type: 'settings', id: 'authorization.permission-sets' },
-          action: 'read',
-        },
+        { resource: { type: 'page', id: 'settings.roles' }, action: 'access' },
       ],
       [
         'settingsDefaultAccess',
         '/settings/default-access',
         {
-          resource: { type: 'settings', id: 'authorization.default-access' },
-          action: 'read',
+          resource: { type: 'page', id: 'settings.defaultAccess' },
+          action: 'access',
         },
       ],
     ]);
@@ -281,21 +290,20 @@ function applicationRoutes() {
       routes: createApplicationRoutes(),
     },
     users,
-    authorizationPages(),
+    ...authorizationPages(),
   ]).routes;
 }
 
 // Application addition: the application's own settings, in its Business category ahead of the built-in ones.
-it('lists the application settings in categories, Business first and AI after it, with database browsing last in System', () => {
+it('lists the application settings in categories, Business first and AI after it, with database browsing last in Data and files', () => {
   const routes = applicationRoutes();
   const page = find(routes, 'databaseExplorer');
   expect(page.path).toBe('/settings/database-explorer');
   expect(page.auth).toBe('required');
   expect(page.authz).toEqual({
-    resource: { type: 'page', id: 'database-explorer' },
+    resource: { type: 'page', id: 'settings.databaseExplorer' },
     action: 'access',
   });
-  const system = (modules: string[][]) => ['systemSettings.system', modules];
   const before = [
     [
       'systemSettings.settingsBusiness',
@@ -325,7 +333,10 @@ it('lists the application settings in categories, Business first and AI after it
   // Demo data has a page on a public demo deployment (Demo Mode) only.
   expect(catalog(routes)).toEqual([
     ...before,
-    system([['databaseExplorer', '/settings/database-explorer']]),
+    [
+      'systemSettings.data',
+      [['databaseExplorer', '/settings/database-explorer']],
+    ],
   ]);
   expect(catalog(routes, new Set([routeKey(page)]))).toEqual(before);
   expect(
@@ -345,20 +356,20 @@ it('keeps the application settings URLs and grants in their categories', () => {
       'serviceCatalog',
       '/settings/services',
       {
-        resource: { type: 'settings', id: 'support.services' },
+        resource: { type: 'resource', id: 'support.services' },
         action: 'read',
       },
     ],
     [
       'ticketTags',
       '/settings/tags',
-      { resource: { type: 'settings', id: 'support.tags' }, action: 'read' },
+      { resource: { type: 'resource', id: 'support.tags' }, action: 'read' },
     ],
     [
       'workflows',
       '/settings/workflows',
       {
-        resource: { type: 'settings', id: 'support.workflows' },
+        resource: { type: 'resource', id: 'support.workflows' },
         action: 'read',
       },
     ],
@@ -387,4 +398,255 @@ it('leads the breadcrumb level of a group with no page of its own (Connections) 
   expect(
     overviewRoute(find(routes, 'systemSettings.settingsBusiness')),
   ).toBeUndefined();
+});
+
+describe('Settings menu primitives', () => {
+  it('flattens regular categories and keeps submenu categories collapsed by default', () => {
+    const routes = resolve(
+      defineSystemSettingsRoutes([
+        {
+          parent: 'ai',
+          name: 'aiAgents',
+          path: '/agents',
+          authz: 'skip',
+          navigation: { title: 'Agents' },
+          componentLoader,
+        },
+        {
+          parent: 'ai',
+          name: 'aiModels',
+          path: '/models',
+          authz: 'skip',
+          navigation: { title: 'Models' },
+          componentLoader,
+        },
+      ]),
+    );
+    const categories = buildSettingsNavigation(routes, new Set());
+    const nodes = buildDefaultSettingsMenu(categories);
+    expect(
+      nodes.map((node) =>
+        node.kind === 'item'
+          ? ['item', node.item.route.name]
+          : node.kind === 'submenu'
+            ? [
+                'submenu',
+                node.route?.name,
+                node.defaultOpen,
+                node.children.map((child) =>
+                  child.kind === 'item' ? child.item.route.name : child.kind,
+                ),
+              ]
+            : [node.kind],
+      ),
+    ).toEqual([
+      ['item', 'settingsUsers'],
+      ['item', 'settingsRoles'],
+      ['submenu', 'systemSettings.ai', false, ['aiAgents', 'aiModels']],
+    ]);
+  });
+
+  it('composes custom groups, submenus, dividers, and remaining() while trimming empty containers and orphan dividers', () => {
+    const routes = resolve(
+      defineSystemSettingsRoutes([
+        {
+          parent: 'ai',
+          name: 'aiAgents',
+          path: '/agents',
+          authz: 'skip',
+          navigation: { title: 'Agents' },
+          componentLoader,
+        },
+        {
+          parent: 'system',
+          name: 'systemPlugins',
+          path: '/plugins',
+          authz: 'skip',
+          navigation: { title: 'Plugins' },
+          componentLoader,
+        },
+      ]),
+    );
+    const categories = buildSettingsNavigation(routes, new Set());
+    const composed = resolveSettingsMenu(categories, () => [
+      divider('leading'),
+      group({
+        id: 'empty-group',
+        title: 'Hidden',
+        children: [item('nonexistent'), divider('inside-empty')],
+      }),
+      divider('after-empty'),
+      group({
+        id: 'access',
+        title: 'Access',
+        collapsible: true,
+        children: [item('settingsUsers'), item('settingsUsers')],
+      }),
+      divider('mid-1'),
+      divider('mid-2'),
+      submenu({
+        id: 'custom-sub',
+        title: 'Ops',
+        children: [item('systemPlugins')],
+      }),
+      divider('before-remaining'),
+      remaining(),
+      divider('trailing'),
+    ]);
+    expect(
+      composed.map((node) =>
+        node.kind === 'divider'
+          ? ['divider']
+          : node.kind === 'item'
+            ? ['item', node.item.route.name]
+            : [
+                node.kind,
+                node.id,
+                node.children.map((child) =>
+                  child.kind === 'item' ? child.item.route.name : child.kind,
+                ),
+              ],
+      ),
+    ).toEqual([
+      ['group', 'access', ['settingsUsers']],
+      ['divider'],
+      ['submenu', 'custom-sub', ['systemPlugins']],
+      ['divider'],
+      ['item', 'settingsRoles'],
+      [
+        'submenu',
+        '@nocobase/app-client:/settings:@nocobase/app-client:systemSettings.ai',
+        ['aiAgents'],
+      ],
+    ]);
+  });
+
+  it('resolves category short ids like ai, supports flatten/defaultOpen options, and returns the first page in custom menu order', () => {
+    const routes = resolve(
+      defineSystemSettingsRoutes([
+        {
+          parent: 'ai',
+          name: 'aiAgents',
+          path: '/agents',
+          authz: 'skip',
+          navigation: { title: 'Agents' },
+          componentLoader,
+        },
+      ]),
+    );
+    const categories = buildSettingsNavigation(routes, new Set());
+    const composed = resolveSettingsMenu(categories, () => [
+      item('ai', { defaultOpen: true }),
+      remaining(),
+    ]);
+    expect(composed[0]).toMatchObject({ kind: 'submenu', defaultOpen: true });
+    expect(firstSettingsMenuPage(composed)?.path).toBe('/settings/agents');
+
+    const flattened = resolveSettingsMenu(categories, () => [
+      item('ai', { flatten: true }),
+      remaining(),
+    ]);
+    expect(flattened[0]).toMatchObject({ kind: 'item' });
+    if (flattened[0]?.kind === 'item')
+      expect(flattened[0].item.route.name).toBe('aiAgents');
+  });
+
+  it('resolves tabbed kind: module entries by module name and id regardless of which tab the viewer may open', () => {
+    const routes = resolve();
+    const fullMenu = resolveSettingsMenu(
+      buildSettingsNavigation(routes, new Set()),
+      () => [item('permissionManagement'), remaining()],
+    );
+    expect(firstSettingsMenuPage(fullMenu)?.path).toBe('/settings/roles');
+
+    const rolesDenied = new Set([routeKey(find(routes, 'settingsRoles'))]);
+    const restrictedMenu = resolveSettingsMenu(
+      buildSettingsNavigation(routes, rolesDenied),
+      () => [
+        item('@nocobase/app-plugin-authorization:permissionManagement'),
+        remaining(),
+      ],
+    );
+    expect(firstSettingsMenuPage(restrictedMenu)?.path).toBe(
+      '/settings/default-access',
+    );
+  });
+
+  it('normalizes standalone divider-only trees to empty', () => {
+    expect(
+      normalizeSettingsMenu([
+        { kind: 'divider', id: 'd1' },
+        {
+          kind: 'group',
+          id: 'g1',
+          title: 'G1',
+          children: [{ kind: 'divider', id: 'd2' }],
+        },
+        { kind: 'divider', id: 'd3' },
+      ]),
+    ).toEqual([]);
+  });
+});
+
+// Application change: the template's tests of its own menu order are left out; the categories above are this
+// application's.
+describe('The default System settings menu', () => {
+  it('omits navigation.visibility: optional settings pages from defaults, categories and remaining(), and includes them when explicitly placed', () => {
+    const routes = resolve(
+      defineSystemSettingsRoutes([
+        {
+          parent: 'system',
+          name: 'advancedDiagnostics',
+          path: '/diagnostics',
+          authz: 'skip',
+          navigation: {
+            title: 'Diagnostics',
+            order: 10,
+            visibility: 'optional',
+          },
+          componentLoader,
+        },
+        {
+          parent: 'system',
+          name: 'systemOverview',
+          path: '/system-overview',
+          authz: 'skip',
+          navigation: { title: 'System overview', order: 20 },
+          componentLoader,
+        },
+      ]),
+    );
+    const categories = buildSettingsNavigation(routes, new Set());
+    const defaults = buildDefaultSettingsMenu(categories);
+    const flatNames = (nodes: readonly SettingsMenuNode[]): string[] =>
+      nodes.flatMap((node) =>
+        node.kind === 'item'
+          ? [node.item.route.name]
+          : node.kind === 'divider'
+            ? []
+            : flatNames(node.children),
+      );
+
+    expect(flatNames(defaults)).not.toContain('advancedDiagnostics');
+    expect(flatNames(defaults)).toContain('systemOverview');
+    expect(firstSettingsMenuPage(defaults)?.name).not.toBe(
+      'advancedDiagnostics',
+    );
+
+    const byCategory = resolveSettingsMenu(categories, [item('system')]);
+    expect(flatNames(byCategory)).toEqual(['systemOverview']);
+
+    const withRemaining = resolveSettingsMenu(categories, [
+      item('systemOverview'),
+      remaining(),
+    ]);
+    expect(flatNames(withRemaining)).not.toContain('advancedDiagnostics');
+
+    const explicit = resolveSettingsMenu(categories, [
+      item('advancedDiagnostics'),
+      remaining(),
+    ]);
+    expect(flatNames(explicit)[0]).toBe('advancedDiagnostics');
+    expect(firstSettingsMenuPage(explicit)?.path).toBe('/settings/diagnostics');
+  });
 });

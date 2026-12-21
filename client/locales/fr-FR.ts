@@ -1,5 +1,4 @@
 // French (France) copy of the application's own strings; keys follow en-US.ts.
-import inbox from '../extensions/nocobase-inbox/locales/fr-FR.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/fr-FR.js';
 import type { AppResource } from './en-US.js';
 import system from './template/fr-FR.js';
@@ -2639,16 +2638,11 @@ const frFR: AppResource = {
     },
   },
   ...system,
-  ...inbox,
   fileUi: {
     ...fileUi.fileUi,
     'files.previewUnavailable':
       'Ce fichier ne peut pas être prévisualisé ici ; téléchargez-le pour l’ouvrir.',
   },
-  'inbox.description':
-    'Les approbations qui attendent votre décision et les notifications qui vous sont adressées.',
-  'inbox.outcomes.approved': 'Approuvé',
-  'inbox.outcomes.rejected': 'Rejeté',
   integrations: {
     setUp: 'Configurer',
     manage: 'Gérer',
@@ -2890,55 +2884,11 @@ const frFR: AppResource = {
   app: { ...system.app, title: 'NocoSupport' },
   'navigation.brandHome': 'Accueil NocoSupport',
   'routeOverlay.openPage': 'Ouvrir en pleine page',
+  // The template's wording before it dropped this key; the sign-in flow here still reads it.
+  'auth.preparingSession': 'Préparation de votre session…',
   settings: {
     ...system.settings,
-    assignedRoles: 'Rôles attribués',
-    backToSource: 'Revenir à la page précédente',
-    editUser: 'Modifier l’utilisateur',
-    noAssignedRoles: 'Aucun rôle attribué',
-    noRoleAccess:
-      'Cet utilisateur peut toujours se connecter et gérer les bases de son compte. Aucun accès métier ne lui est accordé par des rôles.',
-    noRolesFound: 'Aucun rôle trouvé.',
-    revokeRoleHint: 'L’accès accordé par les rôles listés sera retiré.',
-    revokeRoleTitle: 'Retirer des rôles à « {{name}} » ?',
-    roleFilterIncomplete:
-      'Choisissez à la fois un périmètre de rôle et un rôle, ou effacez les filtres.',
-    searchRoles: 'Rechercher des rôles',
-    selectRoles: 'Sélectionner des rôles',
-    total_one: '{{count}} utilisateur',
-    total_other: '{{count}} utilisateurs',
-    usersDescription: 'Gérer les comptes, les accès et les sessions actives.',
-    invalidEmail: 'Saisissez une adresse e-mail valide',
-    userActionSaved: {
-      disable: 'Utilisateur « {{name}} » désactivé',
-      enable: 'Utilisateur « {{name}} » activé',
-      revokeSessions: 'Sessions actives de « {{name}} » révoquées',
-    },
-    roleFilter: 'Filtrer par rôle',
-    disableTitle: 'Désactiver l’utilisateur « {{name}} » ?',
-    disableHint:
-      'Cet utilisateur ne pourra plus se connecter et ses sessions en cours prendront fin.',
-    enableTitle: 'Activer l’utilisateur « {{name}} » ?',
-    enableHint: 'Cet utilisateur pourra de nouveau se connecter.',
-    revokeTitle: 'Révoquer les sessions de « {{name}} » ?',
-    revokeHint: 'Cet utilisateur devra se reconnecter.',
-    passwordPolicy:
-      'Le mot de passe ne respecte pas la politique de mot de passe actuelle.',
     categories: { business: 'Configuration métier' },
-    resetPassword: {
-      action: 'Réinitialiser le mot de passe',
-      title: 'Réinitialiser le mot de passe de « {{name}} »',
-      description:
-        'Communiquez-lui le nouveau mot de passe par un moyen sûr ; la personne pourra le changer depuis le menu de son compte après s’être connectée.',
-      new: 'Nouveau mot de passe',
-      hint: 'Au moins 8 caractères',
-      confirm: 'Confirmer le nouveau mot de passe',
-      save: 'Réinitialiser le mot de passe',
-      tooShort: 'Le nouveau mot de passe doit comporter au moins 8 caractères',
-      tooLong: 'Le nouveau mot de passe peut comporter au plus 128 caractères',
-      mismatch: 'Les deux mots de passe ne correspondent pas',
-      saved: 'Le mot de passe de « {{name}} » a été réinitialisé',
-    },
     userViews: {
       label: 'Types de compte',
       staff: 'Équipe',
@@ -2974,7 +2924,6 @@ const frFR: AppResource = {
       tasks: 'Tâches',
       approvals: 'Approbations',
     },
-    sections: { support: 'Support' },
     companies: { title: 'Entreprises' },
     contacts: { title: 'Contacts' },
     companyServices: { title: 'Services des clients' },
@@ -5968,6 +5917,13 @@ const frFR: AppResource = {
       page: {
         description:
           'Tout ce qui relie le système de support à un autre, regroupé selon son usage.',
+      },
+    },
+    // What the deletion guard (`server/providers/support.ts`) asks for, said before it refuses.
+    '@nocobase/app-plugin-users': {
+      management: {
+        deleteHint:
+          'Le compte est supprimé et ne peut plus se connecter. Cette action est irréversible. Une personne encore responsable de tickets ouverts, de tâches, d’approbations en attente, d’entreprises ou de contacts ne peut pas être supprimée : transférez-les d’abord.',
       },
     },
   },

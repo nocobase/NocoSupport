@@ -40,6 +40,8 @@ export interface BreadcrumbsProps {
   readonly className?: string;
   /** Route keys the viewer may not open (`useRouteNavigation`): the trail names none of them. */
   readonly denied?: ReadonlySet<string>;
+  /** Omits the synthetic System settings wrapper level when a settings page is promoted into the main application menu. */
+  readonly suppressSettingsArea?: boolean;
 }
 
 /**
@@ -58,6 +60,7 @@ export interface BreadcrumbsProps {
 export function Breadcrumbs({
   className,
   denied,
+  suppressSettingsArea = false,
 }: BreadcrumbsProps = {}): ReactElement | null {
   const trail = useRouteTrail();
   const routes = useRouteTree();
@@ -79,6 +82,7 @@ export function Breadcrumbs({
     const home = settingsAreaHomeRoute(entry.route);
     if (!home || title === undefined || denied?.has(routeKey(entry.route)))
       return undefined;
+    if (suppressSettingsArea) return undefined;
     return {
       label: t(title, { ns: entry.route.packageName, defaultValue: title }),
       to: { pathname: home.path, search: searches.get(home.path) ?? '' },
@@ -92,6 +96,7 @@ export function Breadcrumbs({
     if (title === undefined || denied?.has(routeKey(entry.route))) return [];
     const level = areaLevel(entry);
     if (level) return [level];
+    if (suppressSettingsArea && settingsAreaHomeRoute(entry.route)) return [];
     // Application change: a group that opens an overview (Connections) links to it, as it has no page of its own and
     // the rule below would leave it plain text.
     const overview = overviewRoute(entry.route);

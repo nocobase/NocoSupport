@@ -1,6 +1,10 @@
 import type { ConnectionsResource } from './en-US.js';
 
 const ruRU: ConnectionsResource = {
+  authz: {
+    settings: { connections: 'Подключения' },
+    actions: { read: 'Просмотр', manage: 'Управление' },
+  },
   navigation: {
     integrations: 'Интеграции',
     connections: 'Подключения',
