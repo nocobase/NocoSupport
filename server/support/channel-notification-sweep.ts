@@ -7,12 +7,14 @@
 // Each fact is posted once per rule: the rule's transaction looks up what it already sent in
 // `channelNotificationSends` and records the new facts, and they are sent once it commits. A send that fails is logged
 // and stays recorded, so it is not tried again. Due times further back than the reminders' lookback are not announced,
-// so a rule added or switched on later does not post the old ones. See .agents/rules/channel-notifications.md.
+// so a rule added or switched on later does not post the old ones. The demo dataset's tickets are posted to the demo's own
+// channel only, never to one of the installation's. See .agents/rules/channel-notifications.md.
 
 import { randomUUID } from 'node:crypto';
 
 import type { DatabaseConnection } from '@nocobase/db';
 
+import { DEMO_SLACK_CHANNEL_ID } from '../providers/support-slack/demo-gateway.js';
 import {
   channelNotificationKey,
   eventMark,
@@ -211,6 +213,18 @@ async function ownerless(
   });
 }
 
+/** The demo dataset's tickets (`supportDemoRecords`), a couple of hundred at most. */
+async function demoTicketIds(
+  connection: DatabaseConnection,
+): Promise<ReadonlySet<string>> {
+  const rows = await connection.query
+    .selectFrom('supportDemoRecords')
+    .select('recordId')
+    .where('collection', '=', 'tickets')
+    .execute();
+  return new Set(rows.map((row) => str(row.recordId)));
+}
+
 /** The facts a rule has not recorded yet, recorded now in one transaction: what it decides to send. */
 async function claim(
   connection: DatabaseConnection,
@@ -312,10 +326,15 @@ export async function sweepChannelNotifications(
     ? await ownerless(root, unassignedRules, now)
     : [];
 
+  const demoTickets =
+    breached.length || waiting.length
+      ? await demoTicketIds(root)
+      : new Set<string>();
+
   // Each rule's new facts, recorded in its own transaction.
   const claimed: { rule: SweptRule; facts: Fact[] }[] = [];
   for (const rule of rules) {
-    const candidates =
+    const found =
       rule.event === 'ticketSlaBreached'
         ? breached
         : waiting.flatMap(({ ticket, createdAt }) => {
@@ -324,6 +343,11 @@ export async function sweepChannelNotifications(
             if (now.getTime() - reached > CHANNEL_SWEEP_LOOKBACK_MS) return [];
             return [{ key: ticket.id, ticket, minutes: rule.delayMinutes }];
           });
+    // The demo's tickets are no news to the team: only the demo's made-up channel, which reaches no one, takes them.
+    const candidates =
+      rule.channelId === DEMO_SLACK_CHANNEL_ID
+        ? found
+        : found.filter((fact) => !demoTickets.has(fact.ticket.id));
     try {
       const facts = await claim(root, rule.id, candidates);
       if (!facts.length) continue;

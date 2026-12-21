@@ -550,3 +550,95 @@ test('preserves a replacement Slack connection and an existing connection on the
   await cleared();
   expect(await saved()).toEqual(real);
 });
+
+test('the installation’s own push rules never post the demo’s tickets, and still post its own', async ({
+  app,
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const demo = app.container.resolve(supportDemoToken);
+  const query = () =>
+    app.container.resolve(databaseManagerToken).connection().query;
+  // Rules of the installation's own, there before the import. Their connection does not exist, so nothing can be sent.
+  const own = { sla: randomUUID(), unassigned: randomUUID() };
+  const madeAt = new Date();
+  for (const [id, event, delayMinutes] of [
+    [own.sla, 'ticketSlaBreached', null],
+    [own.unassigned, 'ticketUnassigned', 60],
+  ] as const)
+    await query()
+      .insertInto('channelNotificationRules')
+      .values({
+        id,
+        event,
+        connectionId: 'the-installations-own',
+        channelId: '123456789012345678',
+        delayMinutes,
+        enabled: true,
+        createdAt: madeAt,
+        updatedAt: madeAt,
+      })
+      .execute();
+  await demo.generate({ actorId: admin.user.id, language: 'zh-CN' });
+  await demo.idle();
+  expect(await demo.status(true)).toMatchObject({ status: 'present' });
+
+  // One of the demo's tickets and one of the installation's, alike: open, with an SLA and without an owner.
+  const demoTicket = await query()
+    .selectFrom('tickets')
+    .selectAll()
+    .where('status', '=', 'open')
+    .where('resolutionDueAt', 'is not', null)
+    .orderBy('number', 'asc')
+    .executeTakeFirstOrThrow();
+  await query()
+    .updateTable('tickets')
+    .set({ ownerId: null })
+    .where('id', '=', demoTicket.id)
+    .execute();
+  const highest = await query()
+    .selectFrom('tickets')
+    .select('number')
+    .orderBy('number', 'desc')
+    .executeTakeFirstOrThrow();
+  const ownTicketId = randomUUID();
+  await query()
+    .insertInto('tickets')
+    .values({
+      ...demoTicket,
+      ownerId: null,
+      id: ownTicketId,
+      number: Number(highest.number) + 1,
+    })
+    .execute();
+
+  const hour = 3_600_000;
+  const at = (value: unknown) => new Date(String(value)).getTime();
+  const pushes = app.container.resolve(supportChannelNotificationsToken);
+  // Past the hour both waited for an owner, then past the due time of both.
+  await pushes.sweep(new Date(at(demoTicket.createdAt) + 2 * hour));
+  await pushes.sweep(new Date(at(demoTicket.resolutionDueAt) + hour));
+
+  const recorded = await query()
+    .selectFrom('channelNotificationSends as s')
+    .innerJoin('channelNotificationRules as r', 'r.id', 's.ruleId')
+    .select(['s.ruleId', 's.factKey', 'r.event', 'r.channelId'])
+    .execute();
+  const ticketsOf = (rows: typeof recorded) => [
+    ...new Set(rows.map((row) => String(row.factKey).split(':')[0])),
+  ];
+  for (const ruleId of [own.sla, own.unassigned])
+    expect(ticketsOf(recorded.filter((row) => row.ruleId === ruleId))).toEqual([
+      ownTicketId,
+    ]);
+  // The demo's own rules post the demo's tickets, to its made-up channel.
+  for (const event of ['ticketSlaBreached', 'ticketUnassigned'])
+    expect(
+      ticketsOf(
+        recorded.filter(
+          (row) =>
+            row.event === event && row.channelId === DEMO_SLACK_CHANNEL_ID,
+        ),
+      ),
+    ).toContain(demoTicket.id);
+});

@@ -83,7 +83,10 @@ which the tests call. It reads the enabled rules with these events and stops the
 
 Both skip facts whose moment (the due time, or creation plus the minutes) is more than 24 hours back
 (`CHANNEL_SWEEP_LOOKBACK_MS`, the reminders' own lookback), so a rule added or switched on later does not post old
-tickets. Each rule decides in its own transaction: it reads what it has already recorded in
+tickets. The demo dataset's tickets (`supportDemoRecords`) are left out of every rule but those posting to the demo's
+made-up Slack channel (`DEMO_SLACK_CHANNEL_ID`), whose gateway answers locally, so importing the demo data never posts to
+a channel of the installation's; a new event found by time goes through the same filter.
+Each rule decides in its own transaction: it reads what it has already recorded in
 `channelNotificationSends` (`ruleId`, `factKey`, unique together, and `notificationId` once sent) and records the new
 facts; after the commit each is sent with idempotency key `support.<event>:<ruleId>:<factKey>`
 (`channelNotificationKey`), and the notification's id is written back. A send that throws is logged and the fact stays
