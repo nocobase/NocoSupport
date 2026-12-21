@@ -65,7 +65,7 @@ A customer's account is made by `syncPortalAccount`, as turning portal access on
 
 Grants in the manifest are read from the running permission sets: `<resource>/<action>`, with `.related` where a
 record scope limits the action, and `<type>:<id>/<action>` for pages and settings. A scan reads a wildcard as no
-grant, so root's list names every registered composite and catalog action it is permitted, the page grants the
+grant, so root's list names every registered business and catalog action it is permitted, the page grants the
 other identities hold, since the server has no list of the client's pages, and every action the API document names
 (`x-cli.action`) that it holds, the ones only the agents plugin's caller gate answers included (`agents.*`, `user/read`).
 

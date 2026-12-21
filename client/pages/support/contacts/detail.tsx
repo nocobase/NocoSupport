@@ -50,15 +50,15 @@ function ContactPageContent({
   const { t } = useTranslation();
   // Each tab shows only to who may view its records.
   const ticketsView = useCan({
-    resource: { type: 'composite', id: 'support.tickets' },
+    resource: { type: 'resource', id: 'support.tickets' },
     action: 'view',
   });
   const companiesView = useCan({
-    resource: { type: 'composite', id: 'support.companies' },
+    resource: { type: 'resource', id: 'support.companies' },
     action: 'view',
   });
   const deletePermission = useCan({
-    resource: { type: 'composite', id: 'support.contacts' },
+    resource: { type: 'resource', id: 'support.contacts' },
     action: 'delete',
   });
   const tabsPending = ticketsView.isPending;

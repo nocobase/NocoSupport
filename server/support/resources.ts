@@ -1,18 +1,22 @@
 import {
-  defineDatabasePermission,
-  recordAccess,
-} from '@nocobase/app-plugin-authorization/server';
-import {
-  defineCompositeResource,
   defineRecordAccess,
+  type ResourceDefinition,
+  type ResourceScope,
 } from '@nocobase/authorization/core';
+import type { RepositoryPolicy } from '@nocobase/db';
 import { APP_NS } from '@nocobase/i18n';
 
-// What the customers feature lets people do, as business actions over its collections. Each data scope key is the
-// collection it governs, so a decision's `conditions.database[collection]` is that collection's policy. These are
-// declarations only: the support provider registers them, and permission-set seeds reference them.
+// What the support features let people do, as business actions over their collections. Each scope slot is named after
+// the collection it governs, so `policies[collection]` is that collection's policy. These are declarations only: the
+// support provider registers them.
+//
+// An action has one binding per slot. A write binding lists the fields it writes; what a row it reaches shows when it
+// is read is `READ_BACK` below, which `authorizeAction` (`server/routes/support/shared.ts`) adds to the policy.
 
-const title = (key: string) => ({ key: `authz.${key}`, ns: APP_NS });
+export const supportTitle = (key: string) => ({
+  key: `authz.${key}`,
+  ns: APP_NS,
+});
 
 /** The service catalog settings item. */
 export const SERVICES_SETTINGS = 'support.services';
@@ -152,149 +156,175 @@ const companyServiceFields = [
   'version',
 ] as const;
 
-// One collection's permission, starting from the fields it reads; actions add their writes to it.
-const reading = (collection: string, fields: readonly string[]) =>
-  defineDatabasePermission((p) =>
-    p
-      .collection(collection)
-      .title(title(`collections.${collection}`))
-      .read([...fields]),
-  );
+// Each action's title and description, which the role editor shows.
+const describe = (object: string, action: string) => ({
+  title: supportTitle(`actions.${action}`),
+  description: supportTitle(`descriptions.${object}.${action}`),
+});
+const reads = (
+  slot: string,
+  fields: readonly string[],
+  relations?: ResourceScope['relations'],
+): ResourceScope => ({
+  slot,
+  on: 'read',
+  fields,
+  ...(relations ? { relations } : {}),
+});
 
-const companyRead = reading('companies', companyFields);
-const companyName = reading('companies', ['id', 'name', 'shortName']);
-// What adding a contact or a service checks about its company: that it exists, is active, and whom it belongs to.
-const companyForChild = reading('companies', [
+const companyName = reads('companies', ['id', 'name', 'shortName']);
+// What adding a contact or a service checks about its company: that it exists, is active, and whom it belongs to. Its
+// picker searches the short name too, and a filter needs its field readable, by an administrator as well.
+const companyForChild = reads('companies', [
   'id',
   'name',
+  'shortName',
   'status',
   'ownerId',
   'logoFileId',
 ]);
-const contactRead = reading('contacts', contactFields);
-const companyServiceRead = reading('companyServices', companyServiceFields);
-const serviceRead = reading('services', ['id', 'name', 'sort', 'enabled']);
+const serviceRead = reads('services', ['id', 'name', 'sort', 'enabled']);
 
 const stamped = ['id', 'createdById', 'createdAt', 'updatedAt'] as const;
 
-export const companiesResource = defineCompositeResource(
-  'support.companies',
-  (r) =>
-    r
-      .title(title('companies.title'))
-      .action('view', (a) =>
-        a.title(title('actions.view')).grant('companies', companyRead),
-      )
-      .action('create', (a) =>
-        a
-          .title(title('actions.create'))
-          .grant(
-            'companies',
-            companyRead.create([...companyEditable, ...stamped]),
-          ),
-      )
-      .action('edit', (a) =>
-        a
-          .title(title('actions.edit'))
-          .grant(
-            'companies',
-            companyRead.update([...companyEditable, 'updatedAt']),
-          ),
-      )
-      .action('delete', (a) =>
-        a
-          .title(title('actions.delete'))
-          .grant('companies', companyRead.delete()),
-      ),
-);
+// The pages each object is used on, its own first: the role editor shows the object on them.
+const TICKET_PAGES = ['support.myTickets', 'support.tickets'] as const;
 
-export const contactsResource = defineCompositeResource(
-  'support.contacts',
-  (r) =>
-    r
-      .title(title('contacts.title'))
-      .action('view', (a) =>
-        a
-          .title(title('actions.view'))
-          .grant('contacts', contactRead)
-          .grant('companies', companyName),
-      )
-      .action('create', (a) =>
-        a
-          .title(title('actions.create'))
-          .grant(
-            'contacts',
-            contactRead.create([...contactEditable, 'companyId', ...stamped]),
-          )
-          .grant('companies', companyForChild),
-      )
-      .action('edit', (a) =>
-        a
-          .title(title('actions.edit'))
-          .grant(
-            'contacts',
-            contactRead.update([...contactEditable, 'updatedAt']),
-          )
-          .grant('companies', companyName),
-      )
-      .action('delete', (a) =>
-        a
-          .title(title('actions.delete'))
-          .grant('contacts', contactRead.delete()),
-      ),
-);
+export const companiesResource: ResourceDefinition = {
+  id: 'support.companies',
+  title: supportTitle('companies.title'),
+  usedOn: ['support.companies', ...TICKET_PAGES, 'support.contacts'],
+  collections: { companies: 'companies' },
+  objectSlot: 'companies',
+  actions: {
+    view: {
+      ...describe('companies', 'view'),
+      scopes: [reads('companies', companyFields)],
+    },
+    create: {
+      ...describe('companies', 'create'),
+      scopes: [
+        {
+          slot: 'companies',
+          on: 'create',
+          fields: [...companyEditable, ...stamped],
+        },
+      ],
+    },
+    edit: {
+      ...describe('companies', 'edit'),
+      scopes: [
+        {
+          slot: 'companies',
+          on: 'update',
+          fields: [...companyEditable, 'updatedAt'],
+        },
+      ],
+    },
+    delete: {
+      ...describe('companies', 'delete'),
+      scopes: [{ slot: 'companies', on: 'delete' }],
+    },
+  },
+};
 
-export const companyServicesResource = defineCompositeResource(
-  'support.companyServices',
-  (r) =>
-    r
-      .title(title('companyServices.title'))
-      .action('view', (a) =>
-        a
-          .title(title('actions.view'))
-          .grant('companyServices', companyServiceRead)
-          .grant('companies', companyName)
-          .grant('services', serviceRead),
-      )
-      .action('create', (a) =>
-        a
-          .title(title('actions.create'))
-          .grant(
-            'companyServices',
-            companyServiceRead.create([
-              'companyId',
-              'serviceId',
-              'startDate',
-              'endDate',
-              ...stamped,
-            ]),
-          )
-          .grant('companies', companyForChild)
-          .grant('services', serviceRead),
-      )
-      .action('edit', (a) =>
-        a
-          .title(title('actions.edit'))
-          .grant(
-            'companyServices',
-            companyServiceRead.update([
-              'serviceId',
-              'startDate',
-              'endDate',
-              'updatedAt',
-            ]),
-          )
-          .grant('services', serviceRead),
-      )
-      .action('delete', (a) =>
-        a
-          .title(title('actions.delete'))
-          .grant('companyServices', companyServiceRead.delete())
-          .grant('services', serviceRead),
-      ),
-);
+export const contactsResource: ResourceDefinition = {
+  id: 'support.contacts',
+  title: supportTitle('contacts.title'),
+  usedOn: ['support.contacts', ...TICKET_PAGES, 'support.companies'],
+  collections: { contacts: 'contacts', companies: 'companies' },
+  objectSlot: 'contacts',
+  actions: {
+    view: {
+      ...describe('contacts', 'view'),
+      scopes: [reads('contacts', contactFields), companyName],
+    },
+    // Create keeps its Companies scope: which existing companies a contact may be added to.
+    create: {
+      ...describe('contacts', 'create'),
+      scopes: [
+        {
+          slot: 'contacts',
+          on: 'create',
+          fields: [...contactEditable, 'companyId', ...stamped],
+        },
+        companyForChild,
+      ],
+    },
+    edit: {
+      ...describe('contacts', 'edit'),
+      scopes: [
+        {
+          slot: 'contacts',
+          on: 'update',
+          fields: [...contactEditable, 'updatedAt'],
+        },
+        companyName,
+      ],
+    },
+    delete: {
+      ...describe('contacts', 'delete'),
+      scopes: [{ slot: 'contacts', on: 'delete' }],
+    },
+  },
+};
 
-// Tickets. One composite with four business actions over the `tickets` collection, whose data scope decides which
+export const companyServicesResource: ResourceDefinition = {
+  id: 'support.companyServices',
+  title: supportTitle('companyServices.title'),
+  usedOn: ['support.companies'],
+  collections: {
+    companyServices: 'companyServices',
+    companies: 'companies',
+    services: 'services',
+  },
+  objectSlot: 'companyServices',
+  actions: {
+    view: {
+      ...describe('companyServices', 'view'),
+      scopes: [
+        reads('companyServices', companyServiceFields),
+        companyName,
+        serviceRead,
+      ],
+    },
+    create: {
+      ...describe('companyServices', 'create'),
+      scopes: [
+        {
+          slot: 'companyServices',
+          on: 'create',
+          fields: [
+            'companyId',
+            'serviceId',
+            'startDate',
+            'endDate',
+            ...stamped,
+          ],
+        },
+        companyForChild,
+        serviceRead,
+      ],
+    },
+    edit: {
+      ...describe('companyServices', 'edit'),
+      scopes: [
+        {
+          slot: 'companyServices',
+          on: 'update',
+          fields: ['serviceId', 'startDate', 'endDate', 'updatedAt'],
+        },
+        serviceRead,
+      ],
+    },
+    delete: {
+      ...describe('companyServices', 'delete'),
+      scopes: [{ slot: 'companyServices', on: 'delete' }, serviceRead],
+    },
+  },
+};
+
+// Tickets. One object with five business actions over the `tickets` collection, whose data scope decides which
 // tickets an action reaches. The rows that belong to a ticket — its timeline, tags and participants — are read and
 // written by the routes once the ticket itself is authorized, the way a child follows its parent.
 
@@ -333,6 +363,8 @@ const ticketFields = [
   'slaBreached',
   'customerLanguage',
   'customerLanguageSource',
+  // Set by a merge alone. Every route that refuses to change a merged ticket reads it from the row.
+  'mergedIntoId',
   'createdAt',
   'updatedAt',
 ] as const;
@@ -364,7 +396,8 @@ export const ticketsInvolved = defineRecordAccess(
   'support.ticketsInvolved',
   (access) =>
     access
-      .title(title('recordAccess.ticketsInvolved'))
+      .title(supportTitle('recordAccess.ticketsInvolved'))
+      .personal()
       .collections('tickets')
       .resolver(() => false),
 );
@@ -373,57 +406,58 @@ const ticketCreated = ticketFields.filter(
   (field) =>
     field !== 'status' &&
     field !== 'statusChangedAt' &&
-    field !== 'lifecycleVersion',
+    field !== 'lifecycleVersion' &&
+    field !== 'mergedIntoId',
 );
 
-const ticketRead = defineDatabasePermission((p) =>
-  p
-    .collection('tickets')
-    .title(title('collections.tickets'))
-    .read((read) =>
-      read
-        .fields(...ticketFields)
-        .relation('tagLinks', (link) => link.fields('id', 'ticketId', 'tagId'))
-        .relation('participantLinks', (link) =>
-          link.fields('id', 'ticketId', 'userId'),
-        ),
-    ),
-);
+const ticketRelations = {
+  tagLinks: { fields: ['id', 'ticketId', 'tagId'] },
+  participantLinks: { fields: ['id', 'ticketId', 'userId'] },
+} as const;
 
-export const ticketsResource = defineCompositeResource(TICKETS_RESOURCE, (r) =>
-  r
-    .title(title('tickets.title'))
-    .action('view', (a) =>
-      a.title(title('actions.view')).grant('tickets', ticketRead),
-    )
-    .action('create', (a) =>
-      a
-        .title(title('actions.create'))
-        .grant('tickets', ticketRead.create([...ticketCreated])),
-    )
-    .action('handle', (a) =>
-      a.title(title('actions.handle')).grant(
-        'tickets',
-        ticketRead
-          .update([...ticketHandled])
-          .options(ticketsInvolved.reference(), recordAccess.allRecords)
-          .default(ticketsInvolved.reference()),
-      ),
-    )
-    .action('assign', (a) =>
-      a
-        .title(title('actions.assign'))
-        .grant(
-          'tickets',
-          ticketRead.update(['ownerId', 'lifecycleVersion', 'updatedAt']),
-        ),
-    )
-    .action('delete', (a) =>
-      a.title(title('actions.delete')).grant('tickets', ticketRead.delete()),
-    ),
-);
+export const ticketsResource: ResourceDefinition = {
+  id: TICKETS_RESOURCE,
+  title: supportTitle('tickets.title'),
+  usedOn: [
+    ...TICKET_PAGES,
+    'support.tasks',
+    'support.approvals',
+    'support.companies',
+    'support.contacts',
+  ],
+  collections: { tickets: 'tickets' },
+  objectSlot: 'tickets',
+  actions: {
+    view: {
+      ...describe('tickets', 'view'),
+      scopes: [reads('tickets', ticketFields, ticketRelations)],
+    },
+    create: {
+      ...describe('tickets', 'create'),
+      scopes: [{ slot: 'tickets', on: 'create', fields: ticketCreated }],
+    },
+    handle: {
+      ...describe('tickets', 'handle'),
+      scopes: [{ slot: 'tickets', on: 'update', fields: ticketHandled }],
+    },
+    assign: {
+      ...describe('tickets', 'assign'),
+      scopes: [
+        {
+          slot: 'tickets',
+          on: 'update',
+          fields: ['ownerId', 'lifecycleVersion', 'updatedAt'],
+        },
+      ],
+    },
+    delete: {
+      ...describe('tickets', 'delete'),
+      scopes: [{ slot: 'tickets', on: 'delete' }],
+    },
+  },
+};
 
-// Tasks. One composite over the `tasks` collection: everyone who works with tickets sees every task; handling a task
+// Tasks. One object over the `tasks` collection: everyone who works with tickets sees every task; handling a task
 // — editing it, changing its owner, its status, its notes and its links — reaches the tasks the person owns or
 // created, or every task; deleting is separate. A task's timeline and links follow the task, as a ticket's do.
 
@@ -454,71 +488,68 @@ export const tasksInvolved = defineRecordAccess(
   'support.tasksInvolved',
   (access) =>
     access
-      .title(title('recordAccess.tasksInvolved'))
+      .title(supportTitle('recordAccess.tasksInvolved'))
+      .personal()
       .collections('tasks')
       .resolver(() => false),
 );
 
-const taskRead = defineDatabasePermission((p) =>
-  p
-    .collection('tasks')
-    .title(title('collections.tasks'))
-    .read((read) =>
-      read
-        .fields(...taskFields)
-        .relation('ticketLinks', (link) =>
-          link
-            .fields('id', 'ticketId', 'taskId')
-            .relation('ticket', (ticket) =>
-              ticket.fields('id', 'companyId', 'contactId'),
-            ),
-        ),
-    ),
-);
+const taskRelations = {
+  ticketLinks: {
+    fields: ['id', 'ticketId', 'taskId'],
+    relations: { ticket: { fields: ['id', 'companyId', 'contactId'] } },
+  },
+} as const;
 
-export const tasksResource = defineCompositeResource(TASKS_RESOURCE, (r) =>
-  r
-    .title(title('tasks.title'))
-    .action('view', (a) =>
-      a.title(title('actions.view')).grant('tasks', taskRead),
-    )
-    .action('create', (a) =>
-      a
-        .title(title('actions.create'))
-        .grant(
-          'tasks',
-          taskRead.create(
-            taskFields.filter(
-              (field) =>
-                field !== 'status' &&
-                field !== 'statusChangedAt' &&
-                field !== 'lifecycleVersion',
-            ),
+export const tasksResource: ResourceDefinition = {
+  id: TASKS_RESOURCE,
+  title: supportTitle('tasks.title'),
+  usedOn: ['support.tasks', ...TICKET_PAGES],
+  collections: { tasks: 'tasks' },
+  objectSlot: 'tasks',
+  actions: {
+    view: {
+      ...describe('tasks', 'view'),
+      scopes: [reads('tasks', taskFields, taskRelations)],
+    },
+    create: {
+      ...describe('tasks', 'create'),
+      scopes: [
+        {
+          slot: 'tasks',
+          on: 'create',
+          fields: taskFields.filter(
+            (field) =>
+              field !== 'status' &&
+              field !== 'statusChangedAt' &&
+              field !== 'lifecycleVersion',
           ),
-        ),
-    )
-    .action('handle', (a) =>
-      a
-        .title(title('actions.handle'))
-        .grant(
-          'tasks',
-          taskRead
-            .update([
-              'title',
-              'description',
-              'ownerId',
-              'dueAt',
-              'lifecycleVersion',
-              'updatedAt',
-            ])
-            .options(tasksInvolved.reference(), recordAccess.allRecords)
-            .default(tasksInvolved.reference()),
-        ),
-    )
-    .action('delete', (a) =>
-      a.title(title('actions.delete')).grant('tasks', taskRead.delete()),
-    ),
-);
+        },
+      ],
+    },
+    handle: {
+      ...describe('tasks', 'handle'),
+      scopes: [
+        {
+          slot: 'tasks',
+          on: 'update',
+          fields: [
+            'title',
+            'description',
+            'ownerId',
+            'dueAt',
+            'lifecycleVersion',
+            'updatedAt',
+          ],
+        },
+      ],
+    },
+    delete: {
+      ...describe('tasks', 'delete'),
+      scopes: [{ slot: 'tasks', on: 'delete' }],
+    },
+  },
+};
 
 // Approvals. Everyone who works with tickets sees every approval and may start one; deciding reaches the approvals
 // assigned to the person; deleting a draft reaches one's own drafts, or every draft. Editing, submitting and
@@ -553,7 +584,8 @@ export const approvalsAssigned = defineRecordAccess(
   'support.approvalsAssigned',
   (access) =>
     access
-      .title(title('recordAccess.approvalsAssigned'))
+      .title(supportTitle('recordAccess.approvalsAssigned'))
+      .personal()
       .collections('approvals')
       .resolver(() => false),
 );
@@ -563,67 +595,96 @@ export const approvalsApplied = defineRecordAccess(
   'support.approvalsApplied',
   (access) =>
     access
-      .title(title('recordAccess.approvalsApplied'))
+      .title(supportTitle('recordAccess.approvalsApplied'))
+      .personal()
       .collections('approvals')
       .resolver(() => false),
 );
 
-const approvalRead = defineDatabasePermission((p) =>
-  p
-    .collection('approvals')
-    .title(title('collections.approvals'))
-    .read((read) =>
-      read
-        .fields(...approvalFields)
-        .relation('ticket', (ticket) => ticket.fields('id', 'number', 'title')),
-    ),
-);
+const approvalRelations = {
+  ticket: { fields: ['id', 'number', 'title'] },
+} as const;
 
-export const approvalsResource = defineCompositeResource(
-  APPROVALS_RESOURCE,
-  (r) =>
-    r
-      .title(title('approvals.title'))
-      .action('view', (a) =>
-        a.title(title('actions.view')).grant('approvals', approvalRead),
-      )
-      .action('create', (a) =>
-        a
-          .title(title('actions.create'))
-          .grant(
-            'approvals',
-            approvalRead.create(
-              approvalFields.filter(
-                (field) =>
-                  field !== 'status' &&
-                  field !== 'statusChangedAt' &&
-                  field !== 'lifecycleVersion',
-              ),
-            ),
+export const approvalsResource: ResourceDefinition = {
+  id: APPROVALS_RESOURCE,
+  title: supportTitle('approvals.title'),
+  usedOn: ['support.approvals', ...TICKET_PAGES],
+  collections: { approvals: 'approvals' },
+  objectSlot: 'approvals',
+  actions: {
+    view: {
+      ...describe('approvals', 'view'),
+      scopes: [reads('approvals', approvalFields, approvalRelations)],
+    },
+    create: {
+      ...describe('approvals', 'create'),
+      scopes: [
+        {
+          slot: 'approvals',
+          on: 'create',
+          fields: approvalFields.filter(
+            (field) =>
+              field !== 'status' &&
+              field !== 'statusChangedAt' &&
+              field !== 'lifecycleVersion',
           ),
-      )
-      .action('decide', (a) =>
-        a
-          .title(title('actions.decide'))
-          .grant(
-            'approvals',
-            approvalRead
-              .update(['decidedAt', 'decisionComment', 'updatedAt'])
-              .options(approvalsAssigned.reference(), recordAccess.allRecords)
-              .default(approvalsAssigned.reference()),
-          ),
-      )
-      .action('delete', (a) =>
-        a
-          .title(title('actions.delete'))
-          .grant(
-            'approvals',
-            approvalRead
-              .delete()
-              .options(approvalsApplied.reference(), recordAccess.allRecords)
-              .default(approvalsApplied.reference()),
-          ),
-      ),
-);
+        },
+      ],
+    },
+    decide: {
+      ...describe('approvals', 'decide'),
+      scopes: [
+        {
+          slot: 'approvals',
+          on: 'update',
+          fields: ['decidedAt', 'decisionComment', 'updatedAt'],
+        },
+      ],
+    },
+    delete: {
+      ...describe('approvals', 'delete'),
+      scopes: [{ slot: 'approvals', on: 'delete' }],
+    },
+  },
+};
 
-export const supportTitle = title;
+interface ReadRelation {
+  readonly fields: readonly string[];
+  readonly relations?: Readonly<Record<string, ReadRelation>>;
+}
+/** A declaration's relations as a policy reads them: every related row of a row in scope. */
+function readable(
+  relations: Readonly<Record<string, ReadRelation>>,
+): Exclude<ReadRule['relations'], false | undefined> {
+  return Object.fromEntries(
+    Object.entries(relations).map(([name, relation]) => [
+      name,
+      {
+        scope: true as const,
+        fields: relation.fields,
+        ...(relation.relations
+          ? { relations: readable(relation.relations) }
+          : {}),
+      },
+    ]),
+  );
+}
+type ReadRule = Exclude<NonNullable<RepositoryPolicy['read']>, boolean>;
+
+/**
+ * What a row shows to whoever may write it: the same fields and relations its View shows. The row scope comes from the
+ * write's own decision, never from here.
+ */
+export const READ_BACK: Readonly<
+  Record<string, Pick<ReadRule, 'fields' | 'relations'>>
+> = {
+  companies: { fields: companyFields },
+  contacts: { fields: contactFields },
+  companyServices: { fields: companyServiceFields },
+  tickets: { fields: ticketFields, relations: readable(ticketRelations) },
+  tasks: { fields: taskFields, relations: readable(taskRelations) },
+  approvals: {
+    fields: approvalFields,
+    relations: readable(approvalRelations),
+  },
+};

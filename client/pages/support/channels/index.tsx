@@ -284,7 +284,7 @@ export function PortalChannel({
   const api = useApiClient();
   const toaster = useToaster();
   const editable = useCan({
-    resource: { type: 'settings', id: 'support.workflows' },
+    resource: { type: 'resource', id: 'support.workflows' },
     action: 'update',
   }).can;
   const request = useListData<{ data: PortalSetting }>(
@@ -381,7 +381,7 @@ export function PortalChannel({
 export function MailChannel(): ReactElement {
   const { t } = useTranslation();
   const editable = useCan({
-    resource: { type: 'settings', id: 'support.mailboxes' },
+    resource: { type: 'resource', id: 'support.mailboxes' },
     action: 'update',
   }).can;
   const request = useListData<{ data: Mailbox[] }>('supportMailboxes');
@@ -434,7 +434,7 @@ interface WebForm {
 export function FormChannel(): ReactElement {
   const { t } = useTranslation();
   const editable = useCan({
-    resource: { type: 'settings', id: 'support.webForm' },
+    resource: { type: 'resource', id: 'support.webForm' },
     action: 'update',
   }).can;
   const request = useListData<{ data: { readonly values: WebForm } }>(
@@ -479,7 +479,7 @@ export function FormChannel(): ReactElement {
 export function ApiChannel(): ReactElement {
   const { t } = useTranslation();
   const editable = useCan({
-    resource: { type: 'settings', id: 'support.apiClients' },
+    resource: { type: 'resource', id: 'support.apiClients' },
     action: 'update',
   }).can;
   const request = useListData<{ data: ApiClient[] }>('supportApiClients');

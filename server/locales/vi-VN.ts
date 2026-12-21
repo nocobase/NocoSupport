@@ -2,6 +2,12 @@
 import type { AppServerResource } from './en-US.js';
 
 const viVN: AppServerResource = {
+  scheduler: {
+    prune: {
+      title: 'Dọn biên nhận gửi',
+      description: 'Xóa các biên nhận hết hạn dùng để tránh gửi trùng.',
+    },
+  },
   accounts: {
     chatServiceAccount:
       'Bạn không thể xóa tài khoản dịch vụ của kênh trò chuyện này. Kênh vẫn giữ tài khoản sau khi ngắt kết nối để dùng lại khi kết nối lại.',

@@ -128,7 +128,7 @@ const items = [
 ];
 const all: Grants = {
   'page:support.approvals': ['access'],
-  'composite:support.approvals': ['view', 'create', 'decide', 'delete'],
+  'resource:support.approvals': ['view', 'create', 'decide', 'delete'],
 };
 
 let listAnswer: (call: ApiCall) => unknown;

@@ -784,7 +784,7 @@ export function TicketList({
   if (ticketOpen && open !== lastOpen) setLastOpen(open);
 
   const createPermission = useCan({
-    resource: { type: 'composite', id: 'support.tickets' },
+    resource: { type: 'resource', id: 'support.tickets' },
     action: 'create',
   });
   const canCreate = createPermission.can;

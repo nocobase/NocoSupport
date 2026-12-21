@@ -1,6 +1,10 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
 const enUS = {
+  authz: {
+    settings: { connections: 'Connections' },
+    actions: { read: 'Read', manage: 'Manage' },
+  },
   navigation: {
     integrations: 'Integrations',
     connections: 'Connections',

@@ -50,8 +50,8 @@ test('mail access is checked before provider and draft validation', async ({
   });
   const member = await signIn(testApp, { username, password });
   for (const [path, body] of [
-    ['/mail/accounts/connect', connection],
-    ['/mail/authorizations', authorization],
+    ['/me/mail/accounts/connect', connection],
+    ['/me/mail/authorizations', authorization],
     ['/mail/messages/saveDraft', draft],
   ] as const) {
     const result = await send(member, 'POST', path, body);
@@ -64,14 +64,14 @@ test('unknown and unconfigured providers explain the missing configuration', asy
 }) => {
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
   for (const [path, body] of [
-    ['/mail/accounts/connect', connection],
-    ['/mail/authorizations', authorization],
+    ['/me/mail/accounts/connect', connection],
+    ['/me/mail/authorizations', authorization],
     [
-      '/mail/accounts/connect',
+      '/me/mail/accounts/connect',
       { ...connection, type: 'imap-smtp', name: 'imap-smtp' },
     ],
     [
-      '/mail/authorizations',
+      '/me/mail/authorizations',
       { ...authorization, type: 'gmail', name: 'gmail' },
     ],
   ] as const) {
@@ -128,7 +128,7 @@ test('configured providers retain OAuth startup and unexpected server failures',
     },
   });
   await testApp.application.config.reload();
-  const started = await send(admin, 'POST', '/mail/authorizations', {
+  const started = await send(admin, 'POST', '/me/mail/authorizations', {
     ...authorization,
     type: 'gmail',
     name: 'google',
@@ -140,7 +140,7 @@ test('configured providers retain OAuth startup and unexpected server failures',
   const connect = vi
     .spyOn(mail, 'connectAccount')
     .mockRejectedValueOnce(new Error('Unexpected internal failure'));
-  const failed = await send(admin, 'POST', '/mail/accounts/connect', {
+  const failed = await send(admin, 'POST', '/me/mail/accounts/connect', {
     ...connection,
     type: 'imap-smtp',
     name: 'inbox',

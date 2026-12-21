@@ -63,9 +63,9 @@ const mailbox = {
   syncError: null,
 };
 const grants: Grants = {
-  'settings:support.mailboxes': ['read', 'update', 'connect'],
-  'settings:support.pendingMail': ['read', 'claim', 'ignore'],
-  'settings:support.mailOperations': ['retry', 'merge'],
+  'resource:support.mailboxes': ['read', 'update', 'connect'],
+  'resource:support.pendingMail': ['read', 'claim', 'ignore'],
+  'resource:support.mailOperations': ['retry', 'merge'],
 };
 const pending = {
   id: 'pending-1',
@@ -152,7 +152,7 @@ function answers(call: ApiCall): unknown {
 it('lists mailbox status and hides configuration actions without update permission', async () => {
   await renderSupport(<Pages />, {
     route: '/mailboxes',
-    grants: { 'settings:support.mailboxes': ['read'] },
+    grants: { 'resource:support.mailboxes': ['read'] },
     api: answers,
   });
   expect(await screen.findByText(mailbox.address)).toBeInTheDocument();
@@ -203,7 +203,7 @@ it('shows a mailbox’s incoming and outgoing mail from its row, to whoever may 
         : answers(call);
   await renderSupport(<Pages />, {
     route: '/mailboxes',
-    grants: { 'settings:support.mailboxes': ['read'] },
+    grants: { 'resource:support.mailboxes': ['read'] },
     api: log,
   });
   const user = userEvent.setup();
@@ -1323,7 +1323,7 @@ it('claims unknown mail while creating a matching contact, then refreshes the pe
 it('keeps sender content visible and hides actions for read-only pending mail', async () => {
   await renderSupport(<Pages />, {
     route: '/pending-mail/pending-1',
-    grants: { 'settings:support.pendingMail': ['read'] },
+    grants: { 'resource:support.pendingMail': ['read'] },
     api: answers,
   });
   const dialog = await screen.findByRole('dialog', { name: pending.subject });

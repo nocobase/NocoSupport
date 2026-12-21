@@ -4,6 +4,13 @@ import type { LocaleResource } from '@nocobase/i18n';
 // application's default language: what the inbox shows for an item no renderer words (the client renderers word
 // each type from its data in the viewer's language). Use `overrides` to reword a plugin's strings.
 const enUS = {
+  scheduler: {
+    prune: {
+      title: 'Clean up submission receipts',
+      description:
+        'Delete expired receipts used to prevent duplicate submissions.',
+    },
+  },
   accounts: {
     chatServiceAccount:
       'You can’t delete this chat service account. The channel keeps it after you disconnect so it can use the same account when you reconnect.',

@@ -833,7 +833,7 @@ export function presetRoutes(
       const authz = c.get('authz');
       const decisions = await Promise.all(
         items.map((id) =>
-          authz.authorize({ resource: { type: 'settings', id }, action }),
+          authz.authorize({ resource: { type: 'resource', id }, action }),
         ),
       );
       const allowed = decisions.find((decision) => decision.effect !== 'deny');
@@ -1066,7 +1066,7 @@ export function presetRoutes(
       const may = async (id: string) =>
         (
           await authz.authorize({
-            resource: { type: 'settings', id },
+            resource: { type: 'resource', id },
             action: 'update',
           })
         ).effect !== 'deny';

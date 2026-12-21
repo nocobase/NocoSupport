@@ -145,7 +145,7 @@ const entries = {
 };
 const handler: Grants = {
   'page:support.tasks': ['access'],
-  'composite:support.tasks': ['view', 'create', 'handle', 'delete'],
+  'resource:support.tasks': ['view', 'create', 'handle', 'delete'],
 };
 
 let listAnswer: (call: ApiCall) => unknown;
@@ -957,7 +957,7 @@ describe('tasks list', () => {
     createTask = () => ({ data: { ...summary, id: 'k-2' } });
     await render('/tasks/mine', {
       ...handler,
-      'composite:support.tickets': ['handle'],
+      'resource:support.tickets': ['handle'],
     });
     await screen.findByRole('list', { name: enUS.tasks.title });
     await userEvent.click(screen.getByRole('button', { name: enUS.tasks.new }));
@@ -1156,7 +1156,7 @@ describe('tasks list', () => {
     const user = userEvent.setup();
     await render('/tasks/mine', {
       'page:support.tasks': ['access'],
-      'composite:support.tasks': ['view', 'handle'],
+      'resource:support.tasks': ['view', 'handle'],
     });
     const list = await screen.findByRole('list', { name: enUS.tasks.title });
     await user.click(
@@ -1233,7 +1233,7 @@ describe('tasks list', () => {
   it('hides 全部 without task view', async () => {
     await render('/tasks/mine', {
       'page:support.tasks': ['access'],
-      'composite:support.tasks': ['handle'],
+      'resource:support.tasks': ['handle'],
     });
 
     expect(
@@ -2516,7 +2516,7 @@ describe("ticket's 任务 card", () => {
       data: [{ ...summary, ownerId: 'someone', owner: null, canUnlink: false }],
     });
     await render('/card', {
-      'composite:support.tasks': ['create'],
+      'resource:support.tasks': ['create'],
     });
 
     expect(await screen.findByText(summary.title)).toBeInTheDocument();

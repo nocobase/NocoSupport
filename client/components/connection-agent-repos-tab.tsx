@@ -48,7 +48,7 @@ interface SupportGithub {
 export function ConnectionAgentReposTab({
   connection,
 }: ConnectionTabProps): ReactElement | null {
-  const item = { type: 'settings', id: 'support.github' };
+  const item = { type: 'resource', id: 'support.github' };
   const read = useCan({ resource: item, action: 'read' });
   const update = useCan({ resource: item, action: 'update' });
   if (connection.platform !== 'github' || !read.can) return null;

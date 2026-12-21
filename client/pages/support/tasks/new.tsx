@@ -228,7 +228,7 @@ function NewTaskForm({
   );
   // The endpoint lists what the viewer may handle; without that, a ticket opened here is all there is to link.
   const canLinkTickets = useCan({
-    resource: { type: 'composite', id: 'support.tickets' },
+    resource: { type: 'resource', id: 'support.tickets' },
     action: 'handle',
   });
   // Everyone starts as the owner of what they create (design §3.3); any enabled person may own a task. Until someone

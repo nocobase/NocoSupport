@@ -524,23 +524,17 @@ test('only who may manage it connects Discord; the token is checked, kept sealed
     app.container.resolve(supportDiscordToken).serviceUserId();
   const originalAccount = await channelAccount();
   expect(originalAccount).toBeTruthy();
+  // User management knows people only, so the channel's account is not there to delete, connected or not.
   const tryDelete = async () => {
     const response = await send(
       admin,
       'DELETE',
       `/users/${originalAccount}?confirm=true`,
     );
-    expect(response.status).toBe(400);
-    expect(response.body.error).toMatchObject({
-      reason: 'SERVICE_ACCOUNT_IN_USE',
-      status: 'INVALID_ARGUMENT',
-      domain: 'users',
-    });
-    return response.body.error.message;
+    expect(response.status).toBe(404);
+    expect(response.body.error.reason).toBe('USER_NOT_FOUND');
   };
-  const message = await tryDelete();
-  expect(message).toContain('after you disconnect');
-  expect(message).toContain('when you reconnect');
+  await tryDelete();
   const disconnected = await send(w.lead, 'DELETE', '/supportDiscord');
   expect(disconnected.status).toBe(200);
   expect(disconnected.body.data).toMatchObject({
@@ -557,16 +551,7 @@ test('only who may manage it connects Discord; the token is checked, kept sealed
     await connection.query.selectFrom('connections').select('id').execute(),
   ).toEqual([]);
 
-  expect(await tryDelete()).toBe(message);
-  expect(
-    (
-      await send(admin, 'PUT', '/users/me/preferences/i18n.locale', {
-        value: 'zh-CN',
-      })
-    ).status,
-  ).toBeLessThan(300);
-  expect(await tryDelete()).toContain('重新连接时继续使用');
-  await send(admin, 'DELETE', '/users/me/preferences/i18n.locale');
+  await tryDelete();
   expect(await channelAccount()).toBe(originalAccount);
   expect(
     (

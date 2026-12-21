@@ -7,19 +7,10 @@ import {
 const routeComponentOverrides: readonly AppClientRouteComponentOverrideDefinition[] =
   defineClientRouteComponentOverrides([
     {
-      routeId: '@nocobase/app-plugin-api-keys:apiKeysPersonalCreate',
-      componentEntry:
-        './@nocobase/app-plugin-api-keys/pages/personal-key-create.js',
+      routeId: '@nocobase/app-plugin-users:settingsUsers',
+      componentEntry: './@nocobase/app-plugin-users/pages/users/users.js',
       componentLoader: () =>
-        import('./@nocobase/app-plugin-api-keys/pages/personal-key-create.js'),
-      presentation: 'inherit',
-    },
-    {
-      routeId: '@nocobase/app-plugin-api-keys:apiKeysSystemCreate',
-      componentEntry:
-        './@nocobase/app-plugin-api-keys/pages/system-key-create.js',
-      componentLoader: () =>
-        import('./@nocobase/app-plugin-api-keys/pages/system-key-create.js'),
+        import('./@nocobase/app-plugin-users/pages/users/users.js'),
       presentation: 'inherit',
     },
   ]);

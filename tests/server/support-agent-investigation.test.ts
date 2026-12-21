@@ -853,30 +853,18 @@ test('what an investigation reads of other tickets and tasks follows the readerâ
   });
   const authorization = {
     identity: { principal: { type: 'user', id: agent.user.id } },
-    authorize: async () => ({
-      effect: 'allow',
-      conditions: {
-        database: {
-          tickets: scoped([
-            'id',
-            'companyId',
-            'number',
-            'title',
-            'status',
-            'priority',
-            'createdAt',
-            'ownerId',
-          ]),
-          tasks: scoped([
-            'id',
-            'number',
-            'title',
-            'status',
-            'source',
-            'ownerId',
-          ]),
-        },
-      },
+    policies: async () => ({
+      tickets: scoped([
+        'id',
+        'companyId',
+        'number',
+        'title',
+        'status',
+        'priority',
+        'createdAt',
+        'ownerId',
+      ]),
+      tasks: scoped(['id', 'number', 'title', 'status', 'source', 'ownerId']),
     }),
   } as unknown as AuthorizationContext;
   const material = await investigationMaterial(
@@ -1409,23 +1397,18 @@ test('an investigation is given the tickets reporting the same problem and their
   });
   const authorization = {
     identity: { principal: { type: 'user', id: agent.user.id } },
-    authorize: async () => ({
-      effect: 'allow',
-      conditions: {
-        database: {
-          tickets: scoped([
-            'id',
-            'companyId',
-            'number',
-            'title',
-            'status',
-            'priority',
-            'createdAt',
-            'ownerId',
-          ]),
-          tasks: scoped(['id', 'number', 'title', 'status', 'ownerId']),
-        },
-      },
+    policies: async () => ({
+      tickets: scoped([
+        'id',
+        'companyId',
+        'number',
+        'title',
+        'status',
+        'priority',
+        'createdAt',
+        'ownerId',
+      ]),
+      tasks: scoped(['id', 'number', 'title', 'status', 'ownerId']),
     }),
   } as unknown as AuthorizationContext;
   const narrow = await investigationMaterial(

@@ -7,6 +7,21 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import cliPlugins from '../../cli/plugins.js';
+
+it('omits the deprecated scheduler sync command', () => {
+  expect(cliPlugins.plugins.map((plugin) => plugin.packageName)).not.toContain(
+    '@nocobase/app-plugin-scheduler',
+  );
+});
+
+it("keeps the demo commands and the step that copies the agents' skills", () => {
+  const packages = cliPlugins.plugins.map((plugin) => plugin.packageName);
+  expect(packages).toContain('@nocobase/app-plugin-demo-mode');
+  // Without it the built server finds no skills, and nothing else fails: a template merge dropped it once.
+  expect(packages).toContain('@nocosupport/support-cli');
+});
+
 const appRoot = fileURLToPath(new URL('../..', import.meta.url));
 
 interface AppPackageJson {

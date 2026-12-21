@@ -19,13 +19,13 @@ import {
 } from 'lucide-react';
 import type { ComponentType } from 'react';
 
-import type { InboxEntry } from '#extensions/nocobase-inbox/model';
 import {
   defineInboxRenderer,
   type EntryText,
+  type InboxEntry,
   type InboxEntryRenderer,
   type InboxPartProps,
-} from '#extensions/nocobase-inbox/registry';
+} from '@nocobase/app-plugin-notification-in-app/client';
 
 import { useApprovalFormat } from '../../support/approvals/format.js';
 import { useWhen, useCalendarDate } from '../when.js';
@@ -483,6 +483,9 @@ const TYPES: Readonly<Record<NoticeType, TypeSpec>> = {
   },
 };
 
+/** The application's client namespace: its package name (`client/runtime.ts`). */
+const APP_NAMESPACE = 'nocosupport';
+
 const OPEN_LABEL = {
   ticket: 'supportInbox.open.ticket',
   task: 'supportInbox.open.task',
@@ -497,6 +500,8 @@ function rendererFor(type: NoticeType): InboxEntryRenderer<never> {
   return defineInboxRenderer<null>({
     source: NOTICE_SOURCE,
     types: [type],
+    // The inbox renders in the plugin's namespace; these parts are worded in the application's.
+    namespace: APP_NAMESPACE,
     icon: () => spec.icon,
     useWording() {
       const { t } = useTranslation();

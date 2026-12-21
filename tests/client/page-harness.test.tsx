@@ -81,7 +81,7 @@ function ItemsPage(): ReactElement {
   const client = useApiClient();
   const { refresh: refreshSession } = useAuthentication();
   const { can: canCreate } = useCan({
-    resource: { type: 'composite', id: 'items' },
+    resource: { type: 'resource', id: 'items' },
     action: 'create',
   });
   const [result, setResult] = useState<{
@@ -219,7 +219,7 @@ describe('page test harness', () => {
     permissions = {
       unrestricted: false,
       permissions: [
-        { resource: { type: 'composite', id: 'items' }, actions: ['create'] },
+        { resource: { type: 'resource', id: 'items' }, actions: ['create'] },
       ],
     };
     itemsResponse = { data: [] };

@@ -69,7 +69,7 @@ function channelGroupsRoute(
     path: `/channel-groups/${provider}`,
     auth: 'required',
     authz: {
-      resource: { type: 'settings', id: 'support.imGroups' },
+      resource: { type: 'resource', id: 'support.imGroups' },
       action: 'read',
     },
     navigation: { title: `navigation.${name}`, icon },
@@ -79,7 +79,7 @@ function channelGroupsRoute(
         name: `${name}Binding`,
         path: 'groups/:groupId/binding',
         authz: {
-          resource: { type: 'settings', id: 'support.imGroups' },
+          resource: { type: 'resource', id: 'support.imGroups' },
           action: 'update',
         },
         breadcrumb: { title: 'imChannel.bind' },
@@ -91,7 +91,7 @@ function channelGroupsRoute(
         name: `${name}Settings`,
         path: 'settings',
         authz: {
-          resource: { type: 'settings', id: `support.${provider}` },
+          resource: { type: 'resource', id: `support.${provider}` },
           action: 'read',
         },
         componentLoader: settingsLoader,
@@ -829,7 +829,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         path: '/insights',
         auth: 'required',
         authz: {
-          resource: { type: 'settings', id: 'support.agent' },
+          resource: { type: 'resource', id: 'support.agent' },
           action: 'read',
         },
         navigation: { title: 'navigation.insights', icon: TrendingUp },
@@ -854,7 +854,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         path: '/agent-settings',
         auth: 'required',
         authz: {
-          resource: { type: 'settings', id: 'support.agent' },
+          resource: { type: 'resource', id: 'support.agent' },
           action: 'read',
         },
         navigation: { title: 'navigation.agentSettings', icon: Bot },
@@ -978,7 +978,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     path: '/agent-runs',
     auth: 'required',
     authz: {
-      resource: { type: 'settings', id: 'support.agent' },
+      resource: { type: 'resource', id: 'support.agent' },
       action: 'read',
     },
     componentLoader: () => import('./pages/support/agent/runs-legacy.js'),
@@ -991,7 +991,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     path: '/agent-reviews',
     auth: 'required',
     authz: {
-      resource: { type: 'settings', id: 'support.agent' },
+      resource: { type: 'resource', id: 'support.agent' },
       action: 'read',
     },
     componentLoader: () => import('./pages/support/agent/reviews-legacy.js'),
@@ -1052,7 +1052,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     path: '/form-requests',
     auth: 'required',
     authz: {
-      resource: { type: 'settings', id: 'support.formRequests' },
+      resource: { type: 'resource', id: 'support.formRequests' },
       action: 'read',
     },
     navigation: { title: 'formRequests.title', icon: FileText },
@@ -1070,7 +1070,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         name: 'formRequestsSettings',
         path: 'settings',
         authz: {
-          resource: { type: 'settings', id: 'support.webForm' },
+          resource: { type: 'resource', id: 'support.webForm' },
           action: 'read',
         },
         componentLoader: () =>
@@ -1084,7 +1084,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     path: '/pending-mail',
     auth: 'required',
     authz: {
-      resource: { type: 'settings', id: 'support.pendingMail' },
+      resource: { type: 'resource', id: 'support.pendingMail' },
       action: 'read',
     },
     navigation: { title: 'mail.pending', icon: Mail },
@@ -1102,7 +1102,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         name: 'pendingMailSettings',
         path: 'settings',
         authz: {
-          resource: { type: 'settings', id: 'support.mailboxes' },
+          resource: { type: 'resource', id: 'support.mailboxes' },
           action: 'read',
         },
         componentLoader: () =>
@@ -1112,7 +1112,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
             name: 'pendingMailSettingsMailboxNew',
             path: 'new',
             authz: {
-              resource: { type: 'settings', id: 'support.mailboxes' },
+              resource: { type: 'resource', id: 'support.mailboxes' },
               action: 'update',
             },
             breadcrumb: { title: 'mail.addMailbox' },
@@ -1123,7 +1123,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
             name: 'pendingMailSettingsMailboxEdit',
             path: ':mailboxId/edit',
             authz: {
-              resource: { type: 'settings', id: 'support.mailboxes' },
+              resource: { type: 'resource', id: 'support.mailboxes' },
               action: 'update',
             },
             breadcrumb: { title: 'mail.editMailbox' },
@@ -1134,7 +1134,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
                 name: 'pendingMailSettingsMailboxServerEdit',
                 path: 'server/:serverId',
                 authz: {
-                  resource: { type: 'settings', id: 'support.mailboxes' },
+                  resource: { type: 'resource', id: 'support.mailboxes' },
                   action: 'connect',
                 },
                 componentLoader: () =>
@@ -1212,7 +1212,7 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
     path: '/services',
     auth: 'required',
     authz: {
-      resource: { type: 'settings', id: 'support.services' },
+      resource: { type: 'resource', id: 'support.services' },
       action: 'read',
     },
     // First in the Business category, then the tags: the two people set up most.
@@ -1231,7 +1231,7 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
     path: '/tags',
     auth: 'required',
     authz: {
-      resource: { type: 'settings', id: 'support.tags' },
+      resource: { type: 'resource', id: 'support.tags' },
       action: 'read',
     },
     navigation: {
@@ -1247,7 +1247,7 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
         name: 'ticketTagsNew',
         path: 'new',
         authz: {
-          resource: { type: 'settings', id: 'support.tags' },
+          resource: { type: 'resource', id: 'support.tags' },
           action: 'update',
         },
         componentLoader: () => import('./pages/support/tags/new.js'),
@@ -1261,7 +1261,7 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
     path: '/assignment-rules',
     auth: 'required',
     authz: {
-      resource: { type: 'settings', id: 'support.assignmentRules' },
+      resource: { type: 'resource', id: 'support.assignmentRules' },
       action: 'read',
     },
     navigation: {
@@ -1275,7 +1275,7 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
         name: 'assignmentRulesNew',
         path: 'new',
         authz: {
-          resource: { type: 'settings', id: 'support.assignmentRules' },
+          resource: { type: 'resource', id: 'support.assignmentRules' },
           action: 'update',
         },
         breadcrumb: { title: 'assignmentRules.newTitle' },
@@ -1286,7 +1286,7 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
         name: 'assignmentRulesEdit',
         path: ':ruleId/edit',
         authz: {
-          resource: { type: 'settings', id: 'support.assignmentRules' },
+          resource: { type: 'resource', id: 'support.assignmentRules' },
           action: 'update',
         },
         breadcrumb: { title: 'assignmentRules.editBreadcrumb' },
@@ -1305,7 +1305,7 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
     path: '/workflows',
     auth: 'required',
     authz: {
-      resource: { type: 'settings', id: 'support.workflows' },
+      resource: { type: 'resource', id: 'support.workflows' },
       action: 'read',
     },
     navigation: {
@@ -1400,7 +1400,7 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
         path: '/connections',
         auth: 'required',
         authz: {
-          resource: { type: 'settings', id: 'connections' },
+          resource: { type: 'resource', id: 'connections' },
           action: 'read',
         },
         navigation: { title: 'navigation.connections', icon: Waypoints },
@@ -1414,7 +1414,7 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
             name: 'connectionsSettingsConnect',
             path: 'connect/:platform',
             authz: {
-              resource: { type: 'settings', id: 'connections' },
+              resource: { type: 'resource', id: 'connections' },
               action: 'manage',
             },
             breadcrumb: { title: 'navigation.connectPlatform' },
@@ -1441,7 +1441,7 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
         path: '/support-mailboxes',
         auth: 'required',
         authz: {
-          resource: { type: 'settings', id: 'support.mailboxes' },
+          resource: { type: 'resource', id: 'support.mailboxes' },
           action: 'read',
         },
         navigation: { title: 'mail.mailboxes', icon: Mail },
@@ -1451,7 +1451,7 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
             name: 'supportMailboxNew',
             path: 'new',
             authz: {
-              resource: { type: 'settings', id: 'support.mailboxes' },
+              resource: { type: 'resource', id: 'support.mailboxes' },
               action: 'update',
             },
             breadcrumb: { title: 'mail.addMailbox' },
@@ -1463,7 +1463,7 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
             name: 'supportMailboxLog',
             path: ':mailboxId/log',
             authz: {
-              resource: { type: 'settings', id: 'support.mailboxes' },
+              resource: { type: 'resource', id: 'support.mailboxes' },
               action: 'read',
             },
             breadcrumb: { title: 'mail.log.title' },
@@ -1474,7 +1474,7 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
             name: 'supportMailboxEdit',
             path: ':mailboxId/edit',
             authz: {
-              resource: { type: 'settings', id: 'support.mailboxes' },
+              resource: { type: 'resource', id: 'support.mailboxes' },
               action: 'update',
             },
             breadcrumb: { title: 'mail.editMailbox' },
@@ -1486,7 +1486,7 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
                 name: 'supportMailboxServerEdit',
                 path: 'server/:serverId',
                 authz: {
-                  resource: { type: 'settings', id: 'support.mailboxes' },
+                  resource: { type: 'resource', id: 'support.mailboxes' },
                   action: 'connect',
                 },
                 componentLoader: () =>
@@ -1502,7 +1502,7 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
         path: '/web-form',
         auth: 'required',
         authz: {
-          resource: { type: 'settings', id: 'support.webForm' },
+          resource: { type: 'resource', id: 'support.webForm' },
           action: 'read',
         },
         navigation: { title: 'navigation.form', icon: FileText },
@@ -1514,7 +1514,7 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
         path: '/discord',
         auth: 'required',
         authz: {
-          resource: { type: 'settings', id: 'support.discord' },
+          resource: { type: 'resource', id: 'support.discord' },
           action: 'read',
         },
         navigation: { title: 'navigation.discord', icon: MessagesSquare },
@@ -1526,7 +1526,7 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
         path: '/slack',
         auth: 'required',
         authz: {
-          resource: { type: 'settings', id: 'support.slack' },
+          resource: { type: 'resource', id: 'support.slack' },
           action: 'read',
         },
         navigation: { title: 'navigation.slack', icon: Slack },
@@ -1538,7 +1538,7 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
         path: '/teams',
         auth: 'required',
         authz: {
-          resource: { type: 'settings', id: 'support.teams' },
+          resource: { type: 'resource', id: 'support.teams' },
           action: 'read',
         },
         navigation: { title: 'navigation.teams', icon: MessagesSquare },
@@ -1551,7 +1551,7 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
         path: '/whatsapp',
         auth: 'required',
         authz: {
-          resource: { type: 'settings', id: 'support.whatsapp' },
+          resource: { type: 'resource', id: 'support.whatsapp' },
           action: 'read',
         },
         navigation: { title: 'navigation.whatsapp', icon: MessageCircle },
@@ -1563,7 +1563,7 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
         path: '/feishu',
         auth: 'required',
         authz: {
-          resource: { type: 'settings', id: 'support.feishu' },
+          resource: { type: 'resource', id: 'support.feishu' },
           action: 'read',
         },
         navigation: { title: 'navigation.feishu', icon: MessagesSquare },
@@ -1576,7 +1576,7 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
         path: '/wechat',
         auth: 'required',
         authz: {
-          resource: { type: 'settings', id: 'support.wechat' },
+          resource: { type: 'resource', id: 'support.wechat' },
           action: 'read',
         },
         navigation: { title: 'navigation.wechat', icon: MessageCircle },
@@ -1588,7 +1588,7 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
         path: '/api-access',
         auth: 'required',
         authz: {
-          resource: { type: 'settings', id: 'support.apiClients' },
+          resource: { type: 'resource', id: 'support.apiClients' },
           action: 'read',
         },
         navigation: { title: 'navigation.apiClients', icon: KeyRound },
@@ -1598,7 +1598,7 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
             name: 'supportApiClientNew',
             path: 'new',
             authz: {
-              resource: { type: 'settings', id: 'support.apiClients' },
+              resource: { type: 'resource', id: 'support.apiClients' },
               action: 'update',
             },
             breadcrumb: { title: 'apiClients.newTitle' },
@@ -1608,7 +1608,7 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
             name: 'supportApiClientWebhook',
             path: ':clientId/webhook',
             authz: {
-              resource: { type: 'settings', id: 'support.apiClients' },
+              resource: { type: 'resource', id: 'support.apiClients' },
               action: 'read',
             },
             breadcrumb: { title: 'apiClients.webhook.menu' },
@@ -1628,7 +1628,7 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
     path: '/channel-notifications',
     auth: 'required',
     authz: {
-      resource: { type: 'settings', id: 'support.channelNotifications' },
+      resource: { type: 'resource', id: 'support.channelNotifications' },
       action: 'read',
     },
     navigation: {
@@ -1644,7 +1644,7 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
         name: 'channelNotificationsNew',
         path: 'new',
         authz: {
-          resource: { type: 'settings', id: 'support.channelNotifications' },
+          resource: { type: 'resource', id: 'support.channelNotifications' },
           action: 'update',
         },
         componentLoader: () =>
@@ -1655,7 +1655,7 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
         name: 'channelNotificationsEdit',
         path: ':ruleId/edit',
         authz: {
-          resource: { type: 'settings', id: 'support.channelNotifications' },
+          resource: { type: 'resource', id: 'support.channelNotifications' },
           action: 'update',
         },
         breadcrumb: { title: 'channelNotifications.editTitle' },
@@ -1713,7 +1713,7 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
     path: '/agent-evals',
     auth: 'required',
     authz: {
-      resource: { type: 'settings', id: 'support.agent' },
+      resource: { type: 'resource', id: 'support.agent' },
       action: 'read',
     },
     navigation: {
@@ -1731,7 +1731,7 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
         name: 'agentEvalRun',
         path: 'run',
         authz: {
-          resource: { type: 'settings', id: 'support.agent' },
+          resource: { type: 'resource', id: 'support.agent' },
           action: 'evaluate',
         },
         componentLoader: () => import('./pages/support/agent/evals/run.js'),
@@ -1839,7 +1839,7 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
       path: '/demo-data',
       auth: 'required',
       authz: {
-        resource: { type: 'settings', id: 'demoMode.data' },
+        resource: { type: 'resource', id: 'demoMode.data' },
         action: 'read',
       },
       navigation: {

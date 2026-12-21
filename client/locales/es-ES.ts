@@ -1,5 +1,4 @@
 // The application's own copy in es-ES (Spain); same keys and order as ./en-US.ts.
-import inbox from '../extensions/nocobase-inbox/locales/es-ES.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/es-ES.js';
 import type { AppResource } from './en-US.js';
 import system from './template/es-ES.js';
@@ -2618,16 +2617,11 @@ const esES: AppResource = {
     },
   },
   ...system,
-  ...inbox,
   fileUi: {
     ...fileUi.fileUi,
     'files.previewUnavailable':
       'Este archivo no se puede previsualizar aquí; descárgalo para abrirlo.',
   },
-  'inbox.description':
-    'Aprobaciones pendientes de tu decisión y notificaciones para ti.',
-  'inbox.outcomes.approved': 'Aprobada',
-  'inbox.outcomes.rejected': 'Rechazada',
   integrations: {
     setUp: 'Configurar',
     manage: 'Gestionar',
@@ -2870,55 +2864,11 @@ const esES: AppResource = {
   app: { ...system.app, title: 'NocoSupport' },
   'navigation.brandHome': 'Inicio de NocoSupport',
   'routeOverlay.openPage': 'Abrir en página completa',
+  // The template's wording before it dropped this key; the sign-in flow here still reads it.
+  'auth.preparingSession': 'Preparando tu sesión…',
   settings: {
     ...system.settings,
-    assignedRoles: 'Roles asignados',
-    backToSource: 'Volver a la página anterior',
-    editUser: 'Editar usuario',
-    noAssignedRoles: 'Sin roles asignados',
-    noRoleAccess:
-      'Este usuario puede seguir iniciando sesión y usar las funciones básicas de la cuenta. Los roles no le conceden acceso al negocio.',
-    noRolesFound: 'No se han encontrado roles.',
-    revokeRoleHint: 'Se retirará el acceso concedido por los roles indicados.',
-    revokeRoleTitle: '¿Revocar los roles de «{{name}}»?',
-    roleFilterIncomplete:
-      'Elige un ámbito de rol y un rol, o quita los filtros.',
-    searchRoles: 'Buscar roles',
-    selectRoles: 'Seleccionar roles',
-    total_one: '{{count}} usuario',
-    total_other: '{{count}} usuarios',
-    usersDescription: 'Gestiona cuentas, accesos y sesiones activas.',
-    invalidEmail: 'Introduce un correo electrónico válido',
-    userActionSaved: {
-      disable: 'Usuario «{{name}}» desactivado',
-      enable: 'Usuario «{{name}}» activado',
-      revokeSessions: 'Sesiones activas de «{{name}}» revocadas',
-    },
-    roleFilter: 'Filtrar por rol',
-    disableTitle: '¿Desactivar el usuario «{{name}}»?',
-    disableHint:
-      'Este usuario no podrá iniciar sesión y sus sesiones actuales finalizarán.',
-    enableTitle: '¿Activar el usuario «{{name}}»?',
-    enableHint: 'Este usuario podrá volver a iniciar sesión.',
-    revokeTitle: '¿Revocar las sesiones de «{{name}}»?',
-    revokeHint: 'Este usuario tendrá que volver a iniciar sesión.',
-    passwordPolicy:
-      'La contraseña no cumple la política de contraseñas actual.',
     categories: { business: 'Configuración del negocio' },
-    resetPassword: {
-      action: 'Restablecer contraseña',
-      title: 'Restablecer la contraseña de «{{name}}»',
-      description:
-        'Comunícale la nueva contraseña por un medio seguro; podrá cambiarla desde el menú de su cuenta tras iniciar sesión.',
-      new: 'Nueva contraseña',
-      hint: 'Al menos 8 caracteres',
-      confirm: 'Confirmar nueva contraseña',
-      save: 'Restablecer contraseña',
-      tooShort: 'La nueva contraseña debe tener al menos 8 caracteres',
-      tooLong: 'La nueva contraseña puede tener como máximo 128 caracteres',
-      mismatch: 'Las dos contraseñas no coinciden',
-      saved: 'Se ha restablecido la contraseña de «{{name}}»',
-    },
     userViews: {
       label: 'Tipos de cuenta',
       staff: 'Personal',
@@ -2953,7 +2903,6 @@ const esES: AppResource = {
       tasks: 'Tareas',
       approvals: 'Aprobaciones',
     },
-    sections: { support: 'Soporte' },
     companies: { title: 'Empresas' },
     contacts: { title: 'Contactos' },
     companyServices: { title: 'Servicios de los clientes' },
@@ -5912,6 +5861,13 @@ const esES: AppResource = {
       page: {
         description:
           'Todo lo que une el sistema de soporte con otros, agrupado según su finalidad.',
+      },
+    },
+    // What the deletion guard (`server/providers/support.ts`) asks for, said before it refuses.
+    '@nocobase/app-plugin-users': {
+      management: {
+        deleteHint:
+          'La cuenta se elimina y ya no podrá iniciar sesión. Esta acción no se puede deshacer. No se puede eliminar a quien aún tenga a su cargo tickets abiertos, tareas, aprobaciones pendientes, empresas o contactos: traspáselos antes.',
       },
     },
   },

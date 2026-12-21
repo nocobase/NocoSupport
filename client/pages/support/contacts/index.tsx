@@ -86,11 +86,11 @@ export default function ContactsPage(): ReactElement {
   const filterRef = useRef<HTMLButtonElement>(null);
 
   const createPermission = useCan({
-    resource: { type: 'composite', id: 'support.contacts' },
+    resource: { type: 'resource', id: 'support.contacts' },
     action: 'create',
   });
   const deletePermission = useCan({
-    resource: { type: 'composite', id: 'support.contacts' },
+    resource: { type: 'resource', id: 'support.contacts' },
     action: 'delete',
   });
   const canCreate = createPermission.can;
@@ -224,7 +224,7 @@ export default function ContactsPage(): ReactElement {
   );
   // Who may view companies opens a contact's company from its row, in a drawer over the list.
   const companiesView = useCan({
-    resource: { type: 'composite', id: 'support.companies' },
+    resource: { type: 'resource', id: 'support.companies' },
     action: 'view',
   }).can;
   // No table on screen: the instance only drives the pagination below the address book, so it reads and writes the

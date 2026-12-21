@@ -12,7 +12,7 @@ afterEach(cleanup);
 
 const copy = enUS.agentResults;
 const runs = enUS.agentRuns;
-const reader: Grants = { 'settings:support.agent': ['read'] };
+const reader: Grants = { 'resource:support.agent': ['read'] };
 
 const figures = (action: string, values: Record<string, number>) => ({
   action,

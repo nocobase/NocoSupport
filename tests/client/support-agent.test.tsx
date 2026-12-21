@@ -17,8 +17,8 @@ afterEach(cleanup);
 
 const copy = enUS.agentSettings;
 const runs = enUS.agentRuns;
-const lead: Grants = { 'settings:support.agent': ['read', 'update'] };
-const reader: Grants = { 'settings:support.agent': ['read'] };
+const lead: Grants = { 'resource:support.agent': ['read', 'update'] };
+const reader: Grants = { 'resource:support.agent': ['read'] };
 /** One card of the Agent settings, a form named by its title, holding its own Save. */
 const card = (name: string) => within(screen.getByRole('form', { name }));
 
@@ -196,7 +196,7 @@ it('leads whoever may set up model services to them when there are none, and sho
   const none = settingsApi({ enabled: true, model: null }, { services: [] });
   await renderSupport(<AgentSettingsPage />, {
     api: none,
-    grants: { ...lead, 'settings:agents.services': ['read'] },
+    grants: { ...lead, 'resource:agents.services': ['read'] },
   });
   // The way to the model services shows once what the viewer may open has loaded, which can come after the banner
   // itself: wait for it rather than reading the banner the moment it appears.

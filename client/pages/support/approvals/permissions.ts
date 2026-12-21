@@ -2,7 +2,7 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 
 import { APPROVAL_VIEWS, type ApprovalView } from './types.js';
 
-const RESOURCE = { type: 'composite', id: 'support.approvals' } as const;
+const RESOURCE = { type: 'resource', id: 'support.approvals' } as const;
 
 /**
  * The approvals actions the viewer holds, and the list views they open (design §2.4): Assigned to me with `decide`, Created by me

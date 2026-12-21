@@ -6,11 +6,21 @@ export const MAIL_TARGET_BLOCKED = 'MAIL_SERVER_ADDRESS_BLOCKED';
 
 // Opting in to a relay opens only RFC 1918 and ULA. Keep cloud infrastructure
 // reserved even inside these ranges. BlockList also matches IPv4-mapped IPv6.
+export const PRIVATE_RELAYS = [
+  '10.0.0.0/8',
+  '172.16.0.0/12',
+  '192.168.0.0/16',
+  'fc00::/7',
+] as const;
 const relays = new BlockList();
-relays.addSubnet('10.0.0.0', 8);
-relays.addSubnet('172.16.0.0', 12);
-relays.addSubnet('192.168.0.0', 16);
-relays.addSubnet('fc00::', 7, 'ipv6');
+for (const range of PRIVATE_RELAYS) {
+  const [address, prefix] = range.split('/') as [string, string];
+  relays.addSubnet(
+    address,
+    Number(prefix),
+    isIP(address) === 6 ? 'ipv6' : 'ipv4',
+  );
+}
 
 const reserved = new BlockList();
 reserved.addAddress('168.63.129.16');
@@ -33,7 +43,7 @@ function blocked() {
   });
 }
 
-/** Resolve afresh for every new socket. Never pass the name back to a transport for a second lookup. */
+/** For saving a server only: Mail resolves and checks the address again for every connection it opens. */
 export async function resolveMailHost(
   host: string,
   allowPrivate: boolean,
@@ -50,10 +60,12 @@ export async function resolveMailHost(
   return addresses[0].address;
 }
 
+/** An address refused here, or by Mail when it opened a connection. */
 export function isBlockedMailTarget(error: unknown) {
   return (
     error instanceof Error &&
     'code' in error &&
-    error.code === MAIL_TARGET_BLOCKED
+    (error.code === MAIL_TARGET_BLOCKED ||
+      error.code === 'MAIL_HOST_NOT_ALLOWED')
   );
 }

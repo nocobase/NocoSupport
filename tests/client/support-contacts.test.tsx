@@ -45,7 +45,7 @@ const detail = {
   can: { edit: true, delete: true },
 };
 const all: Grants = {
-  'composite:support.contacts': ['view', 'create', 'edit', 'delete'],
+  'resource:support.contacts': ['view', 'create', 'edit', 'delete'],
 };
 
 let createAnswer: (call: ApiCall) => unknown;
@@ -418,7 +418,7 @@ describe("a contact's company", () => {
   it('opens in a drawer over the list, showing what the company page shows', async () => {
     await render('/contacts', {
       ...all,
-      'composite:support.companies': ['view'],
+      'resource:support.companies': ['view'],
     });
 
     const row = (await screen.findByRole('link', { name: 'Li Lei' })).closest(
@@ -463,9 +463,9 @@ describe('contact page', () => {
   it("opens on the contact's tickets and opens its company in a drawer over the tab", async () => {
     await render('/contacts/p-1', {
       ...all,
-      'composite:support.tickets': ['view'],
-      'composite:support.tasks': ['view'],
-      'composite:support.companies': ['view'],
+      'resource:support.tickets': ['view'],
+      'resource:support.tasks': ['view'],
+      'resource:support.companies': ['view'],
     });
 
     await findCard();
@@ -721,7 +721,7 @@ describe('contact page', () => {
     detailAnswer = () => ({
       data: { ...detail, can: { edit: false, delete: false } },
     });
-    await render('/contacts/p-1', { 'composite:support.contacts': ['view'] });
+    await render('/contacts/p-1', { 'resource:support.contacts': ['view'] });
 
     const card = await findCard();
     expect(within(card).getByText(detail.email)).toBeInTheDocument();

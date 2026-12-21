@@ -93,7 +93,7 @@ function grantsDecide(stored: unknown): boolean {
         actions?: readonly { action?: unknown }[];
       };
       return (
-        resource?.type === 'composite' &&
+        resource?.type === 'resource' &&
         resource.id === APPROVALS_RESOURCE &&
         Array.isArray(actions) &&
         (actions as readonly { action?: unknown }[]).some(

@@ -90,7 +90,7 @@ export default defineApiRoutes(async (app: Application) => {
       path.endsWith('/fixtureAccess')
         ? {
             resource: {
-              type: 'settings',
+              type: 'resource',
               id: 'authorization.permission-sets',
             },
             action: 'update',

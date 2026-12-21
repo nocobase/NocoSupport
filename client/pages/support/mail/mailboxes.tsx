@@ -41,7 +41,7 @@ export default function MailboxesPage({
   const navigate = useNavigate();
   const mailReason = useMailReason();
   const can = useCan({
-    resource: { type: 'settings', id: 'support.mailboxes' },
+    resource: { type: 'resource', id: 'support.mailboxes' },
     action: 'update',
   });
   const request = useListData<{ data: Mailbox[] }>('supportMailboxes');

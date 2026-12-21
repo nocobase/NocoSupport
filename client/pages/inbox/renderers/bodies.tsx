@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowUpRightIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 
-import type { InboxPartProps } from '#extensions/nocobase-inbox/registry';
+import type { InboxPartProps } from '@nocobase/app-plugin-notification-in-app/client';
 import { LongText } from '#components/long-text';
 import { Markdown } from '#components/message-markdown';
 import { PropertyCard, PropertyRow } from '#components/property-fields';

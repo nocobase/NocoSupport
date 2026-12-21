@@ -19,7 +19,7 @@ const connectionsChildRoutes: readonly AppClientRouteDefinition[] = [
     name: 'connectionsSettingsConnect',
     path: 'connect/:platform',
     authz: {
-      resource: { type: 'settings', id: CONNECTIONS_SETTINGS },
+      resource: { type: 'resource', id: CONNECTIONS_SETTINGS },
       action: 'manage',
     },
     breadcrumb: { title: 'navigation.connectPlatform' },
@@ -64,7 +64,7 @@ export default function routes(
         path: '/connections',
         auth: 'required',
         authz: {
-          resource: { type: 'settings', id: CONNECTIONS_SETTINGS },
+          resource: { type: 'resource', id: CONNECTIONS_SETTINGS },
           action: 'read',
         },
         navigation: {

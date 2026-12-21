@@ -49,9 +49,9 @@ const base = {
   can: { edit: true, delete: false },
 };
 const editor: Grants = {
-  'composite:support.companies': ['view', 'edit'],
+  'resource:support.companies': ['view', 'edit'],
 };
-const viewer: Grants = { 'composite:support.companies': ['view'] };
+const viewer: Grants = { 'resource:support.companies': ['view'] };
 
 let company = base;
 const reloadList = vi.fn();

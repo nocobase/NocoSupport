@@ -5,17 +5,14 @@ import {
   createServiceToken,
 } from '@nocobase/service-provider';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
-import {
-  mailServiceToken,
-  mailHostResolverToken,
-} from '@nocobase/app-plugin-mail/server';
+import { mailServiceToken } from '@nocobase/app-plugin-mail/server';
 import { serverFileRepositoryManagerToken } from '@nocobase/app-plugin-file/server';
 import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
 import { loggingToken } from '@nocobase/app-server/logging';
 import type { ScheduleExecutor } from '@nocobase/jobs';
 import { lifecycleRuntimeToken } from './lifecycles.js';
 import { supportTitle } from '../support/resources.js';
-import { resolveMailHost } from './support-mail/target.js';
+import { PRIVATE_RELAYS, resolveMailHost } from './support-mail/target.js';
 import { SupportMailServers } from './support-mail/servers.js';
 import { SupportMailService } from './support-mail/service.js';
 import {
@@ -44,20 +41,20 @@ export default class SupportMailProvider extends ServiceProvider<Application> {
   private schedule?: ScheduleExecutor;
   private serversTimer?: ReturnType<typeof setInterval>;
   override register(): void {
-    // The Mail patch calls this for credential checks and for new sync, IDLE and send connections.
-    this.app.container.instance(mailHostResolverToken, (host) =>
-      resolveMailHost(
-        host,
-        this.app.config.get('mail.allowPrivateRelays') === true,
-      ),
-    );
+    // Mail checks every address it dials itself; the private relays opted into here are what it may reach besides the
+    // public Internet. A list the deployment sets itself (`mail.imapSmtp.allowedPrivateHosts`) wins.
+    const relays = this.app.config.get('mail.allowPrivateRelays') === true;
+    if (relays)
+      this.app.config.mergeDefaults({
+        mail: { imapSmtp: { allowedPrivateHosts: [...PRIVATE_RELAYS] } },
+      });
     this.app.container.singleton(
       supportMailServersToken,
       () =>
         new SupportMailServers(
           this.app.container.resolve(databaseManagerToken),
           this.app.config,
-          this.app.container.resolve(mailHostResolverToken),
+          (host) => resolveMailHost(host, relays),
         ),
     );
     this.app.container.singleton(
@@ -84,15 +81,17 @@ export default class SupportMailProvider extends ServiceProvider<Application> {
       [WEB_FORM_SETTINGS, 'webForm', ['read', 'update']],
       [FORM_REQUESTS_SETTINGS, 'formRequests', ['read', 'convert', 'ignore']],
     ] as const) {
-      authz.settings.add({
+      authz.resources.define({
         id,
+        surface: 'settings',
         title: supportTitle(`settings.${label}`),
-        actions: actions.map((name) => ({
-          name,
-          title: supportTitle(`actions.${name}`),
-        })),
+        actions: Object.fromEntries(
+          actions.map((name) => [
+            name,
+            { title: supportTitle(`actions.${name}`) },
+          ]),
+        ),
       });
-      authz.ui.place({ type: 'settings', id }, { section: 'support.admin' });
     }
   }
   override async start(): Promise<void> {

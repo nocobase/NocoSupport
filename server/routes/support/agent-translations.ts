@@ -647,7 +647,7 @@ export function registerTranslations({
         });
       await c.get('authz').require({
         resource: {
-          type: 'settings',
+          type: 'resource',
           id:
             kind === 'mail'
               ? MAILBOX_SETTINGS

@@ -70,7 +70,7 @@ it('moves back from a page the last row left, rather than loading forever withou
     </Routes>,
     {
       route: '/companies/c-1/tickets',
-      grants: { 'composite:support.tickets': ['view'] },
+      grants: { 'resource:support.tickets': ['view'] },
       api,
     },
   );
@@ -129,7 +129,7 @@ function renderExecutions(api: (call: ApiCall) => unknown, route: string) {
     </Routes>,
     {
       route,
-      grants: { 'settings:support.workflows': ['read'] },
+      grants: { 'resource:support.workflows': ['read'] },
       api: api as never,
     },
   );

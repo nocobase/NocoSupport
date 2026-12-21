@@ -4,10 +4,11 @@ The pages come in twelve languages, the same twelve as NocoCRM and the plugins: 
 
 ## Where each language's words live
 
-- `client/locales/<tag>.ts`: the application's own copy, the same keys as `en-US.ts`, typed `AppResource`. It spreads the template's copy and the inbox extension's, as `en-US.ts` does.
+- `client/locales/<tag>.ts`: the application's own copy, the same keys as `en-US.ts`, typed `AppResource`. It spreads the template's copy, as `en-US.ts` does.
 - `client/locales/template/<tag>.ts`: the template's copy (`client/locales/system/en-US.ts`: the shell, sign-in, Settings and the Database Explorer). The template ships only English and Chinese, so these files are the application's own, taken from NocoCRM's translation of the same copy, and a template upgrade leaves them alone. An upgrade that adds template keys fails the type check here until they are translated.
 - `server/locales/<tag>.ts`: the server's words (in-app notification titles and the channel notifications' test message), typed `AppServerResource`.
-- `client/extensions/nocobase-inbox/locales/<tag>.ts` and `client/extensions/nocobase-file-component-ui/locales/<tag>.ts`: the two extensions' words.
+- `client/extensions/nocobase-file-component-ui/locales/<tag>.ts`: the file components' words.
+- The inbox's and User management's words are their plugins', which ship all twelve languages; reword one with an `overrides` block for the plugin.
 - Dates and calendars follow the viewer's language through `dateLocaleOf` (`client/hooks/use-date-locale.ts`); never pick a date-fns locale by `locale.startsWith('zh')`.
 - The language menu names Chinese by script and Indonesian as Bahasa Indonesia (`client/layouts/components/locale-label.ts`); every other language keeps the framework's name.
 

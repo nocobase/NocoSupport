@@ -41,7 +41,7 @@ it.each([
     });
     await renderSupport(<Page inDrawer />, {
       api,
-      grants: { [`settings:support.${channel}`]: ['read', 'update'] },
+      grants: { [`resource:support.${channel}`]: ['read', 'update'] },
       route: `/settings/${channel}`,
     });
     const disconnect = { name: 'Disconnect' };

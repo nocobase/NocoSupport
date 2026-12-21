@@ -1,5 +1,4 @@
 // German copy of the application's own user interface text.
-import inbox from '../extensions/nocobase-inbox/locales/de-DE.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/de-DE.js';
 import type { AppResource } from './en-US.js';
 import system from './template/de-DE.js';
@@ -2653,16 +2652,11 @@ const deDE: AppResource = {
     },
   },
   ...system,
-  ...inbox,
   fileUi: {
     ...fileUi.fileUi,
     'files.previewUnavailable':
       'Diese Datei kann hier nicht angezeigt werden; laden Sie sie herunter, um sie zu öffnen.',
   },
-  'inbox.description':
-    'Genehmigungen, die auf Ihre Entscheidung warten, und Benachrichtigungen für Sie.',
-  'inbox.outcomes.approved': 'Genehmigt',
-  'inbox.outcomes.rejected': 'Abgelehnt',
   integrations: {
     setUp: 'Einrichten',
     manage: 'Verwalten',
@@ -2906,56 +2900,11 @@ const deDE: AppResource = {
   app: { ...system.app, title: 'NocoSupport' },
   'navigation.brandHome': 'NocoSupport-Startseite',
   'routeOverlay.openPage': 'Ganze Seite öffnen',
+  // The template's wording before it dropped this key; the sign-in flow here still reads it.
+  'auth.preparingSession': 'Ihre Sitzung wird vorbereitet…',
   settings: {
     ...system.settings,
-    assignedRoles: 'Zugewiesene Rollen',
-    backToSource: 'Zurück zur vorherigen Seite',
-    editUser: 'Benutzer bearbeiten',
-    noAssignedRoles: 'Keine zugewiesenen Rollen',
-    noRoleAccess:
-      'Dieser Benutzer kann sich weiterhin anmelden und die Grundfunktionen seines Kontos nutzen. Über Rollen wird kein fachlicher Zugriff gewährt.',
-    noRolesFound: 'Keine Rollen gefunden.',
-    revokeRoleHint:
-      'Der durch die aufgeführten Rollen gewährte Zugriff wird entfernt.',
-    revokeRoleTitle: 'Rollen von „{{name}}“ entziehen?',
-    roleFilterIncomplete:
-      'Wählen Sie sowohl einen Rollenbereich als auch eine Rolle, oder setzen Sie die Filter zurück.',
-    searchRoles: 'Rollen suchen',
-    selectRoles: 'Rollen auswählen',
-    total_one: '{{count}} Benutzer',
-    total_other: '{{count}} Benutzer',
-    usersDescription: 'Konten, Zugriff und aktive Sitzungen verwalten.',
-    invalidEmail: 'Geben Sie eine gültige E-Mail-Adresse ein',
-    userActionSaved: {
-      disable: 'Benutzer „{{name}}“ deaktiviert',
-      enable: 'Benutzer „{{name}}“ aktiviert',
-      revokeSessions: 'Aktive Sitzungen von „{{name}}“ beendet',
-    },
-    roleFilter: 'Nach Rolle filtern',
-    disableTitle: 'Benutzer „{{name}}“ deaktivieren?',
-    disableHint:
-      'Dieser Benutzer kann sich nicht mehr anmelden, und bestehende Sitzungen werden beendet.',
-    enableTitle: 'Benutzer „{{name}}“ aktivieren?',
-    enableHint: 'Dieser Benutzer kann sich wieder anmelden.',
-    revokeTitle: 'Sitzungen von „{{name}}“ beenden?',
-    revokeHint: 'Dieser Benutzer muss sich erneut anmelden.',
-    passwordPolicy:
-      'Das Passwort erfüllt die aktuelle Passwortrichtlinie nicht.',
     categories: { business: 'Geschäftskonfiguration' },
-    resetPassword: {
-      action: 'Passwort zurücksetzen',
-      title: 'Passwort von „{{name}}“ zurücksetzen',
-      description:
-        'Teilen Sie das neue Passwort auf sicherem Weg mit; nach der Anmeldung kann es über das Kontomenü geändert werden.',
-      new: 'Neues Passwort',
-      hint: 'Mindestens 8 Zeichen',
-      confirm: 'Neues Passwort bestätigen',
-      save: 'Passwort zurücksetzen',
-      tooShort: 'Das neue Passwort braucht mindestens 8 Zeichen',
-      tooLong: 'Das neue Passwort darf höchstens 128 Zeichen haben',
-      mismatch: 'Die beiden Passwörter stimmen nicht überein',
-      saved: 'Das Passwort von „{{name}}“ wurde zurückgesetzt',
-    },
     userViews: {
       label: 'Kontoarten',
       staff: 'Mitarbeitende',
@@ -2990,7 +2939,6 @@ const deDE: AppResource = {
       tasks: 'Aufgaben',
       approvals: 'Genehmigungen',
     },
-    sections: { support: 'Support' },
     companies: { title: 'Unternehmen' },
     contacts: { title: 'Kontakte' },
     companyServices: { title: 'Leistungen der Kunden' },
@@ -6014,6 +5962,13 @@ const deDE: AppResource = {
       page: {
         description:
           'Alles, was das Supportsystem mit anderen Systemen verbindet, gruppiert nach Zweck.',
+      },
+    },
+    // What the deletion guard (`server/providers/support.ts`) asks for, said before it refuses.
+    '@nocobase/app-plugin-users': {
+      management: {
+        deleteHint:
+          'Das Konto wird entfernt und kann sich nicht mehr anmelden. Dies kann nicht rückgängig gemacht werden. Wer noch für offene Tickets, Aufgaben, ausstehende Genehmigungen, Unternehmen oder Kontakte zuständig ist, kann nicht gelöscht werden: Übergeben Sie diese zuerst.',
       },
     },
   },

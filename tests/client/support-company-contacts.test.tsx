@@ -48,7 +48,7 @@ const contacts = [
   person('p-4', 'Wang Fang', { employed: false }),
 ];
 const all: Grants = {
-  'composite:support.contacts': ['view', 'create', 'edit', 'delete'],
+  'resource:support.contacts': ['view', 'create', 'edit', 'delete'],
 };
 
 let contactsAnswer: (call: ApiCall) => unknown;
@@ -201,7 +201,7 @@ describe("a company's contacts", () => {
   });
 
   it('shows no menu without delete permission', async () => {
-    await render({ 'composite:support.contacts': ['view'] });
+    await render({ 'resource:support.contacts': ['view'] });
 
     await screen.findByRole('link', { name: 'Li Lei' });
     expect(

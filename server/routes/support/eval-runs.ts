@@ -313,14 +313,14 @@ export function evalRunRoutes(
   const root = () => database.connection();
   const readAgents: MiddlewareHandler<SupportEnv> = async (c, next) => {
     await c.get('authz').require({
-      resource: { type: 'settings', id: AGENT_SETTINGS },
+      resource: { type: 'resource', id: AGENT_SETTINGS },
       action: 'read',
     });
     return next();
   };
   const evaluate: MiddlewareHandler<SupportEnv> = async (c, next) => {
     await c.get('authz').require({
-      resource: { type: 'settings', id: AGENT_SETTINGS },
+      resource: { type: 'resource', id: AGENT_SETTINGS },
       action: 'evaluate',
     });
     return next();

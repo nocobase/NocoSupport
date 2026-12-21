@@ -146,8 +146,8 @@ const api = vi.fn((call: ApiCall): unknown => {
 });
 
 const workflows: Grants = {
-  'settings:support.workflows': ['read', 'update'],
-  'settings:support.assignmentRules': ['read', 'update'],
+  'resource:support.workflows': ['read', 'update'],
+  'resource:support.assignmentRules': ['read', 'update'],
 };
 
 function Pages() {
@@ -438,7 +438,7 @@ describe('分配规则', () => {
   it('tells a reader with no rules to ask an administrator', async () => {
     rulesAnswer = () => ({ data: [] });
     await render('/settings/assignment-rules', {
-      'settings:support.assignmentRules': ['read'],
+      'resource:support.assignmentRules': ['read'],
     });
     expect(
       await screen.findByText(enUS.assignmentRules.empty.readOnly),

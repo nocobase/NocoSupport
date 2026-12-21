@@ -2,6 +2,13 @@
 import type { AppServerResource } from './en-US.js';
 
 const esES: AppServerResource = {
+  scheduler: {
+    prune: {
+      title: 'Limpiar los recibos de envío',
+      description:
+        'Elimina los recibos caducados que evitan envíos duplicados.',
+    },
+  },
   accounts: {
     chatServiceAccount:
       'No puedes eliminar la cuenta de servicio de este canal de chat. El canal la conserva al desconectarse para volver a usarla cuando se conecte de nuevo.',

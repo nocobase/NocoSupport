@@ -1,0 +1,23 @@
+diff --git a/dist/server/adapters/imap-smtp/destination.js b/dist/server/adapters/imap-smtp/destination.js
+index 102e751..3045ce1 100644
+--- a/dist/server/adapters/imap-smtp/destination.js
++++ b/dist/server/adapters/imap-smtp/destination.js
+@@ -34,6 +34,10 @@ for (const [address, prefix] of [
+     ['ff00::', 8], // multicast
+ ])
+     DISALLOWED_ADDRESSES.addSubnet(address, prefix, 'ipv6');
++/** Cloud platform endpoints that no allow-list entry opens. */
++const RESERVED_ADDRESSES = new BlockList();
++RESERVED_ADDRESSES.addAddress('168.63.129.16', 'ipv4');
++RESERVED_ADDRESSES.addSubnet('fd00:ec2::', 32, 'ipv6');
+ /** `[::1]`, `Mail.Example.COM.` and `fe80::1%eth0` as the address or name they stand for. */
+ function normalizeHost(host) {
+     const bare = host
+@@ -95,6 +99,7 @@ function allowList(entries = []) {
+     return { names, addresses };
+ }
+ function allowed(address, list) {
++    if (inList(RESERVED_ADDRESSES, address)) return false;
+     return !isDisallowedAddress(address) || inList(list.addresses, address);
+ }
+ /**

@@ -2,7 +2,7 @@ import type {
   InboxData,
   InboxEntry,
   InboxJson,
-} from '#extensions/nocobase-inbox/model';
+} from '@nocobase/app-plugin-notification-in-app/client';
 
 // Readers for a support notice's `data` (server report): JSON the renderers word every type from, in the viewer's
 // language. Every reader tolerates a missing or malformed value, so an item never fails to render.

@@ -235,15 +235,15 @@ export function TicketTasksCard({
   const now = useNow();
   const { session } = useAuthentication();
   const viewTasks = useCan({
-    resource: { type: 'composite', id: 'support.tasks' },
+    resource: { type: 'resource', id: 'support.tasks' },
     action: 'view',
   });
   const createTasks = useCan({
-    resource: { type: 'composite', id: 'support.tasks' },
+    resource: { type: 'resource', id: 'support.tasks' },
     action: 'create',
   });
   const handleTasks = useCan({
-    resource: { type: 'composite', id: 'support.tasks' },
+    resource: { type: 'resource', id: 'support.tasks' },
     action: 'handle',
   });
   const request = useBatchedList<LinkedTask>(

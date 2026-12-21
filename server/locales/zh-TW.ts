@@ -2,6 +2,12 @@
 import type { AppServerResource } from './en-US.js';
 
 const zhTW: AppServerResource = {
+  scheduler: {
+    prune: {
+      title: '清理提交回執',
+      description: '刪除用於防止重複提交的過期回執。',
+    },
+  },
   accounts: {
     chatServiceAccount:
       '無法刪除此聊天管道的服務帳號。中斷連線後，管道仍會保留此帳號，以便重新連線時繼續使用。',

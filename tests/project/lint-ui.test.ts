@@ -66,6 +66,68 @@ describe('pnpm lint runs the UI component check', () => {
     expect(result.stdout).not.toContain('client/pages/auth');
   });
 
+  it('checks package clients with package-local primitives and exemptions', () => {
+    const result = run(
+      app({
+        'packages/portal/client/pages/home/overview.tsx':
+          'export default () => <button/>;',
+        'packages/plugin/client/feature.tsx': `import { Input } from './components/ui/input.js';
+        export default () => <Input type="date"/>;`,
+        'packages/plugin/client/components/ui/input.tsx':
+          'export const Input = () => <input/>;',
+        'packages/plugin/client/pages/sample.test.tsx':
+          'export default () => <button/>;',
+      }),
+    );
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain(
+      'packages/portal/client/pages/home/overview.tsx',
+    );
+    expect(result.stdout).toContain('packages/plugin/client/feature.tsx');
+    expect(result.stdout).toContain('DatePicker');
+    expect(result.stdout).not.toContain('input.tsx');
+    expect(result.stdout).not.toContain('sample.test.tsx');
+  });
+
+  it('accepts exactly the findings known from before, and asks to shorten a list with fewer left', () => {
+    const page = (buttons: number) =>
+      `export default () => <div>${'<button/>'.repeat(buttons)}</div>;`;
+    const status = (buttons: number) =>
+      run(
+        app({
+          'client/pages/orders/index.tsx': page(buttons),
+          'scripts/lint-ui-known.json': JSON.stringify({
+            'client/pages/orders/index.tsx <button>': 2,
+          }),
+        }),
+      );
+    expect(status(2).status).toBe(0);
+    const more = status(3);
+    expect(more.status).toBe(1);
+    expect(more.stdout).toContain('3 findings, 2 known before');
+    const fewer = status(1);
+    expect(fewer.status).toBe(1);
+    expect(fewer.stdout).toContain('has 1 left; lower it from 2');
+  });
+
+  it('warns when packages exist but no business pages were scanned', () => {
+    const result = run(
+      app({
+        'packages/server/package.json': '{}',
+        'packages/plugin/client/components/ui/input.tsx':
+          'export const Input = () => <input/>;',
+        'packages/plugin/client/index.ts': 'export {};',
+        'packages/plugin/client/components/title.tsx':
+          'export const Title = () => <h1/>;',
+      }),
+    );
+    expect(result.stderr).toContain(
+      'warning: packages exist but no business pages',
+    );
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe('');
+  });
+
   it('passes business pages built from template components, and an application without any yet', () => {
     expect(
       run(

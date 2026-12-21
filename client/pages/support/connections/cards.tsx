@@ -21,7 +21,7 @@ import {
 } from '../channels/index.js';
 
 const readOf = (id: string) => ({
-  resource: { type: 'settings', id },
+  resource: { type: 'resource', id },
   action: 'read',
 });
 

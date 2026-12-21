@@ -25,7 +25,7 @@ export function usePendingMailTotal(): number | undefined {
 export function useMailChannelOn(): boolean | undefined {
   const api = useApiClient();
   const access = useCan({
-    resource: { type: 'settings', id: 'support.pendingMail' },
+    resource: { type: 'resource', id: 'support.pendingMail' },
     action: 'read',
   });
   const query = useQuery({

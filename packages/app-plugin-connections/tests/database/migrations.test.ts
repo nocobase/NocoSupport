@@ -17,7 +17,7 @@ const migrations = [
 describe('@nocobase/app-plugin-connections migrations', () => {
   it('loads its migrations', async () => {
     await expect(validateMigrations(migrationsDirectory)).resolves.toHaveLength(
-      2,
+      3,
     );
   });
 });

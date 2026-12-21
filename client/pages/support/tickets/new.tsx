@@ -115,12 +115,12 @@ function NewTicketForm({
   const { reload, fixedCompany, fixedContact } =
     useOutletContext<TicketsOutletContext>();
   const assign = useCan({
-    resource: { type: 'composite', id: 'support.tickets' },
+    resource: { type: 'resource', id: 'support.tickets' },
     action: 'assign',
   });
   // Who may change the service catalog is pointed at it when a ticket is refused for an empty catalog.
   const manageServices = useCan({
-    resource: { type: 'settings', id: 'support.services' },
+    resource: { type: 'resource', id: 'support.services' },
     action: 'update',
   });
   const ticketOptions = useTicketOptions();

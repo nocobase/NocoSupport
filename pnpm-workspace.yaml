@@ -143,19 +143,37 @@ minimumReleaseAgeExclude:
   - '@nocobase/jobs@1.0.0-beta.9'
   - '@nocobase/queue@1.0.0-beta.14'
   - '@nocobase/worker-thread@0.1.0-beta.1'
+  - '@nocobase/app-cli@3.0.0-beta.2'
+  - '@nocobase/app-client@4.0.0-beta.26'
+  - '@nocobase/app-plugin-agents@3.0.0-beta.2'
+  - '@nocobase/app-plugin-api-keys@3.0.0-beta.2'
+  - '@nocobase/app-plugin-authentication@3.0.0-beta.2'
+  - '@nocobase/app-plugin-authorization@3.0.0-beta.2'
+  - '@nocobase/app-plugin-config@3.0.0-beta.2'
+  - '@nocobase/app-plugin-demo-mode@3.0.0-beta.2'
+  - '@nocobase/app-plugin-knowledge@3.0.0-beta.2'
+  - '@nocobase/app-plugin-mail@3.0.0-beta.2'
+  - '@nocobase/app-plugin-notification-in-app@3.0.0-beta.2'
+  - '@nocobase/app-plugin-notification@3.0.0-beta.2'
+  - '@nocobase/app-plugin-scheduler@3.0.0-beta.2'
+  - '@nocobase/app-plugin-users@3.0.0-beta.2'
+  - '@nocobase/app-server@5.0.0-beta.25'
+  - '@nocobase/app-skills@3.0.0-beta.2'
+  - '@nocobase/audit@3.0.0-beta.2'
+  - '@nocobase/jobs@3.0.0-beta.2'
 
-# Keep the IMAP/SMTP resolver hook until Mail supports guarded connections upstream.
 patchedDependencies:
   # Load the Usage calendar and its locales when the date picker opens.
   # Use the settings-only registration until Agents can omit the chat controller.
-  '@nocobase/app-plugin-agents@2.0.0-beta.29': patches/@nocobase__app-plugin-agents@2.0.0-beta.29.patch
+  '@nocobase/app-plugin-agents@3.0.0-beta.2': patches/@nocobase__app-plugin-agents@3.0.0-beta.2.patch
   # Keep rule link recovery independent of the permission editor.
-  '@nocobase/app-plugin-authorization@1.0.0-beta.46': patches/@nocobase__app-plugin-authorization@1.0.0-beta.46.patch
-  '@nocobase/app-plugin-mail@1.0.0-beta.35': patches/@nocobase__app-plugin-mail@1.0.0-beta.35.patch
+  '@nocobase/app-plugin-authorization@3.0.0-beta.2': patches/@nocobase__app-plugin-authorization@3.0.0-beta.2.patch
+  # Mail guards IMAP/SMTP destinations itself; also refuse the cloud platform endpoints it does not list.
+  '@nocobase/app-plugin-mail@3.0.0-beta.2': patches/@nocobase__app-plugin-mail@3.0.0-beta.2.patch
   # Register scope validators at startup without mounting the picker dependency tree.
-  '@nocobase/app-plugin-users@2.0.0-beta.29': patches/@nocobase__app-plugin-users@2.0.0-beta.29.patch
+  '@nocobase/app-plugin-users@3.0.0-beta.2': patches/@nocobase__app-plugin-users@3.0.0-beta.2.patch
   # Expose shared module IDs at startup and fetch their loaders on first use.
-  '@nocobase/dev-config@0.1.0-beta.30': patches/@nocobase__dev-config@0.1.0-beta.30.patch
+  '@nocobase/dev-config@3.0.0-beta.1': patches/@nocobase__dev-config@3.0.0-beta.1.patch
   # Empty editors serialize immediately and load the lexer only for an external Markdown value.
   '@tiptap/markdown@3.30.2': patches/@tiptap__markdown@3.30.2.patch
   knex@3.3.0: patches/knex@3.3.0.patch

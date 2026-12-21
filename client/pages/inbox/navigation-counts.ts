@@ -244,11 +244,11 @@ function useCountNames(): readonly string[] | null {
   });
   const approvals = useApprovalPermissions();
   const mail = useCan({
-    resource: { type: 'settings', id: 'support.pendingMail' },
+    resource: { type: 'resource', id: 'support.pendingMail' },
     action: 'read',
   });
   const forms = useCan({
-    resource: { type: 'settings', id: 'support.formRequests' },
+    resource: { type: 'resource', id: 'support.formRequests' },
     action: 'read',
   });
   const knowledge = useCan({

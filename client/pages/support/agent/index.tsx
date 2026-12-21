@@ -136,7 +136,7 @@ type Card = 'basics' | 'capabilities';
 export default function AgentSettingsPage(): ReactElement {
   const { t } = useTranslation();
   const can = useCan({
-    resource: { type: 'settings', id: 'support.agent' },
+    resource: { type: 'resource', id: 'support.agent' },
     action: 'update',
   });
   const setting = useListData<{ data: Setting }>('supportSettings/agent');
@@ -218,7 +218,7 @@ function Form({
   const api = useApiClient();
   const toaster = useToaster();
   const manages = useCan({
-    resource: { type: 'settings', id: 'agents.services' },
+    resource: { type: 'resource', id: 'agents.services' },
     action: 'read',
   });
   const [model, setModel] = useState(setting.values.model);

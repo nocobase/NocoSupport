@@ -17,11 +17,11 @@ import {
 
 afterEach(cleanup);
 
-const manager: Grants = { 'settings:support.webForm': ['read', 'update'] };
+const manager: Grants = { 'resource:support.webForm': ['read', 'update'] };
 const decider: Grants = {
-  'settings:support.formRequests': ['read', 'convert', 'ignore'],
+  'resource:support.formRequests': ['read', 'convert', 'ignore'],
 };
-const reader: Grants = { 'settings:support.formRequests': ['read'] };
+const reader: Grants = { 'resource:support.formRequests': ['read'] };
 
 async function publicPage(open: boolean, respond?: (call: ApiCall) => unknown) {
   const api = vi.fn((call: ApiCall) => {

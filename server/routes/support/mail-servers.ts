@@ -61,7 +61,7 @@ export const supportMailServerRoutes: AppApiRouteContribution<Application> =
     const authz = app.container.resolve(authorizationToken).middleware();
     const root = () => database.connection();
     const connect = {
-      resource: { type: 'settings', id: MAILBOX_SETTINGS },
+      resource: { type: 'resource', id: MAILBOX_SETTINGS },
       action: 'connect',
     } as const;
     for (const path of ['/supportMailServers', '/supportMailServers/*'])

@@ -51,6 +51,7 @@ describe('app client runtime', () => {
       '/inbox',
       '/mail',
       '/mail/team',
+      '/mail/accounts',
       '/settings/mail',
       '/me/mail',
     ];

@@ -263,7 +263,7 @@ export const supportWebFormRoutes: AppApiRouteContribution<Application> =
       (action: string): MiddlewareHandler<SupportEnv> =>
       async (c, next) => {
         await c.get('authz').require({
-          resource: { type: 'settings', id: FORM_REQUESTS_SETTINGS },
+          resource: { type: 'resource', id: FORM_REQUESTS_SETTINGS },
           action,
         });
         return next();

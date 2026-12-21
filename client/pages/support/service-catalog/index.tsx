@@ -45,7 +45,7 @@ export default function ServiceCatalogPage(): ReactElement {
   const searchRef = useRef<HTMLInputElement>(null);
   // Keep in sync with the item the server registers and its write endpoints check.
   const update = useCan({
-    resource: { type: 'settings', id: 'support.services' },
+    resource: { type: 'resource', id: 'support.services' },
     action: 'update',
   });
   const canUpdate = update.can;

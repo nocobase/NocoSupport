@@ -43,11 +43,11 @@ export function HelpCenterControl(): ReactElement | null {
   const api = useApiClient();
   const toaster = useToaster();
   const read = useCan({
-    resource: { type: 'settings', id: 'support.helpCenter' },
+    resource: { type: 'resource', id: 'support.helpCenter' },
     action: 'read',
   });
   const update = useCan({
-    resource: { type: 'settings', id: 'support.helpCenter' },
+    resource: { type: 'resource', id: 'support.helpCenter' },
     action: 'update',
   });
   const href = useHref('/help');

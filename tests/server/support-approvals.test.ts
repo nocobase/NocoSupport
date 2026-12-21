@@ -9,6 +9,7 @@ import { createAppTest } from '@nocobase/app-testing/server';
 import { expect } from 'vitest';
 
 import fixedApprovalItems from '../../database/main/seeds/202611070040_support_fixed_approval_items.js';
+import { resourceGrant } from '../helpers/support-grants.js';
 import { createSupportTestServer } from '../helpers/support-test-server.js';
 import { approvalsResource } from '../../server/support/resources.js';
 
@@ -1109,15 +1110,15 @@ test('the seed gives agents and supervisors their approval grants', async ({
     actions: [{ action: 'access' }],
   };
   const settings = (id: string) => ({
-    resource: { type: 'settings', id },
+    resource: { type: 'resource', id },
     actions: [{ action: 'read' }, { action: 'update' }],
   });
   expect(grants['support-agent']).toEqual(
     expect.arrayContaining([
       page,
-      approvalsResource.reference().grant({
+      resourceGrant(approvalsResource, {
         view: { approvals: all },
-        create: { approvals: all },
+        create: {},
         decide: { approvals: 'support.approvalsAssigned' },
         delete: { approvals: 'support.approvalsApplied' },
       }),
@@ -1129,9 +1130,9 @@ test('the seed gives agents and supervisors their approval grants', async ({
   expect(grants['support-supervisor']).toEqual(
     expect.arrayContaining([
       page,
-      approvalsResource.reference().grant({
+      resourceGrant(approvalsResource, {
         view: { approvals: all },
-        create: { approvals: all },
+        create: {},
         decide: { approvals: 'support.approvalsAssigned' },
         delete: { approvals: all },
       }),

@@ -15,8 +15,8 @@ import {
 afterEach(cleanup);
 
 const copy = enUS.github;
-const manager: Grants = { 'settings:support.github': ['read', 'update'] };
-const reader: Grants = { 'settings:support.github': ['read'] };
+const manager: Grants = { 'resource:support.github': ['read', 'update'] };
+const reader: Grants = { 'resource:support.github': ['read'] };
 
 const connection = (id: string, platform = 'github'): ConnectionView => ({
   id,

@@ -98,7 +98,7 @@ async function renderComposer(
     </Routes>,
     {
       route: '/tickets/all/t-1',
-      grants: { 'composite:support.tickets': ['view', 'handle'] },
+      grants: { 'resource:support.tickets': ['view', 'handle'] },
       api,
       files,
     },
@@ -308,7 +308,7 @@ describe('composer files', () => {
         </Routes>,
         {
           route: '/tickets/all/t-1',
-          grants: { 'composite:support.tickets': ['view', 'handle'] },
+          grants: { 'resource:support.tickets': ['view', 'handle'] },
           api,
         },
       );
@@ -376,7 +376,7 @@ describe('composer files', () => {
       </Routes>,
       {
         route: '/tickets/all/t-1',
-        grants: { 'composite:support.tickets': ['view', 'handle'] },
+        grants: { 'resource:support.tickets': ['view', 'handle'] },
         api,
       },
     );

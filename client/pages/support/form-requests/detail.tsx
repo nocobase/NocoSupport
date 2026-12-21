@@ -94,11 +94,11 @@ function Body({
   const location = useLocation();
   const parent = useOutletContext<{ reload(): void }>();
   const canConvert = useCan({
-    resource: { type: 'settings', id: 'support.formRequests' },
+    resource: { type: 'resource', id: 'support.formRequests' },
     action: 'convert',
   });
   const canIgnore = useCan({
-    resource: { type: 'settings', id: 'support.formRequests' },
+    resource: { type: 'resource', id: 'support.formRequests' },
     action: 'ignore',
   });
   const submission = useSubmission();

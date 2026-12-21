@@ -96,7 +96,7 @@ function ImpactPriorityFields(): ReactElement | null {
   const id = useId();
   const [saving, setSaving] = useState(false);
   const editable = useCan({
-    resource: { type: 'settings', id: 'support.workflows' },
+    resource: { type: 'resource', id: 'support.workflows' },
     action: 'update',
   }).can;
   const request = useListData<{ data: ImpactSetting }>(

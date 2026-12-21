@@ -218,7 +218,7 @@ const entries = {
 };
 const handler: Grants = {
   'page:support.tickets': ['access'],
-  'composite:support.tickets': ['view', 'create', 'handle'],
+  'resource:support.tickets': ['view', 'create', 'handle'],
 };
 
 let listAnswer: (call: ApiCall) => unknown;
@@ -1098,7 +1098,7 @@ describe('tickets list', () => {
   it('offers no New ticket without create', async () => {
     await render('/tickets/all', {
       'page:support.tickets': ['access'],
-      'composite:support.tickets': ['view'],
+      'resource:support.tickets': ['view'],
     });
 
     expect(
@@ -1217,7 +1217,7 @@ describe('new ticket', () => {
   it('points who may change the catalog at it', async () => {
     const dialog = await submitToEmptyCatalog({
       ...handler,
-      'settings:support.services': ['read', 'update'],
+      'resource:support.services': ['read', 'update'],
     });
     expect(
       await within(dialog).findByRole('link', {
@@ -3641,7 +3641,7 @@ describe('ticket page', () => {
   it('changes a row’s owner in place, without opening that row', async () => {
     patchTicket = () => ({ data: detail });
     await render('/tickets/all/t-1', {
-      'composite:support.tickets': ['view', 'handle', 'assign'],
+      'resource:support.tickets': ['view', 'handle', 'assign'],
     });
     const queue = await screen.findByRole('navigation', {
       name: enUS.tickets.title,
@@ -3673,7 +3673,7 @@ describe('ticket page', () => {
 
   it('only shows a row’s owner to whoever may not assign', async () => {
     await render('/tickets/all/t-1', {
-      'composite:support.tickets': ['view', 'handle'],
+      'resource:support.tickets': ['view', 'handle'],
     });
     const queue = await screen.findByRole('navigation', {
       name: enUS.tickets.title,
@@ -5147,7 +5147,7 @@ describe('ticket page', () => {
   it('offers Merge in the menu only on a ticket with mail, to whoever may merge', async () => {
     const withMerge: Grants = {
       ...handler,
-      'settings:support.mailOperations': ['merge'],
+      'resource:support.mailOperations': ['merge'],
     };
     const openMenu = async () => {
       await userEvent.click(
@@ -6722,7 +6722,7 @@ describe('ticket page', () => {
       data: { ...detail, can: { ...detail.can, assign: true } },
     });
     await render('/tickets/all/t-1', {
-      'composite:support.tickets': ['view', 'handle', 'assign'],
+      'resource:support.tickets': ['view', 'handle', 'assign'],
     });
     // The card shows the owner as a value: a double click edits it, opening the menu.
     await userEvent.dblClick(
@@ -6820,8 +6820,8 @@ describe('ticket page', () => {
   it('opens the company and the contact in drawers, for who may view them, from a ticket list only', async () => {
     await render('/with-drawers/t-1', {
       ...handler,
-      'composite:support.companies': ['view'],
-      'composite:support.contacts': ['view'],
+      'resource:support.companies': ['view'],
+      'resource:support.contacts': ['view'],
     });
     expect(
       await (
@@ -6846,7 +6846,7 @@ describe('ticket page', () => {
     // Under another page, no drawer is mounted to open.
     await render('/tickets/all/t-1', {
       ...handler,
-      'composite:support.companies': ['view'],
+      'resource:support.companies': ['view'],
     });
     expect(
       await (await customerCard()).findByText(detail.company.name),
@@ -6912,7 +6912,7 @@ describe('my tickets', () => {
     listAnswer = () => page([]);
     await render('/my-tickets', {
       'page:support.myTickets': ['access'],
-      'composite:support.tickets': ['view', 'handle'],
+      'resource:support.tickets': ['view', 'handle'],
     });
 
     expect(

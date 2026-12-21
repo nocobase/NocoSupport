@@ -113,7 +113,6 @@ describe('application shell', () => {
     expect(
       screen.queryByRole('link', { name: 'Settings' }),
     ).not.toBeInTheDocument();
-    expect(screen.getByText('Build reliable business systems')).toBeVisible();
     expect(screen.getByRole('link', { name: 'NocoBase' })).toHaveAttribute(
       'href',
       'https://www.nocobase.com',
@@ -365,6 +364,33 @@ describe('application shell', () => {
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: /inbox/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('mounts no System settings page when system settings are disabled', async () => {
+    const settingsPage = {
+      ...createRoute(
+        'settingsUsers',
+        '/settings/users',
+        'required',
+        () => <h2>Users settings</h2>,
+        'application',
+        'Users',
+      ),
+      surface: 'systemSettings' as const,
+    };
+    renderApplication('/settings/users', true, [settingsPage], {
+      config: { systemSettings: { enabled: false } },
+    });
+    // Not found, so the application leads home, with no settings entry on the way.
+    expect(
+      await screen.findByRole('heading', { name: 'App client is ready' }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('heading', { name: 'Users settings' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'System settings' }),
     ).not.toBeInTheDocument();
   });
 
@@ -670,6 +696,8 @@ function renderApplication(
     readonly customer?: boolean;
     /** Answers by path, ahead of the ones below. */
     readonly answers?: Readonly<Record<string, unknown>>;
+    /** The `client` section of config.yml. */
+    readonly config?: Record<string, unknown>;
   } = {},
 ): ReturnType<typeof vi.fn> {
   const clientRoutes = [
@@ -764,6 +792,9 @@ function renderApplication(
     { onEvent: (event: { payload: unknown }) => void }
   >();
   const realtimeClient = {
+    state: 'idle',
+    reconnect: vi.fn(),
+    onStateChange: () => () => {},
     watch: vi.fn(
       (
         topic: string,
@@ -780,16 +811,16 @@ function renderApplication(
     [apiClientToken, apiClient],
     [authenticationClientToken, authClient],
     [authorizationClientToken, authorizationClient],
+    [realtimeClientToken, realtimeClient],
   ]);
   const app = {
-    config: createAppClientConfig({ rawConfig: {} }),
+    config: createAppClientConfig({ rawConfig: options.config ?? {} }),
     runtime: { headerActions: [], routes: clientRoutes },
     services: {
       has: (token: unknown) => registered.has(token),
+      resolveIfCreated: (token: unknown) => registered.get(token),
       resolve: (token: unknown) => {
         if (registered.has(token)) return registered.get(token);
-        // Resolved for the inbox count's refresh only; not listed by `has`, so session preparation skips realtime.
-        if (token === realtimeClientToken) return realtimeClient;
         throw new Error(`Unexpected service token: ${String(token)}`);
       },
     },

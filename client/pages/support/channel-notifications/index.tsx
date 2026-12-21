@@ -148,7 +148,7 @@ export default function ChannelNotificationsPage(): ReactElement {
   const forms = useService(connectionFormsToken);
   const headingRef = useRef<HTMLSpanElement>(null);
   const update = useCan({
-    resource: { type: 'settings', id: SETTINGS_ITEM },
+    resource: { type: 'resource', id: SETTINGS_ITEM },
     action: 'update',
   });
   const canUpdate = update.can;

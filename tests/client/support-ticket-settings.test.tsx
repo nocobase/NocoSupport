@@ -73,9 +73,9 @@ const substatuses = [
   substatus('s-resolved', 'resolved', 'done', 0, { isDefault: true }),
 ];
 const admin: Grants = {
-  'settings:support.tags': ['read', 'update'],
-  'settings:support.workflows': ['read', 'update'],
-  'settings:support.assignmentRules': ['read'],
+  'resource:support.tags': ['read', 'update'],
+  'resource:support.workflows': ['read', 'update'],
+  'resource:support.assignmentRules': ['read'],
 };
 
 const second = {
@@ -404,7 +404,7 @@ describe('tags', () => {
   });
 
   it('reads as text, without controls, for who may only read', async () => {
-    await render('/settings/tags', { 'settings:support.tags': ['read'] });
+    await render('/settings/tags', { 'resource:support.tags': ['read'] });
 
     expect(await screen.findByText(tag.name)).toBeInTheDocument();
     expect(

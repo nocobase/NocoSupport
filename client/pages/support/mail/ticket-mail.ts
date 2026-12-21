@@ -68,7 +68,7 @@ export function useTicketMailState(
   const api = useApiClient();
   const submission = useSubmission();
   const retryGrant = useCan({
-    resource: { type: 'settings', id: 'support.mailOperations' },
+    resource: { type: 'resource', id: 'support.mailOperations' },
     action: 'retry',
   });
   const request = useListData<{ data: TicketMail }>(

@@ -56,7 +56,7 @@ const grants: Grants = {
   'page:support.tasks': ['access'],
   'page:support.approvals': ['access'],
   'page:support.companies': ['access'],
-  'composite:support.tickets': ['view'],
+  'resource:support.tickets': ['view'],
 };
 
 const ticket = (n: number) => ({

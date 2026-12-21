@@ -2,6 +2,13 @@
 import type { AppServerResource } from './en-US.js';
 
 const deDE: AppServerResource = {
+  scheduler: {
+    prune: {
+      title: 'Übermittlungsbelege bereinigen',
+      description:
+        'Löscht abgelaufene Belege, die doppelte Übermittlungen verhindern.',
+    },
+  },
   accounts: {
     chatServiceAccount:
       'Sie können das Dienstkonto dieses Chatkanals nicht löschen. Der Kanal behält das Konto nach dem Trennen der Verbindung bei und verwendet es beim erneuten Verbinden wieder.',

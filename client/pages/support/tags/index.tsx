@@ -87,7 +87,7 @@ export default function TagsPage(): ReactElement {
   const toaster = useToaster();
   const searchRef = useRef<HTMLInputElement>(null);
   const update = useCan({
-    resource: { type: 'settings', id: 'support.tags' },
+    resource: { type: 'resource', id: 'support.tags' },
     action: 'update',
   });
   const canUpdate = update.can;

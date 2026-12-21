@@ -72,8 +72,8 @@ it('opens the name and the location with their values, and leaving them unchange
   await renderSupport(<Pages />, {
     route: '/companies/c-1/contacts',
     grants: {
-      'composite:support.companies': ['view', 'edit'],
-      'composite:support.contacts': ['view'],
+      'resource:support.companies': ['view', 'edit'],
+      'resource:support.contacts': ['view'],
     },
     api,
   });

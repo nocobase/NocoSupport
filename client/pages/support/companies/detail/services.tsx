@@ -42,15 +42,15 @@ export default function CompanyServicesTab(): ReactElement {
   const pageContext = useOutletContext<CompanyPageOutletContext>();
   const { company, reloadCompany, focusTitle } = pageContext;
   const createPermission = useCan({
-    resource: { type: 'composite', id: 'support.companyServices' },
+    resource: { type: 'resource', id: 'support.companyServices' },
     action: 'create',
   });
   const editPermission = useCan({
-    resource: { type: 'composite', id: 'support.companyServices' },
+    resource: { type: 'resource', id: 'support.companyServices' },
     action: 'edit',
   });
   const deletePermission = useCan({
-    resource: { type: 'composite', id: 'support.companyServices' },
+    resource: { type: 'resource', id: 'support.companyServices' },
     action: 'delete',
   });
   const canEdit = editPermission.can;

@@ -55,19 +55,19 @@ function CompanyPageContent({
   const { t } = useTranslation();
   // Each tab shows only to who may view its records (design §2 "Controls and permissions").
   const contactsView = useCan({
-    resource: { type: 'composite', id: 'support.contacts' },
+    resource: { type: 'resource', id: 'support.contacts' },
     action: 'view',
   });
   const servicesView = useCan({
-    resource: { type: 'composite', id: 'support.companyServices' },
+    resource: { type: 'resource', id: 'support.companyServices' },
     action: 'view',
   });
   const ticketsView = useCan({
-    resource: { type: 'composite', id: 'support.tickets' },
+    resource: { type: 'resource', id: 'support.tickets' },
     action: 'view',
   });
   const companiesDelete = useCan({
-    resource: { type: 'composite', id: 'support.companies' },
+    resource: { type: 'resource', id: 'support.companies' },
     action: 'delete',
   });
   const tabsPending =

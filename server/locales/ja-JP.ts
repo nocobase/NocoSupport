@@ -2,6 +2,12 @@
 import type { AppServerResource } from './en-US.js';
 
 const jaJP: AppServerResource = {
+  scheduler: {
+    prune: {
+      title: '送信記録の整理',
+      description: '重複送信を防ぐための期限切れの記録を削除します。',
+    },
+  },
   accounts: {
     chatServiceAccount:
       'このチャットチャネルのサービスアカウントは削除できません。再接続時に同じアカウントを使えるように、切断後も保持されます。',

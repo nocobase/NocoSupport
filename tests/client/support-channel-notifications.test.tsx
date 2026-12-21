@@ -56,7 +56,7 @@ const rule = (
 });
 
 const supervisor: Grants = {
-  'settings:support.channelNotifications': ['read', 'update'],
+  'resource:support.channelNotifications': ['read', 'update'],
 };
 
 let rules: unknown[] = [];
@@ -231,7 +231,7 @@ describe('channel notifications', () => {
   it('is read-only without update', async () => {
     rules = [rule('r-1', bot, '100000000000000001')];
     await render('/settings/channel-notifications', {
-      'settings:support.channelNotifications': ['read'],
+      'resource:support.channelNotifications': ['read'],
     });
     expect(await screen.findByText(copy.readOnly)).toBeTruthy();
     expect(screen.queryByRole('switch')).toBeNull();
@@ -354,7 +354,7 @@ describe('channel notifications', () => {
   it('has no rule menu, and so no Edit, without update', async () => {
     rules = [rule('r-1', bot, '100000000000000001')];
     await render('/settings/channel-notifications', {
-      'settings:support.channelNotifications': ['read'],
+      'resource:support.channelNotifications': ['read'],
     });
     expect(await screen.findByRole('table')).toBeTruthy();
     expect(

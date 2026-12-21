@@ -13,7 +13,7 @@ it.each(['en-US', 'zh-CN', 'ja-JP'] as const)(
   async (locale) => {
     await renderSupport(<ConnectionsNote />, {
       locale,
-      grants: { 'settings:connections': ['read'] },
+      grants: { 'resource:connections': ['read'] },
       route: '/settings/slack',
       api: () => undefined,
     });

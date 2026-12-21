@@ -39,7 +39,7 @@ export function ChannelGroupsPage({
 }): ReactElement {
   const { t } = useTranslation();
   const can = useCan({
-    resource: { type: 'settings', id: 'support.imGroups' },
+    resource: { type: 'resource', id: 'support.imGroups' },
     action: 'update',
   });
   const base = IM_GROUP_BASES[provider];

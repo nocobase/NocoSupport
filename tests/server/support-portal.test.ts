@@ -1640,8 +1640,11 @@ test('an account is deleted only once nothing rests on it, and a customer’s ne
   // A customer's account is turned off on the contact, not deleted here.
   const { contact } = await admit(testApp, lead, bob);
   expect(
-    (await remove(contact.portal.userId as string)).body.error.reason,
-  ).toBe('CUSTOMER_ACCOUNT_DELETE');
+    (await remove(contact.portal.userId as string)).body.error,
+  ).toMatchObject({
+    reason: 'CUSTOMER_ACCOUNT_DELETE',
+    status: 'FAILED_PRECONDITION',
+  });
 
   // Someone who still owns an open ticket hands it over first.
   const ticket = (
@@ -1652,9 +1655,10 @@ test('an account is deleted only once nothing rests on it, and a customer’s ne
       ownerId: agent.user.id,
     })
   ).body.data;
-  expect((await remove(agent.user.id)).body.error.reason).toBe(
-    'USER_HAS_OPEN_WORK',
-  );
+  expect((await remove(agent.user.id)).body.error).toMatchObject({
+    reason: 'USER_HAS_OPEN_WORK',
+    status: 'FAILED_PRECONDITION',
+  });
 
   // Once it is handed over, the account goes, and what only served it goes too; the timeline keeps naming it.
   const handed = await send(lead, 'PATCH', `/tickets/${ticket.id}`, {

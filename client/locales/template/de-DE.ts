@@ -10,7 +10,7 @@ const system: SystemResource = {
   databaseExplorer: {
     title: 'Datenbank-Explorer',
     description:
-      'Datenbankverbindungen, Tabellen und Felder der Anwendung durchsuchen.',
+      'Datenbankverbindungen, Tabellenstrukturen, Indizes und Constraints schreibgeschützt ansehen.',
     connection: 'Verbindung',
     chooseConnection: 'Verbindung auswählen',
     defaultConnection: 'Standard',
@@ -24,16 +24,16 @@ const system: SystemResource = {
     clearSearch: 'Suche löschen',
     tableCount_one: '{{count}} Tabelle',
     tableCount_other: '{{count}} Tabellen',
-    tablesMatched_one: '{{count}} von {{total}} Tabellen passt',
-    tablesMatched_other: '{{count}} von {{total}} Tabellen passen',
+    tablesMatched_one: '{{count}} passende Tabelle von {{total}}',
+    tablesMatched_other: '{{count}} passende Tabellen von {{total}}',
     loadingTables_one: 'Tabellen werden geladen… {{count}} bisher gelesen',
     loadingTables_other: 'Tabellen werden geladen… {{count}} bisher gelesen',
     truncated_one:
-      'Nur die erste Tabelle ({{count}}) wird aufgeführt; die Suche umfasst nur sie.',
+      'Nur die erste Tabelle ({{count}}) wird aufgeführt; die Suche umfasst nur diese Tabelle.',
     truncated_other:
       'Nur die ersten {{count}} Tabellen werden aufgeführt; die Suche umfasst nur diese Tabellen.',
     partial_one:
-      'Das Laden wurde nach {{count}} Tabelle abgebrochen; die Suche umfasst nur diese Tabellen.',
+      'Das Laden wurde nach {{count}} Tabelle abgebrochen; die Suche umfasst nur diese Tabelle.',
     partial_other:
       'Das Laden wurde nach {{count}} Tabellen abgebrochen; die Suche umfasst nur diese Tabellen.',
     selectedHidden: 'Die geöffnete Tabelle „{{table}}“ passt nicht zur Suche.',
@@ -48,14 +48,14 @@ const system: SystemResource = {
     schema: 'Schema',
     fields: 'Felder',
     fieldsOf: 'Felder von {{table}}',
-    searchFields: 'Nach Feldname, Titel oder Typ suchen',
+    searchFields: 'Nach Feldname, Titel, Beschreibung oder Typ suchen',
     fieldCount_one: '{{count}} Feld',
     fieldCount_other: '{{count}} Felder',
-    fieldsMatched_one: '{{count}} von {{total}} Feldern passt',
-    fieldsMatched_other: '{{count}} von {{total}} Feldern passen',
+    fieldsMatched_one: '{{count}} passendes Feld von {{total}}',
+    fieldsMatched_other: '{{count}} passende Felder von {{total}}',
     column: {
       field: 'Feld',
-      type: 'Typ',
+      type: 'Typ und Eigenschaften',
       nullable: 'Nullwerte erlaubt',
       references: 'Verweist auf',
     },
@@ -90,6 +90,73 @@ const system: SystemResource = {
       noTables: 'Diese Verbindung hat keine Tabellen',
       noFields: 'Diese Tabelle hat keine Felder',
       noResults: 'Keine Ergebnisse',
+      unresolvable:
+        'Die gespeicherte Definition dieser Tabelle stimmt nicht mit der Datenbank überein und kann nicht angezeigt werden. Bitten Sie einen Administrator, beides abzugleichen.',
+      nameConflict:
+        'Der Name einer Tabelle passt nicht zu den Namensregeln der Verbindung, oder zwei Tabellen erhalten nach diesen Regeln denselben Namen, daher können die Tabellen nicht aufgelistet werden. Benennen Sie die Tabelle um oder ändern Sie die Namenseinstellungen der Verbindung.',
+      tableNameConflict:
+        'Der Name dieser Tabelle passt nicht zu den Namensregeln der Verbindung oder ergibt denselben Namen wie eine andere Tabelle, daher können ihre Details nicht angezeigt werden. Benennen Sie die Tabelle um oder ändern Sie die Namenseinstellungen der Verbindung.',
+      readDenied: 'Das Datenbankkonto darf dieses Schema nicht lesen',
+      invalidRequest: 'Die Datenbank hat diese Anfrage abgelehnt',
+      timeout: 'Die Datenbank hat nicht rechtzeitig geantwortet',
+    },
+    refresh: 'Aktualisieren',
+    tableComment: 'Kommentar:',
+    structureView: 'Strukturansicht',
+    view: { logical: 'Logische Definition', physical: 'Physische Struktur' },
+    attribute: {
+      default: 'Standardwert {{value}}',
+      autoIncrement: 'Automatisch hochzählend',
+      unique: 'Eindeutig',
+      length: 'Länge {{value}}',
+      precision: 'Genauigkeit {{value}}',
+      values_one: '{{count}} Option',
+      values_other: '{{count}} Optionen',
+    },
+    relation: {
+      belongsTo: 'Viele zu eins',
+      hasOne: 'Eins zu eins',
+      hasMany: 'Eins zu viele',
+      belongsToMany: 'Viele zu viele',
+    },
+    indexes: 'Indizes',
+    constraints: 'Constraints',
+    itemCount_one: '{{count}} Eintrag',
+    itemCount_other: '{{count}} Einträge',
+    index: { partial: 'Partiell', valid: 'Gültig', invalid: 'Ungültig' },
+    sql: {
+      viewDefinition: 'Ansichtsdefinition (schreibgeschütztes SQL)',
+      copy: 'SQL kopieren',
+      copied: 'SQL kopiert',
+      copyFailed: 'SQL konnte nicht kopiert werden',
+      expand: 'Alles anzeigen',
+      collapse: 'Weniger anzeigen',
+    },
+    physical: {
+      loading: 'Physische Struktur wird gelesen',
+      columns: 'Spalten',
+      foreignKeys: 'Fremdschlüssel',
+      indexes: 'Indizes',
+      constraints: 'Eindeutigkeits- und Check-Constraints',
+      noDefault: 'Kein Standardwert',
+    },
+    warning: {
+      partial: 'Von {{aspect}} konnte nur ein Teil gelesen werden.',
+      incomplete: 'Von {{aspect}} konnte nur ein Teil gelesen werden.',
+      unsupported: 'Diese Datenbank liefert keine Angaben zu {{aspect}}.',
+      jsonDefault:
+        'Der Standardwert eines JSON-Felds ist kein gültiges JSON; er wird so angezeigt, wie die Datenbank ihn geschrieben hat.',
+    },
+    aspect: {
+      columns: 'Spalten',
+      primaryKey: 'Primärschlüssel',
+      uniqueConstraints: 'Eindeutigkeits-Constraints',
+      indexes: 'Indizes',
+      foreignKeys: 'Fremdschlüssel',
+      checkConstraints: 'Check-Constraints',
+      comments: 'Kommentare',
+      viewDefinition: 'Ansichtsdefinition',
+      unknown: 'Struktur',
     },
   },
   pendingFeedback: {
@@ -153,17 +220,6 @@ const system: SystemResource = {
       'Drücken Sie die Eingabe- oder Leertaste, um einen Übergang auszuwählen.',
   },
   settings: {
-    workflows: {
-      title: 'Workflow-Verwaltung',
-      description: 'Workflow-Definitionen und Ausführungsverlauf ansehen.',
-      definitions: 'Definitionen',
-      executions: 'Ausführungen',
-      managementHint:
-        'Beschreiben Sie dem Agenten in Ihrem Projekt-Repository, welchen Workflow Sie erstellen, ändern oder löschen möchten.',
-      documentation: 'Dokumentation ansehen',
-      emptyExecutions:
-        'Es wurden noch keine Workflow-Ausführungen aufgezeichnet.',
-    },
     listChanged: 'Die Liste hat sich geändert. Versuchen Sie es erneut.',
     setup: {
       title: 'Voraussetzungen der Funktion',
@@ -184,90 +240,11 @@ const system: SystemResource = {
     },
     permissionManagement: 'Berechtigungsverwaltung',
     defaultAccess: {
-      kindBusiness: 'Geschäftsvorgänge',
-      kindTable: 'Datentabelle',
-      kindLabel: '{{title}} ({{kind}})',
-      noResourcesShort: 'Keine konfigurierbaren Objekte verfügbar',
-      scopeInvalid:
-        'Wählen Sie einen gültigen Datenbereich oder vervollständigen Sie seine Filterbedingungen.',
-      deleteChanged:
-        'Diese Regel wurde geändert oder entfernt. Die Liste wurde aktualisiert; prüfen Sie sie vor dem Löschen.',
-      filterDescription:
-        'Übernehmen Sie die Bedingungen in den Regelentwurf und speichern Sie dann die Regel, damit sie wirksam werden.',
-      fieldLabels: {
-        name: 'Name',
-        id: 'ID',
-      },
-      delete: 'Löschen',
       title: 'Standard-Datenbereiche',
-      description:
-        'Gewährt Benutzern mit Vorgangsberechtigung zusätzlichen Datenzugriff, kombiniert mit den durch Rollen gewährten Bereichen und vorbehaltlich der Einschränkungsregeln.',
-      manage: 'Standard-Datenbereiche verwalten',
-      new: 'Neuer Standardbereich',
-      edit: 'Details zum Standardbereich',
-      resource: 'Geschäftsobjekt',
-      chooseResource: 'Geschäftsobjekt wählen',
-      action: 'Vorgang',
-      scope: 'Datenbereich',
-      scopes: 'Vorgänge und Datenbereiche',
-      none: 'Kein Standardbereich',
-      all: 'Alle Datensätze',
-      custom: 'Benutzerdefinierter Filter',
-      records: 'Ausgewählte Datensätze ({{count}})',
-      retained: 'Bestehende Konfiguration beibehalten',
-      search: 'Geschäftsobjekte oder Schlüssel suchen',
-      noResources:
-        'Jedes verfügbare Geschäftsobjekt hat bereits eine Standardregel, oder es sind keine konfigurierbaren Objekte registriert.',
-      unsupported:
-        'Diese Regel enthält Konfigurationen, die im aktuellen Plugin-Katalog fehlen. Sie bleibt erhalten und wird schreibgeschützt angezeigt.',
-      changed:
-        'Diese Regel wurde während Ihrer Bearbeitung geändert oder entfernt. Laden Sie sie vor dem Speichern neu. Ihr Entwurf wurde nicht gespeichert.',
-      duplicate:
-        'Für diesen Schlüssel oder dieses Geschäftsobjekt gibt es bereits eine Standardregel. Verwenden Sie einen anderen Schlüssel oder bearbeiten Sie die bestehende Regel.',
-      invalid:
-        'Die Konfiguration wird nicht akzeptiert. Prüfen Sie Geschäftsobjekt, Vorgang und Datenbereich.',
-      keyRequired:
-        'Geben Sie einen anderen Schlüssel als options, subjects oder records ein.',
-      resourceRequired: 'Wählen Sie ein Geschäftsobjekt.',
-      reload: 'Regel neu laden',
-      saved: 'Standardbereich „{{name}}“ gespeichert',
-      deleted: 'Standardbereich „{{name}}“ gelöscht',
-      deleteTitle: 'Standardbereich „{{name}}“ löschen?',
-      deleteHint:
-        'Dadurch wird der Grundzugriff dieser Regel entfernt. Bestehende Rollenberechtigungen und andere Regeln bleiben erhalten. Dies kann nicht rückgängig gemacht werden.',
-      back: 'Zurück zu den Standardbereichen',
-      open: 'Ansehen / bearbeiten',
     },
-    scopeHintFor: 'Zum Datenbereich von {{name}}',
-    scopeExplanation:
-      'Jeder Bereich gilt für die zugehörigen Daten. Der Vorgang muss außerdem seine Berechtigungsprüfungen bestehen.',
-    noAdditionalScopeHint:
-      'Diese Rolle fügt keine Datensätze hinzu. Der tatsächliche Zugriff hängt auch von anderen Rollen sowie von Standard-, Freigabe- und Einschränkungsregeln ab.',
-    systemToolsHint:
-      'Systemkonfiguration und Werkzeuge verwalten. Prüfen Sie vor dem Gewähren, welche Funktionen jede Aktion umfasst.',
-    userAccountsHint:
-      'Benutzerdaten, Kontosicherheit und Rollenzuweisungen verwalten. Prüfen Sie jede Berechtigung einzeln.',
-    businessOperationsHint:
-      'Wählen Sie die Vorgänge, die diese Rolle ausführen darf, und die Daten, die jeder Vorgang verwenden darf.',
-    roleAssignment: 'Rollenzuweisung',
-    accountSecurity: 'Kontosicherheit',
-    userInformation: 'Benutzerdaten',
-    unnamedPage: 'Unbenannte Seite ({{path}})',
-    revokeRoles: 'Rollen entziehen',
-    keyConflict: 'Dieser Rollenschlüssel wird bereits verwendet.',
-    userPermissions: 'Benutzer und Konten',
-    readUsers: 'Benutzer ansehen',
-    createUsers: 'Benutzer erstellen',
-    updateUsers: 'Benutzer bearbeiten',
-    inviteUsers: 'Benutzer einladen',
-    deleteUsers: 'Benutzer löschen',
-    resetUserPassword: 'Passwort zurücksetzen',
-    assignRole: 'Rollen zuweisen',
-    actionSaved: 'Zugriff für „{{name}}“ aktualisiert',
     identityConflict:
       'Diese E-Mail-Adresse oder dieser Benutzername wird bereits verwendet.',
     signInAgain: 'Erneut anmelden',
-    reload: 'Rolle neu laden',
     title: 'Systemeinstellungen',
     back: 'Zurück',
     navigation: 'Einstellungsnavigation',
@@ -277,8 +254,13 @@ const system: SystemResource = {
       empty: 'Es gibt noch keine persönlichen Einstellungen.',
       appearance: {
         title: 'Präferenzen',
-        description:
-          'Dieselben Optionen wie Sprache und Design im Kontomenü; sie gelten für Sie in diesem Browser.',
+        description: 'Wählen Sie Oberflächensprache, Farbmodus und Design.',
+        pageDescription:
+          'Wählen Sie Ihre eigene Oberflächensprache, Ihren Farbmodus und Ihr Design. Änderungen gelten nur für Ihr Konto.',
+        languageSection: 'Sprache',
+        language: 'Oberflächensprache',
+        appearanceSection: 'Farbmodus und Design',
+        preset: 'Design',
       },
     },
     home: {
@@ -288,50 +270,15 @@ const system: SystemResource = {
       'Legen Sie fest, was jede Rolle öffnen und tun darf und welche Daten sie sieht.',
     users: 'Benutzer',
     roles: 'Rollen und Berechtigungen',
-    rolesDescription:
-      'Festlegen, worauf jede Rolle zugreifen und was sie tun darf.',
-    roleSearch: 'Nach Rollennamen suchen',
     newUser: 'Neuer Benutzer',
-    editUserFor: '{{name}} bearbeiten',
     newRole: 'Neue Rolle',
     editRole: 'Rolle bearbeiten',
     name: 'Name',
-    username: 'Benutzername',
-    email: 'E-Mail',
-    password: 'Anfangspasswort',
-    roleType: 'Rollentyp',
-    roleName: 'Rollenname',
-    key: 'Schlüssel',
-    status: 'Status',
-    actions: 'Aktionen',
-    actionsFor: 'Aktionen für {{name}}',
-    all: 'Alle Status',
     enabled: 'Aktiviert',
     disabled: 'Deaktiviert',
-    clear: 'Filter zurücksetzen',
-    noResults: 'Keine passenden Ergebnisse',
-    clearHint:
-      'Versuchen Sie eine andere Suche oder setzen Sie die Filter zurück.',
-    noUsers: 'Noch keine Benutzer',
-    noRoles: 'Noch keine Rollen',
-    create: 'Erstellen',
-    edit: 'Bearbeiten',
-    save: 'Speichern',
     cancel: 'Abbrechen',
     saving: 'Wird gespeichert…',
     confirm: 'Bestätigen',
-    enable: 'Aktivieren',
-    disable: 'Deaktivieren',
-    revokeSessions: 'Sitzungen beenden',
-    created: 'Benutzer „{{name}}“ erstellt',
-    saved: '„{{name}}“ gespeichert',
-    rolesSaved: 'Rollen von „{{name}}“ aktualisiert',
-    required: 'Geben Sie einen Wert für dieses Feld ein',
-    protected: 'Geschützt',
-    custom: 'Benutzerdefiniert',
-    protectedHint:
-      'Diese Rolle ist geschützt. Nur ausdrücklich erlaubte Änderungen sind möglich.',
-    unsaved: 'Ungespeicherte Änderungen',
     discardTitle: 'Änderungen verwerfen?',
     discardHint: 'Ihre ungespeicherten Änderungen gehen verloren.',
     failed:
@@ -345,155 +292,13 @@ const system: SystemResource = {
     conflict:
       'Die Anfrage steht im Konflikt mit den aktuellen Daten. Prüfen Sie den neuesten Stand, bevor Sie es erneut versuchen.',
     sessionEnded: 'Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an.',
-    previous: 'Zurück',
-    next: 'Weiter',
-    total_one: '{{count}} Benutzer',
-    total_other: '{{count}} Benutzer',
     access: 'Zugriff',
-    expandPermissionGroup: '{{name}} aufklappen',
-    collapsePermissionGroup: '{{name}} zuklappen',
-    pagesOutsideNavigation: 'Seiten außerhalb der Navigation',
-    configurationPermissions: 'Konfigurationsberechtigungen',
-    configurationPermissionsHint:
-      'Steuert Zugriff und Aktionen für Systemeinstellungen, Benutzerverwaltung und Geschäftskonfiguration. Es werden nur tatsächlich vorhandene Funktionen der Anwendung angezeigt.',
-    permissionSearch: 'Kategorien, Gruppen oder Berechtigungen suchen',
-    permissionAll: 'Alle',
-    permissionGranted: 'Erteilt',
-    permissionUngranted: 'Nicht erteilt',
-    permissionStatus: 'Berechtigungsstatus',
-    permissionClearSearch: 'Suche löschen',
-    permissionCollapseAll: 'Alle einklappen',
-    permissionExpandAll: 'Alle ausklappen',
-    enabledOnly: 'Nur aktivierte',
-    noPermissions: 'Keine Berechtigungen zu konfigurieren',
-    permissionEmptyHint:
-      'Bitten Sie die Entwickler der Anwendung, die Berechtigungen freizugeben, die diese Rolle konfigurieren kann.',
-    permissionReadOnlyHint: 'Diese Berechtigungen sind schreibgeschützt.',
-    permissionManagedHint:
-      'Diese Berechtigung wird von der Anwendung verwaltet.',
-    permissionSaveHint:
-      'Änderungen an Berechtigungen gelten nach dem Speichern.',
-    permissionCategories: 'Berechtigungskategorien',
-    selectAllPermissions: 'Alle',
-    dataRanges: 'Datenbereiche ({{count}})',
-    selectVisiblePermissions: 'Sichtbare Berechtigungen in {{name}} auswählen',
-    permissionSummary: '{{enabled}} von {{total}} aktiviert',
-    preservedRecordScope: 'Bestehende Konfiguration beibehalten',
-    noRecordScope: 'Standardregeln verwenden',
-    permissionFilter: {
-      limit: 'Bis zu 20 Bedingungen',
-      configure: 'Bedingungen',
-      title: 'Datensatzfilter konfigurieren',
-      description:
-        'Übernehmen Sie die Bedingungen in den Rollenentwurf und speichern Sie dann die Rolle, damit sie wirksam werden.',
-      all: 'Alle Bedingungen erfüllen',
-      any: 'Eine beliebige Bedingung erfüllen',
-      field: 'Feld',
-      operator: 'Operator',
-      valueType: 'Werttyp',
-      value: 'Wert',
-      text: 'Text',
-      number: 'Zahl',
-      boolean: 'Boolescher Wert',
-      true: 'Ja',
-      false: 'Nein',
-      add: 'Bedingung hinzufügen',
-      remove: 'Entfernen',
-      cancel: 'Abbrechen',
-      apply: 'Übernehmen',
-      invalid:
-        'Wählen Sie gültige Felder und füllen Sie alle Werte aus. Fügen Sie mindestens eine Bedingung hinzu.',
-      advanced:
-        'Dieser bestehende Filter verwendet erweiterte Bedingungen. Er bleibt erhalten, sofern Sie ihn nicht ausdrücklich neu konfigurieren.',
-      reconfigure: 'Neu konfigurieren',
-      operators: {
-        $eq: 'Ist gleich',
-        $ne: 'Ist ungleich',
-        $includes: 'Enthält',
-        $gt: 'Größer als',
-        $gte: 'Mindestens',
-        $lt: 'Kleiner als',
-        $lte: 'Höchstens',
-        $empty: 'Ist leer',
-        $notEmpty: 'Ist nicht leer',
-      },
-    },
-    copyOfRole: '{{name}} (Kopie)',
-    selectRole: 'Rolle auswählen',
-    duplicateRole: 'Als neue Rolle duplizieren',
-    discardChanges: 'Änderungen verwerfen',
-    unrestrictedRole: 'Alle Berechtigungen',
-    openPage: 'Seite öffnen',
-    escalation: {
-      roles:
-        'Wer Rollen anlegen oder ändern darf, kann jeder Rolle, auch der eigenen, jede Berechtigung erteilen. Der Server beschränkt dies nicht auf die eigenen Berechtigungen, erteilen Sie dieses Recht daher nur vertrauenswürdigen Administratoren.',
-      users:
-        'Wer Rollen zuweist, gibt Benutzern alles, was diese Rollen erlauben, auch Administratorrollen. Erteilen Sie dieses Recht nur vertrauenswürdigen Administratoren.',
-    },
-    permissionEditor: {
-      menusTab: 'Seitenzugriff',
-      objectsTab: 'Vorgänge',
-      settingsTab: 'Systemeinstellungen',
-      tabCount: '{{count}} / {{total}}',
-      noMenus: 'Keine Seiten',
-      emptyPage:
-        '„{{menu}}“ ist für diese Rolle geöffnet, sie kann {{object}} aber noch nicht ansehen, daher bleibt die Seite leer.',
-      openView: '„{{action}}“ aktivieren',
-      opensWith: 'Wird mit „{{action}}“ angezeigt',
-      attention_one: '{{count}} Seite erfordert Aufmerksamkeit',
-      attention_other: '{{count}} Seiten erfordern Aufmerksamkeit',
-      objects: 'Vorgänge',
-      search: 'Objekte oder Vorgänge suchen',
-      clearSearch: 'Suche löschen',
-      noResults: 'Keine passenden Objekte oder Vorgänge',
-      empty:
-        'Diese Anwendung deklariert noch keine Vorgänge. Vorgänge wie „Kunden ansehen“ werden beim Entwickeln einer Geschäftsfunktion deklariert und erscheinen dann hier, wo sie mit einem Datenbereich aktiviert werden.',
-      objectEnabled: '{{enabled}} von {{total}} aktiv',
-      objectOff: 'Aus',
-      enableAll: 'Alle aktivieren',
-      viewOnly: 'Nur ansehen',
-      disableAll: 'Alle deaktivieren',
-      sameAsView: 'Wie Ansehen ({{scope}})',
-      sameAsObjectView: 'Wie Ansehen von {{object}} ({{scope}})',
-      needsView: 'Erfordert Ansehen von {{object}}',
-      scopeFor: 'Datenbereich von {{action}}',
-      scopeForSlot: '{{action}}: {{scope}}',
-      managed: 'Von der Anwendung verwaltet',
-      unrestrictedTitle: 'Alle Berechtigungen (uneingeschränkt)',
-      unrestrictedDescription:
-        'Diese Rolle öffnet jede Seite und führt jeden Vorgang auf allen Daten aus, auch später hinzugefügte Seiten und Vorgänge. Hier ist nichts einzustellen.',
-      confirmDisable_one:
-        'Wenn Sie {{actions}} deaktivieren, wird auch {{dependents}} deaktiviert, das davon abhängt.',
-      confirmDisable_other:
-        'Wenn Sie {{actions}} deaktivieren, werden auch {{dependents}} deaktiviert, die davon abhängen.',
-      confirm: 'Deaktivieren',
-      dismiss: 'Schließen',
-      noticeScopeReset_one:
-        '{{actions}} folgt wieder dem Bereich von Ansehen ({{view}}).',
-      noticeScopeReset_other:
-        '{{actions}} folgen wieder dem Bereich von Ansehen ({{view}}).',
-      noticeAutoEnabled: 'Ebenfalls aktiviert, weil benötigt: {{actions}}.',
-      noticeStaysOff: '{{action}} bleibt deaktiviert.',
-      noticeTurnOnFirst_one:
-        'Dafür wird {{actions}} benötigt, das nie automatisch aktiviert wird. Aktivieren Sie es zuerst.',
-      noticeTurnOnFirst_other:
-        'Dafür werden {{actions}} benötigt, die nie automatisch aktiviert werden. Aktivieren Sie sie zuerst.',
-      noticeManagedRequirement_one:
-        'Dafür wird {{actions}} benötigt, das von der Anwendung verwaltet wird und hier nicht aktiviert werden kann.',
-      noticeManagedRequirement_other:
-        'Dafür werden {{actions}} benötigt, die von der Anwendung verwaltet werden und hier nicht aktiviert werden können.',
-      noticeManagedDependent_one:
-        'Nichts wurde deaktiviert: {{actions}} wird von der Anwendung verwaltet und benötigt es.',
-      noticeManagedDependent_other:
-        'Nichts wurde deaktiviert: {{actions}} werden von der Anwendung verwaltet und benötigen es.',
-    },
-    recordScope: 'Datensatzbereich',
-    levelFor: 'Bereich für {{name}}',
+    open: 'Systemeinstellungen öffnen',
+    leave: 'Systemeinstellungen verlassen',
+    search: 'Einstellungen durchsuchen',
+    clearSearch: 'Suche löschen',
+    noMatches: 'Keine passenden Einstellungen',
   },
-  'auth.preparingSession': 'Ihre Sitzung wird vorbereitet…',
-  'auth.connectionFailed': 'Verbindung nicht möglich',
-  'auth.connectionFailedDescription':
-    'Die Echtzeitverbindung konnte nicht hergestellt werden. Versuchen Sie es erneut, um die Anwendung zu öffnen, oder melden Sie sich ab.',
   'auth.passwordResetSuccess':
     'Ihr Passwort wurde zurückgesetzt. Melden Sie sich mit Ihrem neuen Passwort an.',
   'auth.requestNewResetLink': 'Neuen Link zum Zurücksetzen anfordern',
@@ -609,7 +414,7 @@ const system: SystemResource = {
   'status.reloadPage': 'Seite neu laden',
   'status.retryFailedDescription':
     'Sie konnte weiterhin nicht geladen werden. Ein Neuladen der ganzen Seite kann helfen; nicht gespeicherte Änderungen auf dieser Seite gehen dabei möglicherweise verloren.',
-  'navigation.brandHome': 'NocoSupport-Startseite',
+  'navigation.brandHome': '{{title}}-Startseite',
   'navigation.brandApps': 'NocoBase-Anwendungen',
   'routeOverlay.close': 'Schließen',
   'routeOverlay.discardTitle': 'Änderungen verwerfen?',
@@ -626,7 +431,7 @@ const system: SystemResource = {
     buildReliableSystems: 'Zuverlässige Geschäftssysteme bauen',
   },
   home: {
-    platform: 'NocoBase · KI-native Anwendungsplattform',
+    platform: 'Zuverlässige Geschäftssysteme mit AI + NocoBase bauen',
     title: 'Beschreiben Sie es, und Ihr Agent baut es',
     description:
       'Diese Anwendung wird im Gespräch mit Ihrem Coding-Agent entwickelt. Beschreiben Sie in einfachen Worten, was das Geschäft braucht, und er schreibt die Seiten, Datenmodelle, APIs und Geschäftsprozesse in diesem Projekt.',
@@ -654,190 +459,85 @@ const system: SystemResource = {
     },
     capabilitiesTitle: 'Integrierte Funktionen',
     capabilitiesDescription:
-      'Ihr Agent nutzt diese direkt, statt sie von Grund auf neu zu bauen. Öffnen Sie eine davon, um einen Prompt zu erhalten, den Sie bearbeiten und kopieren können.',
-    viewPrompts: 'Prompts anzeigen ({{count}})',
+      'Diese Funktionen sind sofort einsatzbereit, und Ihr Agent verwendet sie wieder, wenn er das Geschäft aufbaut.',
     prompt: {
-      label: 'Prompt',
-      hint: 'Passen Sie den Prompt vor dem Kopieren an Ihr Geschäft an. Änderungen gehen verloren, wenn der Dialog geschlossen wird.',
       copy: 'Kopieren',
       copiedShort: 'Kopiert',
       copied: 'Prompt kopiert',
       copyFailed:
         'Kopieren nicht möglich. Markieren Sie den Text und kopieren Sie ihn manuell.',
-      reset: 'Standard wiederherstellen',
     },
     capabilities: {
       auth: {
         title: 'Authentifizierung',
         description:
-          'Anmeldung, Registrierung, Zurücksetzen des Passworts und Single Sign-on des Unternehmens.',
-        prompts: {
-          disableSignUp: {
-            label: 'Registrierung schließen',
-            text: 'Diese Anwendung ist nur für Mitarbeitende des Unternehmens. Administratoren legen alle Konten an.\nDeaktivieren Sie die Selbstregistrierung und entfernen Sie den Registrierungslink von der Anmeldeseite.\nBestehende Mitarbeitende müssen sich weiterhin mit ihren Konten und Passwörtern anmelden können.\nBehalten Sie den Link „Passwort vergessen“ bei.',
-          },
-          companySso: {
-            label: 'Unternehmens-SSO',
-            text: 'Lassen Sie Mitarbeitende sich per OIDC über die Identitätsplattform unseres Unternehmens anmelden.\n\nBehalten Sie die Anmeldung mit Konto und Passwort bei und fügen Sie eine Schaltfläche „Unternehmenskonto“ hinzu.\nDie Schaltfläche öffnet die Identitätsplattform des Unternehmens. Nach erfolgreicher Anmeldung geht es zurück zur Startseite der Anwendung.\n\nErlauben Sie, dass bei der ersten Anmeldung ein Anwendungskonto angelegt wird, identifiziert über die stabile Benutzerkennung der Plattform.\nVerknüpfen Sie Konten nicht automatisch über übereinstimmende Namen oder E-Mail-Adressen. Neue Konten erhalten die Standardberechtigungen der Anwendung.\n\nListen Sie die Informationen auf, die der Administrator der Identitätsplattform bereitstellen muss, sowie die Callback-URL, die er registrieren muss.',
-          },
-          apiKeys: {
-            label: 'API-Schlüssel',
-            text: 'Fügen Sie dem Benutzermenü einen Eintrag „Integrationsschlüssel“ hinzu und nutzen Sie dafür die integrierte API-Schlüssel-Funktion der Anwendung.\nMitarbeitende verwalten nur die Schlüssel, die sie selbst erstellt haben, und geben dabei einen Zweck und eine Gültigkeitsdauer in Tagen an.\nZeigen Sie den vollständigen Schlüssel nur einmal nach der Erstellung an, mit dem Hinweis, ihn sofort zu kopieren und sicher aufzubewahren.\nListen Sie für jeden Schlüssel Name, ein erkennbares Fragment, Status, Ablaufdatum und letzte Verwendung auf und erlauben Sie, ihn nach Bestätigung zu widerrufen.\nZeigen Sie den vollständigen Schlüssel niemals in der Liste, in Logs oder in Details an.',
-          },
-        },
-      },
-      dataSources: {
-        title: 'Datenquellen',
-        description:
-          'Wählen Sie die Anwendungsdatenbank und nutzen Sie Geschäftsdaten aus bestehenden externen Datenbanken.',
-        prompts: {
-          postgres: {
-            label: 'Datenbank wechseln',
-            text: 'Stellen Sie die Anwendungsdatenbank von SQLite auf PostgreSQL um.\nLesen Sie die Verbindungsdaten aus der Laufzeitkonfiguration des Servers, nicht aus dem Quellcode.\nErklären Sie, welchen Datenbanktreiber ich installieren und welche Einstellungen ich ausfüllen muss, und weisen Sie mich darauf hin, dass vorhandene Daten nicht automatisch migriert werden.',
-          },
-          externalDatabase: {
-            label: 'Externe Datenbank',
-            text: 'Binden Sie die bestehende Finanzdatenbank des Unternehmens als schreibgeschützte externe Datenquelle an; ändern Sie ihre Tabellen nicht.\nOrdnen Sie Datensätze über die Lieferantennummer zu und ergänzen Sie die Lieferantendetails um einen Abschnitt „Abrechnung“ mit Abrechnungszyklus, Kreditlimit und Abrechnungsstatus, gekennzeichnet mit seiner Quelle.\nLesen Sie die Kontaktdaten der Lieferanten weiterhin aus der Anwendungsdatenbank und die Abrechnungsdaten direkt aus der externen Datenbank, ohne sie zu importieren.\nLesen Sie die Zugangsdaten der Verbindung aus der Laufzeitkonfiguration des Servers.',
-          },
-        },
+          'Anmeldung, Registrierung, Zurücksetzen des Passworts, Zwei-Faktor-Verifizierung und Single Sign-on des Unternehmens.',
       },
       authorization: {
         title: 'Berechtigungen',
         description:
-          'Legen Sie fest, wer welche Seiten öffnen, welche Aktionen ausführen und welche Datensätze sehen darf.',
-        prompts: {
-          jobs: {
-            label: 'Positionen',
-            text: 'Erstellen Sie für die Anwendung die Positionen „Bestellanforderer“ und „Bestellprüfer“.\nBestellanforderer können die Bestellseite öffnen und die von ihnen angeforderten Bestellungen ansehen.\nBestellprüfer können die Bestellseite öffnen, Bestellungen ansehen und offene Bestellungen genehmigen oder ablehnen.\nNur Administratoren der Anwendung können Berechtigungen und Zuweisungen ändern.\nNutzen Sie die vorhandene Autorisierungsfunktion der Anwendung, damit Administratoren Berechtigungen später anpassen und Personen zuweisen können.',
-          },
-          dataScopes: {
-            label: 'Datenbereiche',
-            text: 'Lassen Sie Bestellanforderer nur ihre eigenen Bestellungen sehen; die Zugehörigkeit bestimmt das Feld „Anforderer“ der Bestellung.\nBestellprüfer können alle Bestellungen sehen und offene Genehmigungen bearbeiten.\nAdministratoren können den Sichtbereich für Bestellungen jeder Position in deren Berechtigungssatz anpassen.',
-          },
-          restrictions: {
-            label: 'Einschränkungen',
-            text: 'Bob hilft vorübergehend bei der Prüfung von Bestellungen und darf nur Bestellungen bis 2.000 sehen.\nFügen Sie seiner Aktion „Bestellungen ansehen“ ein Betragslimit hinzu und behalten Sie seine bestehende Position und seine Datenbereiche bei.\nWenden Sie das Limit auf seine eigenen Bestellungen und auf mit ihm geteilte Bestellungen an.\nAdministratoren können den Betrag ändern oder die Regel entfernen; erklären Sie vor dem Entfernen, dass sich sein sichtbarer Bereich vergrößern kann.',
-          },
-        },
+          'Legen Sie fest, wer welche Seiten öffnet, welche Aktionen ausführt und welche Daten sieht.',
       },
       workflow: {
         title: 'Workflows',
         description:
-          'Führen Sie Geschäftsdatensätze durch Phasen – mit Wartezeiten, Timeouts, Wiederholungen und einem Verlauf, wer was getan hat.',
-        prompts: {
-          stages: {
-            label: 'Phasen',
-            text: 'Fügen Sie Bestellungen einen Prozess hinzu: Genehmigung ausstehend → Einkauf ausstehend → Eingegangen → Abgeschlossen.\nPrüfer genehmigen oder lehnen ab; eine Ablehnung erfordert eine Begründung und gibt die Bestellung an den Antragsteller zurück, der sie überarbeitet und erneut einreicht.\nNachdem der Einkäufer den Einkauf ausgelöst hat, steht die Bestellung auf „Einkauf ausstehend“; die Bestätigung der Lieferung mit unterschriebenem Empfangsbeleg setzt sie auf „Eingegangen“, und die Bestätigung des Antragstellers schließt sie ab.\nDie Bestelldetails bieten nur die Aktionen der aktuellen Phase an, und normale Bearbeitungen können die Phase nicht ändern.\nPrüfen Sie Phasen und Pflichtangaben auf dem Server und überschreiben Sie niemals ein Ergebnis, das jemand anderes bereits eingereicht hat.',
-          },
-          backgroundExport: {
-            label: 'Export im Hintergrund',
-            text: 'Fügen Sie eine Seite für Bestellberichte hinzu, die vorhandene Bestellungen als CSV exportiert.\nNach dem Absenden wartet der Export auf die Verarbeitung, wird im Hintergrund erzeugt und endet mit einem Download-Link.\nZeigen Sie die aktuelle Phase, den Dateinamen, die Anzahl exportierter Bestellungen sowie die Einträge zur Übermittlung und zur Systemverarbeitung an.\nWiederholen Sie fehlgeschlagene Erzeugungen nach festgelegten Regeln und überlassen Sie einen endgültigen Fehlschlag dem Verantwortlichen zur Bearbeitung; ein erneuter Lauf darf keine doppelten Berichtsdateien erzeugen.\nHalten Sie Fortschritt und Ergebnis nach dem Neuladen der Seite sichtbar und erlauben Sie nur berechtigten Personen, Bestellungen zu exportieren.',
-          },
-          history: {
-            label: 'Verlauf',
-            text: 'Zeigen Sie in den Bestelldetails die aktuelle Phase und den Bearbeitungsverlauf an.\nJeder Eintrag zeigt, wer gehandelt hat, wann, die Aktion, die Phase davor und danach sowie gegebenenfalls den Ablehnungsgrund oder den unterschriebenen Empfangsbeleg.\nKennzeichnen Sie automatisch ausgeführte Aktionen als vom System durchgeführt.\nBewahren Sie Fortschritt und Verlauf nach dem Neuladen der Seite, damit sich der gesamte Prozess nach Abschluss nachvollziehen lässt.',
-          },
-        },
+          'Geschäftsdatensätze durch Phasen führen, mit Wartezeiten, Timeouts und Wiederholungen.',
       },
       scheduler: {
-        title: 'Geplante Aufgaben',
+        title: 'Geplante Jobs',
         description:
-          'Führen Sie Geschäftsaufgaben zu festgelegten Zeiten aus und sehen Sie die nächste Ausführung und ihre Ergebnisse.',
-        prompts: {
-          reminder: {
-            label: 'Tägliche Erinnerung',
-            text: 'Fügen Sie der bestehenden Bestellanwendung eine Erinnerung an offene Bestellungen hinzu.\n\nSuchen Sie an jedem Werktag um 09:00 Uhr Pekinger Zeit die Bestellungen, die auf Genehmigung warten, gruppieren Sie sie nach Prüfer und senden Sie jedem Prüfer eine In-App-Benachrichtigung.\nGeben Sie die Anzahl offener Bestellungen an und verlinken Sie auf die Liste der offenen Bestellungen. Senden Sie nichts, wenn keine Bestellungen offen sind.\nAdministratoren können den Zeitplan und die Ausführungsprotokolle einsehen sowie Erinnerungen pausieren oder fortsetzen.',
-          },
-          weeklyReport: {
-            label: 'Wochenbericht',
-            text: 'Erstellen Sie jeden Montag um 08:00 Uhr Pekinger Zeit die Vertriebsübersicht der Vorwoche und benachrichtigen Sie den Vertriebsleiter.\nGeben Sie Umsatz, Anzahl der Bestellungen und Summen nach Region an. Administratoren können die Aufgabe und die Ausführungsprotokolle einsehen.',
-          },
-        },
+          'Geschäftsabläufe nach Zeitplan ausführen und sehen, wann jeder Job als Nächstes läuft und wie er verlaufen ist.',
       },
       notification: {
         title: 'Benachrichtigungen',
         description:
-          'Senden Sie In-App-Nachrichten, E-Mails oder Nachrichten über Gruppen-Bots, wenn etwas passiert.',
-        prompts: {
-          inApp: {
-            label: 'In-App-Nachricht',
-            text: 'Fügen Sie der aktuellen Anwendung eine Genehmigung für Bestellungen hinzu und benachrichtigen Sie Antragsteller per In-App-Nachricht über das Ergebnis.\n\nBestellungen enthalten Nummer, Name, Antragsteller, Betrag und Genehmigungsstatus.\nAntragsteller können ihre eigenen Bestellungen sehen. Prüfer können offene Bestellungen sehen und genehmigen oder ablehnen. Verwenden Sie vorhandene Bestell- und Genehmigungsfunktionen, falls verfügbar.\n\nSenden Sie nach der Genehmigung oder Ablehnung eine einzige In-App-Nachricht, und zwar nur an den Antragsteller der Bestellung.\nDer Titel gibt an, ob die Bestellung genehmigt oder abgelehnt wurde. Der Text enthält Bestellnummer, Name und Genehmigungsergebnis.\nEin Klick auf die Nachricht öffnet die zugehörigen Bestelldetails.\nSenden Sie nichts, solange die Genehmigung aussteht. Benachrichtigen Sie für dasselbe Genehmigungsergebnis nur einmal.\nEin Fehler bei der Benachrichtigung beeinträchtigt das gespeicherte Genehmigungsergebnis nicht.',
-          },
-          email: {
-            label: 'E-Mail',
-            text: 'Ergänzen Sie die bestehenden Benachrichtigungen zur Bestellgenehmigung um E-Mail und nutzen Sie dafür den konfigurierten E-Mail-Kanal der Anwendung.\n\nSenden Sie das Ergebnis nach der Genehmigung oder Ablehnung einer Bestellung an die Konto-E-Mail-Adresse des Antragstellers.\nNehmen Sie die Bestellnummer in den Betreff und den Bestellnamen sowie das Ergebnis in den Text auf.\nBehalten Sie die bestehenden In-App-Nachrichten bei. Hat der Antragsteller keine E-Mail-Adresse, senden Sie nur die In-App-Nachricht.\nEin Fehler beim E-Mail-Versand darf weder das Genehmigungsergebnis noch die In-App-Nachricht beeinträchtigen.',
-          },
-        },
+          'Nachrichten bei Geschäftsereignissen über den Posteingang, E-Mail oder Chat-Bots senden.',
       },
       mail: {
         title: 'E-Mail',
         description:
-          'Verbinden Sie persönliche Postfächer und lesen, beantworten und senden Sie geschäftliche E-Mails.',
-        prompts: {
-          providers: {
-            label: 'E-Mail-Anbieter',
-            text: 'Konfigurieren Sie mailbox.org für die Anwendung unter mail.providers in der Serverkonfiguration:\n- IMAP-Posteingangsserver: imap.mailbox.org, Port 993, SSL/TLS.\n- SMTP-Postausgangsserver: smtp.mailbox.org, Port 465, SSL/TLS.\nBenutzer geben ihre eigene E-Mail-Adresse, ihren Benutzernamen und ihr Passwort auf der Seite der Postfachkonten ein und wählen das Datum, ab dem die erste Synchronisierung beginnt; schreiben Sie Postfachpasswörter niemals in die Konfiguration oder den Quellcode.',
-          },
-          mailCenter: {
-            label: 'E-Mail-Center',
-            text: 'E-Mail ist in diese Anwendung integriert; verwenden Sie sie wieder, statt sie neu zu bauen oder ein weiteres Plugin zu installieren.\nFügen Sie der Navigation die Seiten „E-Mail-Center“ und „Postfachkonten“ hinzu und nutzen Sie dafür den E-Mail-Arbeitsbereich und die Seiten für Postfachkonten, die die E-Mail-Funktion bereitstellt.\nBenutzer können ihre eigenen Postfächer verbinden, eingehende Nachrichten synchronisieren, Nachrichten und Anhänge lesen und antworten; dabei bleiben der ursprüngliche Betreff und der Gesprächskontext erhalten, und die Antwort geht an den ursprünglichen Absender.\nJeder Benutzer arbeitet mit seinen eigenen verbundenen Postfächern.',
-          },
-          correspondence: {
-            label: 'Kunden-E-Mails',
-            text: 'Fügen Sie den Kundendetails einen Abschnitt „Korrespondenz“ hinzu und verwenden Sie dafür die integrierten Komponenten der Anwendung zum Lesen und Verfassen von E-Mails.\nZeigen Sie Nachrichten an, deren Absender oder Empfänger mit den Kontakt-E-Mail-Adressen des aktuellen Kunden übereinstimmt. Vertriebsmitarbeiter können Nachrichten lesen, Anhänge ansehen und über ihre eigenen verbundenen Postfächer antworten.',
-          },
-        },
+          'Gmail-, Microsoft-365- oder IMAP-Postfächer anbinden, um Geschäfts-E-Mails zu lesen, zu beantworten und zu senden.',
       },
       file: {
-        title: 'Dateien',
+        title: 'Dateispeicher',
         description:
-          'Laden Sie Dateien hoch, hängen Sie sie an Datensätze an und zeigen Sie sie in der Vorschau an oder laden Sie sie herunter.',
-        prompts: {
-          attachments: {
-            label: 'Anhänge',
-            text: 'Fügen Sie meiner bestehenden Bestellverwaltung Einkaufsanhänge hinzu.\n\nFügen Sie den Bestelldetails einen Anhangsbereich hinzu. Jede Bestellung kann mehrere Dateien haben, darunter PDF, Bilder und DOCX.\nZeigen Sie Dateinamen und -größen an, mit Aktionen für Vorschau, Download und Entfernen von Anhängen.\nLassen Sie Benutzer die Anhänge nach dem Hochladen in der aktuellen Bestellung speichern. Sie bleiben verfügbar, wenn die Bestellung erneut geöffnet wird.\nJeder mit Zugriff auf eine Bestellung kann ihre Anhänge ansehen und herunterladen. Antragsteller und Prüfer können Anhänge hinzufügen oder entfernen.\nDas Entfernen eines Anhangs löst ihn nur von der aktuellen Bestellung; die Datei bleibt erhalten.',
-          },
-          avatar: {
-            label: 'Avatar',
-            text: 'Geben Sie jedem Mitarbeitenden einen Avatar, mit einem Bild pro Person.\nUnterstützen Sie das Hochladen und Ersetzen des Avatars und zeigen Sie ihn in Mitarbeiterlisten und -details an.\nVerwenden Sie nach dem Ersetzen den neuen Avatar und lassen Sie ihn nach dem Neuladen der Seite sichtbar.',
-          },
-        },
+          'Festlegen, wo Anhänge und hochgeladene Dateien gespeichert werden.',
       },
-      i18n: {
-        title: 'Sprachen',
+      agents: {
+        title: 'KI-Agent',
         description:
-          'Wechseln Sie die Sprache der Oberfläche, fügen Sie Sprachen hinzu und legen Sie die Standardsprache fest.',
-        prompts: {
-          addLanguage: {
-            label: 'Sprache hinzufügen',
-            text: 'Fügen Sie meiner Anwendung Spanisch hinzu. Übersetzen Sie die Oberfläche und die Servermeldungen und nehmen Sie Spanisch in das Sprachmenü auf.',
-          },
-          defaultLanguage: {
-            label: 'Standardsprache',
-            text: 'Machen Sie vereinfachtes Chinesisch zur Standardsprache der Anwendung für Personen, die keine Sprache gewählt haben. Englisch bleibt im Sprachmenü verfügbar.',
-          },
-        },
+          'Der integrierte Assistent für Gespräche, mit Skills, Modellauswahl und Nutzungserfassung.',
       },
-      theme: {
-        title: 'Designs',
+      knowledge: {
+        title: 'Wissensdatenbank',
         description:
-          'Passen Sie Farben, Schriften und Dichte an und wechseln Sie zwischen hell und dunkel.',
-        prompts: {
-          changeTheme: {
-            label: 'Design ändern',
-            text: 'Aktualisieren Sie das Design „Kompakt“: Verwenden Sie Blau als Primärfarbe und vergrößern Sie den Eckenradius leicht. Behalten Sie die aktuellen Schriften, Schriftgrößen und kompakten Abstände bei.',
-          },
-          newTheme: {
-            label: 'Neues Design',
-            text: 'Erstellen Sie ein Design „Wald“ mit Grün als Primärfarbe, sanften Hintergründen, mäßig abgerundeten Ecken und dezenten Schatten.',
-          },
-        },
+          'Dokumente und Teamrichtlinien ordnen, nach Bedeutung durchsuchen und dem KI-Agent als Kontext bereitstellen.',
+      },
+      users: {
+        title: 'Benutzer',
+        description:
+          'Mitglieder einladen sowie Konten und Abteilungen verwalten.',
+      },
+      apiKeys: {
+        title: 'API-Schlüssel',
+        description:
+          'Schlüssel für Integrationen und Skripte ausstellen und jederzeit einsehen oder widerrufen.',
+      },
+      databaseExplorer: {
+        title: 'Datenbank-Explorer',
+        description:
+          'Tabellen, Felder, Indizes und Constraints der Anwendungsdatenbanken schreibgeschützt durchsuchen.',
+      },
+      appearance: {
+        title: 'Darstellung und Sprache',
+        description:
+          'Design, hellen oder dunklen Modus und Oberflächensprache wechseln.',
       },
     },
   },
   appearance: {
     title: 'Darstellung',
-    mode: 'Farbmodus',
+    mode: 'Farbschema',
     preset: 'Design',
     light: 'Hell',
     dark: 'Dunkel',
@@ -846,6 +546,8 @@ const system: SystemResource = {
       default: 'Großzügig',
       compact: 'Kompakt',
     },
+    saveFailed:
+      'Ihre Einstellung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
   },
   app: {
     title: 'NocoSupport',
@@ -928,6 +630,13 @@ const system: SystemResource = {
     rangePlaceholder: 'Zeitraum auswählen',
     clear: 'Löschen',
   },
+  'network.offline': 'Sie sind offline. Prüfen Sie Ihre Netzwerkverbindung.',
+  'network.unstable':
+    'Die Netzwerkverbindung ist instabil, daher können sich Seiten vorerst nicht automatisch aktualisieren. Verbindung wird wiederhergestellt…',
+  'network.retry': 'Jetzt erneut versuchen',
+  'network.showMore': 'Vollständigen Hinweis anzeigen',
+  'network.showLess': 'Weniger anzeigen',
+  'navigation.contentFailed': 'Diese Navigation konnte nicht geladen werden.',
 };
 
 export default system;

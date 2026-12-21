@@ -31,8 +31,8 @@ const feishuApp = {
   connection: { state: 'connected', error: null },
 };
 const both: Grants = {
-  'settings:support.mailboxes': ['read'],
-  'settings:support.apiClients': ['read'],
+  'resource:support.mailboxes': ['read'],
+  'resource:support.apiClients': ['read'],
 };
 
 // Support's cards in the Connections page's ticket channels group (`client/service-provider.ts`); the page itself, its
@@ -206,8 +206,8 @@ it('lists each channel with how it stands, and opens the one that has a page', a
 it('offers to set up what is missing to who may, and manage what is there', async () => {
   await setup(
     {
-      'settings:support.mailboxes': ['read', 'update'],
-      'settings:support.apiClients': ['read', 'update'],
+      'resource:support.mailboxes': ['read', 'update'],
+      'resource:support.apiClients': ['read', 'update'],
     },
     { mailboxes: () => ({ data: [] }) },
   );
@@ -246,7 +246,7 @@ it('gives the portal address to copy, as there is nothing to set', async () => {
 });
 
 it('shows only what the viewer may read, and asks nothing of the rest', async () => {
-  const api = await setup({ 'settings:support.apiClients': ['read'] });
+  const api = await setup({ 'resource:support.apiClients': ['read'] });
   expect(
     await screen.findByText(copy.api.summary_one.replace('{{count}}', '1')),
   ).toBeInTheDocument();
@@ -278,7 +278,7 @@ it('keeps a channel that could not be read, with a retry', async () => {
 it('turns the portal off after asking, and shows what was saved', async () => {
   let enabled = true;
   const api = await setup(
-    { 'settings:support.workflows': ['read', 'update'] },
+    { 'resource:support.workflows': ['read', 'update'] },
     {
       portal: (call) => {
         if (call.method === 'PUT') enabled = false;
@@ -309,8 +309,8 @@ it('turns the portal off after asking, and shows what was saved', async () => {
 it('keeps the priority by impact off the page and inside the portal: its Manage button opens it', async () => {
   const api = await setup(
     {
-      'settings:support.workflows': ['read', 'update'],
-      'settings:support.apiClients': ['read'],
+      'resource:support.workflows': ['read', 'update'],
+      'resource:support.apiClients': ['read'],
     },
     {
       impact: (call) => ({
@@ -389,7 +389,7 @@ it('gives the portal no Manage button for who may not read the workflow settings
 });
 
 it('shows the portal state but no switch to who may only read it', async () => {
-  await setup({ 'settings:support.workflows': ['read'] });
+  await setup({ 'resource:support.workflows': ['read'] });
   const row = (await screen.findByText(enUS.tickets.source.portal)).closest(
     'li',
   )!;
@@ -398,7 +398,7 @@ it('shows the portal state but no switch to who may only read it', async () => {
 });
 
 it('shows the web form by its own item: open, with a way to manage it', async () => {
-  await setup({ 'settings:support.webForm': ['read', 'update'] });
+  await setup({ 'resource:support.webForm': ['read', 'update'] });
   const row = (await screen.findByText(enUS.tickets.source.form)).closest(
     'li',
   )!;
@@ -414,7 +414,7 @@ it('shows the web form by its own item: open, with a way to manage it', async ()
 
 it('calls a channel whose every mailbox is off disabled, not missing', async () => {
   await setup(
-    { 'settings:support.mailboxes': ['read'] },
+    { 'resource:support.mailboxes': ['read'] },
     { mailboxes: () => ({ data: [{ ...mailbox, enabled: false }] }) },
   );
   const row = (await screen.findByText(enUS.tickets.source.email)).closest(

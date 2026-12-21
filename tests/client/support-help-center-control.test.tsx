@@ -30,7 +30,7 @@ it('says on the knowledge base whether the help center is open, and turns it wit
   await renderSupport(<HelpCenterControl />, {
     route: '/knowledge',
     api,
-    grants: { 'settings:support.helpCenter': ['read', 'update'] },
+    grants: { 'resource:support.helpCenter': ['read', 'update'] },
   });
   const button = await screen.findByRole('button', {
     name: new RegExp(`${copy.title}.*${copy.closedShort}`, 'u'),
@@ -58,7 +58,7 @@ it('shows the switch greyed for whoever may only read the setting, and nothing a
   await renderSupport(<HelpCenterControl />, {
     route: '/knowledge',
     api: apiFor(true),
-    grants: { 'settings:support.helpCenter': ['read'] },
+    grants: { 'resource:support.helpCenter': ['read'] },
   });
   const user = userEvent.setup();
   await user.click(

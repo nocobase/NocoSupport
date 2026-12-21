@@ -11,11 +11,7 @@ import {
   type ServiceToken,
 } from '@nocobase/service-provider';
 
-import {
-  CONNECTIONS_NS,
-  CONNECTIONS_SETTINGS,
-  INTEGRATIONS_SECTION,
-} from '../constants.js';
+import { CONNECTIONS_NS, CONNECTIONS_SETTINGS } from '../constants.js';
 import { type ConnectionsConfig, outboundPolicy } from '../outbound.js';
 import { DefaultConnectionsService } from '../services/connections.js';
 import { DefaultConnectionPlatformRegistry } from '../services/registry.js';
@@ -70,24 +66,15 @@ export class ConnectionsProvider extends ServiceProvider<AppPluginApplication> {
       );
 
     const authz = this.app.container.resolve(authorizationToken);
-    authz.settings.add({
+    authz.resources.define({
       id: CONNECTIONS_SETTINGS,
+      surface: 'settings',
       title: title('authz.settings.connections'),
-      actions: [
-        { name: 'read', title: title('authz.actions.read') },
-        { name: 'manage', title: title('authz.actions.manage') },
-      ],
+      actions: {
+        read: { title: title('authz.actions.read') },
+        manage: { title: title('authz.actions.manage'), risk: 'sensitive' },
+      },
     });
-    authz.ui.sections.add({
-      name: INTEGRATIONS_SECTION,
-      title: title('authz.sections.integrations'),
-      parent: 'administration',
-      extend: true,
-    });
-    authz.ui.place(
-      { type: 'settings', id: CONNECTIONS_SETTINGS },
-      { section: INTEGRATIONS_SECTION },
-    );
     return Promise.resolve();
   }
 

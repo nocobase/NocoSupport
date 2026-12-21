@@ -73,7 +73,7 @@ export function TicketQueue({
 }): ReactElement {
   const { t } = useTranslation();
   const assign = useCan({
-    resource: { type: 'composite', id: 'support.tickets' },
+    resource: { type: 'resource', id: 'support.tickets' },
     action: 'assign',
   });
   const location = useLocation();

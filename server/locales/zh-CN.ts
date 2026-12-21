@@ -1,6 +1,12 @@
 import type { AppServerResource } from './en-US.js';
 
 const zhCN: AppServerResource = {
+  scheduler: {
+    prune: {
+      title: '清理提交回执',
+      description: '删除用于防止重复提交的过期回执。',
+    },
+  },
   accounts: {
     chatServiceAccount:
       '无法删除此聊天渠道的服务账号。断开连接后，渠道仍会保留此账号，重新连接时继续使用。',

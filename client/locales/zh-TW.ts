@@ -1,5 +1,4 @@
 // The application's copy in Traditional Chinese (Taiwan).
-import inbox from '../extensions/nocobase-inbox/locales/zh-TW.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/zh-TW.js';
 import type { AppResource } from './en-US.js';
 import system from './template/zh-TW.js';
@@ -2418,14 +2417,10 @@ const zhTW: AppResource = {
     },
   },
   ...system,
-  ...inbox,
   fileUi: {
     ...fileUi.fileUi,
     'files.previewUnavailable': '這種檔案無法線上預覽，可以下載後檢視。',
   },
-  'inbox.description': '等你決定的審批和發給你的通知。',
-  'inbox.outcomes.approved': '已通過',
-  'inbox.outcomes.rejected': '已拒絕',
   integrations: {
     setUp: '設定',
     manage: '管理',
@@ -2647,92 +2642,17 @@ const zhTW: AppResource = {
   app: { ...system.app, title: 'NocoSupport' },
   'navigation.brandHome': 'NocoSupport 首頁',
   'routeOverlay.openPage': '在整頁中開啟',
+  // The template's wording before it dropped this key; the sign-in flow here still reads it.
+  'auth.preparingSession': '正在準備登入工作階段…',
   settings: {
     ...system.settings,
-    assignedRoles: '已指派角色',
-    backToSource: '返回原頁面',
-    editUser: '編輯使用者',
-    noAssignedRoles: '未指派角色',
-    noRoleAccess: '此使用者仍可登入並使用帳號基本功能，角色未授予業務存取權。',
-    noRolesFound: '沒有符合的角色。',
-    revokeRoleHint: '將移除所列角色授予的存取權限。',
-    revokeRoleTitle: '撤銷「{{name}}」的角色？',
-    roleFilterIncomplete: '請同時指定角色範圍與角色，或清除篩選條件。',
-    searchRoles: '搜尋角色',
-    selectRoles: '選擇角色',
-    total_one: '共 {{count}} 位使用者',
-    total_other: '共 {{count}} 位使用者',
-    usersDescription: '管理使用者帳戶、角色及登入工作階段。',
-    invalidEmail: '請輸入有效的電子郵件',
-    userActionSaved: {
-      disable: '已停用使用者「{{name}}」',
-      enable: '已啟用使用者「{{name}}」',
-      revokeSessions: '已撤銷「{{name}}」的登入工作階段',
-    },
-    roleFilter: '依角色篩選',
-    disableTitle: '停用使用者「{{name}}」？',
-    disableHint: '該使用者將無法登入，現有工作階段將失效。',
-    enableTitle: '啟用使用者「{{name}}」？',
-    enableHint: '該使用者可以重新登入。',
-    revokeTitle: '撤銷使用者「{{name}}」的工作階段？',
-    revokeHint: '該使用者需要重新登入。',
-    passwordPolicy: '密碼不符合目前的密碼原則。',
     categories: { business: '業務設定' },
-    resetPassword: {
-      action: '重設密碼',
-      title: '重設「{{name}}」的密碼',
-      description:
-        '請透過安全的方式告知對方新密碼，對方登入後可在帳號選單裡自行修改。',
-      new: '新密碼',
-      hint: '至少 8 個字元',
-      confirm: '確認新密碼',
-      save: '重設密碼',
-      tooShort: '新密碼至少 8 個字元',
-      tooLong: '新密碼最多 128 個字元',
-      mismatch: '兩次輸入的密碼不一致',
-      saved: '已重設「{{name}}」的密碼',
-    },
     userViews: {
       label: '帳號類別',
       staff: '員工',
       customers: '客戶帳號',
     },
     customerCompany: '所屬公司',
-    escalation: {
-      ...system.settings.escalation,
-      roles:
-        '能建立或修改角色的人，可以為任何角色（包括自己的角色）授予任何權限。伺服器不會將其限制在自己持有的權限內，因此只應授予受信任的管理員。',
-      users:
-        '指派角色會讓使用者獲得這些角色允許的一切，包括管理員角色。只應授予受信任的管理員。',
-    },
-    permissionEditor: {
-      ...system.settings.permissionEditor,
-      openView: '開啟「{{action}}」',
-      opensWith: '隨「{{action}}」顯示',
-      objectEnabled: '已開啟 {{enabled}} / {{total}}',
-      objectOff: '關閉',
-      sameAsView: '同檢視（{{scope}}）',
-      sameAsObjectView: '同{{object}}檢視（{{scope}}）',
-      needsView: '需要{{object}}檢視',
-      managed: '由應用程式管理',
-      unrestrictedTitle: '全部權限（不受限制）',
-      dismiss: '關閉提示',
-      noticeScopeReset_one: '{{actions}}已重新跟隨檢視範圍（{{view}}）。',
-      noticeScopeReset_other: '{{actions}}已重新跟隨檢視範圍（{{view}}）。',
-      noticeAutoEnabled: '也開啟了此項所需的{{actions}}。',
-      noticeTurnOnFirst_one:
-        '它需要{{actions}}，這一項不會自動開啟。請先開啟它。',
-      noticeTurnOnFirst_other:
-        '它需要{{actions}}，而這些不會自動開啟。請先開啟它們。',
-      noticeManagedRequirement_one:
-        '它需要{{actions}}，這一項由應用程式管理，無法在這裡開啟。',
-      noticeManagedRequirement_other:
-        '它需要{{actions}}，而這些由應用程式管理，無法在這裡開啟。',
-      noticeManagedDependent_one:
-        '沒有關閉任何項目：{{actions}}由應用程式管理且依賴它。',
-      noticeManagedDependent_other:
-        '沒有關閉任何項目：{{actions}}由應用程式管理且依賴它。',
-    },
   },
   actions: {
     ...system.actions,
@@ -2760,7 +2680,6 @@ const zhTW: AppResource = {
       tasks: '任務',
       approvals: '審批',
     },
-    sections: { support: '服務' },
     companies: { title: '公司' },
     contacts: { title: '聯絡人' },
     companyServices: { title: '客戶的服務' },
@@ -5486,6 +5405,13 @@ const zhTW: AppResource = {
     '@nocobase/app-plugin-connections': {
       page: {
         description: '支援系統和外部系統之間的所有連線，依用途分組。',
+      },
+    },
+    // What the deletion guard (`server/providers/support.ts`) asks for, said before it refuses.
+    '@nocobase/app-plugin-users': {
+      management: {
+        deleteHint:
+          '帳號將被刪除且無法再登入，此操作無法復原。如果此人還負責未完成的工單、任務、待簽核、公司或聯絡人，請先交接，否則無法刪除。',
       },
     },
   },

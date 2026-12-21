@@ -1,6 +1,10 @@
 import type { ConnectionsResource } from './en-US.js';
 
 const zhTW: ConnectionsResource = {
+  authz: {
+    settings: { connections: '連線' },
+    actions: { read: '檢視', manage: '管理' },
+  },
   navigation: {
     integrations: '整合',
     connections: '連線',

@@ -16,8 +16,8 @@ import {
 
 afterEach(cleanup);
 
-const manager: Grants = { 'settings:support.slack': ['read', 'update'] };
-const reader: Grants = { 'settings:support.slack': ['read'] };
+const manager: Grants = { 'resource:support.slack': ['read', 'update'] };
+const reader: Grants = { 'resource:support.slack': ['read'] };
 const unset = {
   configured: false,
   enabled: false,

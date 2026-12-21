@@ -1,5 +1,4 @@
 // The application's own copy in Brazilian Portuguese; same keys and order as `./en-US.ts`.
-import inbox from '../extensions/nocobase-inbox/locales/pt-BR.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/pt-BR.js';
 import type { AppResource } from './en-US.js';
 import system from './template/pt-BR.js';
@@ -2613,16 +2612,11 @@ const ptBR: AppResource = {
     },
   },
   ...system,
-  ...inbox,
   fileUi: {
     ...fileUi.fileUi,
     'files.previewUnavailable':
       'Este arquivo não pode ser visualizado aqui; baixe-o para abrir.',
   },
-  'inbox.description':
-    'Aprovações aguardando sua decisão e notificações para você.',
-  'inbox.outcomes.approved': 'Aprovada',
-  'inbox.outcomes.rejected': 'Rejeitada',
   integrations: {
     setUp: 'Configurar',
     manage: 'Gerenciar',
@@ -2863,54 +2857,11 @@ const ptBR: AppResource = {
   app: { ...system.app, title: 'NocoSupport' },
   'navigation.brandHome': 'Início do NocoSupport',
   'routeOverlay.openPage': 'Abrir página inteira',
+  // The template's wording before it dropped this key; the sign-in flow here still reads it.
+  'auth.preparingSession': 'Preparando sua sessão…',
   settings: {
     ...system.settings,
-    assignedRoles: 'Funções atribuídas',
-    backToSource: 'Voltar à página anterior',
-    editUser: 'Editar usuário',
-    noAssignedRoles: 'Nenhuma função atribuída',
-    noRoleAccess:
-      'Este usuário ainda pode entrar e usar o básico da conta. Nenhum acesso de negócio é concedido por funções.',
-    noRolesFound: 'Nenhuma função encontrada.',
-    revokeRoleHint: 'O acesso concedido pelas funções listadas será removido.',
-    revokeRoleTitle: 'Revogar funções de "{{name}}"?',
-    roleFilterIncomplete:
-      'Escolha um escopo de função e uma função, ou limpe os filtros.',
-    searchRoles: 'Pesquisar funções',
-    selectRoles: 'Selecionar funções',
-    total_one: '{{count}} usuário',
-    total_other: '{{count}} usuários',
-    usersDescription: 'Gerencie contas, acessos e sessões ativas.',
-    invalidEmail: 'Informe um endereço de e-mail válido',
-    userActionSaved: {
-      disable: 'Usuário "{{name}}" desativado',
-      enable: 'Usuário "{{name}}" ativado',
-      revokeSessions: 'Sessões ativas de "{{name}}" revogadas',
-    },
-    roleFilter: 'Filtrar por função',
-    disableTitle: 'Desativar o usuário "{{name}}"?',
-    disableHint:
-      'Este usuário não poderá entrar e as sessões existentes serão encerradas.',
-    enableTitle: 'Ativar o usuário "{{name}}"?',
-    enableHint: 'Este usuário poderá entrar novamente.',
-    revokeTitle: 'Revogar as sessões de "{{name}}"?',
-    revokeHint: 'Este usuário precisará entrar novamente.',
-    passwordPolicy: 'A senha não atende à política de senhas atual.',
     categories: { business: 'Configuração do negócio' },
-    resetPassword: {
-      action: 'Redefinir senha',
-      title: 'Redefinir a senha de "{{name}}"',
-      description:
-        'Informe a nova senha à pessoa por um meio seguro; ela pode alterá-la no menu da conta depois de entrar.',
-      new: 'Nova senha',
-      hint: 'Pelo menos 8 caracteres',
-      confirm: 'Confirmar nova senha',
-      save: 'Redefinir senha',
-      tooShort: 'A nova senha precisa ter pelo menos 8 caracteres',
-      tooLong: 'A nova senha pode ter no máximo 128 caracteres',
-      mismatch: 'As duas senhas não coincidem',
-      saved: 'A senha de "{{name}}" foi redefinida',
-    },
     userViews: {
       label: 'Tipos de conta',
       staff: 'Equipe',
@@ -2945,7 +2896,6 @@ const ptBR: AppResource = {
       tasks: 'Tarefas',
       approvals: 'Aprovações',
     },
-    sections: { support: 'Suporte' },
     companies: { title: 'Empresas' },
     contacts: { title: 'Contatos' },
     companyServices: { title: 'Serviços dos clientes' },
@@ -5894,6 +5844,13 @@ const ptBR: AppResource = {
       page: {
         description:
           'Tudo o que liga o sistema de suporte a outro, agrupado pela finalidade.',
+      },
+    },
+    // What the deletion guard (`server/providers/support.ts`) asks for, said before it refuses.
+    '@nocobase/app-plugin-users': {
+      management: {
+        deleteHint:
+          'A conta é removida e não poderá mais entrar. Esta ação não pode ser desfeita. Quem ainda é responsável por tickets abertos, tarefas, aprovações pendentes, empresas ou contatos não pode ser excluído: transfira-os antes.',
       },
     },
   },

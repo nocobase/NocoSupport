@@ -1,6 +1,6 @@
 import { realtimeClientToken } from '@nocobase/app-client';
 import type { ApiCall } from '@nocobase/app-testing/client';
-import enUSInbox from '../../client/extensions/nocobase-inbox/locales/en-US.js';
+import inAppNotification from '@nocobase/app-plugin-notification-in-app/client/plugin';
 import {
   cleanup,
   fireEvent,
@@ -145,7 +145,7 @@ const notices = [
 ];
 
 const deciding: Grants = {
-  'composite:support.approvals': ['view', 'decide'],
+  'resource:support.approvals': ['view', 'decide'],
 };
 
 let decisionsAnswer: () => unknown;
@@ -215,6 +215,7 @@ function render(
       grants,
       api,
       locale,
+      plugins: [inAppNotification()],
       services: (app) => {
         // Keep the realtime hooks real while opening no WebSocket in a page test.
         const realtime = app.container.resolve(realtimeClientToken);
@@ -330,16 +331,44 @@ describe('inbox: 审批待我处理', () => {
     ).toBe(false);
   });
 
-  it('is one list: no views to choose between and no kind filter, the unread count in their place', async () => {
+  it('lists the approvals still waiting on me under Pending, and leaves out the settled ones', async () => {
+    const user = userEvent.setup();
+    const settled = {
+      ...requested,
+      notificationId: 'n-5',
+      subject: { type: 'approval', id: 'a-2', label: 'A-13' },
+      data: {
+        approval: { id: 'a-2', number: 13, item: refund },
+        applicant: { id: 'u-li', name: 'Zhao Min' },
+      },
+      resolvedAt: '2026-10-30T09:30:00.000Z',
+    };
+    const approvals = [
+      requestedMessage,
+      { ...requestedMessage, id: 'm-5', notificationId: 'n-5' },
+    ];
+    noticesAnswer = () => ({ data: [requested, settled, ...notices] });
+    // The waiting approvals are found even when the first page of the inbox does not hold them.
+    messagesAnswer = ({ query }) => ({
+      data: query?.category === 'support-approvals' ? approvals : messages,
+      meta: {},
+    });
+    await render('/inbox');
+    await user.click(await screen.findByRole('tab', { name: /Pending/u }));
+    expect(
+      await screen.findByText(/Li Lei submitted it for your decision/u),
+    ).toBeVisible();
+    expect(screen.queryByText(/Zhao Min/u)).toBeNull();
+    expect(screen.queryByText(/Wang Fang assigned it to you/u)).toBeNull();
+    expect(screen.getByLabelText('1 waiting')).toBeVisible();
+  });
+
+  it('counts the unread ones on their tab and leads to the notification settings', async () => {
     await render('/inbox');
     expect(
       (await screen.findAllByText(/Wang Fang assigned it to you/u))[0],
     ).toBeVisible();
-    expect(screen.queryByRole('tab')).toBeNull();
-    expect(
-      screen.queryByRole('combobox', { name: enUSInbox['inbox.kinds.label'] }),
-    ).toBeNull();
-    expect(await screen.findByText('1 unread')).toBeVisible();
+    expect(await screen.findByLabelText('1 unread')).toBeVisible();
     expect(
       screen.getByRole('button', { name: 'Notification settings' }),
     ).toHaveAttribute('href', '/me/notifications');
@@ -362,11 +391,12 @@ describe('inbox: 审批待我处理', () => {
     )[0];
     expect(notice).toBeVisible();
     messagesAnswer = () => apiError(500);
-    fireEvent.focus(window);
+    // The inbox reads again once the browser is back online.
+    fireEvent(window, new Event('online'));
     // The items' query retries first, as every query of this cache does.
     expect(
       await screen.findByText(
-        enUSInbox['inbox.refreshFailed'],
+        'Some inbox details could not be loaded.',
         {},
         { timeout: 15_000 },
       ),
@@ -383,13 +413,13 @@ describe('inbox: 审批待我处理', () => {
     });
     await render('/inbox');
     const more = await screen.findByRole('button', {
-      name: enUSInbox['inbox.loadMore'],
+      name: 'Load more',
     });
     messagesAnswer = () => apiError(500);
     await userEvent.click(more);
     expect(
       await screen.findByText(
-        enUSInbox['inbox.loadMoreFailed'],
+        'Some inbox details could not be loaded.',
         {},
         { timeout: 15_000 },
       ),
@@ -397,7 +427,6 @@ describe('inbox: 审批待我处理', () => {
     expect(
       screen.getAllByText(/Wang Fang assigned it to you/u)[0],
     ).toBeVisible();
-    expect(screen.queryByText(enUSInbox['inbox.refreshFailed'])).toBeNull();
   }, 20_000);
 });
 
@@ -405,7 +434,7 @@ describe('sidebar counts', () => {
   it('counts the web form’s waiting requests for who may read them, and nothing for anyone else', async () => {
     await render('/shell', {
       ...deciding,
-      'settings:support.formRequests': ['read'],
+      'resource:support.formRequests': ['read'],
     });
     await waitFor(() =>
       expect(screen.getByTestId('shell-forms')).toHaveTextContent('3'),
@@ -520,6 +549,17 @@ describe('inbox: review additions', () => {
     ).toBeVisible();
     expect(screen.getByText('Select an item to view it')).toBeVisible();
     expect(screen.queryByText('工单分给你')).toBeNull();
+  });
+
+  it('picks the first item with j, and opens nothing with Enter before that', async () => {
+    await render('/inbox', {});
+    await screen.findAllByText(/Wang Fang assigned it to you/u);
+    fireEvent.keyDown(document.body, { key: 'Enter' });
+    expect(location()).toBe('/inbox');
+    fireEvent.keyDown(document.body, { key: 'j' });
+    await waitFor(() => expect(location()).toBe('/inbox?item=m-1'));
+    fireEvent.keyDown(document.body, { key: 'j' });
+    await waitFor(() => expect(location()).toBe('/inbox?item=m-2'));
   });
 
   it('words an assignment by a rule', async () => {

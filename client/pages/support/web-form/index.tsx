@@ -138,7 +138,7 @@ export default function WebFormPage({
 } = {}): ReactElement {
   const { t } = useTranslation();
   const can = useCan({
-    resource: { type: 'settings', id: 'support.webForm' },
+    resource: { type: 'resource', id: 'support.webForm' },
     action: 'update',
   });
   const setting = useListData<{ data: Setting }>('supportSettings/webForm');

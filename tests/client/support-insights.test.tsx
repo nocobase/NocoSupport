@@ -20,7 +20,7 @@ beforeAll(() => {
 
 const copy = enUS.insights;
 const report = copy.reportTab;
-const reader: Grants = { 'settings:support.agent': ['read'] };
+const reader: Grants = { 'resource:support.agent': ['read'] };
 
 const figures = (tickets: number) => ({
   tickets,

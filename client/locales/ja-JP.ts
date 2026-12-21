@@ -1,5 +1,4 @@
 // Japanese copy of the application.
-import inbox from '../extensions/nocobase-inbox/locales/ja-JP.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/ja-JP.js';
 import type { AppResource } from './en-US.js';
 import system from './template/ja-JP.js';
@@ -2586,15 +2585,11 @@ const jaJP: AppResource = {
     },
   },
   ...system,
-  ...inbox,
   fileUi: {
     ...fileUi.fileUi,
     'files.previewUnavailable':
       'このファイルはここではプレビューできません。ダウンロードして開いてください。',
   },
-  'inbox.description': 'あなたの判断を待つ承認と、あなた宛ての通知。',
-  'inbox.outcomes.approved': '承認済み',
-  'inbox.outcomes.rejected': '却下',
   integrations: {
     setUp: '設定',
     manage: '管理',
@@ -2833,55 +2828,11 @@ const jaJP: AppResource = {
   app: { ...system.app, title: 'NocoSupport' },
   'navigation.brandHome': 'NocoSupport ホーム',
   'routeOverlay.openPage': 'ページ全体で開く',
+  // The template's wording before it dropped this key; the sign-in flow here still reads it.
+  'auth.preparingSession': 'セッションを準備しています…',
   settings: {
     ...system.settings,
-    assignedRoles: '割り当て済みのロール',
-    backToSource: '前のページに戻る',
-    editUser: 'ユーザーを編集',
-    noAssignedRoles: '割り当て済みのロールはありません',
-    noRoleAccess:
-      'このユーザーはサインインしてアカウントの基本機能を使えますが、ロールによる業務へのアクセスは付与されていません。',
-    noRolesFound: 'ロールが見つかりません。',
-    revokeRoleHint: '一覧のロールで付与されたアクセスが削除されます。',
-    revokeRoleTitle: '「{{name}}」からロールを取り消しますか？',
-    roleFilterIncomplete:
-      'ロールの範囲とロールの両方を選ぶか、フィルターをクリアしてください。',
-    searchRoles: 'ロールを検索',
-    selectRoles: 'ロールを選択',
-    total_one: '{{count}} 人のユーザー',
-    total_other: '{{count}} 人のユーザー',
-    usersDescription:
-      'アカウント、アクセス、アクティブなセッションを管理します。',
-    invalidEmail: '有効なメールアドレスを入力してください',
-    userActionSaved: {
-      disable: 'ユーザー「{{name}}」を無効にしました',
-      enable: 'ユーザー「{{name}}」を有効にしました',
-      revokeSessions: '「{{name}}」のアクティブなセッションを取り消しました',
-    },
-    roleFilter: 'ロールで絞り込む',
-    disableTitle: 'ユーザー「{{name}}」を無効にしますか？',
-    disableHint:
-      'このユーザーはサインインできなくなり、既存のセッションは終了します。',
-    enableTitle: 'ユーザー「{{name}}」を有効にしますか？',
-    enableHint: 'このユーザーは再びサインインできるようになります。',
-    revokeTitle: '「{{name}}」のセッションを取り消しますか？',
-    revokeHint: 'このユーザーは再度サインインする必要があります。',
-    passwordPolicy: 'パスワードが現在のパスワードポリシーを満たしていません。',
     categories: { business: '業務設定' },
-    resetPassword: {
-      action: 'パスワードをリセット',
-      title: '「{{name}}」のパスワードをリセット',
-      description:
-        '新しいパスワードは安全な方法で本人に伝えてください。サインイン後、アカウントメニューから変更できます。',
-      new: '新しいパスワード',
-      hint: '8 文字以上',
-      confirm: '新しいパスワードの確認',
-      save: 'パスワードをリセット',
-      tooShort: '新しいパスワードは 8 文字以上にしてください',
-      tooLong: '新しいパスワードは 128 文字以内にしてください',
-      mismatch: '2 つのパスワードが一致しません',
-      saved: '「{{name}}」のパスワードをリセットしました',
-    },
     userViews: {
       label: 'アカウントの種類',
       staff: 'スタッフ',
@@ -2916,7 +2867,6 @@ const jaJP: AppResource = {
       tasks: 'タスク',
       approvals: '承認',
     },
-    sections: { support: 'サポート' },
     companies: { title: '会社' },
     contacts: { title: '連絡先' },
     companyServices: { title: '顧客のサービス' },
@@ -5829,6 +5779,13 @@ const jaJP: AppResource = {
       page: {
         description:
           'サポートシステムとほかのシステムをつなぐすべてのものを、用途ごとにまとめています。',
+      },
+    },
+    // What the deletion guard (`server/providers/support.ts`) asks for, said before it refuses.
+    '@nocobase/app-plugin-users': {
+      management: {
+        deleteHint:
+          'アカウントは削除され、ログインできなくなります。この操作は元に戻せません。未完了のチケットやタスク、承認待ち、会社、連絡先を担当している人は削除できません。先に引き継いでください。',
       },
     },
   },
