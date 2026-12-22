@@ -3,7 +3,7 @@
   "private": true,
   "displayName": "GitHub",
   "description": "GitHub as an issue tracker: the connection (token, webhook secret), its webhook, its issues and pull requests, and a read client for agents.",
-  "version": "0.0.1",
+  "version": "1.0.0-beta.1",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -135,5 +135,35 @@
   },
   "dependencies": {
     "zod": "^4.6.6"
+  },
+  "nocobase": {
+    "title": {
+      "en-US": "GitHub",
+      "zh-CN": "GitHub",
+      "zh-TW": "GitHub",
+      "de-DE": "GitHub",
+      "es-ES": "GitHub",
+      "fr-FR": "GitHub",
+      "id-ID": "GitHub",
+      "ja-JP": "GitHub",
+      "ko-KR": "GitHub",
+      "pt-BR": "GitHub",
+      "ru-RU": "GitHub",
+      "vi-VN": "GitHub"
+    },
+    "description": {
+      "en-US": "Let records follow GitHub issues",
+      "zh-CN": "让记录跟随 GitHub Issue 的进展",
+      "zh-TW": "讓記錄跟隨 GitHub Issue 的進展",
+      "de-DE": "Datensätze können Issues in GitHub folgen",
+      "es-ES": "Permite que los registros sigan incidencias de GitHub",
+      "fr-FR": "Permettre aux enregistrements de suivre des tickets GitHub",
+      "id-ID": "Biarkan catatan mengikuti issue GitHub",
+      "ja-JP": "レコードから GitHub の Issue をフォロー",
+      "ko-KR": "레코드가 GitHub 이슈를 팔로우하도록 하기",
+      "pt-BR": "Permita que os registros acompanhem issues do GitHub",
+      "ru-RU": "Записи могут следить за задачами GitHub",
+      "vi-VN": "Cho phép bản ghi theo dõi issue GitHub"
+    }
   }
 }

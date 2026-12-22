@@ -3,7 +3,7 @@
   "private": true,
   "displayName": "Jira",
   "description": "Jira Cloud as an issue tracker: the connection (site, email, API token, webhook secret), its webhook and its work items.",
-  "version": "0.0.1",
+  "version": "1.0.0-beta.1",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -135,5 +135,35 @@
   },
   "dependencies": {
     "zod": "^4.6.6"
+  },
+  "nocobase": {
+    "title": {
+      "en-US": "Jira",
+      "zh-CN": "Jira",
+      "zh-TW": "Jira",
+      "de-DE": "Jira",
+      "es-ES": "Jira",
+      "fr-FR": "Jira",
+      "id-ID": "Jira",
+      "ja-JP": "Jira",
+      "ko-KR": "Jira",
+      "pt-BR": "Jira",
+      "ru-RU": "Jira",
+      "vi-VN": "Jira"
+    },
+    "description": {
+      "en-US": "Let records follow Jira issues",
+      "zh-CN": "让记录跟随 Jira Issue 的进展",
+      "zh-TW": "讓記錄跟隨 Jira Issue 的進展",
+      "de-DE": "Datensätze können Issues in Jira folgen",
+      "es-ES": "Permite que los registros sigan incidencias de Jira",
+      "fr-FR": "Permettre aux enregistrements de suivre des tickets Jira",
+      "id-ID": "Biarkan catatan mengikuti issue Jira",
+      "ja-JP": "レコードから Jira の Issue をフォロー",
+      "ko-KR": "레코드가 Jira 이슈를 팔로우하도록 하기",
+      "pt-BR": "Permita que os registros acompanhem issues do Jira",
+      "ru-RU": "Записи могут следить за задачами Jira",
+      "vi-VN": "Cho phép bản ghi theo dõi issue Jira"
+    }
   }
 }

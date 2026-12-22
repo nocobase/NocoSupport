@@ -3,7 +3,7 @@
   "private": true,
   "displayName": "Linear",
   "description": "Linear as an issue tracker: the connection (API key, webhook secret), its webhook and its issues.",
-  "version": "0.0.1",
+  "version": "1.0.0-beta.1",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -135,5 +135,35 @@
   },
   "dependencies": {
     "zod": "^4.6.6"
+  },
+  "nocobase": {
+    "title": {
+      "en-US": "Linear",
+      "zh-CN": "Linear",
+      "zh-TW": "Linear",
+      "de-DE": "Linear",
+      "es-ES": "Linear",
+      "fr-FR": "Linear",
+      "id-ID": "Linear",
+      "ja-JP": "Linear",
+      "ko-KR": "Linear",
+      "pt-BR": "Linear",
+      "ru-RU": "Linear",
+      "vi-VN": "Linear"
+    },
+    "description": {
+      "en-US": "Let records follow Linear issues",
+      "zh-CN": "让记录跟随 Linear Issue 的进展",
+      "zh-TW": "讓記錄跟隨 Linear Issue 的進展",
+      "de-DE": "Datensätze können Issues in Linear folgen",
+      "es-ES": "Permite que los registros sigan incidencias de Linear",
+      "fr-FR": "Permettre aux enregistrements de suivre des tickets Linear",
+      "id-ID": "Biarkan catatan mengikuti issue Linear",
+      "ja-JP": "レコードから Linear の Issue をフォロー",
+      "ko-KR": "레코드가 Linear 이슈를 팔로우하도록 하기",
+      "pt-BR": "Permita que os registros acompanhem issues do Linear",
+      "ru-RU": "Записи могут следить за задачами Linear",
+      "vi-VN": "Cho phép bản ghi theo dõi issue Linear"
+    }
   }
 }

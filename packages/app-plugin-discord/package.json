@@ -3,7 +3,7 @@
   "private": true,
   "displayName": "Discord",
   "description": "Discord as a messaging and notification platform: Gateway connection, threads, attachments, the discord notification channel type, channel webhooks and the connection settings forms.",
-  "version": "0.0.1",
+  "version": "1.0.0-beta.1",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -144,5 +144,35 @@
     "typescript": "^7.0.2",
     "vitest": "4.1.12",
     "ws": "^8.22.0"
+  },
+  "nocobase": {
+    "title": {
+      "en-US": "Discord",
+      "zh-CN": "Discord",
+      "zh-TW": "Discord",
+      "de-DE": "Discord",
+      "es-ES": "Discord",
+      "fr-FR": "Discord",
+      "id-ID": "Discord",
+      "ja-JP": "Discord",
+      "ko-KR": "Discord",
+      "pt-BR": "Discord",
+      "ru-RU": "Discord",
+      "vi-VN": "Discord"
+    },
+    "description": {
+      "en-US": "Receive and answer Discord messages, and send notifications there",
+      "zh-CN": "接收并回复 Discord 消息，也能往那里发通知",
+      "zh-TW": "接收並回覆 Discord 訊息，也能往那裡傳送通知",
+      "de-DE": "Nachrichten aus Discord empfangen und beantworten und Benachrichtigungen dorthin senden",
+      "es-ES": "Recibe y responde mensajes de Discord y envía allí notificaciones",
+      "fr-FR": "Recevoir les messages Discord, y répondre et y envoyer des notifications",
+      "id-ID": "Terima dan balas pesan Discord, serta kirim notifikasi ke sana",
+      "ja-JP": "Discord のメッセージを受信して返信し、通知も送信",
+      "ko-KR": "Discord 메시지를 받고 답장하며 알림도 보내기",
+      "pt-BR": "Receba e responda mensagens do Discord e envie notificações para lá",
+      "ru-RU": "Получение сообщений Discord, ответы на них и отправка туда уведомлений",
+      "vi-VN": "Nhận và trả lời tin nhắn Discord, đồng thời gửi thông báo tới đó"
+    }
   }
 }

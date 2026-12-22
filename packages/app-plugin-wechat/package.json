@@ -3,7 +3,7 @@
   "private": true,
   "displayName": "WeCom",
   "description": "WeCom (WeChat Work) Customer Service as a messaging platform: encrypted callback, message sync, media and the connection settings form.",
-  "version": "0.0.1",
+  "version": "1.0.0-beta.1",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -135,5 +135,35 @@
     "tw-animate-css": "1.4.0",
     "typescript": "^7.0.2",
     "vitest": "4.1.12"
+  },
+  "nocobase": {
+    "title": {
+      "en-US": "WeCom",
+      "zh-CN": "企业微信",
+      "zh-TW": "企業微信",
+      "de-DE": "WeCom",
+      "es-ES": "WeCom",
+      "fr-FR": "WeCom",
+      "id-ID": "WeCom",
+      "ja-JP": "WeCom",
+      "ko-KR": "WeCom",
+      "pt-BR": "WeCom",
+      "ru-RU": "WeCom",
+      "vi-VN": "WeCom"
+    },
+    "description": {
+      "en-US": "Answer customers who write to you in WeChat",
+      "zh-CN": "回复在微信里联系你的客户",
+      "zh-TW": "回覆在微信裡聯絡你的客戶",
+      "de-DE": "Kunden antworten, die Ihnen in WeChat schreiben",
+      "es-ES": "Responde a los clientes que te escriben en WeChat",
+      "fr-FR": "Répondre aux clients qui vous écrivent dans WeChat",
+      "id-ID": "Balas pelanggan yang menghubungi Anda di WeChat",
+      "ja-JP": "WeChat で連絡してきた顧客に返信",
+      "ko-KR": "WeChat으로 문의하는 고객에게 답장하기",
+      "pt-BR": "Responda aos clientes que escrevem para você no WeChat",
+      "ru-RU": "Ответы клиентам, которые пишут вам в WeChat",
+      "vi-VN": "Trả lời khách hàng nhắn cho bạn trên WeChat"
+    }
   }
 }

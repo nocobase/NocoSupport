@@ -3,7 +3,7 @@
   "private": true,
   "displayName": "Issue tracking",
   "description": "Links business records to issues on GitHub, Linear, Jira and other trackers, and keeps each link's snapshot current through webhooks and a schedule.",
-  "version": "0.0.1",
+  "version": "1.0.0-beta.1",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -67,5 +67,35 @@
     "prettier": "3.9.10",
     "typescript": "^7.0.2",
     "vitest": "4.1.12"
+  },
+  "nocobase": {
+    "title": {
+      "en-US": "Issue tracking",
+      "zh-CN": "Issue 跟踪",
+      "zh-TW": "Issue 追蹤",
+      "de-DE": "Issue-Verfolgung",
+      "es-ES": "Seguimiento de incidencias",
+      "fr-FR": "Suivi des tickets",
+      "id-ID": "Pelacakan issue",
+      "ja-JP": "Issue トラッキング",
+      "ko-KR": "이슈 추적",
+      "pt-BR": "Acompanhamento de issues",
+      "ru-RU": "Отслеживание задач",
+      "vi-VN": "Theo dõi issue"
+    },
+    "description": {
+      "en-US": "Link records to issues on other platforms and keep their status current",
+      "zh-CN": "把记录关联到其他平台的 Issue，并同步最新状态",
+      "zh-TW": "將記錄關聯到其他平台的 Issue，並同步最新狀態",
+      "de-DE": "Datensätze mit Issues auf anderen Plattformen verknüpfen und deren Status aktuell halten",
+      "es-ES": "Vincula registros con incidencias de otras plataformas y mantén su estado al día",
+      "fr-FR": "Lier des enregistrements à des tickets d’autres plateformes et tenir leur état à jour",
+      "id-ID": "Tautkan catatan ke issue di platform lain dan jaga statusnya tetap terkini",
+      "ja-JP": "レコードを他のプラットフォームの Issue に関連付け、状態を最新に保つ",
+      "ko-KR": "레코드를 다른 플랫폼의 이슈와 연결하고 상태를 최신으로 유지하기",
+      "pt-BR": "Vincule registros a issues de outras plataformas e mantenha o estado atualizado",
+      "ru-RU": "Связь записей с задачами на других платформах и актуальное состояние этих задач",
+      "vi-VN": "Liên kết bản ghi với issue trên nền tảng khác và luôn cập nhật trạng thái"
+    }
   }
 }

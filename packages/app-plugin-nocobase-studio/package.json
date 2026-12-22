@@ -3,7 +3,7 @@
   "private": true,
   "displayName": "NocoBase Studio",
   "description": "NocoBase Studio as an issue tracker: the connection (server, API key) and its issues, read on a schedule.",
-  "version": "0.0.1",
+  "version": "1.0.0-beta.1",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -127,5 +127,35 @@
   },
   "dependencies": {
     "zod": "^4.6.6"
+  },
+  "nocobase": {
+    "title": {
+      "en-US": "NocoBase Studio",
+      "zh-CN": "NocoBase Studio",
+      "zh-TW": "NocoBase Studio",
+      "de-DE": "NocoBase Studio",
+      "es-ES": "NocoBase Studio",
+      "fr-FR": "NocoBase Studio",
+      "id-ID": "NocoBase Studio",
+      "ja-JP": "NocoBase Studio",
+      "ko-KR": "NocoBase Studio",
+      "pt-BR": "NocoBase Studio",
+      "ru-RU": "NocoBase Studio",
+      "vi-VN": "NocoBase Studio"
+    },
+    "description": {
+      "en-US": "Let records follow NocoBase Studio issues",
+      "zh-CN": "让记录跟随 NocoBase Studio Issue 的进展",
+      "zh-TW": "讓記錄跟隨 NocoBase Studio Issue 的進展",
+      "de-DE": "Datensätze können Issues in NocoBase Studio folgen",
+      "es-ES": "Permite que los registros sigan incidencias de NocoBase Studio",
+      "fr-FR": "Permettre aux enregistrements de suivre des tickets NocoBase Studio",
+      "id-ID": "Biarkan catatan mengikuti issue NocoBase Studio",
+      "ja-JP": "レコードから NocoBase Studio の Issue をフォロー",
+      "ko-KR": "레코드가 NocoBase Studio 이슈를 팔로우하도록 하기",
+      "pt-BR": "Permita que os registros acompanhem issues do NocoBase Studio",
+      "ru-RU": "Записи могут следить за задачами NocoBase Studio",
+      "vi-VN": "Cho phép bản ghi theo dõi issue NocoBase Studio"
+    }
   }
 }
