@@ -8,6 +8,21 @@ const idID: AppServerResource = {
       description:
         'Menghapus tanda terima kedaluwarsa yang mencegah pengiriman ganda.',
     },
+    reminders: {
+      title: 'Pengingat Support',
+      description:
+        'Setiap lima menit: memberi tahu satu kali penanggung jawab tiket tentang peringatan dan pelanggaran SLA, penanggung jawab tugas tentang tugas yang jatuh tempo dalam 24 jam, dan penanggung jawab perusahaan tentang layanan yang berakhir dalam 30 hari; mencoba lagi notifikasi kotak masuk yang gagal; serta memposting tiket yang melanggar SLA dan yang belum ditugaskan ke kanal obrolan dalam aturan notifikasi kanal.',
+    },
+    fileCleanup: {
+      title: 'Pembersihan lampiran',
+      description:
+        'Setiap jam: menghapus unggahan yang tidak dilampirkan siapa pun dalam 24 jam, termasuk objek yang tersimpan.',
+    },
+    knowledgeSync: {
+      title: 'Sinkronisasi dokumen eksternal',
+      description:
+        'Setiap jam: membaca ulang setiap sumber dokumen eksternal yang sudah tiba giliran harian atau mingguannya, dan menyimpan halamannya sebagai artikel bantuan.',
+    },
   },
   accounts: {
     chatServiceAccount:

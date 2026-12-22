@@ -8,6 +8,21 @@ const frFR: AppServerResource = {
       description:
         'Supprime les reçus expirés qui évitent les envois en double.',
     },
+    reminders: {
+      title: 'Rappels du support',
+      description:
+        'Toutes les cinq minutes : signale une seule fois aux responsables des tickets les alertes et dépassements de SLA, aux responsables des tâches celles à échéance sous 24 heures et aux responsables des entreprises les services qui se terminent sous 30 jours ; réessaie les notifications de la boîte de réception en échec et publie les tickets en dépassement de SLA et non assignés dans les canaux de discussion des règles de notification.',
+    },
+    fileCleanup: {
+      title: 'Nettoyage des pièces jointes',
+      description:
+        'Toutes les heures : supprime les fichiers téléversés que personne n’a joints sous 24 heures, y compris les objets stockés.',
+    },
+    knowledgeSync: {
+      title: 'Synchronisation des documents externes',
+      description:
+        'Toutes les heures : relit les sources de documents externes dont la synchronisation quotidienne ou hebdomadaire est arrivée à échéance et enregistre leurs pages comme articles d’aide.',
+    },
   },
   accounts: {
     chatServiceAccount:

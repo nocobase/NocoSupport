@@ -24,6 +24,7 @@ import {
 } from '../support/inbox.js';
 import { supportNotificationKinds } from '../support/notification-kinds.js';
 import { sweepReminders, type SweepResult } from '../support/inbox-senders.js';
+import { scheduleLabels } from '../support/schedule-texts.js';
 import { supportChannelNotificationsToken } from './support-channel-notifications.js';
 
 /** The inbox's server side, for the scheduled task and for tests: send what is pending, and find what is due. */
@@ -182,9 +183,7 @@ export default class InboxProvider extends ServiceProvider<Application> {
     });
     scheduler.defineSchedule({
       key: REMINDERS_SCHEDULE,
-      title: 'Support reminders',
-      description:
-        'Every five minutes: tells ticket owners of SLA warnings and breaches, task owners of tasks due within 24 hours and company owners of services ending within 30 days, each once, retries inbox notifications that failed, and posts SLA breaches and unassigned tickets to the chat channels of the channel notification rules.',
+      ...scheduleLabels('reminders'),
       schedule: { cron: '*/5 * * * *', timezone: 'UTC' },
       target: { type: REMINDERS_TARGET, config: {} },
     });

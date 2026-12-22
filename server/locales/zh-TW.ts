@@ -7,6 +7,21 @@ const zhTW: AppServerResource = {
       title: '清理提交回執',
       description: '刪除用於防止重複提交的過期回執。',
     },
+    reminders: {
+      title: '工單與任務提醒',
+      description:
+        '每 5 分鐘執行一次：把 SLA 預警和逾時告訴工單負責人，把 24 小時內到期的任務告訴任務負責人，把 30 天內到期的服務告訴公司負責人，每件事只提醒一次；重試傳送失敗的站內信；並依管道通知規則，把 SLA 逾時和無人認領的工單傳到聊天頻道。',
+    },
+    fileCleanup: {
+      title: '附件清理',
+      description:
+        '每小時執行一次：刪除上傳後 24 小時內沒有被使用的檔案，包括儲存空間中的檔案。',
+    },
+    knowledgeSync: {
+      title: '外部文件同步',
+      description:
+        '每小時執行一次：重新讀取到了每天或每週同步時間的外部文件來源，並把其中的頁面儲存為說明文章。',
+    },
   },
   accounts: {
     chatServiceAccount:

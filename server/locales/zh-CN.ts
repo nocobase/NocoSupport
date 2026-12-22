@@ -6,6 +6,21 @@ const zhCN: AppServerResource = {
       title: '清理提交回执',
       description: '删除用于防止重复提交的过期回执。',
     },
+    reminders: {
+      title: '工单与任务提醒',
+      description:
+        '每 5 分钟运行一次：把 SLA 预警和超时告诉工单负责人，把 24 小时内到期的任务告诉任务负责人，把 30 天内到期的服务告诉公司负责人，每件事只提醒一次；重试发送失败的站内信；并按渠道通知规则，把 SLA 超时和无人认领的工单发到聊天频道。',
+    },
+    fileCleanup: {
+      title: '附件清理',
+      description:
+        '每小时运行一次：删除上传后 24 小时内没有被使用的文件，包括存储中的文件。',
+    },
+    knowledgeSync: {
+      title: '外部文档同步',
+      description:
+        '每小时运行一次：重新读取到了每天或每周同步时间的外部文档来源，并把其中的页面保存为帮助文章。',
+    },
   },
   accounts: {
     chatServiceAccount:

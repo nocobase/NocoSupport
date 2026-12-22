@@ -13,8 +13,8 @@ import {
   cleanupUnattached,
   FILES_DISK,
   filesRuntime,
-  UNATTACHED_RETENTION_HOURS,
 } from '../support/files.js';
+import { scheduleLabels } from '../support/schedule-texts.js';
 
 export interface SupportFiles {
   /** Deletes the uploads nobody attached within the retention, as of `now`; answers how many. */
@@ -82,8 +82,7 @@ export default class FilesProvider extends ServiceProvider<Application> {
     });
     scheduler.defineSchedule({
       key: CLEANUP_SCHEDULE,
-      title: 'Attachment cleanup',
-      description: `Every hour: deletes the uploads nobody attached within ${UNATTACHED_RETENTION_HOURS} hours, their stored objects included.`,
+      ...scheduleLabels('fileCleanup'),
       schedule: { cron: '17 * * * *', timezone: 'UTC' },
       target: { type: CLEANUP_TARGET, config: {} },
     });

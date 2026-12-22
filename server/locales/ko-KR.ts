@@ -7,6 +7,21 @@ const koKR: AppServerResource = {
       title: '제출 기록 정리',
       description: '중복 제출을 막는 데 쓰인 만료된 기록을 삭제합니다.',
     },
+    reminders: {
+      title: 'Support 알림',
+      description:
+        '5분마다 실행합니다. SLA 경고와 위반은 티켓 담당자에게, 24시간 안에 마감되는 작업은 작업 담당자에게, 30일 안에 종료되는 서비스는 회사 담당자에게 각각 한 번씩 알립니다. 전송에 실패한 받은편지함 알림을 다시 시도하고, 채널 알림 규칙에 따라 SLA 위반 티켓과 미배정 티켓을 채팅 채널에 게시합니다.',
+    },
+    fileCleanup: {
+      title: '첨부 파일 정리',
+      description:
+        '매시간 실행합니다. 업로드한 뒤 24시간 안에 첨부되지 않은 파일을 저장소의 파일까지 포함해 삭제합니다.',
+    },
+    knowledgeSync: {
+      title: '외부 문서 동기화',
+      description:
+        '매시간 실행합니다. 매일 또는 매주 동기화할 때가 된 외부 문서 소스를 다시 읽고, 그 페이지를 도움말 문서로 저장합니다.',
+    },
   },
   accounts: {
     chatServiceAccount:

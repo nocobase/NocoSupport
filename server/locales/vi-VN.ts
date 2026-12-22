@@ -7,6 +7,21 @@ const viVN: AppServerResource = {
       title: 'Dọn biên nhận gửi',
       description: 'Xóa các biên nhận hết hạn dùng để tránh gửi trùng.',
     },
+    reminders: {
+      title: 'Nhắc nhở Support',
+      description:
+        'Mỗi năm phút: báo một lần cho người phụ trách ticket về cảnh báo và vi phạm SLA, người phụ trách tác vụ về tác vụ đến hạn trong 24 giờ và người phụ trách công ty về dịch vụ kết thúc trong 30 ngày; thử lại các thông báo hộp thư gửi thất bại và đăng ticket vi phạm SLA cùng ticket chưa được giao lên các kênh chat theo quy tắc thông báo kênh.',
+    },
+    fileCleanup: {
+      title: 'Dọn dẹp tệp đính kèm',
+      description:
+        'Mỗi giờ: xóa các tệp đã tải lên mà không ai đính kèm trong vòng 24 giờ, kể cả tệp trong kho lưu trữ.',
+    },
+    knowledgeSync: {
+      title: 'Đồng bộ tài liệu bên ngoài',
+      description:
+        'Mỗi giờ: đọc lại từng nguồn tài liệu bên ngoài đã đến lượt đồng bộ hằng ngày hoặc hằng tuần và lưu các trang của nguồn thành bài viết trợ giúp.',
+    },
   },
   accounts: {
     chatServiceAccount:

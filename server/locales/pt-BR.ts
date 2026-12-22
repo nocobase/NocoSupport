@@ -7,6 +7,21 @@ const ptBR: AppServerResource = {
       title: 'Limpar os recibos de envio',
       description: 'Exclui os recibos expirados que evitam envios duplicados.',
     },
+    reminders: {
+      title: 'Lembretes do suporte',
+      description:
+        'A cada cinco minutos: avisa uma única vez os responsáveis pelos tickets sobre alertas e violações de SLA, os responsáveis pelas tarefas sobre as que vencem em 24 horas e os responsáveis pelas empresas sobre os serviços que terminam em 30 dias; tenta de novo as notificações da caixa de entrada que falharam e publica os tickets com SLA violado e sem responsável nos canais de chat das regras de notificação.',
+    },
+    fileCleanup: {
+      title: 'Limpeza de anexos',
+      description:
+        'A cada hora: exclui os arquivos enviados que ninguém anexou em 24 horas, incluindo os objetos armazenados.',
+    },
+    knowledgeSync: {
+      title: 'Sincronização de documentos externos',
+      description:
+        'A cada hora: lê de novo as fontes de documentos externos cuja sincronização diária ou semanal chegou e salva suas páginas como artigos de ajuda.',
+    },
   },
   accounts: {
     chatServiceAccount:

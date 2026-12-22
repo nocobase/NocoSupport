@@ -24,6 +24,7 @@ import {
   syncDue,
   type SyncDeps,
 } from '../support/knowledge-sources/sync.js';
+import { scheduleLabels } from '../support/schedule-texts.js';
 
 export interface SupportKnowledgeSources {
   /** Starts a source's sync and answers at once; false when it is already running, or gone. */
@@ -114,9 +115,7 @@ export default class SupportKnowledgeSourcesProvider extends ServiceProvider<App
     });
     scheduler.defineSchedule({
       key: SYNC_SCHEDULE,
-      title: 'External document sync',
-      description:
-        'Every hour: reads again each external document source whose daily or weekly turn came, and keeps its pages as help articles.',
+      ...scheduleLabels('knowledgeSync'),
       schedule: { cron: '41 * * * *', timezone: 'UTC' },
       target: { type: SYNC_TARGET, config: {} },
     });

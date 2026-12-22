@@ -8,6 +8,21 @@ const deDE: AppServerResource = {
       description:
         'Löscht abgelaufene Belege, die doppelte Übermittlungen verhindern.',
     },
+    reminders: {
+      title: 'Support-Erinnerungen',
+      description:
+        'Alle fünf Minuten: informiert je einmal die Zuständigen der Tickets über SLA-Warnungen und -Verletzungen, die Zuständigen der Aufgaben über solche, die innerhalb von 24 Stunden fällig sind, und die Zuständigen der Unternehmen über Leistungen, die innerhalb von 30 Tagen enden; versucht fehlgeschlagene Posteingangsbenachrichtigungen erneut und postet Tickets mit SLA-Verletzung und nicht zugewiesene Tickets in die Chatkanäle der Benachrichtigungsregeln.',
+    },
+    fileCleanup: {
+      title: 'Anhänge bereinigen',
+      description:
+        'Stündlich: löscht hochgeladene Dateien, die innerhalb von 24 Stunden niemand angehängt hat, einschließlich der gespeicherten Objekte.',
+    },
+    knowledgeSync: {
+      title: 'Synchronisierung externer Dokumente',
+      description:
+        'Stündlich: liest jede externe Dokumentquelle neu ein, deren tägliche oder wöchentliche Synchronisierung ansteht, und speichert ihre Seiten als Hilfeartikel.',
+    },
   },
   accounts: {
     chatServiceAccount:

@@ -10,6 +10,21 @@ const enUS = {
       description:
         'Delete expired receipts used to prevent duplicate submissions.',
     },
+    reminders: {
+      title: 'Support reminders',
+      description:
+        'Every five minutes: tells ticket owners of SLA warnings and breaches, task owners of tasks due within 24 hours and company owners of services ending within 30 days, each once, retries inbox notifications that failed, and posts SLA breaches and unassigned tickets to the chat channels of the channel notification rules.',
+    },
+    fileCleanup: {
+      title: 'Attachment cleanup',
+      description:
+        'Every hour: deletes the uploads nobody attached within 24 hours, their stored objects included.',
+    },
+    knowledgeSync: {
+      title: 'External document sync',
+      description:
+        'Every hour: reads again each external document source whose daily or weekly turn came, and keeps its pages as help articles.',
+    },
   },
   accounts: {
     chatServiceAccount:
