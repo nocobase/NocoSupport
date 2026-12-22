@@ -39,7 +39,7 @@ describe('config.example.yml', () => {
     await config.loadAll();
     const client =
       config.get<Record<string, Record<string, unknown>>>('client');
-    expect(client?.systemSettings).toEqual({ entry: 'sidebar' });
+    expect(client?.systemSettings).toEqual({ entry: 'header' });
     expect(client?.layout).toEqual({
       sidebarVariant: 'floating',
     });

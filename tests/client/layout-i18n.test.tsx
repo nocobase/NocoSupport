@@ -227,7 +227,10 @@ function settingsFixture(): AppClientRegisteredRoute[] {
 
 it('opens the settings navigation from the Settings entry and leads back', async () => {
   const routes = settingsFixture();
-  const runtime = await setup(<AppLayout routes={routes} />);
+  // Application change: the entry is in the header by default, so the sidebar's is set here.
+  const runtime = await setup(<AppLayout routes={routes} />, '/', {
+    systemSettings: { entry: 'sidebar' },
+  });
   const navigation = screen.getByRole('navigation', {
     name: 'Application navigation',
   });
@@ -285,7 +288,9 @@ it('opens the settings navigation from the Settings entry and leads back', async
 
 it('shows the settings navigation in the mobile drawer', async () => {
   vi.stubGlobal('innerWidth', 375);
-  await setup(<AppLayout routes={settingsFixture()} />);
+  await setup(<AppLayout routes={settingsFixture()} />, '/', {
+    systemSettings: { entry: 'sidebar' },
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
   const drawer = await screen.findByRole('dialog');
   fireEvent.click(
@@ -357,7 +362,7 @@ it('shows personal settings in their own navigation and keeps the way back acros
     <>
       <AppLayout routes={personalSettingsFixture()} />
       <Link to='/me/preferences'>Open personal settings</Link>
-      <Link to='/settings/users'>Open system settings</Link>
+      <Link to='/settings/users'>Open users</Link>
     </>,
   );
   const navigation = screen.getByRole('navigation', {
@@ -388,7 +393,7 @@ it('shows personal settings in their own navigation and keeps the way back acros
   );
 
   // Moving on to system settings still leads back to the page left before either.
-  fireEvent.click(screen.getByRole('link', { name: 'Open system settings' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Open users' }));
   await screen.findByRole('navigation', { name: 'Settings navigation' });
   expect(screen.queryByText('Ada Lovelace')).toBeNull();
   expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute(
@@ -730,10 +735,8 @@ describe('configured shell', () => {
       document.querySelector<HTMLElement>('[data-slot=sidebar]')!,
     ).queryByRole('link', { name: 'System settings' });
 
-  it('places the System settings entry in the header, marked current on settings pages', async () => {
-    await setup(<AppLayout routes={settingsFixture()} />, '/projects', {
-      systemSettings: { entry: 'header' },
-    });
+  it('places the System settings entry in the header by default, marked current on settings pages', async () => {
+    await setup(<AppLayout routes={settingsFixture()} />, '/projects');
     expect(sidebarEntry()).toBeNull();
     const button = await screen.findByRole('link', {
       name: 'Open system settings',
@@ -760,7 +763,7 @@ describe('configured shell', () => {
     ).not.toHaveAttribute('aria-current');
   });
 
-  it('shows no entry with entry: none and keeps the sidebar entry by default', async () => {
+  it('shows no entry with entry: none', async () => {
     await setup(<AppLayout routes={settingsFixture()} />, '/projects', {
       systemSettings: { entry: 'none' },
     });

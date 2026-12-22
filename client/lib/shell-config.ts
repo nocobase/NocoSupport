@@ -154,7 +154,7 @@ export function readSystemSettings(
   return {
     entry: ENTRIES.includes(entry as SystemSettingsEntry)
       ? (entry as SystemSettingsEntry)
-      : 'sidebar',
+      : 'header',
     enabled: enabled !== false,
   };
 }

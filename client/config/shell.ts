@@ -25,7 +25,8 @@ export type SidebarFooterConfig =
   'default' | 'compact' | false | SidebarFooterText;
 
 export const systemSettings: AppConfigFactory<SystemSettingsConfig> =
-  defineAppConfig((_runtime) => ({ entry: 'sidebar', enabled: true }));
+  // Application change: beside the account menu (the template's default is the bottom of the sidebar).
+  defineAppConfig((_runtime) => ({ entry: 'header', enabled: true }));
 
 /**
  * The sidebar's container, shadcn's `<Sidebar variant>`: against the page's edge (`sidebar`), a floating card

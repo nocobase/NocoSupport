@@ -13,7 +13,7 @@ const read = (rawConfig: Record<string, unknown>, customFooterAllowed = true) =>
   readShellConfig(createAppClientConfig({ rawConfig }), customFooterAllowed);
 
 describe('shell configuration', () => {
-  it('defaults to the sidebar entry, the full footer and the NocoBase brand', () => {
+  it('defaults to the header entry, the full footer and the NocoBase brand', () => {
     expect(read({})).toEqual({
       brand: {
         title: 'NocoBase',
@@ -21,7 +21,7 @@ describe('shell configuration', () => {
         customLogo: false,
         watermark: { kind: 'builtin' },
       },
-      systemSettings: { entry: 'sidebar', enabled: true },
+      systemSettings: { entry: 'header', enabled: true },
       sidebarFooter: 'default',
       sidebarVariant: 'floating',
     });
@@ -129,7 +129,7 @@ describe('shell configuration', () => {
       logo: DEFAULT_LOGO,
       customLogo: false,
     });
-    expect(config.systemSettings).toEqual({ entry: 'sidebar', enabled: true });
+    expect(config.systemSettings).toEqual({ entry: 'header', enabled: true });
     expect(config.sidebarFooter).toBe('default');
     expect(config.sidebarVariant).toBe('floating');
   });
