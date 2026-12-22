@@ -2746,7 +2746,6 @@ const koKR: AppResource = {
     assignmentRules: '배정 규칙',
     channelNotifications: '티켓 푸시',
     demoData: '데모 데이터',
-    inbox: '수신함',
     descriptions: {
       services: '고객이 구매하는 지원 서비스와 응답 및 해결 목표입니다.',
       tags: '티켓을 영역별로 분류하는 태그와 색상입니다.',
@@ -5116,11 +5115,6 @@ const koKR: AppResource = {
     withFiles_other: '(파일 {{count}}개 포함)',
     filesOnly_one: '파일 {{count}}개를 보냄',
     filesOnly_other: '파일 {{count}}개를 보냄',
-    settingsLink: '알림 설정',
-    header: {
-      unread_one: '수신함, 읽지 않음 {{count}}개',
-      unread_other: '수신함, 읽지 않음 {{count}}개',
-    },
     approval: { open: '승인 열기' },
     objects: { task: '작업' },
     body: {

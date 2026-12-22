@@ -2649,7 +2649,6 @@ const zhCN: AppResource = {
     assignmentRules: '分配规则',
     channelNotifications: '工单推送',
     demoData: '演示数据',
-    inbox: '站内信',
     // 系统设置首页每张卡片的说明（client/pages/settings/settings-home.tsx）。
     descriptions: {
       services: '客户购买的支持服务，以及各自的响应和解决时限。',
@@ -4924,11 +4923,6 @@ const zhCN: AppResource = {
     withFiles_other: '（含 {{count}} 个附件）',
     filesOnly_one: '发来了 {{count}} 个附件',
     filesOnly_other: '发来了 {{count}} 个附件',
-    settingsLink: '通知设置',
-    header: {
-      unread_one: '站内信，{{count}} 条未读',
-      unread_other: '站内信，{{count}} 条未读',
-    },
     approval: { open: '打开审批' },
     objects: { task: '任务' },
     body: {

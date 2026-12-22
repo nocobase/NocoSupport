@@ -2870,7 +2870,6 @@ const deDE: AppResource = {
     assignmentRules: 'Zuweisungsregeln',
     channelNotifications: 'Ticket-Push',
     demoData: 'Demodaten',
-    inbox: 'Posteingang',
     descriptions: {
       services:
         'Die Supportleistungen, die Kunden kaufen, mit ihren Antwort- und Lösungszielen.',
@@ -5371,11 +5370,6 @@ const deDE: AppResource = {
     withFiles_other: ' (mit {{count}} Dateien)',
     filesOnly_one: 'hat {{count}} Datei gesendet',
     filesOnly_other: 'hat {{count}} Dateien gesendet',
-    settingsLink: 'Benachrichtigungseinstellungen',
-    header: {
-      unread_one: 'Posteingang, {{count}} ungelesen',
-      unread_other: 'Posteingang, {{count}} ungelesen',
-    },
     approval: { open: 'Genehmigung öffnen' },
     objects: { task: 'Aufgabe' },
     body: {

@@ -2823,7 +2823,6 @@ const enUS = {
     assignmentRules: 'Assignment rules',
     channelNotifications: 'Ticket push',
     demoData: 'Demo data',
-    inbox: 'Inbox',
     // What each System settings card is for (client/pages/settings/settings-home.tsx).
     descriptions: {
       services:
@@ -5217,11 +5216,6 @@ const enUS = {
     withFiles_other: ' (with {{count}} files)',
     filesOnly_one: 'sent {{count}} file',
     filesOnly_other: 'sent {{count}} files',
-    settingsLink: 'Notification settings',
-    header: {
-      unread_one: 'Inbox, {{count}} unread',
-      unread_other: 'Inbox, {{count}} unread',
-    },
     approval: { open: 'Open approval' },
     objects: { task: 'Task' },
     body: {

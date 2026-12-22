@@ -478,17 +478,6 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     path: '/',
   },
   {
-    // Inbox: opened from the header's button beside the account menu, which carries the count of unread notifications
-    // (`client/pages/inbox/header-button.tsx`), so it has no sidebar entry. The plugin's API answers each person's own
-    // messages only, so the page needs no authorization of its own.
-    authz: 'skip',
-    auth: 'required',
-    breadcrumb: { title: 'navigation.inbox' },
-    componentLoader: () => import('./pages/inbox/index.js'),
-    name: 'inbox',
-    path: '/inbox',
-  },
-  {
     // Changing one's own password, opened from the account menu (`client/layouts/components/user-menu.tsx`), so it has
     // no sidebar entry. It concerns only the person signed in, and Better Auth checks the current password itself.
     authz: 'skip',

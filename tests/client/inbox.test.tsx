@@ -19,7 +19,8 @@ import { expect, it, vi } from 'vitest';
 import packageMetadata from '../../package.json' with { type: 'json' };
 import locales from '../../client/locales/index.js';
 import { TooltipProvider } from '../../client/components/ui/tooltip';
-import InboxPage from '../../client/pages/inbox/index.tsx';
+import InboxRoutePage from '../../client/overrides/@nocobase/app-plugin-notification-in-app/pages/inbox.js';
+import { supportInboxPlugin } from '../helpers/support-inbox-plugin.js';
 
 const messages = [
   {
@@ -42,7 +43,7 @@ const messages = [
 ];
 
 const api = vi.fn(({ path }: ApiCall) => {
-  // A colleague without approvals grants: nothing waits, only the in-app items.
+  // A colleague with no grants: only the in-app items.
   if (path === 'authorization/permissions')
     return { data: { unrestricted: false, permissions: [] } };
   if (path === 'notificationInApp/unreadCount') return { data: { count: 2 } };
@@ -54,16 +55,16 @@ const api = vi.fn(({ path }: ApiCall) => {
   return new Response(null, { status: 404 });
 });
 
-function renderInbox() {
+function renderInbox(route = '/inbox') {
   return renderWithApp(
     <AuthenticationProvider>
       <TooltipProvider>
-        <InboxPage />
+        <InboxRoutePage />
       </TooltipProvider>
     </AuthenticationProvider>,
     {
-      route: '/inbox',
-      plugins: [inAppNotification()],
+      route,
+      plugins: [inAppNotification(), supportInboxPlugin()],
       namespace: packageMetadata.name,
       namespaces: { [packageMetadata.name]: locales },
       fetch: answerApi(api),
@@ -94,8 +95,7 @@ it("lists the plugin's messages as notifications and marks one read when it is o
     await screen.findByRole('heading', { name: 'Inbox', level: 1 }),
   ).toBeInTheDocument();
   expect(await screen.findByText('Backup finished')).toBeInTheDocument();
-  // Nothing is selected until the viewer picks an item; selecting one shows it and marks it read.
-  expect(screen.getByText('Select an item to view it')).toBeInTheDocument();
+  // Selecting an item shows it and marks it read.
   fireEvent.click(screen.getAllByText('Weekly report is ready')[0]!);
   expect(
     await screen.findByRole('heading', {
@@ -109,4 +109,26 @@ it("lists the plugin's messages as notifications and marks one read when it is o
       method: 'POST',
     }),
   );
+});
+
+it('leaves Pending out, since no notice asks for a decision', async () => {
+  // An address that still names the view opens the whole inbox.
+  await renderInbox('/inbox?view=todo');
+  expect(await screen.findByText('Backup finished')).toBeInTheDocument();
+  // The page hides the plugin's first tab by its position: it has to stay Pending.
+  const [pending, unread, all] = screen.getAllByRole('tab');
+  expect(pending).toHaveTextContent('Pending');
+  expect(
+    pending!.closest(
+      String.raw`.\[\&_\[data-slot\=tabs-trigger\]\:first-child\]\:hidden`,
+    ),
+  ).not.toBeNull();
+  expect(unread).toHaveTextContent('Unread');
+  expect(all).toHaveAttribute('aria-selected', 'true');
+  // The type filter offers no decisions either.
+  fireEvent.click(screen.getByRole('combobox', { name: 'Type' }));
+  expect(
+    await screen.findByRole('option', { name: 'Today' }),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole('option', { name: 'Decisions' })).toBeNull();
 });

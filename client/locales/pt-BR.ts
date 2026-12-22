@@ -2828,7 +2828,6 @@ const ptBR: AppResource = {
     assignmentRules: 'Regras de atribuição',
     channelNotifications: 'Push de tickets',
     demoData: 'Dados de demonstração',
-    inbox: 'Caixa de entrada',
     descriptions: {
       services:
         'Os serviços de suporte que os clientes compram, com as metas de resposta e resolução.',
@@ -5263,11 +5262,6 @@ const ptBR: AppResource = {
     withFiles_other: ' (com {{count}} arquivos)',
     filesOnly_one: 'enviou {{count}} arquivo',
     filesOnly_other: 'enviou {{count}} arquivos',
-    settingsLink: 'Configurações de notificação',
-    header: {
-      unread_one: 'Caixa de entrada, {{count}} não lida',
-      unread_other: 'Caixa de entrada, {{count}} não lidas',
-    },
     approval: { open: 'Abrir aprovação' },
     objects: { task: 'Tarefa' },
     body: {

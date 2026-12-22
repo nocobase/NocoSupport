@@ -2619,7 +2619,6 @@ const zhTW: AppResource = {
     assignmentRules: '分派規則',
     channelNotifications: '工單推播',
     demoData: '示範資料',
-    inbox: '站內信',
     descriptions: {
       services: '客戶購買的支援服務，以及各自的回應和解決時限。',
       tags: '依領域為工單分類的標籤及其顏色。',
@@ -4869,11 +4868,6 @@ const zhTW: AppResource = {
     withFiles_other: '（含 {{count}} 個附件）',
     filesOnly_one: '傳來了 {{count}} 個附件',
     filesOnly_other: '傳來了 {{count}} 個附件',
-    settingsLink: '通知設定',
-    header: {
-      unread_one: '站內信，{{count}} 則未讀',
-      unread_other: '站內信，{{count}} 則未讀',
-    },
     approval: { open: '開啟審批' },
     objects: { task: '任務' },
     body: {

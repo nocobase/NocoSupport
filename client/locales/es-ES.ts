@@ -2834,7 +2834,6 @@ const esES: AppResource = {
     assignmentRules: 'Reglas de asignación',
     channelNotifications: 'Avisos de tickets',
     demoData: 'Datos de demostración',
-    inbox: 'Bandeja de entrada',
     descriptions: {
       services:
         'Los servicios de soporte que compran los clientes, con sus objetivos de respuesta y resolución.',
@@ -5281,11 +5280,6 @@ const esES: AppResource = {
     withFiles_other: ' (con {{count}} archivos)',
     filesOnly_one: 'envió {{count}} archivo',
     filesOnly_other: 'envió {{count}} archivos',
-    settingsLink: 'Configuración de notificaciones',
-    header: {
-      unread_one: 'Bandeja de entrada, {{count}} sin leer',
-      unread_other: 'Bandeja de entrada, {{count}} sin leer',
-    },
     approval: { open: 'Abrir aprobación' },
     objects: { task: 'Tarea' },
     body: {

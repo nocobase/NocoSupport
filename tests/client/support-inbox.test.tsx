@@ -1,13 +1,13 @@
 import { realtimeClientToken } from '@nocobase/app-client';
 import type { ApiCall } from '@nocobase/app-testing/client';
-import inAppNotification from '@nocobase/app-plugin-notification-in-app/client/plugin';
 import {
-  cleanup,
-  fireEvent,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
+  IN_APP_NOTIFICATION_CLIENT_NAMESPACE,
+  InboxButton,
+  useInboxBadge,
+} from '@nocobase/app-plugin-notification-in-app/client';
+import { NamespaceScope } from '@nocobase/i18n/client';
+import inAppNotification from '@nocobase/app-plugin-notification-in-app/client/plugin';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactElement, useContext } from 'react';
 import { Route, Routes } from 'react-router';
@@ -16,8 +16,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '../../client/components/ui/tooltip';
 import { AppNavigationBadgesContext } from '../../client/layouts/app-navigation-badges.js';
 import { InboxNavigationBadges } from '../../client/pages/inbox/badge.js';
-import { InboxHeaderButton } from '../../client/pages/inbox/header-button.js';
-import InboxPage from '../../client/pages/inbox/index.js';
+import InboxRoutePage from '../../client/overrides/@nocobase/app-plugin-notification-in-app/pages/inbox.js';
+import { supportInboxPlugin } from '../helpers/support-inbox-plugin.js';
 import {
   agent,
   apiError,
@@ -25,10 +25,10 @@ import {
   type Grants,
 } from '../helpers/support-client.js';
 
-// The inbox: the support notifications worded from their notices, an approval waiting on the viewer among them, the
-// header's Inbox button with its unread count and the sidebar counts, against the server contract
-// (server/routes/support/inbox.ts and the approvals list). Notification settings and scheduled tasks are the plugins'
-// pages.
+// The in-app plugin's inbox with the support feature added (`client/pages/inbox/register.ts`): the support
+// notifications worded from their notices, an approval asked of the viewer among them, the plugin's header button and
+// badge, and the sidebar counts, against the server contract (server/routes/support/inbox.ts and the approvals list).
+// Notification settings and scheduled tasks are the plugins' pages.
 
 const wang = { id: 'u-wang', name: 'Wang Fang' };
 const refund = { id: 'i-refund', key: 'refund', name: null };
@@ -176,13 +176,25 @@ const api = vi.fn((call: ApiCall): unknown => {
   return apiError(404, 'NOT_HANDLED');
 });
 
+function HeaderBadge(): ReactElement {
+  const badge = useInboxBadge();
+  return (
+    <output data-testid='shell-inbox-badge'>
+      {badge ? `${badge.count}:${badge.tone ?? ''}` : ''}
+    </output>
+  );
+}
+
 function ShellBadge(): ReactElement {
   const badges = useContext(AppNavigationBadgesContext);
   return (
     <>
-      {/* The header action the application registers before the account menu (`client/header-actions.ts`). */}
+      {/* The in-app plugin's header button and the badge the header draws on it. */}
       <div data-testid='shell-header'>
-        <InboxHeaderButton />
+        <NamespaceScope ns={IN_APP_NOTIFICATION_CLIENT_NAMESPACE}>
+          <InboxButton path='/inbox' />
+          <HeaderBadge />
+        </NamespaceScope>
       </div>
       <output data-testid='shell-tasks'>{String(badges.tasks ?? 0)}</output>
       <output data-testid='shell-approvals'>
@@ -203,7 +215,7 @@ function render(
   return renderSupport(
     <TooltipProvider>
       <Routes>
-        <Route path='/inbox' element={<InboxPage />} />
+        <Route path='/inbox' element={<InboxRoutePage />} />
         <Route element={<InboxNavigationBadges />}>
           <Route path='/shell' element={<ShellBadge />} />
         </Route>
@@ -215,7 +227,7 @@ function render(
       grants,
       api,
       locale,
-      plugins: [inAppNotification()],
+      plugins: [inAppNotification(), supportInboxPlugin()],
       services: (app) => {
         // Keep the realtime hooks real while opening no WebSocket in a page test.
         const realtime = app.container.resolve(realtimeClientToken);
@@ -306,9 +318,15 @@ describe('inbox: 审批待我处理', () => {
       meta: {},
     });
     await render('/inbox?item=m-4');
-    const pane = await screen.findByRole('article');
+    // The plugin draws the item before its notice, and the pane again with it.
+    await waitFor(() =>
+      expect(screen.getByRole('article')).toHaveTextContent(
+        'Approval waiting for me',
+      ),
+    );
+    const pane = screen.getByRole('article');
     expect(
-      await within(pane).findByText('Li Lei submitted it for your decision'),
+      within(pane).getByText('Li Lei submitted it for your decision'),
     ).toBeVisible();
     expect(within(pane).getByText('Approval waiting for me')).toBeVisible();
     // What is asked, from the approval itself.
@@ -331,103 +349,29 @@ describe('inbox: 审批待我处理', () => {
     ).toBe(false);
   });
 
-  it('lists the approvals still waiting on me under Pending, and leaves out the settled ones', async () => {
-    const user = userEvent.setup();
-    const settled = {
-      ...requested,
-      notificationId: 'n-5',
-      subject: { type: 'approval', id: 'a-2', label: 'A-13' },
-      data: {
-        approval: { id: 'a-2', number: 13, item: refund },
-        applicant: { id: 'u-li', name: 'Zhao Min' },
-      },
-      resolvedAt: '2026-10-30T09:30:00.000Z',
-    };
-    const approvals = [
-      requestedMessage,
-      { ...requestedMessage, id: 'm-5', notificationId: 'n-5' },
-    ];
-    noticesAnswer = () => ({ data: [requested, settled, ...notices] });
-    // The waiting approvals are found even when the first page of the inbox does not hold them.
-    messagesAnswer = ({ query }) => ({
-      data: query?.category === 'support-approvals' ? approvals : messages,
-      meta: {},
-    });
-    await render('/inbox');
-    await user.click(await screen.findByRole('tab', { name: /Pending/u }));
-    expect(
-      await screen.findByText(/Li Lei submitted it for your decision/u),
-    ).toBeVisible();
-    expect(screen.queryByText(/Zhao Min/u)).toBeNull();
-    expect(screen.queryByText(/Wang Fang assigned it to you/u)).toBeNull();
-    expect(screen.getByLabelText('1 waiting')).toBeVisible();
-  });
-
-  it('counts the unread ones on their tab and leads to the notification settings', async () => {
+  it('counts the unread ones on their tab', async () => {
     await render('/inbox');
     expect(
       (await screen.findAllByText(/Wang Fang assigned it to you/u))[0],
     ).toBeVisible();
     expect(await screen.findByLabelText('1 unread')).toBeVisible();
-    expect(
-      screen.getByRole('button', { name: 'Notification settings' }),
-    ).toHaveAttribute('href', '/me/notifications');
   });
 
-  it('opens from the header on every staff page, with the count of unread notifications', async () => {
+  it('shows the in-app plugin’s header button with the count of unread notifications, leading to the inbox', async () => {
+    const user = userEvent.setup();
     await render('/shell');
     const header = screen.getByTestId('shell-header');
     const button = await within(header).findByRole('button', {
       name: 'Inbox, 1 unread',
     });
-    expect(button).toHaveAttribute('href', '/inbox');
-    expect(button).toHaveTextContent('1');
+    expect(screen.getByTestId('shell-inbox-badge')).toHaveTextContent(/^1:/u);
+    // The support source's refresh topic: the badge reads again when a support notice changes.
+    expect(watched.some((entry) => entry.topic === 'support:inbox')).toBe(true);
+    await user.click(button);
+    expect(
+      await screen.findByRole('link', { name: 'Open inbox' }),
+    ).toHaveAttribute('href', '/inbox');
   });
-
-  it('says when refreshing the notifications fails, above the ones it could not refresh', async () => {
-    await render('/inbox');
-    const notice = (
-      await screen.findAllByText(/Wang Fang assigned it to you/u)
-    )[0];
-    expect(notice).toBeVisible();
-    messagesAnswer = () => apiError(500);
-    // The inbox reads again once the browser is back online.
-    fireEvent(window, new Event('online'));
-    // The items' query retries first, as every query of this cache does.
-    expect(
-      await screen.findByText(
-        'Some inbox details could not be loaded.',
-        {},
-        { timeout: 15_000 },
-      ),
-    ).toBeVisible();
-    expect(
-      screen.getAllByText(/Wang Fang assigned it to you/u)[0],
-    ).toBeVisible();
-  }, 20_000);
-
-  it('says when loading more fails, and keeps what it listed', async () => {
-    messagesAnswer = () => ({
-      data: messages,
-      meta: { nextPageToken: 'next' },
-    });
-    await render('/inbox');
-    const more = await screen.findByRole('button', {
-      name: 'Load more',
-    });
-    messagesAnswer = () => apiError(500);
-    await userEvent.click(more);
-    expect(
-      await screen.findByText(
-        'Some inbox details could not be loaded.',
-        {},
-        { timeout: 15_000 },
-      ),
-    ).toBeVisible();
-    expect(
-      screen.getAllByText(/Wang Fang assigned it to you/u)[0],
-    ).toBeVisible();
-  }, 20_000);
 });
 
 describe('sidebar counts', () => {
@@ -534,34 +478,6 @@ describe('inbox: 通知', () => {
 });
 
 describe('inbox: review additions', () => {
-  it('shows nothing selected until the viewer picks an item, and never an item before its notice', async () => {
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    noticesAnswer = () => gate.then(() => ({ data: notices }));
-    await render('/inbox', {});
-    // While the notices load, no item (and so none of the server's own words) is shown.
-    expect(screen.queryByText('工单分给你')).toBeNull();
-    release();
-    expect(
-      (await screen.findAllByText(/Wang Fang assigned it to you/u))[0],
-    ).toBeVisible();
-    expect(screen.getByText('Select an item to view it')).toBeVisible();
-    expect(screen.queryByText('工单分给你')).toBeNull();
-  });
-
-  it('picks the first item with j, and opens nothing with Enter before that', async () => {
-    await render('/inbox', {});
-    await screen.findAllByText(/Wang Fang assigned it to you/u);
-    fireEvent.keyDown(document.body, { key: 'Enter' });
-    expect(location()).toBe('/inbox');
-    fireEvent.keyDown(document.body, { key: 'j' });
-    await waitFor(() => expect(location()).toBe('/inbox?item=m-1'));
-    fireEvent.keyDown(document.body, { key: 'j' });
-    await waitFor(() => expect(location()).toBe('/inbox?item=m-2'));
-  });
-
   it('words an assignment by a rule', async () => {
     noticesAnswer = () => ({
       data: [{ ...notices[0], data: { actor: null, ticket } }],
@@ -570,19 +486,6 @@ describe('inbox: review additions', () => {
     expect(
       (await screen.findAllByText(/Assigned to you by a rule/u))[0],
     ).toBeVisible();
-  });
-
-  it('focuses the next card after deleting a notification from its pane', async () => {
-    const user = userEvent.setup();
-    await render('/inbox?item=m-1', {});
-    const pane = await screen.findByRole('article');
-    await user.click(within(pane).getByRole('button', { name: 'Delete' }));
-    await waitFor(() => expect(location()).toBe('/inbox?item=m-2'));
-    await waitFor(() =>
-      expect(
-        document.activeElement?.closest('[data-inbox-item]'),
-      ).toHaveAttribute('data-inbox-item', 'm-2'),
-    );
   });
 
   it('counts my tasks still to do beside Tasks, and again when tasks change (support:tasks)', async () => {
@@ -646,9 +549,10 @@ describe('inbox: review additions', () => {
       data: waiting,
       meta: { page: 1, pageSize: 1, total: 2 },
     });
-    const topic = watched.find((entry) => entry.topic === 'support:inbox');
-    expect(topic).toBeDefined();
-    topic?.onEvent?.({ reason: 'decisions' });
+    // The inbox's badge listens on the topic too.
+    const topics = watched.filter((entry) => entry.topic === 'support:inbox');
+    expect(topics).not.toHaveLength(0);
+    for (const { onEvent } of topics) onEvent?.({ reason: 'decisions' });
     await waitFor(() =>
       expect(screen.getByTestId('shell-approvals')).toHaveTextContent('2'),
     );

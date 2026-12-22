@@ -84,7 +84,7 @@ describe('app client routes', () => {
     // access is a new grant somebody has to be given.
     const resolved = resolveRoutes();
 
-    // The landing page and the inbox opted out of page authorization, so they are reachable by every signed-in user.
+    // The landing page opted out of page authorization, so it is reachable by every signed-in user.
     // The customers pages check their page grants; their overlays and tabs add no grant of their own (`skip`),
     // and the service catalog checks its settings item.
     // The ticket pages check theirs the same way; a ticket's page and its dialogs sit under every view that opens a
@@ -94,9 +94,7 @@ describe('app client routes', () => {
       names.map((name) => ({ name, authorizedAs: null }));
     expect(pageAuthorizations(resolved.routes)).toEqual([
       { name: 'home', authorizedAs: null },
-      // Inbox: every signed-in colleague's own (inbox design §3).
-      { name: 'inbox', authorizedAs: null },
-      // Changing one's own password, from the account menu: the person's own, like the inbox.
+      // Changing one's own password, from the account menu: the person's own.
       { name: 'accountPassword', authorizedAs: null },
       // The customer portal: no page grants (customers hold none); the server authorizes by the contact link.
       ...skipped([
@@ -358,16 +356,14 @@ describe('app client routes', () => {
       });
   });
 
-  it('keeps the inbox out of the sidebar, and has no reminder rules page', () => {
-    // The inbox opens from the header's button beside the account menu, which carries its unread count. Notifications
-    // in System settings and in Personal settings are the notification plugin's pages; the application keeps only
-    // its reminder rules, at their former address, behind the workflow settings item.
+  it('leaves the inbox to the in-app plugin, and has no reminder rules page', () => {
+    // The inbox page and its header button are the in-app plugin's (`client/pages/inbox/register.ts` adds the support
+    // notifications to them). Notifications in System settings and in Personal settings are the notification plugin's
+    // pages.
     const [own, , settings] = applicationRoutes;
     const names = own.routes.map((route) => route.name);
-    expect(names.slice(0, 2)).toEqual(['home', 'inbox']);
-    const inbox = own.routes.find((route) => route.name === 'inbox');
-    expect(inbox).not.toHaveProperty('navigation');
-    expect(inbox).toHaveProperty('breadcrumb.title', 'navigation.inbox');
+    expect(names).not.toContain('inbox');
+    expect(names.slice(0, 2)).toEqual(['home', 'accountPassword']);
     expect(
       settings.routes.find((route) => route.name === 'supportNotifications'),
     ).toBeUndefined();

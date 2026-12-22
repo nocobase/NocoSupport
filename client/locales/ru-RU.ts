@@ -2903,7 +2903,6 @@ const ruRU: AppResource = {
     assignmentRules: 'Правила назначения',
     channelNotifications: 'Рассылка тикетов',
     demoData: 'Демо-данные',
-    inbox: 'Входящие',
     descriptions: {
       services:
         'Услуги поддержки, которые покупают клиенты, с их целевыми сроками ответа и решения.',
@@ -5353,13 +5352,6 @@ const ruRU: AppResource = {
     filesOnly_other: 'отправил(а) файлы ({{count}})',
     filesOnly_few: 'отправил(а) файлы ({{count}})',
     filesOnly_many: 'отправил(а) файлы ({{count}})',
-    settingsLink: 'Настройки уведомлений',
-    header: {
-      unread_one: 'Входящие, непрочитанных: {{count}}',
-      unread_other: 'Входящие, непрочитанных: {{count}}',
-      unread_few: 'Входящие, непрочитанных: {{count}}',
-      unread_many: 'Входящие, непрочитанных: {{count}}',
-    },
     approval: { open: 'Открыть согласование' },
     objects: { task: 'Задача' },
     body: {

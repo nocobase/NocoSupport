@@ -2855,7 +2855,6 @@ const frFR: AppResource = {
     assignmentRules: 'Règles d’assignation',
     channelNotifications: 'Diffusion des tickets',
     demoData: 'Données de démonstration',
-    inbox: 'Boîte de réception',
     descriptions: {
       services:
         'Les services de support achetés par les clients, avec leurs objectifs de réponse et de résolution.',
@@ -5324,11 +5323,6 @@ const frFR: AppResource = {
     withFiles_other: ' (avec {{count}} fichiers)',
     filesOnly_one: 'a envoyé {{count}} fichier',
     filesOnly_other: 'a envoyé {{count}} fichiers',
-    settingsLink: 'Paramètres des notifications',
-    header: {
-      unread_one: 'Boîte de réception, {{count}} non lue',
-      unread_other: 'Boîte de réception, {{count}} non lues',
-    },
     approval: { open: 'Ouvrir l’approbation' },
     objects: { task: 'Tâche' },
     body: {

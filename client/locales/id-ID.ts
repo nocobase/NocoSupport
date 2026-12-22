@@ -2805,7 +2805,6 @@ const idID: AppResource = {
     assignmentRules: 'Aturan penugasan',
     channelNotifications: 'Push tiket',
     demoData: 'Data demo',
-    inbox: 'Kotak masuk',
     descriptions: {
       services:
         'Layanan dukungan yang dibeli pelanggan, beserta target respons dan penyelesaiannya.',
@@ -5227,11 +5226,6 @@ const idID: AppResource = {
     withFiles_other: ' (dengan {{count}} berkas)',
     filesOnly_one: 'mengirim {{count}} berkas',
     filesOnly_other: 'mengirim {{count}} berkas',
-    settingsLink: 'Pengaturan notifikasi',
-    header: {
-      unread_one: 'Kotak masuk, {{count}} belum dibaca',
-      unread_other: 'Kotak masuk, {{count}} belum dibaca',
-    },
     approval: { open: 'Buka persetujuan' },
     objects: { task: 'Tugas' },
     body: {

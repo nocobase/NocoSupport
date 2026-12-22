@@ -1,12 +1,12 @@
 import {
+  type AppClientBadge,
   defineHeaderActionOverrides,
   defineHeaderActions,
   type AppClientHeaderActionDefinition,
   type AppClientHeaderActionOverride,
 } from '@nocobase/app-client/plugins';
 import { DemoModeMenu } from '@nocobase/app-plugin-demo-mode/client/menu';
-
-import { InboxHeaderButton } from './pages/inbox/header-button.js';
+import { useInboxBadge } from '@nocobase/app-plugin-notification-in-app/client';
 
 /**
  * The application's own buttons in the header, left of the account menu, beside those its plugins register. Each is
@@ -22,13 +22,6 @@ export const headerActions: readonly AppClientHeaderActionDefinition[] =
       order: 5,
       component: DemoModeMenu,
     },
-    // The application's inbox, with the count of unread notifications: its own page (`/inbox`, `client/pages/inbox/`)
-    // lists the support notices beside the in-app plugin's, so it stands in for the plugin's button, hidden below.
-    {
-      name: 'supportInbox',
-      order: 10,
-      component: InboxHeaderButton,
-    },
   ]);
 
 /**
@@ -37,6 +30,12 @@ export const headerActions: readonly AppClientHeaderActionDefinition[] =
  */
 export const headerActionOverrides: readonly AppClientHeaderActionOverride[] =
   defineHeaderActionOverrides([
-    // The in-app plugin's inbox button and page: the application's own stand in for them.
-    { name: 'inbox', hidden: true },
+    // The in-app plugin's button and count, always in the theme's primary colour: the plugin keeps that for what waits
+    // on the viewer and draws a plain unread count grey.
+    { name: 'inbox', badge: usePrimaryInboxBadge },
   ]);
+
+function usePrimaryInboxBadge(): AppClientBadge | undefined {
+  const badge = useInboxBadge();
+  return badge && { ...badge, tone: 'attention' };
+}

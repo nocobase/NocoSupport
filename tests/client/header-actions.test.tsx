@@ -486,16 +486,16 @@ describe('signed-in state', () => {
   });
 });
 
-// Application change: the template registers no header action; this application puts Demo Mode's menu there, and its
-// own inbox button in place of the in-app plugin's (`client/header-actions.ts`).
-it('registers its own inbox button and hides the in-app plugin one', async () => {
+// Application change: the template registers no header action; this application puts Demo Mode's menu there and
+// keeps the in-app plugin's inbox button (`client/header-actions.ts`).
+it("registers Demo Mode's menu and keeps the in-app plugin's inbox button", async () => {
   const { headerActions, headerActionOverrides } =
     await import('../../client/header-actions.js');
-  expect(headerActions.map(({ name }) => name)).toEqual([
-    'supportDemoMode',
-    'supportInbox',
+  expect(headerActions.map(({ name }) => name)).toEqual(['supportDemoMode']);
+  // Only its count is changed: in the primary colour, unread alone included.
+  expect(headerActionOverrides).toEqual([
+    { name: 'inbox', badge: expect.any(Function) },
   ]);
-  expect(headerActionOverrides).toEqual([{ name: 'inbox', hidden: true }]);
 });
 
 /** The bar's visible sequence: action names, `|` for a divider, `More` and the account button. */

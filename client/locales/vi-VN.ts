@@ -2779,7 +2779,6 @@ const viVN: AppResource = {
     assignmentRules: 'Quy tắc phân công',
     channelNotifications: 'Đẩy ticket',
     demoData: 'Dữ liệu mẫu',
-    inbox: 'Hộp thư đến',
     descriptions: {
       services:
         'Các dịch vụ hỗ trợ khách hàng mua, cùng mục tiêu phản hồi và giải quyết của chúng.',
@@ -5178,11 +5177,6 @@ const viVN: AppResource = {
     withFiles_other: ' (kèm {{count}} tệp)',
     filesOnly_one: 'đã gửi {{count}} tệp',
     filesOnly_other: 'đã gửi {{count}} tệp',
-    settingsLink: 'Cài đặt thông báo',
-    header: {
-      unread_one: 'Hộp thư đến, {{count}} chưa đọc',
-      unread_other: 'Hộp thư đến, {{count}} chưa đọc',
-    },
     approval: { open: 'Mở phê duyệt' },
     objects: { task: 'Công việc' },
     body: {

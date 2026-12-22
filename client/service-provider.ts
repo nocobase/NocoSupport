@@ -8,6 +8,7 @@ import { ServiceProvider } from '@nocobase/service-provider';
 import { lazy } from 'react';
 
 import { createToaster } from './lib/toaster.js';
+import { registerSupportInbox } from './pages/inbox/register.js';
 
 /** One of Support's cards on the Connections page, loaded with the page. */
 const card = (
@@ -118,6 +119,8 @@ export class DefaultClientServiceProvider extends ServiceProvider<ClientApplicat
         : 'NocoSupport';
     this.previousDocumentTitle = document.title;
     document.title = title;
+    // The support notifications in the in-app plugin's inbox page and header button.
+    registerSupportInbox(this.app.container);
     // The cards and groups below are the Connections plugin's; an application started without it, such as a test of
     // the shell alone, has neither.
     if (!this.app.container.has(connectionTabsToken)) return Promise.resolve();

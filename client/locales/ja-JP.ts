@@ -2802,7 +2802,6 @@ const jaJP: AppResource = {
     assignmentRules: '割り当てルール',
     channelNotifications: 'チケットのプッシュ',
     demoData: 'デモデータ',
-    inbox: '受信トレイ',
     descriptions: {
       services: '顧客が購入するサポートサービスと、その応答・解決の目標。',
       tags: 'チケットを分野ごとに分類するタグと、その色。',
@@ -5199,11 +5198,6 @@ const jaJP: AppResource = {
     withFiles_other: '（ファイル {{count}} 件）',
     filesOnly_one: 'ファイル {{count}} 件を送信',
     filesOnly_other: 'ファイル {{count}} 件を送信',
-    settingsLink: '通知の設定',
-    header: {
-      unread_one: '受信トレイ、未読 {{count}} 件',
-      unread_other: '受信トレイ、未読 {{count}} 件',
-    },
     approval: { open: '承認を開く' },
     objects: { task: 'タスク' },
     body: {
