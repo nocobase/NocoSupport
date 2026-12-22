@@ -200,9 +200,12 @@ function CustomFooter({
           )}
         </p>
         {subtitle ? (
-          <p className='truncate text-muted-foreground' title={subtitle}>
+          <Hint
+            text={subtitle}
+            render={<p className='truncate text-muted-foreground' />}
+          >
             {subtitle}
-          </p>
+          </Hint>
         ) : null}
       </div>
     </FooterFrame>
