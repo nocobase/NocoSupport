@@ -188,14 +188,14 @@ export function readSidebarFooter(
   return 'default';
 }
 
-/** `client.layout.sidebarVariant`: the sidebar's container, `sidebar` unless valid. */
+/** `client.layout.sidebarVariant`: the sidebar's container, `floating` unless valid (`sidebar` in the template). */
 export function readSidebarVariant(
   config: ConfigReader | undefined,
 ): SidebarVariant {
   const value = config?.get<unknown>('layout.sidebarVariant');
   return VARIANTS.includes(value as SidebarVariant)
     ? (value as SidebarVariant)
-    : 'sidebar';
+    : 'floating';
 }
 
 /** The shell's settings; the defaults where no application is mounted, as in a focused component test. */

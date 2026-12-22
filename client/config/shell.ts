@@ -41,6 +41,7 @@ export interface LayoutConfig {
 export const layout: AppConfigFactory<LayoutConfig> = defineAppConfig(
   (_runtime) => ({
     sidebarFooter: 'default',
-    sidebarVariant: 'sidebar',
+    // Application change: a floating card (the template's default is against the edge).
+    sidebarVariant: 'floating',
   }),
 );

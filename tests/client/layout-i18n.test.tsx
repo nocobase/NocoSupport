@@ -151,14 +151,12 @@ describe('shell translations', () => {
     expect(
       screen.getByRole('navigation', { name: 'Breadcrumb' }),
     ).toHaveTextContent('Overview');
-    expect(screen.getByText('Build reliable business systems')).toBeVisible();
-    // Application change: the application's name stays beside the version.
-    expect(screen.getByText('Default Template')).toBeInTheDocument();
+    // Application change: the version is the application's own.
+    expect(screen.getByText('v0.0.0')).toBeVisible();
     await act(() => runtime.changeLanguage('zh-CN'));
     expect(screen.getByRole('navigation', { name: '面包屑' })).toBeVisible();
-    expect(screen.getByText('Build reliable business systems')).toBeVisible();
-    // Application change: the application's name stays beside the version.
-    expect(screen.getByText('Default Template')).toBeInTheDocument();
+    // Application change: the version is the application's own.
+    expect(screen.getByText('v0.0.0')).toBeVisible();
     expect(
       screen.getByRole('link', { name: 'NocoBase' }).parentElement,
     ).toHaveTextContent('AI + NocoBase');

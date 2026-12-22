@@ -158,9 +158,11 @@ export function clientConfig(edition: ProductEdition | undefined) {
   const customFooter = allowsCustomSidebarFooter(edition);
   const declared = customFooter ? { ...fields, ...footerFields } : fields;
   return defineAppConfig<ClientSettings>({
-    // Application addition: the NocoSupport logo is a default here, so Appearance shows it and can replace it.
+    // Application addition: the NocoSupport logo and the floating sidebar are defaults here, so Appearance shows them
+    // and can replace them.
     defaults: {
       app: { logo: DEFAULT_LOGO },
+      layout: { sidebarVariant: 'floating' },
       personalSettings: { openMode: 'page' },
     },
     fields: declared,

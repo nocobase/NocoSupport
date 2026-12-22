@@ -120,12 +120,9 @@ describe('application shell', () => {
     expect(
       screen.getByText('NocoBase', { selector: 'a' }).parentElement,
     ).toHaveTextContent('AI + NocoBase');
-    // Name and version share one line: the name truncates, the version always shows whole.
-    const name = screen.getByText('Default Template');
-    const version = screen.getByText('v0.0.0');
-    expect(name).toHaveClass('truncate');
-    expect(version).toHaveClass('shrink-0');
-    expect(name.parentElement).toBe(version.parentElement);
+    // The template's two lines, with the application's own version in place of the template's.
+    expect(screen.getByText('v0.0.0')).toBeVisible();
+    expect(screen.getByText('EE')).toBeVisible();
     // shadcn's edge rail, with a translated label in place of its built-in one.
     expect(
       screen.getByRole('button', { name: 'Expand or collapse navigation' }),
@@ -478,7 +475,7 @@ describe('application shell', () => {
     ).toHaveAttribute('aria-pressed', 'true');
     // The footer keeps only its shield; focusing it shows the slogan, the application's name and its version.
     const footerIcon = screen.getByRole('img', {
-      name: 'AI + NocoBase Build reliable business systems Default Template v0.0.0',
+      name: 'AI + NocoBase · EE Build reliable business systems Default Template v0.0.0',
     });
     act(() => footerIcon.focus());
     expect(
@@ -487,7 +484,7 @@ describe('application shell', () => {
       }),
     ).toBeVisible();
     expect(
-      screen.getByText('AI + NocoBase', {
+      screen.getByText('AI + NocoBase · EE', {
         selector: '[data-slot="tooltip-content"] span',
       }),
     ).toBeVisible();
@@ -532,8 +529,8 @@ describe('application shell', () => {
       name: 'Application navigation',
     });
     expect(drawer).toBeVisible();
-    // Application change: the footer names the application beside its version, not the template it came from.
-    expect(within(drawer).getByText('Default Template')).toBeVisible();
+    // Application change: the version is the application's own, not that of the template it came from.
+    expect(within(drawer).getByText('v0.0.0')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Close navigation' }));
     await waitFor(() =>
       expect(

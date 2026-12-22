@@ -23,7 +23,7 @@ describe('shell configuration', () => {
       },
       systemSettings: { entry: 'sidebar', enabled: true },
       sidebarFooter: 'default',
-      sidebarVariant: 'sidebar',
+      sidebarVariant: 'floating',
     });
   });
 
@@ -131,7 +131,7 @@ describe('shell configuration', () => {
     });
     expect(config.systemSettings).toEqual({ entry: 'sidebar', enabled: true });
     expect(config.sidebarFooter).toBe('default');
-    expect(config.sidebarVariant).toBe('sidebar');
+    expect(config.sidebarVariant).toBe('floating');
   });
 
   it('reads the entry, the switch and the footer', () => {

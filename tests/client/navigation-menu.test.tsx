@@ -378,11 +378,11 @@ describe('entry counts', () => {
         .parentElement?.querySelector('[data-slot="sidebar-menu-badge"]');
     const { unmount } = render(shell(items), { wrapper: I18n });
     expect(badgeOf('mail · 3')).toHaveTextContent('3');
-    // Application change: a count has no background; one that needs attention is in the primary color.
-    expect(badgeOf('mail · 3')).toHaveClass('text-primary');
+    // One that needs attention is on the primary color.
+    expect(badgeOf('mail · 3')).toHaveClass('bg-primary');
     expect(badgeOf('tasks')).toBeNull();
     expect(badgeOf('drafts')).toBeNull();
-    expect(badgeOf('alerts · 7')).not.toHaveClass('text-primary');
+    expect(badgeOf('alerts · 7')).not.toHaveClass('bg-primary');
     // Something that stops working until the viewer acts is red.
     expect(badgeOf('reconnect · 1')).toHaveClass('text-destructive');
     unmount();

@@ -441,7 +441,7 @@ describe('application config', () => {
               'client.layout.sidebarFooter.href': 'https://example.com',
             }
           : {}),
-        'client.layout.sidebarVariant': 'floating',
+        'client.layout.sidebarVariant': 'inset',
         'i18n.defaultLocale': 'ja-JP',
         'logging.level': 'debug',
         'agents.runs.retentionDays': 0,

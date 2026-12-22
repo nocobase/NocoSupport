@@ -53,10 +53,6 @@ import { Hint } from '#components/hint';
 const SELECTED =
   'data-active:bg-sidebar-primary data-active:text-sidebar-primary-foreground data-active:hover:bg-sidebar-primary data-active:hover:text-sidebar-primary-foreground';
 
-// A sub-menu keeps its indent on the left but reaches the row's right edge, so its entries' highlight and counts line
-// up with the top-level entries'; the primitive's own right margin and padding are dropped from outside.
-const SUB_MENU = 'mr-0 pr-0';
-
 /**
  * A count the layout passes for a menu entry, in place of the one its route declares (`navigation.badge`). A number is
  * what waits on the viewer, such as unread messages or requests to decide; `live` is work under way, such as runs in
@@ -295,7 +291,7 @@ function NavigationSection({
       />
     );
   return (
-    <SidebarMenuItem className='not-first:mt-1.5'>
+    <SidebarMenuItem>
       <SidebarGroup role='group' aria-label={label} className='p-0'>
         <SidebarGroupLabel
           className={
@@ -307,7 +303,7 @@ function NavigationSection({
           {label}
         </SidebarGroupLabel>
         <SidebarGroupContent>
-          <SidebarMenu className='gap-0.5'>
+          <SidebarMenu>
             {item.children.map((child) => (
               <NavigationSubItem
                 key={routeKey(child.route)}
@@ -375,7 +371,7 @@ function FoldedSection({
         writeFold(item, open);
         setFold({ key: selectedKey, open });
       }}
-      render={<SidebarMenuItem className='not-first:mt-1.5' />}
+      render={<SidebarMenuItem />}
     >
       <SidebarGroup role='group' aria-label={label} className='p-0'>
         <SidebarGroupLabel
@@ -393,7 +389,7 @@ function FoldedSection({
         </SidebarGroupLabel>
         <CollapsibleContent>
           <SidebarGroupContent>
-            <SidebarMenu className='gap-0.5'>
+            <SidebarMenu>
               {item.children.map((child) => (
                 <NavigationSubItem
                   key={routeKey(child.route)}
@@ -583,7 +579,7 @@ export function NavigationItem({
         </>
       )}
       <CollapsibleContent>
-        <SidebarMenuSub className={SUB_MENU}>
+        <SidebarMenuSub>
           {children.map((child) => (
             <NavigationSubItem
               key={routeKey(child.route)}
@@ -675,7 +671,7 @@ function SubEntryBadge({
 
 const PULSE = 'animate-pulse motion-reduce:animate-none';
 
-/** The colors of an entry's count: work under way, a declared `attention` tone, or a neutral count. */
+/** The colors of an entry's count: work under way, a declared `attention` or `danger` tone, or a neutral count. */
 function badgeTone({
   live,
   tone,
@@ -683,15 +679,13 @@ function badgeTone({
   readonly live: boolean;
   readonly tone: DeclaredTone;
 }): string {
-  // A count is a number with no background (at the user's request): a tone that needs attention or is live says so
-  // in the primary color alone, and a plain one is muted beside its label.
   if (live)
-    return 'gap-1 px-1 text-primary peer-hover/menu-button:text-primary peer-data-active/menu-button:text-primary';
+    return 'gap-1 rounded-full bg-primary/10 px-1.5 text-primary dark:bg-primary/20';
   if (tone === 'danger')
-    return 'px-1 font-semibold text-destructive peer-hover/menu-button:text-destructive peer-data-active/menu-button:text-destructive';
+    return 'rounded-full bg-destructive/10 px-1.5 text-destructive peer-hover/menu-button:text-destructive peer-data-active/menu-button:text-destructive dark:bg-destructive/20';
   if (tone === 'attention')
-    return 'px-1 font-semibold text-primary peer-hover/menu-button:text-primary peer-data-active/menu-button:text-primary';
-  return 'px-1 text-muted-foreground';
+    return 'rounded-full bg-primary px-1.5 text-primary-foreground peer-hover/menu-button:text-primary-foreground peer-data-active/menu-button:text-primary-foreground';
+  return 'rounded-full bg-foreground/8 px-1.5 dark:bg-foreground/15';
 }
 
 function BadgeCount({
@@ -807,7 +801,7 @@ export function NavigationSubItem({
         </SidebarMenuSubButton>
       )}
       <CollapsibleContent>
-        <SidebarMenuSub className={SUB_MENU}>
+        <SidebarMenuSub>
           {children.map((child) => (
             <NavigationSubItem
               key={routeKey(child.route)}
