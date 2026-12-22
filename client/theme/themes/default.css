@@ -51,7 +51,7 @@
      side, and the boards, use the width a wide screen gives them. */
   --app-content-max-width: none;
   --radius: 0.5rem;
-  --background: oklch(1 0 0);
+  --background: oklch(0.985 0 0);
   --foreground: oklch(0.16 0 0);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.16 0 0);
@@ -77,9 +77,9 @@
   --muted-foreground: oklch(0.52 0 0);
   --accent: rgb(237 242 255);
   --accent-foreground: rgb(0 42 209);
-  /* What is under the pointer: the navigation's blue-grey, a shade deeper so it shows on that ground too. */
+  /* What is under the pointer: the tint's blue-grey, a shade deeper so it shows on that ground too. */
   --hover: color-mix(in srgb, var(--primary) 4.5%, oklch(0.98 0 0));
-  /* The very light blue-grey of the navigation, table headers and the selected tab. */
+  /* The very light blue-grey of table headers, rows under the pointer and the selected tab. */
   --tint: color-mix(in srgb, var(--primary) 2.5%, oklch(0.99 0 0));
   --table-header: var(--tint);
   --destructive: oklch(0.577 0.245 27.325);
@@ -92,12 +92,11 @@
   --chart-3: oklch(0.55 0.2 300);
   --chart-4: oklch(0.6 0.127 65);
   --chart-5: oklch(0.58 0.2 15);
-  /* A light blue-grey navigation column beside the white page. */
-  --sidebar: var(--tint);
+  --sidebar: var(--card);
   --sidebar-foreground: var(--card-foreground);
   --sidebar-primary: color-mix(in srgb, var(--primary) 8%, var(--sidebar));
   --sidebar-primary-foreground: var(--primary);
-  --sidebar-accent: color-mix(in srgb, var(--foreground) 5%, var(--sidebar));
+  --sidebar-accent: var(--hover);
   --sidebar-accent-foreground: var(--sidebar-foreground);
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
