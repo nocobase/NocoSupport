@@ -486,10 +486,11 @@ label:has(> .sr-only:focus-visible),
   --app-header-height: calc(var(--spacing) * 16);
 }
 
-/* The navigation's rows are roomier than the sidebar primitive's: 10 units
-   high with half a unit between them, nested rows 8.5 high, in a sidebar 64
-   units wide (layouts/components/app-sidebar.tsx). The primitive's important
-   icon-mode sizes still control the collapsed rail. */
+/* The navigation's rows are roomier than the sidebar primitive's: 8.5 units
+   high (application change: the template's are 10; NocoCRM and NocoITAM use
+   8.5 too) with half a unit between them, nested rows 8.5 high as well, in a
+   sidebar 64 units wide (layouts/components/app-sidebar.tsx). The primitive's
+   important icon-mode sizes still control the collapsed rail. */
 .app-navigation [data-slot='sidebar-menu'] {
   gap: calc(var(--spacing) * 0.5);
 }
@@ -506,9 +507,9 @@ label:has(> .sr-only:focus-visible),
   color: color-mix(in oklch, var(--sidebar-foreground) 50%, var(--sidebar));
 }
 .app-navigation [data-slot='sidebar-menu-button'] {
-  height: calc(var(--spacing) * 10);
+  height: calc(var(--spacing) * 8.5);
   gap: calc(var(--spacing) * 2);
-  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3.5);
+  padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 3.5);
 }
 /* The primitive places a row's count and its expand button for 8-unit rows;
    both are 5 units high, so this centres them on the taller rows. By the row's
@@ -517,7 +518,7 @@ label:has(> .sr-only:focus-visible),
 .app-navigation
   [data-slot='sidebar-menu-button']
   ~ :is([data-slot='sidebar-menu-badge'], [data-slot='sidebar-menu-action']) {
-  top: calc(var(--spacing) * 2.5);
+  top: calc(var(--spacing) * 1.75);
 }
 .app-navigation
   [data-slot='sidebar-menu-sub-button']
