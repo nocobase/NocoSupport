@@ -55,8 +55,8 @@ function: Web requests
   },
   {
     "key": "form.frameProtected",
-    "title": "Protected pages refuse to show inside another site",
-    "expected": "Inside another site's page the sign-in page, the customer portal and the web form opened through an encoded address such as /support%2Drequest do not show, while the web form at its standard address still does, even for a signed-in customer."
+    "title": "Limit application embedding to approved sites",
+    "expected": "With only self allowed, another site cannot display the sign-in page or portal but can still display the public web form."
   },
   {
     "key": "form.repeat",
@@ -67,6 +67,11 @@ function: Web requests
     "key": "form.uncertain",
     "title": "Recover a request after losing the response",
     "expected": "The form retains the message and warns about the unknown result before allowing another submission."
+  },
+  {
+    "key": "form.default-embedding",
+    "title": "Embed the application with default settings",
+    "expected": "A page on another site displays the sign-in screen when no embedding restriction is configured."
   }
 ]
 ```

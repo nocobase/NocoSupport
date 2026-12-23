@@ -53,6 +53,24 @@ function: Personal workspace
     "key": "workspace.preferences",
     "title": "Change personal notification preferences",
     "expected": "The saved delivery choice remains selected on return."
+  },
+  {
+    "key": "workspace.unread",
+    "title": "Keep an inbox message for later",
+    "expected": "Marking a read message unread restores its unread indicator and increases the count.",
+    "permission": true
+  },
+  {
+    "key": "workspace.remove-message",
+    "title": "Remove a personal inbox message",
+    "expected": "The message disappears from the current user’s inbox after reload.",
+    "permission": true
+  },
+  {
+    "key": "workspace.rotate-key",
+    "title": "Replace a personal API key",
+    "expected": "The replacement is shown once and the previous key is retired.",
+    "permission": true
   }
 ]
 ```
