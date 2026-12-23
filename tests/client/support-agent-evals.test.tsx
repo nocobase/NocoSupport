@@ -276,10 +276,9 @@ it('starts with the model the agent uses, as Agent settings has it', async () =>
               data: [
                 {
                   name: 'fake',
-                  title: 'Fake service',
                   models: [
-                    { value: 'fake-chat', label: 'Fake chat' },
-                    { value: 'other', label: 'Other chat' },
+                    { value: 'fake-chat', label: 'Fake service · Fake chat' },
+                    { value: 'other', label: 'Fake service · Other chat' },
                   ],
                 },
               ],
@@ -332,8 +331,9 @@ it('lets whoever may evaluate choose sets, a model and attempts, see the calls i
             data: [
               {
                 name: 'fake',
-                title: 'Fake service',
-                models: [{ value: 'fake-chat', label: 'Fake chat' }],
+                models: [
+                  { value: 'fake-chat', label: 'Fake service · Fake chat' },
+                ],
               },
             ],
           }
@@ -395,7 +395,9 @@ it('lets whoever may evaluate choose sets, a model and attempts, see the calls i
   await user.click(
     within(dialog).getByRole('combobox', { name: copy.runDialog.model }),
   );
-  await user.click(await screen.findByRole('option', { name: 'Fake chat' }));
+  await user.click(
+    await screen.findByRole('option', { name: 'Fake service · Fake chat' }),
+  );
   // 14 cases × 3 attempts, on the real model, charged: said in the dialog itself, with no second one to confirm.
   expect(
     within(dialog).getByText(
@@ -457,8 +459,7 @@ it('shows the result of an evaluation that ended before the page ever saw it und
         data: [
           {
             name: 'fake',
-            title: 'Fake service',
-            models: [{ value: 'fake-chat', label: 'Fake chat' }],
+            models: [{ value: 'fake-chat', label: 'Fake service · Fake chat' }],
           },
         ],
       };
@@ -474,7 +475,9 @@ it('shows the result of an evaluation that ended before the page ever saw it und
   await user.click(
     within(dialog).getByRole('combobox', { name: copy.runDialog.model }),
   );
-  await user.click(await screen.findByRole('option', { name: 'Fake chat' }));
+  await user.click(
+    await screen.findByRole('option', { name: 'Fake service · Fake chat' }),
+  );
   await user.click(
     within(dialog).getByRole('button', { name: copy.runDialog.start }),
   );
@@ -526,8 +529,7 @@ it('shows the result of an evaluation that ends after the results were read but 
         data: [
           {
             name: 'fake',
-            title: 'Fake service',
-            models: [{ value: 'fake-chat', label: 'Fake chat' }],
+            models: [{ value: 'fake-chat', label: 'Fake service · Fake chat' }],
           },
         ],
       };
@@ -552,7 +554,9 @@ it('shows the result of an evaluation that ends after the results were read but 
   await user.click(
     within(dialog).getByRole('combobox', { name: copy.runDialog.model }),
   );
-  await user.click(await screen.findByRole('option', { name: 'Fake chat' }));
+  await user.click(
+    await screen.findByRole('option', { name: 'Fake service · Fake chat' }),
+  );
   await user.click(
     within(dialog).getByRole('button', { name: copy.runDialog.start }),
   );

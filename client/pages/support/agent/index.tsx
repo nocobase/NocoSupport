@@ -29,7 +29,6 @@ import {
   SelectContent,
   SelectGroup,
   SelectItem,
-  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from '#components/ui/select';
@@ -104,10 +103,12 @@ const SAMPLE = { min: 20, max: 500 } as const;
 const PERCENT = { min: 70, max: 100 } as const;
 /** The background's limit, as the server checks it. */
 const BACKGROUND_MAX = 4000;
-/** `GET /api/agents/models`: the enabled services with their chat models. */
+/**
+ * `GET /api/agents/models`: the enabled services with their chat models, each labelled with its Chat Agent's name,
+ * which names the service too unless an administrator renamed it. The service itself comes by key, without a title.
+ */
 interface ModelService {
   readonly name: string;
-  readonly title: string;
   readonly models: readonly {
     readonly value: string;
     readonly label: string;
@@ -262,7 +263,7 @@ function Form({
   const options = services.flatMap((service) =>
     service.models.map((option) => ({
       key: refKey({ modelService: service.name, model: option.value }),
-      label: `${service.title} · ${option.label}`,
+      label: option.label,
     })),
   );
   // Still shown once its service is gone or turned off, so that saving something else does not quietly change it.
@@ -497,7 +498,6 @@ function Form({
                   <SelectContent>
                     {services.map((service) => (
                       <SelectGroup key={service.name}>
-                        <SelectLabel>{service.title}</SelectLabel>
                         {service.models.map((option) => (
                           <SelectItem
                             key={option.value}

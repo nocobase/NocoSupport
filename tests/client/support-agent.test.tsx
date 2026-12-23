@@ -25,8 +25,7 @@ const card = (name: string) => within(screen.getByRole('form', { name }));
 const services = [
   {
     name: 'deepseek',
-    title: 'DeepSeek',
-    models: [{ value: 'deepseek-chat', label: 'DeepSeek Chat' }],
+    models: [{ value: 'deepseek-chat', label: 'DeepSeek · DeepSeek Chat' }],
   },
 ];
 

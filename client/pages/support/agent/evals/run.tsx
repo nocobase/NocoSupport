@@ -27,7 +27,6 @@ import {
   SelectContent,
   SelectGroup,
   SelectItem,
-  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from '#components/ui/select';
@@ -42,10 +41,9 @@ import type { EvalsOutletContext } from './index.js';
 const FORM_ID = 'agent-eval-run-form';
 const DEFAULT_RUNS = 3;
 
-/** `GET /api/agents/models?kind=chat`: the enabled services with their chat models. */
+/** `GET /api/agents/models?kind=chat`: the enabled services with their chat models, labelled as Agent settings lists them. */
 interface ModelService {
   readonly name: string;
-  readonly title: string;
   readonly models: readonly {
     readonly value: string;
     readonly label: string;
@@ -154,7 +152,7 @@ function RunEvalForm({
   const options = (services.data?.data ?? []).flatMap((service) =>
     service.models.map((option) => ({
       value: `${service.name}/${option.value}`,
-      label: `${service.title} · ${option.label}`,
+      label: option.label,
     })),
   );
   const items = Object.fromEntries(
@@ -369,7 +367,6 @@ function RunEvalForm({
                 <SelectContent>
                   {(services.data?.data ?? []).map((service) => (
                     <SelectGroup key={service.name}>
-                      <SelectLabel>{service.title}</SelectLabel>
                       {service.models.map((option) => (
                         <SelectItem
                           key={option.value}
