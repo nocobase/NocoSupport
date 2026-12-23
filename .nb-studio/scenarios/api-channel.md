@@ -13,7 +13,8 @@ function: Customer API
   {
     "key": "api-channel.create",
     "title": "Open a ticket from another system",
-    "expected": "Replaying a submission with the same operation key or external reference returns the original ticket."
+    "expected": "Replaying a submission with the same operation key or external reference returns the original ticket.",
+    "permission": true
   },
   {
     "key": "api-channel.message",

@@ -42,6 +42,7 @@ function: Sign-in and access
     "key": "access.device",
     "title": "Authorize a device sign-in",
     "expected": "Only the device with the approved code receives access.",
+    "permission": true,
     "requires": ["device"]
   },
   {

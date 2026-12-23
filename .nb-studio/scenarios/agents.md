@@ -56,7 +56,8 @@ function: Ticket assistance
   {
     "key": "agents.stop",
     "title": "Interrupt an assistant answer",
-    "expected": "The user can stop the active answer without submitting a second question."
+    "expected": "The user can stop the active answer without submitting a second question. Answers in other people’s conversations on the ticket continue.",
+    "permission": true
   },
   {
     "key": "agents.draft-task",
@@ -95,12 +96,14 @@ function: Ticket assistance
   {
     "key": "agents.dismiss",
     "title": "Discard a suggested reply",
-    "expected": "The draft is set aside without sending a message."
+    "expected": "The draft is set aside without sending a message.",
+    "permission": true
   },
   {
     "key": "agents.send",
     "title": "Send a reviewed draft",
-    "expected": "The sent draft leaves the suggestion area."
+    "expected": "The sent draft leaves the suggestion area.",
+    "permission": true
   },
   {
     "key": "agents.automatic",
@@ -110,42 +113,50 @@ function: Ticket assistance
   {
     "key": "agents.flag",
     "title": "Flag a wrong automatic reply",
-    "expected": "The reply is marked as wrong for review."
+    "expected": "The reply is marked as wrong for review.",
+    "permission": true
   },
   {
     "key": "agents.undo",
     "title": "Undo a mistaken flag",
-    "expected": "The reply is no longer marked wrong."
+    "expected": "The reply is no longer marked wrong.",
+    "permission": true
   },
   {
     "key": "agents.group",
     "title": "Look for related customer issues",
-    "expected": "Only one search for the same problem is queued at a time."
+    "expected": "Only one search for the same problem is queued at a time.",
+    "permission": true
   },
   {
     "key": "agents.exclude",
     "title": "Remove an unrelated ticket from a group",
-    "expected": "Automatic regrouping respects the manual exclusion."
+    "expected": "Automatic regrouping respects the manual exclusion.",
+    "permission": true
   },
   {
     "key": "agents.include",
     "title": "Confirm that a ticket belongs to a group",
-    "expected": "The ticket rejoins the group on a colleague’s confirmation."
+    "expected": "The ticket rejoins the group on a colleague’s confirmation.",
+    "permission": true
   },
   {
     "key": "agents.different",
     "title": "Decline a suggested match",
-    "expected": "The candidate is dismissed without joining the group."
+    "expected": "The candidate is dismissed without joining the group.",
+    "permission": true
   },
   {
     "key": "agents.language",
     "title": "Choose a customer’s reply language",
-    "expected": "The manually selected language is used for the response."
+    "expected": "The manually selected language is used for the response.",
+    "permission": true
   },
   {
     "key": "agents.translate",
     "title": "Translate a customer message",
-    "expected": "The team sees the translation alongside the original words."
+    "expected": "The team sees the translation alongside the original words.",
+    "permission": true
   },
   {
     "key": "agents.renamedTitle",
@@ -155,17 +166,20 @@ function: Ticket assistance
   {
     "key": "agents.reply",
     "title": "Translate a response before sending",
-    "expected": "The writer receives a translated draft to review before sending."
+    "expected": "The writer receives a translated draft to review before sending.",
+    "permission": true
   },
   {
     "key": "agents.explain",
     "title": "Read an agent’s output in another language",
-    "expected": "The translated text is available again without replacing the original."
+    "expected": "The translated text is available again without replacing the original.",
+    "permission": true
   },
   {
     "key": "agents.ack",
     "title": "Translate a customized acknowledgment",
-    "expected": "The translated versions are available for review before saving."
+    "expected": "The translated versions are available for review before saving. Only people who can change that channel’s settings can request the translations.",
+    "permission": true
   },
   {
     "key": "agents.handover",

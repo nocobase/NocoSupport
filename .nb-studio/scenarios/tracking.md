@@ -63,17 +63,20 @@ function: External tasks
   {
     "key": "tracking.jira-issue",
     "title": "Open a Jira issue with files",
-    "expected": "The issue receives the task’s attachments."
+    "expected": "The issue receives the task’s attachments.",
+    "permission": true
   },
   {
     "key": "tracking.linear-issue",
     "title": "Open a Linear issue with files",
-    "expected": "The issue description links to the uploaded documents."
+    "expected": "The issue description links to the uploaded documents.",
+    "permission": true
   },
   {
     "key": "tracking.studio-issue",
     "title": "Create a linked Studio issue",
-    "expected": "The new task refers to the issue created with its files."
+    "expected": "The new task refers to the issue created with its files.",
+    "permission": true
   }
 ]
 ```

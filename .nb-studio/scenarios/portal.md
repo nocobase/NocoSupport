@@ -49,7 +49,8 @@ function: Customer portal
   {
     "key": "portal.reply",
     "title": "Provide information requested by support",
-    "expected": "The follow-up appears in the ticket conversation for support to read."
+    "expected": "The follow-up appears in the ticket conversation for support to read. A colleague can reply on the same ticket only when the company shares tickets.",
+    "permission": true
   },
   {
     "key": "portal.upload",
@@ -75,12 +76,14 @@ function: Customer portal
   {
     "key": "portal.resolve",
     "title": "Confirm that an issue is resolved",
-    "expected": "The ticket is marked resolved in the customer’s view."
+    "expected": "The ticket is marked resolved in the customer’s view. A colleague can confirm it only when the company shares tickets.",
+    "permission": true
   },
   {
     "key": "portal.read",
     "title": "Read an unread support reply",
-    "expected": "Opening the ticket in two tabs clears the customer’s unread marker in both without an error."
+    "expected": "Opening the ticket in two tabs clears the customer’s unread marker in both without an error. A colleague’s own unread marker does not change.",
+    "permission": true
   },
   {
     "key": "portal.account",
