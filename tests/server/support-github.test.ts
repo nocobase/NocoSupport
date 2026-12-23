@@ -419,9 +419,8 @@ test('settings: checks the token, never answers it, and only supervisors reach i
   const setup = await send(lead, 'GET', '/supportGithub/webhookSetup');
   // The answer holds the secret: no browser or shared cache keeps it.
   expect(setup.headers.get('cache-control')).toBe('private, no-store');
-  // And, like every response, it is never sniffed nor framed by another site.
+  // And, like every response, it is never sniffed.
   expect(setup.headers.get('x-content-type-options')).toBe('nosniff');
-  expect(setup.headers.get('x-frame-options')).toBe('SAMEORIGIN');
   expect(setup.body.data.path).toContain('/webhooks/github');
   expect(setup.body.data.secret).toHaveLength(64);
 

@@ -1,7 +1,13 @@
-import type { Application } from '@nocobase/app-server/application';
-import { Hono } from 'hono';
-import { describe, expect, it } from 'vitest';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 
+import type { Application } from '@nocobase/app-server/application';
+import { resolveStandaloneAppRuntime } from '@nocobase/app-server/node';
+import { Hono } from 'hono';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import appRuntime from '../../server/runtime.js';
 import {
   isFrameablePath,
   securityHeaders,
@@ -10,12 +16,19 @@ import {
 // The headers every response gets: the middleware on a router of its own, with routes standing in for the API, the
 // pages, a sandboxed file and a response passed through from elsewhere.
 
-async function routerWith(internalBasePath = ''): Promise<Hono> {
+async function routerWith(
+  internalBasePath = '',
+  frameAncestors: string[] | undefined = ['self'],
+): Promise<Hono> {
   const router = new Hono();
   const app = {
     config: {
       get: (key: string) =>
-        key === 'app.internalBasePath' ? internalBasePath : undefined,
+        key === 'app.internalBasePath'
+          ? internalBasePath
+          : key === 'security'
+            ? { frameAncestors }
+            : undefined,
     },
   } as unknown as Application;
   await securityHeaders().register(router, app);
@@ -45,6 +58,42 @@ const frameHeaders = (response: Response) => ({
 });
 
 describe('security headers', () => {
+  it.each(['/', '/login', '/settings/users', '/api/healthz', '/proxied'])(
+    'leaves %s free for any site to embed by default, still unsniffable',
+    async (path) => {
+      const response = await (await routerWith('', [])).request(path);
+      expect(frameHeaders(response)).toEqual({
+        nosniff: 'nosniff',
+        frameOptions: null,
+        policy: null,
+      });
+    },
+  );
+
+  it("keeps a response's own policy as it is by default", async () => {
+    const router = await routerWith('', []);
+    expect(frameHeaders(await router.request('/file'))).toMatchObject({
+      frameOptions: null,
+      policy: "sandbox; default-src 'none'",
+    });
+    expect(frameHeaders(await router.request('/own-policy'))).toMatchObject({
+      frameOptions: 'DENY',
+      policy: 'frame-ancestors https://partner.example',
+    });
+  });
+
+  it('allows only the listed sites, without the older header that would shut them out', async () => {
+    const router = await routerWith('', ['self', 'https://www.nocobase.com/']);
+    expect(frameHeaders(await router.request('/login'))).toEqual({
+      nosniff: 'nosniff',
+      frameOptions: null,
+      policy: "frame-ancestors 'self' https://www.nocobase.com",
+    });
+    expect(
+      frameHeaders(await router.request('/support-request')),
+    ).toMatchObject({ frameOptions: null, policy: null });
+  });
+
   it.each([
     '/api/healthz',
     '/',
@@ -53,7 +102,7 @@ describe('security headers', () => {
     '/settings/users',
     '/support-request/x',
   ])(
-    'answers %s unsniffable and framed only by the application itself',
+    'answers %s unsniffable and, limited to self, framed only by the application itself',
     async (path) => {
       const response = await (await routerWith()).request(path);
       expect(frameHeaders(response)).toEqual({
@@ -157,5 +206,59 @@ describe('security headers', () => {
     expect(isFrameablePath('/support-requests')).toBe(false);
     expect(isFrameablePath('/api/support-request')).toBe(false);
     expect(isFrameablePath('/support%2Drequest')).toBe(false);
+  });
+});
+
+describe('security.frameAncestors', () => {
+  let root: string;
+  beforeAll(async () => {
+    root = await mkdtemp(path.join(os.tmpdir(), 'security-config-'));
+  });
+  afterAll(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
+
+  async function load(source: string) {
+    const configPath = path.join(root, `${crypto.randomUUID()}.yml`);
+    await writeFile(configPath, source);
+    const { config } = await resolveStandaloneAppRuntime(appRuntime, {
+      rootDir: path.resolve(import.meta.dirname, '../..'),
+      configPath,
+      env: { AUTH_SECRET: 'test-auth-secret-at-least-32-characters' },
+    });
+    const issues = (await config.validate()).filter((issue) =>
+      issue.path.startsWith('security'),
+    );
+    return {
+      value: config.get<unknown>('security.frameAncestors'),
+      issues: issues.map((issue) => issue.path),
+    };
+  }
+
+  it('is empty until set, and accepts what the example shows', async () => {
+    const example = await readFile(
+      new URL('../../config.example.yml', import.meta.url),
+      'utf8',
+    );
+    expect(await load(example)).toEqual({ value: [], issues: [] });
+    const enabled = example.replace(
+      /^# security:\n#( {3}frameAncestors: .*)$/mu,
+      'security:\n$1',
+    );
+    expect(await load(enabled)).toEqual({
+      value: ['self', 'https://www.nocobase.com'],
+      issues: [],
+    });
+  });
+
+  it.each([
+    'https://www.nocobase.com/page',
+    "https://a.example; x 'none'",
+    '*',
+  ])('refuses %s, which is not a site address', async (source) => {
+    const { issues } = await load(
+      `security:\n  frameAncestors: [${JSON.stringify(source)}]\n`,
+    );
+    expect(issues).toEqual(['security.frameAncestors']);
   });
 });
