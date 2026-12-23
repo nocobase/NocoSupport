@@ -17,8 +17,10 @@ export type FieldSpec =
     };
 
 export interface GroupSpec {
-  /** The dialog's anchor in the address (`#waiting-customer`), so a link or a refresh opens it. */
+  /** The group's anchor in the address (`#waiting-customer`), so a link leads to its settings. */
   readonly anchor: string;
+  /** What the group does, over its settings. */
+  readonly description: string;
   readonly fields: readonly FieldSpec[];
   /** A cross-field rule: the field it marks and the key of its message. */
   readonly validate?: (
@@ -32,9 +34,10 @@ export interface GroupSpec {
  * The workflows' parameter groups, in the page's order (preset workflows design §4.1). A group the server declares
  * that is not listed here is not shown.
  */
-export const GROUP_SPECS: Readonly<Record<string, GroupSpec>> = {
+export const GROUP_SPECS = {
   waitingCustomer: {
     anchor: 'waiting-customer',
+    description: 'workflowPresets.waiting.description',
     fields: [
       { key: 'waitingCustomerEnabled', kind: 'switch' },
       { key: 'remindAfterDays', kind: 'days', min: 1, max: 60 },
@@ -51,18 +54,19 @@ export const GROUP_SPECS: Readonly<Record<string, GroupSpec>> = {
   },
   reopening: {
     anchor: 'reopening',
+    description: 'workflowPresets.reopen.description',
     fields: [{ key: 'reopenWithinDays', kind: 'days', min: 1, max: 90 }],
   },
-};
+} as const satisfies Readonly<Record<string, GroupSpec>>;
 
-export const GROUP_ORDER = ['waitingCustomer', 'reopening'];
+export const GROUP_ORDER = ['waitingCustomer', 'reopening'] as const;
 
-/** The id of a field's control, for focusing it from the diagram or a link. */
+/** The id of a field's control, for focusing it from a link. */
 export function parameterFieldId(group: string, field: string): string {
   return `workflow-param-${group}-${field}`;
 }
 
-/** The id of a group Card's heading. */
+/** The id of a group's heading. */
 export function parameterHeadingId(group: string): string {
   return `workflow-param-${group}-heading`;
 }

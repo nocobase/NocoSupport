@@ -27,7 +27,10 @@ export const TAGS_SETTINGS = 'support.tags';
 export const ASSIGNMENT_RULES_SETTINGS = 'support.assignmentRules';
 /** Channel notifications: which team chat channels new tickets are posted to (`read` lists, `update` changes and tests). */
 export const CHANNEL_NOTIFICATIONS_SETTINGS = 'support.channelNotifications';
-/** Workflow management: the lifecycle definitions, their parameters and executions. */
+/**
+ * Ticket rules: the lifecycle parameters, the portal's switch and the priority by impact. Its id is from when the page was
+ * Workflow management; the definitions and executions are still answered under it, with no page over them.
+ */
 export const WORKFLOWS_SETTINGS = 'support.workflows';
 /** API access: the external systems that may call the API for a company, and their keys. */
 export const API_CLIENTS_SETTINGS = 'support.apiClients';

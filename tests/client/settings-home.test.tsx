@@ -222,7 +222,7 @@ it('links the System settings breadcrumb back to the home from a module view', a
 });
 
 // Application change: the template's workflow Definitions and Executions pages and their tests are not here.
-// Support replaced them with its own Workflow management page (client/pages/support/workflows/,
+// Support replaced them with its own Ticket rules page (client/pages/support/workflows/,
 // .agents/rules/workflows.md), which support-workflow-presets.test.tsx covers.
 it('describes a settings module under its title and switches between its views', async () => {
   const user = userEvent.setup();

@@ -1,15 +1,16 @@
-# Workflow management
+# Ticket rules (Workflow management)
 
-Read this when changing System settings › Automation › Workflow management, or adding a workflow to it.
+Read this when changing System settings › Business › Ticket rules, adding a lifecycle, or meeting the template's Workflow management in an upgrade.
 
-## One page, no tabs
+## One page for the settings, none for the runs
 
-Workflow management is one page (`client/pages/support/workflows/`, decided 2026-11-30 at the user's request):
+`/settings/ticket-rules` (route `ticketRules`, `client/pages/support/workflows/`) shows the ticket lifecycle's two parameter groups, waiting for the customer and reopening, as sections of one card, edited in place with one Save (`parameter-card.tsx`; at the user's request there is no dialog and no card per group). The server saves a group at a time under one shared revision (`use-parameter-group.ts`), so Save checks every changed group, then saves them one after another, each at the revision the one before made; another group's save is no conflict. The address's hash (`#waiting-customer`, `#reopening`) puts the focus on a group's days. There is no diagram: the user had the ticket flow diagram removed the same day, since only two of its lines could be set and it pushed the settings down the page. The groups share one saved revision, so a card takes the revision another card's save made rather than calling it a conflict.
 
-- `/settings/workflows` lists every workflow (`definitions.tsx`), each with how many records it has run on and when last.
-- `/settings/workflows/:lifecycle` is a workflow's own page (`definition.tsx`): its diagram, whose lines open their parameters in a dialog named by the address's hash, and under it the records it runs on (`executions.tsx`, `#executions`), filtered and paged in the address's search.
-- `/settings/workflows/:lifecycle/:recordId` is one record's run (`execution.tsx`), shown in place of the workflow's page.
+It was Workflow management until 2026-12-23, a list of the ticket and task workflows with each one's diagram and executions. The user found it did not belong in System settings: the task workflow has nothing to set, a record's status changes are on its own timeline, and the name promised a workflow builder. Its addresses, `/settings/workflows` and up to three segments below it, redirect here (`legacy.tsx`, routes `workflowsLegacy*`) with their hash.
 
-It had Definitions and Executions tabs (`/settings/workflows/definitions`, `/settings/workflows/executions`) until then. Those addresses redirect (`legacy.tsx`): `definitions` to the list, `definitions/:lifecycle` to the workflow's page, `executions` to the executions of the workflow its `workflow` parameter named (tickets by default), `executions/:lifecycle/:recordId` and the older `executions/:ticketId` to the run.
+**This is a deliberate departure from AGENTS.md**, which asks for a Workflow management module with every workflow's definition and executions. Do not bring the module back in an upgrade, and do not add a page for a new lifecycle unless it has parameters or the user asks. What stays:
 
-This is a deliberate departure from the AGENTS.md rule to keep the Definitions and Executions tabs: every workflow still has its definition, its diagram, its parameters and its execution history, on its own page rather than across two tabs. A new workflow joins the list and gets the same page. `WorkflowManagementLayout` of `client/extensions/nocobase-workflow-management/` is no longer used by the page; its list and detail parts are.
+- The lifecycles, their transition history and their parameters run as before (`.agents/rules/lifecycles.md`).
+- `server/routes/support/workflows.ts` still answers every workflow's definition and executions (`/workflows`, `/workflows/:name/executions`), for whoever holds the settings item, with no page over the executions.
+- The settings item is still `support.workflows`, so stored grants hold. It also governs the portal's switch and the priority by impact.
+- No page uses `client/extensions/nocobase-workflow-management/` or `#components/lifecycle-diagram` now. Both are the template's source and stay for upgrades.

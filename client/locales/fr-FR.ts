@@ -2849,7 +2849,7 @@ const frFR: AppResource = {
     tickets: 'Tous les tickets',
     ticketViews: { sla: 'Risque SLA', status: 'Statut', tags: 'Étiquettes' },
     tags: 'Étiquettes',
-    workflows: 'Gestion des workflows',
+    ticketRules: 'Règles des tickets',
     tasks: 'Tâches',
     approvals: 'Approbations',
     assignmentRules: 'Règles d’assignation',
@@ -2863,8 +2863,8 @@ const frFR: AppResource = {
         'À qui va un nouveau ticket, selon son entreprise, son service, sa source ou ses étiquettes.',
       channelNotifications:
         'Publier les nouveaux tickets, ceux en dépassement de SLA et ceux non assignés dans les canaux de discussion de votre équipe.',
-      workflows:
-        'Les workflows des tickets et des tâches, et chacune de leurs exécutions.',
+      ticketRules:
+        'Quand un ticket sans réponse du client se ferme tout seul, et combien de temps un ticket terminé peut être rouvert.',
       channels:
         'Comment les clients envoient des tickets : e-mail, applications de discussion, formulaire web, API et plus encore.',
       connections:
@@ -2970,7 +2970,7 @@ const frFR: AppResource = {
       mailOperations: 'Opérations e-mail des tickets',
       services: 'Catalogue de services',
       tags: 'Étiquettes',
-      workflows: 'Gestion des workflows',
+      workflows: 'Règles des tickets',
       assignmentRules: 'Règles d’assignation',
       channelNotifications: 'Diffusion des tickets',
     },
@@ -5034,110 +5034,14 @@ const frFR: AppResource = {
   },
 
   workflows: {
-    title: 'Gestion des workflows',
-    description: 'Processus métier et leurs exécutions.',
-    tabs: {
-      definitions: 'Définitions',
-      executions: 'Exécutions',
-    },
-    tickets: {
-      title: 'Traitement des tickets',
-      description:
-        'Comment les tickets passent entre ouverts, en pause et terminés, et combien de temps un ticket terminé peut être rouvert.',
-      flow: {
-        customerReplied: 'Réponse du client',
-        wake: 'Délai écoulé',
-        autoClose_one: 'Après {{count}} jour',
-        autoClose_other: 'Après {{count}} jours',
-        reopen_one: 'Le client répond dans un délai de {{count}} jour',
-        reopen_other: 'Le client répond dans un délai de {{count}} jours',
-        customerResolved: 'Le client résout',
-        groups: { unfinished: 'Non terminés', ended: 'Terminés' },
-        routesLabel: 'Changements qu’aucune personne n’effectue',
-        route: '{{from}} vers {{to}} : {{label}}',
-        listSeparator: ', ',
-        legend: {
-          customer: 'Par le client',
-          automatic: 'Automatique',
-          manual:
-            'Chacun peut choisir n’importe quel statut ; un report demande une date.',
-        },
-      },
-    },
-    tasks: {
-      title: 'Traitement des tâches',
-      description: 'Les tâches, de non terminées à terminées, et rouvertes.',
-      diagramLabel: 'Diagramme du traitement des tâches',
-    },
+    title: 'Règles des tickets',
+    description:
+      'Quand un ticket sans réponse du client se ferme tout seul, et combien de temps un ticket terminé peut être rouvert.',
 
-    empty: 'Aucun workflow pour l’instant',
-    definitions: {
-      detailTitle: 'Détails du workflow',
-      workflow: 'Workflow',
-      executionCount: 'Exécutions',
-      executionActivity: 'Exécutions et dernière activité',
-      never: 'Jamais exécuté',
-      latest: 'Dernière : {{time}}',
-      count_one: '{{count}} exécution',
-      count_other: '{{count}} exécutions',
-    },
-    diagram: 'Diagramme',
-    diagramLabel: 'Diagramme du traitement des tickets',
-    parameters: 'Paramètres',
-    noParameters: 'Ce workflow n’a aucun paramètre réglable.',
-    executions: {
-      workflowFilter: 'Workflow',
-      task: 'Tâche',
-      detailTitle: 'Détails de l’exécution',
-      empty: {
-        title: 'Aucune exécution pour l’instant',
-        description:
-          'Elles apparaissent dès que les tickets commencent à évoluer.',
-      },
-      filters: { state: 'Statut' },
-      record: 'Ticket',
-      owner: 'Responsable',
-      workflow: 'Workflow',
-      state: 'Statut actuel',
-      changedAt: 'Dernière transition',
-      previous: 'Page précédente',
-      next: 'Page suivante',
-      page: 'Page {{page}} sur {{pages}}',
-      noEffects: 'Ce workflow n’exécute aucune action de suivi.',
-      recordedParam: '{{value}} (enregistré)',
-      recordedLine: '{{label}} : {{value}}',
-      notRecorded: 'Non enregistré',
-      notFound: 'Cette exécution n’existe pas.',
-      history: {
-        processDiagram: 'Diagramme',
-        history: 'Historique',
-        historyHint:
-          'Sélectionnez une étape pour voir le workflow tel qu’il était alors.',
-        step: 'Étape',
-        transition: 'Transition',
-        from: 'De',
-        to: 'Vers',
-        actor: 'Par',
-        time: 'Heure',
-        noHistory: 'Aucune transition pour l’instant.',
-        effects: 'Actions de suivi',
-        effect: 'Action',
-        state: 'Statut',
-        attempts: 'Tentatives',
-        error: 'Erreur',
-        executionParameters: 'Paramètres enregistrés',
-        snapshotHint: 'Les valeurs utilisées lors de chaque transition.',
-        showStep: 'Afficher l’étape {{step}}',
-        system: 'Système',
-        unknownUser: 'Utilisateur inconnu',
-      },
-    },
     params: {
       reopenWithinDays:
         'Jours pendant lesquels un ticket terminé peut être rouvert',
       unit: 'jours',
-      invalid: 'Saisissez un nombre entier de 1 à 90',
-      effective: 'S’applique immédiatement à tous les tickets terminés.',
       groups: {
         waitingCustomer: 'En attente du client',
         reopening: 'Réouverture',
@@ -5161,19 +5065,10 @@ const frFR: AppResource = {
       sameAsSaved: 'Enregistré.',
       notSavedYet: 'Pas encore enregistré ; vous pouvez enregistrer à nouveau.',
       forbidden:
-        'Vous n’avez pas l’autorisation de modifier les paramètres des workflows.',
+        'Vous n’avez pas l’autorisation de modifier les règles des tickets.',
       readOnlyHint:
         'Vous pouvez consulter les paramètres ; leur modification nécessite un administrateur.',
-      configureLabel: 'Définir {{label}}',
-      nodeLinks: {
-        waitingCustomer: 'En attente du client',
-      },
-      rulesLink: 'Règles d’assignation',
-      saved: 'Paramètres du workflow enregistrés',
-      changed:
-        'Quelqu’un vient de modifier les paramètres ; votre saisie est conservée.',
       loadLatest: 'Charger la dernière version',
-      saveFailed: 'Enregistrement impossible. Réessayez plus tard.',
     },
   },
   notificationKinds: {

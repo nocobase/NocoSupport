@@ -1275,84 +1275,37 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
     ],
   },
   {
-    // Workflow management: one page listing every workflow; a workflow's page shows its diagram, parameters and
-    // executions, and a record's run opens under it. It had Definitions and Executions tabs until 2026-11-30, whose
-    // addresses redirect (`workflows/legacy.tsx`, .agents/rules/workflows.md).
-    // It had a Presets tab; each preset is now set where it acts.
-    parent: SYSTEM_SETTINGS_CATEGORIES.automation,
-    name: 'workflows',
-    path: '/workflows',
+    // Ticket rules: how a ticket's status changes by itself, and the settings of it. The settings item keeps the name
+    // it had as Workflow management, so grants of it still hold (.agents/rules/workflows.md).
+    parent: 'settingsBusiness',
+    name: 'ticketRules',
+    path: '/ticket-rules',
     auth: 'required',
     authz: {
       resource: { type: 'resource', id: 'support.workflows' },
       action: 'read',
     },
     navigation: {
-      title: 'navigation.workflows',
-      description: 'navigation.descriptions.workflows',
+      title: 'navigation.ticketRules',
+      description: 'navigation.descriptions.ticketRules',
       icon: Workflow,
     },
     componentLoader: () => import('./pages/support/workflows/index.js'),
-    children: [
-      {
-        name: 'workflowDefinitionsLegacy',
-        path: 'definitions',
-        componentLoader: () =>
-          import('./pages/support/workflows/legacy.js').then((module) => ({
-            default: module.DefinitionsRedirect,
-          })),
-      },
-      {
-        name: 'workflowDefinitionLegacy',
-        path: 'definitions/:lifecycle',
-        componentLoader: () =>
-          import('./pages/support/workflows/legacy.js').then((module) => ({
-            default: module.DefinitionRedirect,
-          })),
-      },
-      {
-        name: 'workflowExecutionsLegacy',
-        path: 'executions',
-        componentLoader: () =>
-          import('./pages/support/workflows/legacy.js').then((module) => ({
-            default: module.ExecutionsRedirect,
-          })),
-      },
-      {
-        name: 'workflowExecutionLegacy',
-        path: 'executions/:lifecycle/:recordId',
-        componentLoader: () =>
-          import('./pages/support/workflows/legacy.js').then((module) => ({
-            default: module.ExecutionRedirect,
-          })),
-      },
-      {
-        // The address before tasks had a workflow.
-        name: 'workflowTicketExecutionLegacy',
-        path: 'executions/:legacyTicketId',
-        componentLoader: () =>
-          import('./pages/support/workflows/legacy.js').then((module) => ({
-            default: module.LegacyTicketExecutionRedirect,
-          })),
-      },
-      {
-        name: 'workflowDefinition',
-        path: ':lifecycle',
-        breadcrumb: { title: 'workflows.definitions.detailTitle' },
-        componentLoader: () =>
-          import('./pages/support/workflows/definition.js'),
-        children: [
-          {
-            // One record's run: `tickets/:id` or `tasks/:id` (tasks design §3.10).
-            name: 'workflowExecution',
-            path: ':recordId',
-            breadcrumb: { title: 'workflows.executions.detailTitle' },
-            componentLoader: () =>
-              import('./pages/support/workflows/execution.js'),
-          },
-        ],
-      },
-    ],
+  },
+  {
+    // Workflow management's address and those below it, which go to Ticket rules. The page there checks the grant.
+    parent: 'settingsBusiness',
+    name: 'workflowsLegacy',
+    path: '/workflows',
+    auth: 'required',
+    authz: 'skip',
+    componentLoader: () => import('./pages/support/workflows/legacy.js'),
+    children: [':a', ':a/:b', ':a/:b/:c'].map((path, index) => ({
+      name: `workflowsLegacy${index}`,
+      path,
+      authz: 'skip' as const,
+      componentLoader: () => import('./pages/support/workflows/legacy.js'),
+    })),
   },
   {
     // One entry for everything that joins the support system to another one (.agents/rules/shell.md): the overview at

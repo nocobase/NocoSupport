@@ -1,8 +1,7 @@
 import type { ApiCall } from '@nocobase/app-testing/client';
-import { describeLifecycle } from '@nocobase/lifecycle';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes } from 'react-router';
+import { Link, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -12,26 +11,16 @@ import {
 import enUS from '../../client/locales/en-US.js';
 import TagsPage from '../../client/pages/support/tags/index.js';
 import NewTagPage from '../../client/pages/support/tags/new.js';
-import WorkflowDefinitionPage from '../../client/pages/support/workflows/definition.js';
-import WorkflowsPage from '../../client/pages/support/workflows/index.js';
-import {
-  DefinitionRedirect,
-  DefinitionsRedirect,
-  ExecutionsRedirect,
-} from '../../client/pages/support/workflows/legacy.js';
-import {
-  FLOW_TONES,
-  ticketFlowRoutes,
-} from '../../client/pages/support/workflows/ticket-flow.js';
-import { ticketLifecycle } from '../../server/lifecycles/tickets.js';
+import TicketRulesPage from '../../client/pages/support/workflows/index.js';
+import LegacyWorkflowsRedirect from '../../client/pages/support/workflows/legacy.js';
 import {
   apiError,
   renderSupport,
   type Grants,
 } from '../helpers/support-client.js';
 
-// The tickets feature's settings pages: the tag dictionary, the sub-statuses of each status and Workflow
-// management, against server/routes/support/ticket-settings.ts and workflows.ts.
+// The tickets feature's settings pages: the tag dictionary, the sub-statuses of each status and Ticket
+// rules, against server/routes/support/ticket-settings.ts and workflows.ts.
 
 const tag = {
   id: 'tag-1',
@@ -92,6 +81,8 @@ let patchTag: (call: ApiCall) => unknown;
 let postTag: (call: ApiCall) => unknown;
 let workflowUpdate = false;
 let waitingEnabled = true;
+/** The revision the reopening group is saved against; another than the one read answers a conflict. */
+let reopeningRevision = 1;
 const api = vi.fn((call: ApiCall) => {
   if (call.method === 'GET' && call.path === 'tags') return { data: tags };
   if (call.method === 'POST' && call.path === 'tags/reorder')
@@ -101,19 +92,6 @@ const api = vi.fn((call: ApiCall) => {
   if (call.method === 'POST' && call.path === 'tags') return postTag(call);
   if (call.method === 'GET' && call.path === 'ticketSubstatuses')
     return { data: substatuses };
-  if (call.method === 'GET' && call.path === 'workflows')
-    return {
-      data: [
-        {
-          name: 'tickets',
-          title: 'Tickets',
-          stateCount: 3,
-          transitionCount: 9,
-          executionCount: 12,
-          lastActivityAt: '2026-10-29T08:00:00.000Z',
-        },
-      ],
-    };
   if (call.method === 'GET' && call.path === 'workflows/tickets')
     return {
       data: {
@@ -167,8 +145,31 @@ const api = vi.fn((call: ApiCall) => {
     };
   if (
     call.method === 'PUT' &&
-    call.path === 'workflows/tickets/parameters/reopening'
+    call.path === 'workflows/tickets/parameters/waitingCustomer'
   )
+    return {
+      data: {
+        key: 'waitingCustomer',
+        title: 'Waiting for the customer',
+        revision: 2,
+        values: (call.json as { values: unknown }).values,
+      },
+    };
+  if (
+    call.method === 'PUT' &&
+    call.path === 'workflows/tickets/parameters/reopening'
+  ) {
+    if ((call.json as { revision: number }).revision !== reopeningRevision)
+      return apiError(409, 'CONFIGURATION_CONFLICT', {
+        metadata: {
+          current: {
+            key: 'reopening',
+            title: 'Reopening',
+            revision: reopeningRevision,
+            values: { reopenWithinDays: 1 },
+          },
+        },
+      });
     return {
       data: {
         key: 'reopening',
@@ -177,8 +178,7 @@ const api = vi.fn((call: ApiCall) => {
         values: (call.json as { values: unknown }).values,
       },
     };
-  if (call.method === 'GET' && call.path === 'workflows/tickets/executions')
-    return { data: [], meta: { page: 1, pageSize: 20, total: 0 } };
+  }
   if (call.method === 'GET' && call.path === 'ticketOptions')
     return {
       data: { tags: [], substatuses: { open: [], paused: [], done: [] } },
@@ -192,12 +192,19 @@ function Pages() {
       <Route path='/settings/tags' element={<TagsPage />}>
         <Route path='new' element={<NewTagPage />} />
       </Route>
-      <Route path='/settings/workflows' element={<WorkflowsPage />}>
-        <Route path='definitions' element={<DefinitionsRedirect />} />
-        <Route path='definitions/:lifecycle' element={<DefinitionRedirect />} />
-        <Route path='executions' element={<ExecutionsRedirect />} />
-        <Route path=':lifecycle' element={<WorkflowDefinitionPage />} />
-      </Route>
+      <Route
+        path='/settings/ticket-rules'
+        element={
+          <>
+            <Link to='/settings/tags'>Elsewhere</Link>
+            <TicketRulesPage />
+          </>
+        }
+      />
+      <Route
+        path='/settings/workflows/*'
+        element={<LegacyWorkflowsRedirect />}
+      />
     </Routes>
   );
 }
@@ -210,6 +217,7 @@ beforeEach(() => {
   api.mockClear();
   workflowUpdate = false;
   waitingEnabled = true;
+  reopeningRevision = 1;
   patchTag = (call) => ({
     data: { ...tag, ...(call.json as object), version: 3 },
   });
@@ -500,226 +508,120 @@ describe('tags', () => {
   });
 });
 
-describe('the ticket flow diagram', () => {
-  const lines = (parameters: Readonly<Record<string, unknown>> = {}) =>
-    Object.fromEntries(
-      ticketFlowRoutes(parameters).map((route) => [
-        route.transition,
-        `${route.from.join('+')}>${route.to}`,
-      ]),
-    );
-
-  it('joins the statuses each automatic change really joins', () => {
-    expect(lines()).toEqual({
-      customerReplied: 'waitingCustomer+scheduled>open',
-      wake: 'scheduled>open',
-      reopen: 'resolved+closed>open',
-      autoClose: 'waitingCustomer>closed',
-      customerResolved: 'open+waitingCustomer+scheduled>resolved',
-    });
-  });
-
-  it('drops the line of a preset switched off', () => {
-    expect(lines({ waitingCustomerEnabled: false }).autoClose).toBeUndefined();
-  });
-
-  it('draws every transition only server code fires', () => {
-    const drawn = Object.keys(FLOW_TONES);
-    for (const transition of describeLifecycle(ticketLifecycle).transitions) {
-      if (!transition.manual) expect(drawn).toContain(transition.name);
-    }
-    // The one a person fires too: a customer's reply fires it as well (`server/routes/support/portal.ts`).
-    expect(drawn).toContain('reopen');
-  });
-
-  it('shows the statuses by their names, the lines with the live days, and how to reach their settings', async () => {
-    await render('/settings/workflows/tickets');
-    const { flow } = enUS.workflows.tickets;
-    const { substatus } = enUS.tickets;
-    const list = await screen.findByRole('list', { name: flow.routesLabel });
-    expect(
-      within(list)
-        .getAllByRole('listitem')
-        .map((item) => item.textContent),
-    ).toEqual([
-      `${substatus.waitingCustomer}, ${substatus.scheduled} to ${substatus.open}: ${flow.customerReplied}`,
-      `${substatus.scheduled} to ${substatus.open}: ${flow.wake}`,
-      `${substatus.resolved}, ${substatus.closed} to ${substatus.open}: Customer replies within 1 day`,
-      `${substatus.waitingCustomer} to ${substatus.closed}: After 9 days`,
-      `${substatus.open}, ${substatus.waitingCustomer}, ${substatus.scheduled} to ${substatus.resolved}: ${flow.customerResolved}`,
-    ]);
-    const diagram = screen.getByRole('group', {
-      name: enUS.workflows.diagramLabel,
-    });
-    expect(within(diagram).getByText(substatus.closed)).toBeInTheDocument();
-    expect(screen.getByText(flow.legend.manual)).toBeInTheDocument();
-    expect(
-      await screen.findByRole('button', {
-        name: enUS.workflows.params.rulesLink,
-      }),
-    ).toHaveAttribute('href', '/settings/assignment-rules');
-    // This fixture's reader may not update, so a chip is words and nothing links to parameters.
-    expect(
-      screen.queryByRole('button', {
-        name: enUS.workflows.params.nodeLinks.waitingCustomer,
-      }),
-    ).not.toBeInTheDocument();
-    expect(
-      within(diagram).queryByRole('button', { name: /After 9 days/u }),
-    ).not.toBeInTheDocument();
-  });
-
-  it("opens a line's settings over the diagram, asks before losing them, and closes once saved", async () => {
+describe('ticket rules', () => {
+  it('saves a setting in place, and asks before leaving it unsaved', async () => {
     workflowUpdate = true;
     const user = userEvent.setup();
-    await render('/settings/workflows/tickets');
+    await render('/settings/ticket-rules');
     const { params } = enUS.workflows;
-    await user.click(
-      await screen.findByRole('button', {
-        name: /Customer replies within 1 day/u,
-      }),
-    );
-    const dialog = await screen.findByRole('dialog', {
+    const card = await screen.findByRole('region', {
       name: params.groups.reopening,
     });
-    expect(
-      screen.queryByRole('region', { name: enUS.workflows.parameters }),
-    ).not.toBeInTheDocument();
-    const days = within(dialog).getByLabelText(params.reopenWithinDays);
+    const days = within(card).getByLabelText(params.reopenWithinDays);
+    const save = screen.getByRole('button', { name: enUS.actions.save });
+    expect(save).toHaveAttribute('aria-disabled', 'true');
     await user.clear(days);
     await user.type(days, '14');
-    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('link', { name: 'Elsewhere' }));
     await user.click(
       await screen.findByRole('button', { name: enUS.supportEdit.keepEditing }),
     );
     expect(days).toHaveValue('14');
-    await user.click(
-      within(dialog).getByRole('button', { name: enUS.actions.save }),
+    await user.click(save);
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.objectContaining({
+          method: 'PUT',
+          path: 'workflows/tickets/parameters/reopening',
+          json: expect.objectContaining({
+            revision: 1,
+            values: { reopenWithinDays: 14 },
+          }),
+        }),
+      ),
     );
+    await waitFor(() => expect(save).toHaveAttribute('aria-disabled', 'true'));
+    expect(days).toHaveValue('14');
+  });
+
+  it("saves over another group's save, which moved their shared revision but nothing here", async () => {
+    workflowUpdate = true;
+    reopeningRevision = 5;
+    const user = userEvent.setup();
+    await render('/settings/ticket-rules');
+    const { params } = enUS.workflows;
+    const days = await screen.findByLabelText(params.reopenWithinDays);
+    await user.clear(days);
+    await user.type(days, '14{Enter}');
     await waitFor(() =>
       expect(
-        screen.queryByRole('dialog', { name: params.groups.reopening }),
-      ).not.toBeInTheDocument(),
+        api.mock.calls
+          .map(([call]) => call)
+          .filter((call) => call.method === 'PUT')
+          .map((call) => (call.json as { revision: number }).revision),
+      ).toEqual([1, 5]),
     );
-    expect(api).toHaveBeenCalledWith(
-      expect.objectContaining({
-        method: 'PUT',
-        path: 'workflows/tickets/parameters/reopening',
-        json: expect.objectContaining({
-          revision: 1,
-          values: { reopenWithinDays: 14 },
-        }),
-      }),
+    expect(screen.queryByText(params.conflict)).not.toBeInTheDocument();
+  });
+
+  it('saves both groups with one Save, the second at the revision the first made, and nothing while one is wrong', async () => {
+    workflowUpdate = true;
+    reopeningRevision = 2;
+    const user = userEvent.setup();
+    await render('/settings/ticket-rules');
+    const { params } = enUS.workflows;
+    const close = await screen.findByLabelText(params.closeAfterDays);
+    const days = screen.getByLabelText(params.reopenWithinDays);
+    const puts = () =>
+      api.mock.calls
+        .map(([call]) => call)
+        .filter((call) => call.method === 'PUT')
+        .map((call) => [
+          call.path.split('/').at(-1),
+          (call.json as { revision: number }).revision,
+        ]);
+    await user.clear(close);
+    await user.type(close, '12');
+    await user.clear(days);
+    await user.type(days, '0');
+    const save = screen.getByRole('button', { name: enUS.actions.save });
+    await user.click(save);
+    expect(days).toHaveFocus();
+    expect(puts()).toEqual([]);
+    await user.clear(days);
+    await user.type(days, '14');
+    await user.click(save);
+    await waitFor(() =>
+      expect(puts()).toEqual([
+        ['waitingCustomer', 1],
+        ['reopening', 2],
+      ]),
     );
   });
 
-  it('opens the group its address names, read-only for who may not update', async () => {
-    await render('/settings/workflows/tickets#reopening');
+  it('shows the settings read-only to who may not update', async () => {
+    await render('/settings/ticket-rules#reopening');
     const { params } = enUS.workflows;
-    const dialog = await screen.findByRole('dialog', {
+    const card = await screen.findByRole('region', {
       name: params.groups.reopening,
     });
+    expect(within(card).getByLabelText(params.reopenWithinDays)).toBeDisabled();
     expect(
-      within(dialog).getByLabelText(params.reopenWithinDays),
-    ).toBeDisabled();
-    expect(
-      within(dialog).queryByRole('button', { name: enUS.actions.save }),
+      screen.queryByRole('button', { name: enUS.actions.save }),
     ).not.toBeInTheDocument();
+    expect(
+      within(card).getByRole('heading', { name: params.groups.reopening }),
+    ).toHaveFocus();
   });
 
-  it('keeps a way to the waiting settings once their line is switched off', async () => {
+  it("sends Workflow management's old addresses to it, at the settings they name", async () => {
     workflowUpdate = true;
-    waitingEnabled = false;
-    const user = userEvent.setup();
-    await render('/settings/workflows/tickets');
-    const { params } = enUS.workflows;
-    await user.click(
-      await screen.findByRole('button', {
-        name: params.nodeLinks.waitingCustomer,
-      }),
-    );
+    await render('/settings/workflows/definitions/tickets#reopening');
     expect(
-      await screen.findByRole('dialog', {
-        name: params.groups.waitingCustomer,
-      }),
-    ).toBeInTheDocument();
-  });
-});
-
-describe('workflow management', () => {
-  it('is one page listing the workflows, each opening its own page', async () => {
-    await render('/settings/workflows');
-
-    expect(
-      await screen.findByRole('link', { name: enUS.workflows.tickets.title }),
-    ).toHaveAttribute('href', '/settings/workflows/tickets');
-    // No tabs: a workflow's executions are on its own page.
-    expect(
-      screen.queryByRole('button', { name: enUS.workflows.tabs.executions }),
-    ).not.toBeInTheDocument();
-    expect(screen.getByText('12 executions')).toBeInTheDocument();
+      await screen.findByLabelText(enUS.workflows.params.reopenWithinDays),
+    ).toHaveFocus();
     expect(screen.getByTestId('location')).toHaveTextContent(
-      '/settings/workflows',
+      '/settings/ticket-rules',
     );
-    // The whole row opens it, not its title alone.
-    await userEvent.click(screen.getByText('12 executions'));
-    await waitFor(() =>
-      expect(screen.getByTestId('location')).toHaveTextContent(
-        '/settings/workflows/tickets',
-      ),
-    );
-  });
-
-  it('sends the old tab addresses to the one page', async () => {
-    await render('/settings/workflows/definitions');
-    await waitFor(() =>
-      expect(screen.getByTestId('location')).toHaveTextContent(
-        /^\/settings\/workflows$/u,
-      ),
-    );
-  });
-
-  it("shows a workflow's executions under its diagram, and says when it has none", async () => {
-    await render('/settings/workflows/executions');
-    await waitFor(() =>
-      expect(screen.getByTestId('location')).toHaveTextContent(
-        '/settings/workflows/tickets',
-      ),
-    );
-    expect(await screen.findByText(/No executions yet/u)).toBeInTheDocument();
-  });
-
-  it('filters the executions by status through the Filters menu, with no text search', async () => {
-    await render('/settings/workflows/tickets');
-    expect(await screen.findByText(/No executions yet/u)).toBeInTheDocument();
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-
-    await userEvent.click(
-      screen.getByRole('button', { name: enUS.listToolbar.filters }),
-    );
-    await userEvent.click(
-      await screen.findByRole('menuitem', {
-        name: enUS.workflows.executions.filters.state,
-      }),
-    );
-    await userEvent.click(
-      await screen.findByRole('menuitemradio', {
-        name: enUS.tickets.status.done,
-      }),
-    );
-    await waitFor(() =>
-      expect(api).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          path: 'workflows/tickets/executions',
-          query: expect.objectContaining({ status: 'done' }),
-        }),
-      ),
-    );
-    expect(
-      await screen.findByText(enUS.listFeedback.noResults),
-    ).toBeInTheDocument();
-    expect(
-      api.mock.calls.some(([call]) => Reflect.has(call.query ?? {}, 'q')),
-    ).toBe(false);
   });
 });

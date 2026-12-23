@@ -230,6 +230,14 @@ describe('app client routes', () => {
       ...['assignmentRules', 'assignmentRulesNew', 'assignmentRulesEdit'].map(
         (name) => ({ name, authorizedAs: 'resource:support.assignmentRules' }),
       ),
+      { name: 'ticketRules', authorizedAs: 'resource:support.workflows' },
+      // Workflow management's old addresses, which go to Ticket rules; the page there checks the grant.
+      ...[
+        'workflowsLegacy',
+        'workflowsLegacy0',
+        'workflowsLegacy1',
+        'workflowsLegacy2',
+      ].map((name) => ({ name, authorizedAs: null })),
       // Settings → Connections: the Connections plugin's page, routed by the application (`connections({ routes: false })`),
       // with Support's groups and cards.
       ...[
@@ -297,20 +305,9 @@ describe('app client routes', () => {
       { name: 'agentEvalDrawer', authorizedAs: null },
       { name: 'agentEval', authorizedAs: null },
       // The built-in categories follow in their order: Accounts and permissions, from the Users and authorization
-      // plugins; Automation, this application's workflow management and reminder rules; and System. Messages holds only the notification
+      // plugins; and System. Messages holds only the notification
       // plugin's pages. The help center has no settings page: its switch is on the knowledge base.
       ...systemSettingsAuthorizations,
-      ...[
-        'workflows',
-        // The Definitions and Executions tabs' addresses, which redirect to the one page.
-        'workflowDefinitionsLegacy',
-        'workflowDefinitionLegacy',
-        'workflowExecutionsLegacy',
-        'workflowExecutionLegacy',
-        'workflowTicketExecutionLegacy',
-        'workflowDefinition',
-        'workflowExecution',
-      ].map((name) => ({ name, authorizedAs: 'resource:support.workflows' })),
       { name: 'databaseExplorer', authorizedAs: 'settings.databaseExplorer' },
       // System settings › Mail's old address, which goes to the support mailboxes, whose page checks the grant.
       { name: 'mailSettingsLegacy', authorizedAs: null },
@@ -331,7 +328,7 @@ describe('app client routes', () => {
         '/settings/services',
         '/settings/tags',
         '/settings/assignment-rules',
-        '/settings/workflows',
+        '/settings/ticket-rules',
         '/settings/database-explorer',
       ]),
     );

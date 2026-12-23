@@ -9,7 +9,7 @@ import AssignmentRuleEditorPage from '../../client/pages/support/assignment-rule
 import AssignmentRulesPage from '../../client/pages/support/assignment-rules/index.js';
 import type { AssignmentRule } from '../../client/pages/support/assignment-rules/types.js';
 import { activitySentences } from '../../client/pages/support/tickets/detail/timeline-data.js';
-import { ParameterGroupDialog } from '../../client/pages/support/workflows/parameter-dialog.js';
+import { TicketRulesCard } from '../../client/pages/support/workflows/parameter-card.js';
 import {
   apiError,
   renderSupport,
@@ -17,7 +17,7 @@ import {
 } from '../helpers/support-client.js';
 
 // The preset workflows (preset workflows design) against the server contract (server/routes/support/presets.ts):
-// the Presets overview and its switches, a parameter group's Card, the assignment rules list and editor,
+// the Presets overview and its switches, Ticket rules' card, the assignment rules list and editor,
 // and the new timeline sentences.
 
 const waitingValues = {
@@ -157,17 +157,21 @@ function Pages() {
         <Route
           index
           element={
-            <ParameterGroupDialog
-              workflow='tickets'
-              group={{
+            <TicketRulesCard
+              waiting={{
                 key: 'waitingCustomer',
                 title: 'Waiting',
                 revision: 4,
                 values: waitingValues,
               }}
+              reopening={{
+                key: 'reopening',
+                title: 'Reopening',
+                revision: 4,
+                values: { reopenWithinDays: 7 },
+              }}
               canUpdate
               onSaved={() => undefined}
-              onClose={() => undefined}
             />
           }
         />
@@ -199,7 +203,7 @@ beforeEach(() => {
   ruleWrite = () => apiError(500);
 });
 
-describe('parameter group Card', () => {
+describe('ticket rules card', () => {
   it('needs 自动关闭 after 提醒, and keeps the draft on a 409 until the latest values are loaded', async () => {
     const user = userEvent.setup();
     putAnswer = () =>

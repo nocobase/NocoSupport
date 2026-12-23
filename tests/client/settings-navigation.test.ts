@@ -311,6 +311,7 @@ it('lists the application settings in categories, Business first and AI after it
         ['serviceCatalog', '/settings/services'],
         ['ticketTags', '/settings/tags'],
         ['assignmentRules', '/settings/assignment-rules'],
+        ['ticketRules', '/settings/ticket-rules'],
         // Connections opens its overview.
         ['supportConnections', '/settings/connections'],
         ['channelNotifications', '/settings/channel-notifications'],
@@ -326,9 +327,7 @@ it('lists the application settings in categories, Business first and AI after it
         ['permissionManagement', '/settings/roles'],
       ],
     ],
-    // Workflow management alone (the reminder rules went on 2026-11-30); Messages holds only the notification plugin's
-    // pages.
-    ['systemSettings.automation', [['workflows', '/settings/workflows']]],
+    // Automation and Messages hold only the plugins' pages.
   ];
   // Demo data has a page on a public demo deployment (Demo Mode) only.
   expect(catalog(routes)).toEqual([
@@ -347,7 +346,7 @@ it('lists the application settings in categories, Business first and AI after it
 it('keeps the application settings URLs and grants in their categories', () => {
   const routes = applicationRoutes();
   expect(
-    ['serviceCatalog', 'ticketTags', 'workflows'].map((name) => {
+    ['serviceCatalog', 'ticketTags', 'ticketRules'].map((name) => {
       const route = find(routes, name);
       return [name, route.path, route.authz];
     }),
@@ -366,8 +365,8 @@ it('keeps the application settings URLs and grants in their categories', () => {
       { resource: { type: 'resource', id: 'support.tags' }, action: 'read' },
     ],
     [
-      'workflows',
-      '/settings/workflows',
+      'ticketRules',
+      '/settings/ticket-rules',
       {
         resource: { type: 'resource', id: 'support.workflows' },
         action: 'read',
@@ -375,13 +374,6 @@ it('keeps the application settings URLs and grants in their categories', () => {
     ],
   ]);
   expect(find(routes, 'serviceCatalog').id).toBe(`${app}:serviceCatalog`);
-  // Denying the workflow page takes Automation out of the catalog.
-  expect(
-    catalog(
-      routes,
-      new Set(['workflows'].map((name) => routeKey(find(routes, name)))),
-    ).map(([name]) => name),
-  ).not.toContain('systemSettings.automation');
 });
 
 it('leads the breadcrumb level of a group with no page of its own (Connections) to its overview', () => {

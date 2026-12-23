@@ -2864,7 +2864,7 @@ const deDE: AppResource = {
     tickets: 'Alle Tickets',
     ticketViews: { sla: 'SLA-Risiko', status: 'Status', tags: 'Tags' },
     tags: 'Tags',
-    workflows: 'Workflow-Verwaltung',
+    ticketRules: 'Ticketregeln',
     tasks: 'Aufgaben',
     approvals: 'Genehmigungen',
     assignmentRules: 'Zuweisungsregeln',
@@ -2878,8 +2878,8 @@ const deDE: AppResource = {
         'An wen ein neues Ticket geht, nach Unternehmen, Leistung, Quelle oder Tags.',
       channelNotifications:
         'Neue Tickets, Tickets mit SLA-Verletzung und nicht zugewiesene Tickets in die Chatkanäle Ihres Teams posten.',
-      workflows:
-        'Die Workflows für Tickets und Aufgaben und jeder ihrer Läufe.',
+      ticketRules:
+        'Wann ein Ticket ohne Antwort des Kunden von selbst geschlossen wird und wie lange ein beendetes wieder geöffnet werden kann.',
       channels:
         'Wie Kunden Tickets senden: E-Mail, Chat-Apps, Webformular, API und mehr.',
       connections:
@@ -2987,7 +2987,7 @@ const deDE: AppResource = {
       mailOperations: 'E-Mail-Vorgänge an Tickets',
       services: 'Leistungskatalog',
       tags: 'Tags',
-      workflows: 'Workflow-Verwaltung',
+      workflows: 'Ticketregeln',
       assignmentRules: 'Zuweisungsregeln',
       channelNotifications: 'Ticket-Push',
     },
@@ -5082,109 +5082,13 @@ const deDE: AppResource = {
     },
   },
   workflows: {
-    title: 'Workflow-Verwaltung',
-    description: 'Geschäftsprozesse und ihre Läufe.',
-    tabs: {
-      definitions: 'Definitionen',
-      executions: 'Ausführungen',
-    },
-    tickets: {
-      title: 'Ticketbearbeitung',
-      description:
-        'Wie Tickets zwischen offen, pausiert und erledigt wechseln und wie lange ein erledigtes Ticket wieder geöffnet werden kann.',
-      flow: {
-        customerReplied: 'Antwort des Kunden',
-        wake: 'Zeit abgelaufen',
-        autoClose_one: 'Nach {{count}} Tag',
-        autoClose_other: 'Nach {{count}} Tagen',
-        reopen_one: 'Kunde antwortet innerhalb von {{count}} Tag',
-        reopen_other: 'Kunde antwortet innerhalb von {{count}} Tagen',
-        customerResolved: 'Kunde löst',
-        groups: { unfinished: 'Nicht abgeschlossen', ended: 'Beendet' },
-        routesLabel: 'Änderungen, die keine Person vornimmt',
-        route: '{{from}} zu {{to}}: {{label}}',
-        listSeparator: ', ',
-        legend: {
-          customer: 'Durch den Kunden',
-          automatic: 'Automatisch',
-          manual:
-            'Personen können jeden Status wählen; beim Zurückstellen wird ein Zeitpunkt abgefragt.',
-        },
-      },
-    },
-    tasks: {
-      title: 'Aufgabenbearbeitung',
-      description:
-        'Aufgaben von nicht erledigt zu erledigt und wieder geöffnet.',
-      diagramLabel: 'Diagramm der Aufgabenbearbeitung',
-    },
-    empty: 'Noch keine Workflows',
-    definitions: {
-      detailTitle: 'Workflow-Details',
-      workflow: 'Workflow',
-      executionCount: 'Ausführungen',
-      executionActivity: 'Ausführungen und letzte Aktivität',
-      never: 'Nie ausgeführt',
-      latest: 'Zuletzt {{time}}',
-      count_one: '{{count}} Ausführung',
-      count_other: '{{count}} Ausführungen',
-    },
-    diagram: 'Diagramm',
-    diagramLabel: 'Diagramm der Ticketbearbeitung',
-    parameters: 'Parameter',
-    noParameters: 'Dieser Workflow hat keine einstellbaren Parameter.',
-    executions: {
-      workflowFilter: 'Workflow',
-      task: 'Aufgabe',
-      detailTitle: 'Ausführungsdetails',
-      empty: {
-        title: 'Noch keine Ausführungen',
-        description: 'Sie erscheinen, sobald Tickets sich bewegen.',
-      },
-      filters: { state: 'Status' },
-      record: 'Ticket',
-      owner: 'Verantwortlich',
-      workflow: 'Workflow',
-      state: 'Aktueller Status',
-      changedAt: 'Letzter Übergang',
-      previous: 'Vorherige Seite',
-      next: 'Nächste Seite',
-      page: 'Seite {{page}} von {{pages}}',
-      noEffects: 'Dieser Workflow führt keine Folgeaktionen aus.',
-      recordedParam: '{{value}} (erfasst)',
-      recordedLine: '{{label}}: {{value}}',
-      notRecorded: 'Nicht erfasst',
-      notFound: 'Diese Ausführung existiert nicht.',
-      history: {
-        processDiagram: 'Diagramm',
-        history: 'Verlauf',
-        historyHint:
-          'Wählen Sie einen Schritt, um den Workflow zu jenem Zeitpunkt zu sehen.',
-        step: 'Schritt',
-        transition: 'Übergang',
-        from: 'Von',
-        to: 'Nach',
-        actor: 'Durch',
-        time: 'Zeit',
-        noHistory: 'Noch keine Übergänge.',
-        effects: 'Folgeaktionen',
-        effect: 'Aktion',
-        state: 'Status',
-        attempts: 'Versuche',
-        error: 'Fehler',
-        executionParameters: 'Erfasste Parameter',
-        snapshotHint: 'Die Werte, die bei jedem Übergang verwendet wurden.',
-        showStep: 'Schritt {{step}} anzeigen',
-        system: 'System',
-        unknownUser: 'Unbekannter Benutzer',
-      },
-    },
+    title: 'Ticketregeln',
+    description:
+      'Wann ein Ticket ohne Antwort des Kunden von selbst geschlossen wird und wie lange ein beendetes wieder geöffnet werden kann.',
     params: {
       reopenWithinDays:
         'Tage nach Abschluss eines Tickets, in denen es wieder geöffnet werden kann',
       unit: 'Tage',
-      invalid: 'Geben Sie eine ganze Zahl von 1 bis 90 ein',
-      effective: 'Gilt sofort für jedes erledigte Ticket.',
       groups: {
         waitingCustomer: 'Warten auf den Kunden',
         reopening: 'Wiederöffnen',
@@ -5207,19 +5111,10 @@ const deDE: AppResource = {
       checkCurrent: 'Aktuelle Werte prüfen',
       sameAsSaved: 'Gespeichert.',
       notSavedYet: 'Noch nicht gespeichert; Sie können erneut speichern.',
-      forbidden: 'Sie haben keine Berechtigung, Workflow-Parameter zu ändern.',
+      forbidden: 'Sie haben keine Berechtigung, die Ticketregeln zu ändern.',
       readOnlyHint:
         'Sie können die Parameter ansehen; zum Ändern ist ein Administrator nötig.',
-      configureLabel: '{{label}} festlegen',
-      nodeLinks: {
-        waitingCustomer: 'Warten auf den Kunden',
-      },
-      rulesLink: 'Zuweisungsregeln',
-      saved: 'Workflow-Parameter gespeichert',
-      changed:
-        'Jemand hat die Parameter gerade geändert; Ihre Eingaben bleiben erhalten.',
       loadLatest: 'Neueste laden',
-      saveFailed: 'Speichern nicht möglich. Versuchen Sie es später erneut.',
     },
   },
   notificationKinds: {
