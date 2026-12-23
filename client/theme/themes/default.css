@@ -70,6 +70,8 @@
   /* Application token: an internal note being written, so it never reads as a reply to the customer. */
   --note: rgb(255 250 237);
   --note-border: rgb(240 212 160);
+  /* Application token: what the team said on a ticket, a light blue-grey a step off the page and off the customer's. */
+  --reply: color-mix(in srgb, var(--primary) 3.5%, oklch(0.98 0 0));
   --primary-foreground: rgb(255 255 255);
   --secondary: oklch(0.96 0 0);
   --secondary-foreground: oklch(0.22 0 0);
@@ -129,6 +131,7 @@
   --ai: rgb(196 167 255);
   --note: rgb(44 36 23);
   --note-border: rgb(96 74 38);
+  --reply: var(--muted);
   --primary-foreground: rgb(10 24 64);
   --secondary: oklch(0.24 0 0);
   --secondary-foreground: oklch(0.985 0 0);

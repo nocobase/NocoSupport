@@ -1388,7 +1388,7 @@ const firstPending = (translation: Translation | undefined): boolean =>
 // that would set it further from its neighbours: its icon and amber line say what it is.
 const BUBBLES = {
   customer: 'rounded-lg rounded-tl-sm bg-primary/10 py-2',
-  staff: 'rounded-lg rounded-tl-sm bg-sidebar py-2',
+  staff: 'rounded-lg rounded-tl-sm bg-reply py-2',
   note: '',
 } as const;
 

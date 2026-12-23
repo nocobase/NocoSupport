@@ -53,6 +53,7 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-hover: var(--hover);
+  --color-reply: var(--reply);
   --color-tint: var(--tint);
   --color-destructive: var(--destructive);
   --color-border: var(--border);
