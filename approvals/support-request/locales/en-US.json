@@ -1,0 +1,22 @@
+{
+  "approval.name": "Business approval",
+  "category.support": "Support",
+  "node.supervisor": "Supervisor",
+  "field.item": "Approval item",
+  "field.amount": "Amount",
+  "field.description": "Description",
+  "field.attachments": "Attachments",
+  "field.ticketNumber": "Ticket",
+  "field.ticketTitle": "Ticket title",
+  "help.description": "What the customer needs and why it goes beyond the purchased service.",
+  "option.item.refund": "Refund",
+  "option.item.discount": "Discount",
+  "option.item.extendService": "Service extension",
+  "option.item.outOfScope": "Out-of-scope support",
+  "option.item.other": "Other",
+  "error.noTicket": "Start a business approval from its ticket.",
+  "error.ticketGone": "The ticket is gone or you cannot open it.",
+  "error.ticketMerged": "The ticket was merged into another; start the approval there.",
+  "hook.link.title": "Link the ticket",
+  "hook.record.title": "Record on the ticket"
+}

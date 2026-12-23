@@ -714,38 +714,36 @@ function renderApplication(
   ): unknown =>
     options.answers && path in options.answers
       ? options.answers[path]
-      : path === 'approvals'
-        ? { data: [], meta: { total: 0 } }
-        : // Pending mail's count, beside its entry in the sidebar.
-          path === 'pendingMail'
-          ? { data: [], meta: { total: 3 } }
-          : // The tickets' counts: my unfinished tickets, and All tickets' views of work.
-            path === 'tickets'
-            ? {
-                data: [],
-                meta: { total: query?.view === 'mine' ? 7 : 0 },
-              }
-            : // Tasks' count: my tasks still to do.
-              path === 'tasks'
-              ? { data: [], meta: { total: 0 } }
-              : // The group channels in use, each entry's count beside it: none here.
-                path === 'supportImGroups/channels'
-                ? { data: [] }
-                : // Web form requests waiting, beside its entry: none.
-                  path === 'formRequests'
-                  ? { data: [], meta: { total: 0 } }
-                  : path === 'portal/session'
-                    ? { data: { portal: options.customer ?? false } }
-                    : // What the knowledge base could not answer and nobody has settled, beside its entry.
-                      path === 'supportKnowledgeGaps'
-                      ? { data: [], meta: { total: 2 } }
-                      : {
-                          data: {
-                            fallback: false,
-                            locale: 'en-US',
-                            requestedLocale: 'en-US',
-                          },
-                        };
+      : // Pending mail's count, beside its entry in the sidebar.
+        path === 'pendingMail'
+        ? { data: [], meta: { total: 3 } }
+        : // The tickets' counts: my unfinished tickets, and All tickets' views of work.
+          path === 'tickets'
+          ? {
+              data: [],
+              meta: { total: query?.view === 'mine' ? 7 : 0 },
+            }
+          : // Tasks' count: my tasks still to do.
+            path === 'tasks'
+            ? { data: [], meta: { total: 0 } }
+            : // The group channels in use, each entry's count beside it: none here.
+              path === 'supportImGroups/channels'
+              ? { data: [] }
+              : // Web form requests waiting, beside its entry: none.
+                path === 'formRequests'
+                ? { data: [], meta: { total: 0 } }
+                : path === 'portal/session'
+                  ? { data: { portal: options.customer ?? false } }
+                  : // What the knowledge base could not answer and nobody has settled, beside its entry.
+                    path === 'supportKnowledgeGaps'
+                    ? { data: [], meta: { total: 2 } }
+                    : {
+                        data: {
+                          fallback: false,
+                          locale: 'en-US',
+                          requestedLocale: 'en-US',
+                        },
+                      };
   const apiClient = {
     // Everything asked of the API here is the locale sync.
     request: vi

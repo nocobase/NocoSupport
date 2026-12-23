@@ -596,7 +596,6 @@ test('status changes go through the lifecycle with its rules', async ({
   expect(workflows.body.data).toMatchObject([
     { name: 'tickets', stateCount: 3 },
     { name: 'tasks', stateCount: 2 },
-    { name: 'approvals', stateCount: 5 },
   ]);
   const definition = await send(lead, 'GET', '/workflows/tickets');
   expect(definition.body.data).toMatchObject({
@@ -1190,23 +1189,27 @@ test('only supervisors and administrators delete a ticket entered by hand', asyn
   expect(refused.status).toBe(400);
   expect(refused.body.error.reason).toBe('TICKET_NOT_MANUAL');
 
-  // Nor one with an approval, which is the record of a decision.
+  // Nor one with an approval, which is the record of a decision: a document of the approvals plugin on the ticket.
   const withApproval = await create('有审批的');
   const now = new Date();
-  const item = await connection.query
-    .selectFrom('approvalItems')
-    .select('id')
-    .executeTakeFirstOrThrow();
   await connection.query
-    .insertInto('approvals')
+    .insertInto('approvalFlowDocuments')
     .values({
-      id: randomUUID(),
-      number: 9001,
-      itemId: item.id,
-      ticketId: withApproval,
+      approvalKey: 'support-request',
+      refKey: `ticket:${String(
+        (
+          await connection.query
+            .selectFrom('tickets')
+            .select('number')
+            .where('id', '=', withApproval)
+            .executeTakeFirstOrThrow()
+        ).number,
+      )}`,
       applicantId: lead.user.id,
       status: 'draft',
-      statusChangedAt: now,
+      lifecycle: 'approvalFlows:document:v1',
+      title: 'draft',
+      data: '{}',
       createdAt: now,
       updatedAt: now,
     })

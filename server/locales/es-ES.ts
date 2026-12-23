@@ -89,30 +89,10 @@ const esES: AppServerResource = {
       title: '{{label}}: {{timer}} está vencida',
       body: '{{title}}',
     },
-    approvalRequested: {
-      title: '{{actor}} te pide que decidas sobre {{label}}',
-      body: '{{item}}',
-    },
-    approvalDecided: {
-      title: '{{label}} se ha {{outcome}}',
-      body: '{{item}} · {{actor}}',
-    },
-    approvalCommented: {
-      title: '{{actor}} ha comentado en {{label}}',
-      body: '{{comment}}',
-    },
-    outcomes: { approved: 'aprobado', rejected: 'rechazado' },
     timers: {
       firstResponse: 'la primera respuesta',
       nextResponse: 'la siguiente respuesta',
       resolution: 'la resolución',
-    },
-    approvalItems: {
-      refund: 'Reembolso',
-      discount: 'Descuento',
-      extendService: 'Ampliación del servicio',
-      outOfScope: 'Trabajo fuera del alcance',
-      other: 'Otro',
     },
     someone: 'Alguien',
   },

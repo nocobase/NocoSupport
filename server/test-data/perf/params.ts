@@ -3,7 +3,7 @@ export type Entities = Record<
   Array<Record<string, string | number | null>>
 >;
 
-/** Shared names bind to one representative chain, including ticket, task, approval and the customer's details. */
+/** Shared names bind to one representative chain, including ticket, task and the customer's details. */
 export function routeParams(
   entities: Entities,
   userId: string,
@@ -23,7 +23,6 @@ export function routeParams(
     companyId: first('companies'),
     companyServiceId: first('companyServices'),
     taskId: first('tasks'),
-    approvalId: first('approvals'),
     articleId: first('kbDocs'),
     gapId: first('supportKnowledgeGaps'),
     sourceId: first('supportKnowledgeSources'),
@@ -72,6 +71,9 @@ export function routeParams(
       executionId: 'A ticket assistant execution needs a live model session.',
       token: 'An invitation token is a one-time credential.',
       entryId: 'The legacy Foundation page requires a completed source scan.',
+      version:
+        "The approvals plugin's designer names a flow version, which the startup import assigns; the dataset creates no approval flow of its own.",
+      tab: "The approvals plugin's designer tab belongs to a flow version, which the dataset does not name.",
       '@nocobase/app-plugin-authorization:settingsDefaultAccessEdit':
         'No global default access rule is installed.',
     },

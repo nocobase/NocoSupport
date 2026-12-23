@@ -105,8 +105,6 @@ async function checkDatabase(
     'messagingInbound',
     'messagingOutbound',
     'supportWebhookDeliveries',
-    'approvalActivities',
-    'approvalComments',
     'supportAssistantSessions',
   ]) {
     if (
@@ -170,8 +168,7 @@ export async function seedPerformanceData(app: Application) {
     if (await checkDatabase(db, entities, admin)) return true;
     for (const [table, rows] of Object.entries(tables)) {
       if (table === 'tickets') await createWork(database, db, tables, admin);
-      if (!['tickets', 'tasks', 'approvals'].includes(table))
-        await insert(db, table, rows);
+      if (!['tickets', 'tasks'].includes(table)) await insert(db, table, rows);
     }
     const now = new Date();
     await db.query

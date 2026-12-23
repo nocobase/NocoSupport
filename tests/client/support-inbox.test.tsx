@@ -26,60 +26,11 @@ import {
 } from '../helpers/support-client.js';
 
 // The in-app plugin's inbox with the support feature added (`client/pages/inbox/register.ts`): the support
-// notifications worded from their notices, an approval asked of the viewer among them, the plugin's header button and
-// badge, and the sidebar counts, against the server contract (server/routes/support/inbox.ts and the approvals list).
+// notifications worded from their notices, the plugin's header button and badge, and the sidebar counts, against the
+// server contract (server/routes/support/inbox.ts). Approvals wait in the approvals plugin's own center, not here.
 // Notification settings and scheduled tasks are the plugins' pages.
 
 const wang = { id: 'u-wang', name: 'Wang Fang' };
-const refund = { id: 'i-refund', key: 'refund', name: null };
-const decision = (id: string, number: number, submittedAt: string) => ({
-  id,
-  number,
-  status: 'pending',
-  item: refund,
-  ticket: { id: 't-1', number: 1009, title: 'Export fails' },
-  amount: '1200.00',
-  applicant: { id: 'u-li', name: 'Li Lei' },
-  approver: agent,
-  submittedAt,
-  decidedAt: null,
-  createdAt: submittedAt,
-  updatedAt: submittedAt,
-});
-const waiting = [
-  decision('a-1', 12, '2026-10-29T08:00:00.000Z'),
-  decision('a-2', 13, '2026-10-29T09:00:00.000Z'),
-];
-const detailOf = (id: string, number: number) => ({
-  ...decision(id, number, '2026-10-29T08:00:00.000Z'),
-  ticket: {
-    id: 't-1',
-    number: 1009,
-    title: 'Export fails',
-    status: 'pending',
-    company: null,
-    canOpen: true,
-  },
-  description: 'Refund the March fee.',
-  approverSource: 'manual',
-  rule: null,
-  decisionComment: null,
-  statusChangedAt: '2026-10-29T08:00:00.000Z',
-  version: 2,
-  suggestedApprover: null,
-  isApplicant: false,
-  isApprover: true,
-  available: [],
-  can: {
-    edit: false,
-    delete: false,
-    submit: false,
-    withdraw: false,
-    decide: true,
-  },
-  history: [],
-});
-
 const messages = [
   {
     id: 'm-1',
@@ -144,13 +95,7 @@ const notices = [
   },
 ];
 
-const deciding: Grants = {
-  'resource:support.approvals': ['view', 'decide'],
-};
-
-let decisionsAnswer: () => unknown;
 let messagesAnswer: (call: ApiCall) => unknown;
-let detailA1: () => unknown;
 let noticesAnswer: () => unknown;
 let watched: { topic: string; onEvent?: (payload: unknown) => void }[] = [];
 let tasksAnswer: (call: ApiCall) => unknown;
@@ -168,8 +113,6 @@ const api = vi.fn((call: ApiCall): unknown => {
   if (method === 'DELETE' && path.startsWith('notificationInApp/messages/'))
     return new Response(null, { status: 204 });
   if (method === 'GET' && path === 'inbox/notices') return noticesAnswer();
-  if (method === 'GET' && path === 'approvals') return decisionsAnswer();
-  if (method === 'GET' && path === 'approvals/a-1') return detailA1();
   if (method === 'GET' && path === 'tasks') return tasksAnswer(call);
   if (method === 'GET' && path === 'formRequests')
     return { data: [], meta: { page: 1, pageSize: 1, total: 3 } };
@@ -197,9 +140,6 @@ function ShellBadge(): ReactElement {
         </NamespaceScope>
       </div>
       <output data-testid='shell-tasks'>{String(badges.tasks ?? 0)}</output>
-      <output data-testid='shell-approvals'>
-        {String(badges.approvals ?? 0)}
-      </output>
       <output data-testid='shell-forms'>
         {String(badges.formRequests ?? 0)}
       </output>
@@ -209,7 +149,7 @@ function ShellBadge(): ReactElement {
 
 function render(
   route: string,
-  grants: Grants = deciding,
+  grants: Grants = {},
   locale: 'en-US' | 'zh-CN' = 'en-US',
 ) {
   return renderSupport(
@@ -245,15 +185,8 @@ function render(
   );
 }
 
-const location = () => screen.getByTestId('location').textContent ?? '';
-
 beforeEach(() => {
   api.mockClear();
-  decisionsAnswer = () => ({
-    data: waiting,
-    meta: { page: 1, pageSize: 100, total: 2 },
-  });
-  detailA1 = () => ({ data: detailOf('a-1', 12) });
   noticesAnswer = () => ({ data: notices });
   messagesAnswer = () => ({ data: messages, meta: {} });
   watched = [];
@@ -266,32 +199,7 @@ afterEach(() => {
     .forEach((node) => node.remove());
 });
 
-describe('inbox: 审批待我处理', () => {
-  const requested = {
-    notificationId: 'n-4',
-    source: 'support',
-    kind: 'info',
-    type: 'approvalRequested',
-    subject: { type: 'approval', id: 'a-1', label: 'A-12' },
-    decisionKey: null,
-    data: {
-      approval: { id: 'a-1', number: 12, item: refund },
-      applicant: { id: 'u-li', name: 'Li Lei' },
-    },
-    count: 1,
-    resolvedAt: null,
-    outcome: null,
-  };
-  const requestedMessage = {
-    id: 'm-4',
-    deliveryId: 'd-4',
-    notificationId: 'n-4',
-    title: 'Li Lei 提交了 A-12，等你审批',
-    body: '退款',
-    target: { type: 'route', path: '/approvals/approver/a-1' },
-    createdAt: '2026-10-30T09:00:00.000Z',
-  };
-
+describe('inbox: 收件箱', () => {
   it('explains a missing ticket reference without requesting an object', async () => {
     noticesAnswer = () => ({
       data: [
@@ -310,45 +218,6 @@ describe('inbox: 审批待我处理', () => {
       api.mock.calls.some(([call]) => call.path.startsWith('tickets/')),
     ).toBe(false);
   });
-  it('tells of an approval waiting on me as a notification, and decides nothing in the inbox', async () => {
-    const user = userEvent.setup();
-    noticesAnswer = () => ({ data: [requested, ...notices] });
-    messagesAnswer = () => ({
-      data: [requestedMessage, ...messages],
-      meta: {},
-    });
-    await render('/inbox?item=m-4');
-    // The plugin draws the item before its notice, and the pane again with it.
-    await waitFor(() =>
-      expect(screen.getByRole('article')).toHaveTextContent(
-        'Approval waiting for me',
-      ),
-    );
-    const pane = screen.getByRole('article');
-    expect(
-      within(pane).getByText('Li Lei submitted it for your decision'),
-    ).toBeVisible();
-    expect(within(pane).getByText('Approval waiting for me')).toBeVisible();
-    // What is asked, from the approval itself.
-    expect(
-      await within(pane).findByText('Refund the March fee.'),
-    ).toBeVisible();
-    // It is decided on its own page: the inbox offers the way there and no decision.
-    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Reject' })).toBeNull();
-    await user.click(
-      within(pane).getAllByRole('button', { name: 'Open approval' })[0],
-    );
-    await waitFor(() => expect(location()).toBe('/approvals/approver/a-1'));
-    // No list of waiting approvals is read for the inbox.
-    expect(
-      api.mock.calls.some(
-        ([request]) =>
-          request.path === 'approvals' && request.query?.sort !== undefined,
-      ),
-    ).toBe(false);
-  });
-
   it('counts the unread ones on their tab', async () => {
     await render('/inbox');
     expect(
@@ -376,10 +245,7 @@ describe('inbox: 审批待我处理', () => {
 
 describe('sidebar counts', () => {
   it('counts the web form’s waiting requests for who may read them, and nothing for anyone else', async () => {
-    await render('/shell', {
-      ...deciding,
-      'resource:support.formRequests': ['read'],
-    });
+    await render('/shell', { 'resource:support.formRequests': ['read'] });
     await waitFor(() =>
       expect(screen.getByTestId('shell-forms')).toHaveTextContent('3'),
     );
@@ -493,10 +359,7 @@ describe('inbox: review additions', () => {
       data: [],
       meta: { page: 1, pageSize: 1, total: 3 },
     });
-    await render('/shell', {
-      ...deciding,
-      'page:support.tasks': ['access'],
-    });
+    await render('/shell', { 'page:support.tasks': ['access'] });
     await waitFor(() =>
       expect(screen.getByTestId('shell-tasks')).toHaveTextContent('3'),
     );
@@ -523,69 +386,16 @@ describe('inbox: review additions', () => {
       data: [],
       meta: { page: 1, pageSize: 1, total: 3 },
     });
-    await render('/shell');
+    await render('/shell', { 'resource:support.formRequests': ['read'] });
     // The other counts were asked for, so the task count had its chance.
     await waitFor(() =>
       expect(
-        api.mock.calls.some(([request]) => request.path === 'approvals'),
+        api.mock.calls.some(([request]) => request.path === 'formRequests'),
       ).toBe(true),
     );
     expect(screen.getByTestId('shell-tasks')).toHaveTextContent('0');
     expect(api.mock.calls.some(([request]) => request.path === 'tasks')).toBe(
       false,
     );
-  });
-
-  it('reads Approvals’ count again when the approval queue changes (support:inbox)', async () => {
-    decisionsAnswer = () => ({
-      data: [waiting[0]],
-      meta: { page: 1, pageSize: 1, total: 1 },
-    });
-    await render('/shell');
-    await waitFor(() =>
-      expect(screen.getByTestId('shell-approvals')).toHaveTextContent('1'),
-    );
-    decisionsAnswer = () => ({
-      data: waiting,
-      meta: { page: 1, pageSize: 1, total: 2 },
-    });
-    // The inbox's badge listens on the topic too.
-    const topics = watched.filter((entry) => entry.topic === 'support:inbox');
-    expect(topics).not.toHaveLength(0);
-    for (const { onEvent } of topics) onEvent?.({ reason: 'decisions' });
-    await waitFor(() =>
-      expect(screen.getByTestId('shell-approvals')).toHaveTextContent('2'),
-    );
-  });
-
-  it('counts the approvals waiting on me beside Approvals, as its Assigned to me tab does', async () => {
-    await render('/shell');
-    await waitFor(() =>
-      expect(screen.getByTestId('shell-approvals')).toHaveTextContent('2'),
-    );
-    expect(api).toHaveBeenCalledWith(
-      expect.objectContaining({
-        path: 'approvals',
-        query: {
-          view: 'approver',
-          status: 'pending',
-          page: '1',
-          pageSize: '1',
-        },
-      }),
-    );
-  });
-
-  it('shows no approval count to who may not decide', async () => {
-    await render('/shell', { 'page:support.tasks': ['access'] });
-    await waitFor(() =>
-      expect(api.mock.calls.some(([request]) => request.path === 'tasks')).toBe(
-        true,
-      ),
-    );
-    expect(screen.getByTestId('shell-approvals')).toHaveTextContent('0');
-    expect(
-      api.mock.calls.some(([request]) => request.path === 'approvals'),
-    ).toBe(false);
   });
 });

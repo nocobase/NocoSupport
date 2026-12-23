@@ -1,0 +1,22 @@
+{
+  "approval.name": "Approbation métier",
+  "category.support": "Support",
+  "node.supervisor": "Superviseur",
+  "field.item": "Objet de l'approbation",
+  "field.amount": "Montant",
+  "field.description": "Description",
+  "field.attachments": "Pièces jointes",
+  "field.ticketNumber": "Ticket",
+  "field.ticketTitle": "Titre du ticket",
+  "help.description": "Ce dont le client a besoin et pourquoi cela dépasse le service acheté.",
+  "option.item.refund": "Remboursement",
+  "option.item.discount": "Remise",
+  "option.item.extendService": "Prolongation de service",
+  "option.item.outOfScope": "Support hors périmètre",
+  "option.item.other": "Autre",
+  "error.noTicket": "Lancez une approbation métier depuis son ticket.",
+  "error.ticketGone": "Le ticket n'existe plus ou vous ne pouvez pas l'ouvrir.",
+  "error.ticketMerged": "Ce ticket a été fusionné avec un autre ; lancez l’approbation sur celui-ci.",
+  "hook.link.title": "Lier le ticket",
+  "hook.record.title": "Consigner sur le ticket"
+}

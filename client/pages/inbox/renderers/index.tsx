@@ -10,9 +10,7 @@ import {
   CalendarClockIcon,
   CalendarX2Icon,
   MessageSquareTextIcon,
-  MessagesSquareIcon,
   SquareCheckBigIcon,
-  StampIcon,
   TicketIcon,
   TrendingUpIcon,
   type LucideIcon,
@@ -27,12 +25,8 @@ import {
   type InboxPartProps,
 } from '@nocobase/app-plugin-notification-in-app/client';
 
-import { useApprovalFormat } from '../../support/approvals/format.js';
 import { useWhen, useCalendarDate } from '../when.js';
 import {
-  ApprovalCommentedBody,
-  ApprovalDecidedBody,
-  ApprovalRequestedBody,
   CustomerSpikeBody,
   ChannelGroupBody,
   KnowledgeSyncBody,
@@ -62,14 +56,12 @@ interface Wording {
   /** `dateOnly` leaves the time out: a day, as for a task due by the end of a date. */
   readonly when: (iso: string, options?: { dateOnly?: boolean }) => string;
   readonly date: (day: string) => string;
-  readonly approval: ReturnType<typeof useApprovalFormat>;
 }
 
 /** What one type says, from the notice's `data` in the viewer's language (inbox design §6.1). */
 interface TypeSpec {
   readonly icon: LucideIcon;
-  readonly open:
-    'ticket' | 'task' | 'company' | 'approval' | 'sources' | 'channel';
+  readonly open: 'ticket' | 'task' | 'company' | 'sources' | 'channel';
   readonly Body: ComponentType<InboxPartProps<null>>;
   readonly text: (entry: InboxEntry, words: Wording) => EntryText | null;
 }
@@ -388,99 +380,6 @@ const TYPES: Readonly<Record<NoticeType, TypeSpec>> = {
       };
     },
   },
-  // An approval waits on the recipient's decision; they decide it on its page.
-  approvalRequested: {
-    icon: StampIcon,
-    open: 'approval',
-    Body: ApprovalRequestedBody,
-    text: (entry, { t, someone, approval: format }) => {
-      const data = dataOf(entry);
-      const subject = objectAt(data, 'approval');
-      const number = numberAt(subject, 'number');
-      if (number === null) return null;
-      const item = objectAt(subject, 'item');
-      return {
-        title: `${format.number(number)} · ${format.itemName(
-          item
-            ? {
-                id: textAt(item, 'id') ?? '',
-                key: textAt(item, 'key') ?? '',
-                name: textAt(item, 'name'),
-              }
-            : null,
-        )}`,
-        sentence: t('supportInbox.types.approvalRequested.byActor', {
-          actor: nameAt(data, 'applicant') ?? someone,
-        }),
-      };
-    },
-  },
-  approvalDecided: {
-    icon: StampIcon,
-    open: 'approval',
-    Body: ApprovalDecidedBody,
-    text: (entry, { t, someone, approval: format }) => {
-      const data = dataOf(entry);
-      const subject = objectAt(data, 'approval');
-      const number = numberAt(subject, 'number');
-      const outcome = textAt(data, 'outcome');
-      if (number === null || (outcome !== 'approved' && outcome !== 'rejected'))
-        return null;
-      const item = objectAt(subject, 'item');
-      const approver = nameAt(data, 'approver') ?? someone;
-      const reason = textAt(data, 'comment');
-      return {
-        title: `${format.number(number)} · ${format.itemName(
-          item
-            ? {
-                id: textAt(item, 'id') ?? '',
-                key: textAt(item, 'key') ?? '',
-                name: textAt(item, 'name'),
-              }
-            : null,
-        )}`,
-        sentence:
-          outcome === 'approved'
-            ? t('supportInbox.types.approvalDecided.approved', { approver })
-            : reason
-              ? t('supportInbox.types.approvalDecided.rejected', {
-                  approver,
-                  reason,
-                })
-              : t('supportInbox.types.approvalDecided.rejectedNoReason', {
-                  approver,
-                }),
-      };
-    },
-  },
-  // Someone said something on an approval the recipient asked for or decides.
-  approvalCommented: {
-    icon: MessagesSquareIcon,
-    open: 'approval',
-    Body: ApprovalCommentedBody,
-    text: (entry, { t, someone, approval: format }) => {
-      const data = dataOf(entry);
-      const subject = objectAt(data, 'approval');
-      const number = numberAt(subject, 'number');
-      if (number === null) return null;
-      const item = objectAt(subject, 'item');
-      return {
-        title: `${format.number(number)} · ${format.itemName(
-          item
-            ? {
-                id: textAt(item, 'id') ?? '',
-                key: textAt(item, 'key') ?? '',
-                name: textAt(item, 'name'),
-              }
-            : null,
-        )}`,
-        sentence: t('supportInbox.types.approvalCommented.byActor', {
-          actor: nameAt(data, 'actor') ?? someone,
-          comment: textAt(data, 'comment') ?? '',
-        }),
-      };
-    },
-  },
 };
 
 /** The application's client namespace: its package name (`client/runtime.ts`). */
@@ -490,7 +389,6 @@ const OPEN_LABEL = {
   ticket: 'supportInbox.open.ticket',
   task: 'supportInbox.open.task',
   company: 'supportInbox.open.company',
-  approval: 'supportInbox.approval.open',
   sources: 'supportInbox.open.sources',
   channel: 'supportInbox.open.channel',
 } as const;
@@ -507,13 +405,11 @@ function rendererFor(type: NoticeType): InboxEntryRenderer<never> {
       const { t } = useTranslation();
       const when = useWhen();
       const date = useCalendarDate();
-      const approval = useApprovalFormat();
       const words: Wording = {
         t,
-        someone: t('approvals.detail.someone'),
+        someone: t('supportInbox.someone'),
         when,
         date,
-        approval,
       };
       return {
         label: (_entry, where) =>

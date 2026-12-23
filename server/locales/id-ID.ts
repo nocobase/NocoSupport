@@ -89,30 +89,10 @@ const idID: AppServerResource = {
       title: '{{label}}: {{timer}} sudah lewat waktu',
       body: '{{title}}',
     },
-    approvalRequested: {
-      title: '{{actor}} meminta Anda memutuskan {{label}}',
-      body: '{{item}}',
-    },
-    approvalDecided: {
-      title: '{{label}} telah {{outcome}}',
-      body: '{{item}} · {{actor}}',
-    },
-    approvalCommented: {
-      title: '{{actor}} mengomentari {{label}}',
-      body: '{{comment}}',
-    },
-    outcomes: { approved: 'disetujui', rejected: 'ditolak' },
     timers: {
       firstResponse: 'respons pertama',
       nextResponse: 'respons berikutnya',
       resolution: 'penyelesaian',
-    },
-    approvalItems: {
-      refund: 'Pengembalian dana',
-      discount: 'Diskon',
-      extendService: 'Perpanjangan layanan',
-      outOfScope: 'Pekerjaan di luar cakupan',
-      other: 'Lainnya',
     },
     someone: 'Seseorang',
   },

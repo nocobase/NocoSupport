@@ -91,30 +91,10 @@ const deDE: AppServerResource = {
       title: '{{label}}: {{timer}} ist überfällig',
       body: '{{title}}',
     },
-    approvalRequested: {
-      title: '{{actor}} bittet Sie, über {{label}} zu entscheiden',
-      body: '{{item}}',
-    },
-    approvalDecided: {
-      title: '{{label}} wurde {{outcome}}',
-      body: '{{item}} · {{actor}}',
-    },
-    approvalCommented: {
-      title: '{{actor}} hat {{label}} kommentiert',
-      body: '{{comment}}',
-    },
-    outcomes: { approved: 'genehmigt', rejected: 'abgelehnt' },
     timers: {
       firstResponse: 'Erste Antwort',
       nextResponse: 'Nächste Antwort',
       resolution: 'Lösung',
-    },
-    approvalItems: {
-      refund: 'Erstattung',
-      discount: 'Rabatt',
-      extendService: 'Leistungsverlängerung',
-      outOfScope: 'Arbeit außerhalb des Leistungsumfangs',
-      other: 'Sonstiges',
     },
     someone: 'Jemand',
   },

@@ -2775,7 +2775,6 @@ const viVN: AppResource = {
     tags: 'Thẻ',
     workflows: 'Quản lý quy trình',
     tasks: 'Công việc',
-    approvals: 'Phê duyệt',
     assignmentRules: 'Quy tắc phân công',
     channelNotifications: 'Đẩy ticket',
     demoData: 'Dữ liệu mẫu',
@@ -2788,7 +2787,7 @@ const viVN: AppResource = {
       channelNotifications:
         'Đăng ticket mới, ticket vi phạm SLA và ticket chưa được giao lên các kênh chat của đội.',
       workflows:
-        'Các quy trình của ticket, công việc và phê duyệt, cùng mọi lần chạy của chúng.',
+        'Các quy trình của ticket và công việc, cùng mọi lần chạy của chúng.',
       channels:
         'Cách khách hàng gửi ticket: email, ứng dụng chat, biểu mẫu web, API và nhiều hơn nữa.',
       connections:
@@ -2844,19 +2843,15 @@ const viVN: AppResource = {
       services: 'Danh mục dịch vụ',
       tickets: 'Ticket',
       tasks: 'Công việc',
-      approvals: 'Phê duyệt',
     },
     companies: { title: 'Công ty' },
     contacts: { title: 'Liên hệ' },
     companyServices: { title: 'Dịch vụ của khách hàng' },
     tickets: { title: 'Ticket' },
     tasks: { title: 'Công việc' },
-    approvals: { title: 'Phê duyệt' },
     recordAccess: {
       ticketsInvolved: 'Ticket họ phụ trách hoặc tham gia',
       tasksInvolved: 'Công việc họ phụ trách hoặc đã tạo',
-      approvalsAssigned: 'Phê duyệt được giao cho họ',
-      approvalsApplied: 'Phê duyệt họ đã khởi tạo',
     },
     actions: {
       connect: 'Kết nối hộp thư',
@@ -2918,13 +2913,6 @@ const viVN: AppResource = {
         handle:
           'Chỉnh sửa công việc, đổi người phụ trách và trạng thái, thêm ghi chú và liên kết, trong phạm vi đã chọn.',
         delete: 'Xóa công việc.',
-      },
-      approvals: {
-        view: 'Mở các phê duyệt và xem số hiệu, tiêu đề ticket của mỗi phê duyệt. Mở ticket cần quyền Xem trên Ticket.',
-        create:
-          'Khởi tạo phê duyệt, chỉnh sửa và gửi bản nháp cùng phê duyệt đã rút lại của mình, và rút lại phê duyệt của mình đang chờ quyết định.',
-        decide: 'Phê duyệt hoặc từ chối các phê duyệt trong phạm vi đã chọn.',
-        delete: 'Xóa bản nháp và phê duyệt đã rút lại trong phạm vi đã chọn.',
       },
       companies: {
         view: 'Mở các công ty và thông tin chi tiết.',
@@ -3571,7 +3559,6 @@ const viVN: AppResource = {
       contacts: 'Tìm liên hệ',
       tickets: 'Tìm ticket',
       tasks: 'Tìm công việc',
-      approvals: 'Tìm phê duyệt',
       users: 'Tìm người dùng',
       groups: 'Tìm nhóm',
       mail: 'Tìm email',
@@ -3930,8 +3917,6 @@ const viVN: AppResource = {
       taskStatusChanged:
         '{{actor}} đã chuyển công việc {{task}}: {{from}} → {{to}}',
       taskDeleted: '{{actor}} đã xóa công việc {{task}}',
-      approvalSubmitted:
-        '{{actor}} đã gửi phê duyệt {{number}} ({{detail}}) cho {{approver}}',
       approvalSubmittedNoApprover:
         '{{actor}} đã gửi phê duyệt {{number}} ({{detail}})',
       approvalApproved: '{{actor}} đã phê duyệt {{number}} ({{detail}})',
@@ -4650,41 +4635,15 @@ const viVN: AppResource = {
   },
 
   approvals: {
-    title: 'Phê duyệt',
-    files: {
-      draftHint: 'Thêm hoặc gỡ tệp trong Sửa; không thể thay đổi sau khi gửi.',
-      submitNote: 'Các tệp cũng được gửi kèm và không thể thay đổi sau đó.',
-    },
     numberLabel: 'A-{{number}}',
-    composer: {
-      label: 'Bình luận',
-      placeholder: 'Viết bình luận…',
-      send: 'Bình luận',
-      failed: 'Bình luận chưa được gửi. Hãy thử lại.',
-      noFiles:
-        'Bình luận trên phê duyệt không nhận tệp: hãy thêm tệp bằng cách sửa phê duyệt.',
-    },
-    sorts: {
-      label: 'Sắp xếp',
-      'submittedAt:asc': 'Gửi sớm nhất',
-      'submittedAt:desc': 'Gửi gần nhất',
-      'updatedAt:desc': 'Cập nhật gần đây',
-      'number:desc': 'Mới nhất',
-    },
-    views: {
-      label: 'Chế độ xem phê duyệt',
-      approver: 'Giao cho tôi',
-      mine: 'Do tôi tạo',
-      all: 'Tất cả',
-    },
-    new: 'Phê duyệt mới',
     status: {
-      all: 'Tất cả trạng thái',
       draft: 'Bản nháp',
-      pending: 'Đang chờ duyệt',
+      running: 'Đang chờ duyệt',
+      returned: 'Đã trả lại',
       approved: 'Đã phê duyệt',
       rejected: 'Đã từ chối',
       withdrawn: 'Đã rút lại',
+      terminated: 'Đã chấm dứt',
     },
     items: {
       refund: 'Hoàn tiền',
@@ -4693,184 +4652,12 @@ const viVN: AppResource = {
       outOfScope: 'Hỗ trợ ngoài phạm vi',
       other: 'Khác',
     },
-    fields: {
-      item: 'Hạng mục',
-      ticket: 'Ticket',
-      description: 'Mô tả',
-      applicant: 'Người tạo',
-      approver: 'Người phê duyệt',
-      owner: 'Người phụ trách',
-      status: 'Trạng thái',
-      createdAt: 'Ngày tạo',
-      submittedAt: 'Ngày gửi',
-      decidedAt: 'Ngày quyết định',
-      updatedAt: 'Cập nhật',
-      comment: 'Ý kiến',
-    },
-    empty: {
-      approverTitle: 'Không có phê duyệt nào giao cho bạn',
-      approverDescription: 'Phê duyệt được gửi cho bạn sẽ hiện ở đây.',
-      pendingTitle: 'Không có gì đang chờ bạn',
-      pendingDescription:
-        'Các phê duyệt bạn đã quyết định nằm trong "Tất cả trạng thái".',
-      showAll: 'Xem tất cả trạng thái',
-      mineTitle: 'Bạn chưa tạo phê duyệt nào',
-      mineDescription:
-        'Khi một ticket cần hoàn tiền, giảm giá hoặc việc gì vượt quá thẩm quyền của bạn, hãy tạo phê duyệt từ ticket đó.',
-      allTitle: 'Chưa có phê duyệt',
-      allDescription:
-        'Tạo phê duyệt từ một ticket để người có thẩm quyền quyết định.',
-      noCreate: 'Tạo phê duyệt cần có quyền; hãy hỏi quản trị viên.',
-      noView: 'Bạn chưa thể xem hoặc tạo phê duyệt; hãy hỏi quản trị viên.',
-    },
-    detail: {
-      title: 'Phê duyệt',
-      noDescription: 'Chưa có mô tả.',
-      noDescriptionEditable: 'Chưa có mô tả. Nhấp đúp để thêm.',
-      editDescription: 'Sửa mô tả',
-      changeTicket: 'Đổi ticket liên kết',
-      changeTicketShort: 'Đổi',
-      ticketLocked: 'Chỉ bản nháp mới có thể chuyển sang ticket khác.',
-      result: 'Quyết định',
-      waiting: 'Đang chờ {{name}}',
-      waitingNoApprover: 'Đang chờ quyết định',
-      withdrawnLine: '{{name}} đã rút lại lúc {{time}}',
-      history: 'Lịch sử',
-      info: 'Chi tiết',
-      reloadFailed: 'Không thể làm mới; nội dung bạn thấy có thể đã cũ.',
-      someone: 'Ai đó',
-    },
-    approverHint: {
-      matching: 'Đang đọc cài đặt người phê duyệt…',
-      ruleFailed: 'Không thể đọc cài đặt người phê duyệt.',
-    },
-    actions: {
-      submit: 'Gửi phê duyệt',
-      approve: 'Phê duyệt',
-      reject: 'Từ chối',
-      withdraw: 'Rút lại',
-      saveDraft: 'Lưu bản nháp',
-    },
-    submitBlocked: {
-      description: 'Hãy thêm mô tả trước',
-    },
-    submitConfirm: {
-      title: 'Gửi phê duyệt "{{number}}"?',
-      description:
-        'Không thể thay đổi khi đang chờ duyệt, nhưng bạn có thể rút lại.',
-      noApprover:
-        'Chưa xác định người phê duyệt: hãy sửa phê duyệt và chọn một người.',
-      noDescription: 'Hãy thêm mô tả trước.',
-      loadFailed: 'Không thể đọc người phê duyệt. Hãy thử lại.',
-      edit: 'Sửa',
-      confirm: 'Gửi',
-    },
-    approveDialog: {
-      title: 'Phê duyệt "{{number}}"',
-    },
-    rejectDialog: {
-      title: 'Từ chối "{{number}}"',
-      reason: 'Lý do',
-      reasonRequired: 'Nhập lý do',
-    },
-    commentTooLong: 'Tối đa {{max}} ký tự',
-    withdrawConfirm: {
-      title: 'Rút lại phê duyệt "{{number}}"?',
-      description:
-        'Người phê duyệt sẽ không thể phê duyệt hay từ chối nữa. Bạn có thể sửa và gửi lại, hoặc xóa.',
-    },
-    delete: {
-      title: 'Xóa phê duyệt "{{number}}"?',
-      description: 'Phê duyệt đã xóa không thể khôi phục.',
-      done: 'Đã xóa phê duyệt "{{number}}"',
-      gone: 'Phê duyệt "{{number}}" đã bị xóa trước đó.',
-      notDraft: 'Phê duyệt này đã được gửi và không thể xóa nữa.',
-      failed: 'Không thể xóa. Hãy thử lại sau.',
-    },
-    toast: {
-      saved: 'Đã lưu bản nháp "{{number}}"',
-      submitted: 'Đã gửi "{{number}}" cho {{name}}',
-      submittedNoName: 'Đã gửi "{{number}}"',
-      approved: 'Đã phê duyệt "{{number}}"',
-      rejected: 'Đã từ chối "{{number}}"',
-      withdrawn: 'Đã rút lại "{{number}}"',
-      changed: 'Phê duyệt vừa thay đổi; đã được làm mới.',
-      linkCopied: 'Đã sao chép liên kết phê duyệt',
-    },
-    form: {
-      newTitle: 'Phê duyệt mới',
-      editTitle: 'Sửa phê duyệt "{{number}}"',
-      ticketRequired: 'Chọn một ticket',
-      itemRequired: 'Chọn một hạng mục',
-      descriptionRequired: 'Hãy thêm mô tả trước khi gửi',
-      approverRequired: 'Hãy chọn người phê duyệt trước khi gửi',
-      approverSelf: 'Bạn không thể tự phê duyệt yêu cầu của mình',
-      approverInvalid: 'Người này không thể phê duyệt; hãy chọn người khác',
-      approverNotConfigured:
-        'Chọn một trong những người phê duyệt đã thiết lập cho hạng mục này',
-      itemDisabled: 'Hạng mục này đã bị tắt; hãy chọn hạng mục khác',
-      ticketPlaceholder: 'Tìm theo số hoặc tiêu đề ticket…',
-      itemPlaceholder: 'Chọn một hạng mục',
-      approverPlaceholder: 'Tìm theo tên…',
-      approverInline: 'Chọn người phê duyệt',
-      descriptionPlaceholder: 'Thêm mô tả…',
-      noOwner: 'Ticket chưa có người phụ trách',
-      ownerFromTicket: 'Hiển thị sau khi chọn ticket',
-      ownerLocked: 'Người phụ trách phê duyệt là người phụ trách ticket',
-      itemsLoading: 'Đang tải hạng mục…',
-      itemsFailed: 'Không thể tải các hạng mục phê duyệt.',
-      itemDisabledSuffix: '{{name}} (đã tắt)',
-      notDraft: 'Phê duyệt này đã được gửi và không thể thay đổi nữa.',
-      editForbidden:
-        'Chỉ người tạo mới có thể sửa bản nháp hoặc phê duyệt đã rút lại.',
-      forbidden: 'Bạn không thể thay đổi phê duyệt này.',
-      ticketDenied: 'Bạn không thể tạo phê duyệt trên ticket này.',
-      failed: 'Chưa lưu. Hãy thử lại sau.',
-    },
-    error: {
-      notFound: 'Phê duyệt này không tồn tại hoặc đã bị xóa.',
-      forbidden: 'Bạn không thể xem phê duyệt này.',
-      decideForbidden: 'Bạn không thể xử lý phê duyệt này.',
-      failed: 'Không thực hiện được. Hãy thử lại sau.',
-    },
-    history: {
-      create: '{{actor}} đã tạo bản nháp',
-      submit: '{{actor}} đã gửi cho {{approver}}',
-      submitNoApprover: '{{actor}} đã gửi',
-      approve: '{{actor}} đã phê duyệt',
-      reject: '{{actor}} đã từ chối',
-      withdraw: '{{actor}} đã rút lại',
-      ticketChanged: '{{actor}} đã chuyển sang ticket khác: {{from}} → {{to}}',
-      itemChanged: '{{actor}} đã đổi hạng mục: {{from}} → {{to}}',
-      approverChanged: '{{actor}} đã đổi người phê duyệt: {{from}} → {{to}}',
-      approverSet: '{{actor}} đã đặt người phê duyệt là {{to}}',
-      approverCleared: '{{actor}} đã xóa người phê duyệt',
-      descriptionChanged: '{{actor}} đã sửa mô tả',
-      comment: 'Ý kiến: {{comment}}',
-    },
     card: {
       title: 'Phê duyệt',
-      empty: 'Chưa có phê duyệt.',
+      start: 'Gửi phê duyệt',
+      startFailed: 'Không thể gửi phê duyệt. Hãy thử lại.',
       failed: 'Không thể tải các phê duyệt.',
-      approverLine: 'Người phê duyệt {{name}}',
-      copyLink: 'Sao chép liên kết phê duyệt',
-      applicantLine: 'Người tạo {{name}}',
-    },
-    lifecycle: {
-      created: 'Đã tạo',
-      states: {
-        draft: 'Bản nháp',
-        pending: 'Đang chờ duyệt',
-        approved: 'Đã phê duyệt',
-        rejected: 'Đã từ chối',
-        withdrawn: 'Đã rút lại',
-      },
-      transitions: {
-        submit: 'Gửi',
-        approve: 'Phê duyệt',
-        reject: 'Từ chối',
-        withdraw: 'Rút lại',
-      },
+      empty: 'Chưa có phê duyệt.',
     },
   },
 
@@ -4973,12 +4760,6 @@ const viVN: AppResource = {
       description: 'Công việc từ chưa xong đến đã xong, và mở lại.',
       diagramLabel: 'Sơ đồ xử lý công việc',
     },
-    approvals: {
-      title: 'Quy trình phê duyệt',
-      description:
-        'Phê duyệt đi từ bản nháp đến chờ duyệt, rồi được duyệt, bị từ chối hoặc rút lại. Người phê duyệt được chọn theo cài đặt người phê duyệt khi gửi.',
-      diagramLabel: 'Sơ đồ quy trình phê duyệt',
-    },
 
     empty: 'Chưa có quy trình',
     definitions: {
@@ -4998,7 +4779,6 @@ const viVN: AppResource = {
     executions: {
       workflowFilter: 'Quy trình',
       task: 'Công việc',
-      approval: 'Phê duyệt',
       detailTitle: 'Chi tiết lần thực thi',
       empty: {
         title: 'Chưa có lần thực thi',
@@ -5049,14 +4829,8 @@ const viVN: AppResource = {
       groups: {
         waitingCustomer: 'Chờ khách hàng',
         reopening: 'Mở lại',
-        approvers: 'Người phê duyệt',
       },
       enabled: 'Đã bật',
-      approversDescription:
-        'Chỉ định người hoặc vai trò cho từng mục: một người thì người đó quyết định; nhiều người thì người gửi chọn một; không chỉ định thì người gửi chọn bất kỳ ai. Thay đổi áp dụng cho các phê duyệt tạo sau đó.',
-      approversPlaceholder: 'Chọn người hoặc vai trò',
-      approversNone: 'Chưa chỉ định: người gửi tự chọn',
-      optionGroups: { role: 'Vai trò', user: 'Người' },
       remindAfterDays: 'Nhắc người phụ trách sau',
       closeAfterDays: 'Đóng sau',
       closeAfterRemind: 'Ngày đóng phải sau ngày nhắc.',
@@ -5099,7 +4873,6 @@ const viVN: AppResource = {
     categories: {
       tickets: 'Ticket',
       tasks: 'Công việc',
-      approvals: 'Phê duyệt',
       agents: 'Agent',
       sources: 'Kênh và tài liệu',
     },
@@ -5114,9 +4887,6 @@ const viVN: AppResource = {
       taskAssigned: 'Công việc được giao cho bạn',
       taskMentioned: 'Được nhắc đến trong công việc',
       taskSyncFailed: 'Công việc mất liên kết issue',
-      approvalRequested: 'Phê duyệt đang chờ bạn',
-      approvalDecided: 'Phê duyệt đã có kết quả',
-      approvalCommented: 'Bình luận trên phê duyệt',
       agentRunFailed: 'Agent không thể làm việc',
       agentHandoff: 'Agent chuyển giao',
       knowledgeSyncFailed: 'Đồng bộ tài liệu thất bại',
@@ -5139,10 +4909,6 @@ const viVN: AppResource = {
       taskMentioned: 'Khi có người @nhắc đến bạn trong bình luận công việc',
       taskSyncFailed:
         'Khi công việc bạn phụ trách không còn đọc được issue hoặc pull request GitHub của nó',
-      approvalRequested: 'Khi có người gửi phê duyệt do bạn quyết định',
-      approvalDecided: 'Khi phê duyệt bạn gửi được duyệt hoặc bị từ chối',
-      approvalCommented:
-        'Khi có người bình luận trên phê duyệt bạn gửi hoặc quyết định',
       agentRunFailed:
         'Khi Agent không thể làm việc trên ticket bạn phụ trách, hoặc không gọi được mô hình',
       agentHandoff:
@@ -5163,9 +4929,6 @@ const viVN: AppResource = {
       taskAssigned: 'Người phụ trách mới của công việc',
       taskMentioned: 'Đồng nghiệp được nhắc đến',
       taskSyncFailed: 'Người phụ trách công việc',
-      approvalRequested: 'Người phê duyệt',
-      approvalDecided: 'Người gửi phê duyệt',
-      approvalCommented: 'Người gửi và người phê duyệt, trừ người bình luận',
       agentRunFailed: 'Người phụ trách ticket',
       agentHandoff: 'Người phụ trách ticket',
       knowledgeSyncFailed: 'Người lưu nguồn gần nhất',
@@ -5173,11 +4936,11 @@ const viVN: AppResource = {
     },
   },
   supportInbox: {
+    someone: 'Ai đó',
     withFiles_one: ' (kèm {{count}} tệp)',
     withFiles_other: ' (kèm {{count}} tệp)',
     filesOnly_one: 'đã gửi {{count}} tệp',
     filesOnly_other: 'đã gửi {{count}} tệp',
-    approval: { open: 'Mở phê duyệt' },
     objects: { task: 'Công việc' },
     body: {
       recent: 'Hoạt động gần đây',
@@ -5187,13 +4950,11 @@ const viVN: AppResource = {
       gone: {
         ticket: 'Ticket này đã bị xóa.',
         task: 'Công việc này đã bị xóa.',
-        approval: 'Phê duyệt này đã bị xóa.',
         service: 'Dịch vụ này đã bị gỡ khỏi công ty.',
       },
       forbidden: {
         ticket: 'Bạn không còn xem được ticket này.',
         task: 'Bạn không còn xem được công việc này.',
-        approval: 'Bạn không còn xem được phê duyệt này.',
         company: 'Bạn không còn xem được công ty này.',
       },
     },
@@ -5299,20 +5060,6 @@ const viVN: AppResource = {
       serviceExpiring: {
         label: 'Dịch vụ sắp kết thúc',
         sentence: 'Kết thúc ngày {{date}}',
-      },
-      approvalCommented: {
-        label: 'Bình luận phê duyệt',
-        byActor: '{{actor}}: {{comment}}',
-      },
-      approvalRequested: {
-        label: 'Phê duyệt đang chờ tôi',
-        byActor: '{{actor}} đã gửi để bạn quyết định',
-      },
-      approvalDecided: {
-        label: 'Phê duyệt đã có kết quả',
-        approved: 'Được {{approver}} phê duyệt',
-        rejected: 'Bị {{approver}} từ chối: {{reason}}',
-        rejectedNoReason: 'Bị {{approver}} từ chối',
       },
     },
   },
@@ -5727,15 +5474,14 @@ const viVN: AppResource = {
   globalSearch: {
     label: 'Tìm kiếm mọi thứ',
     nav: 'Tìm kiếm',
-    placeholder: 'Tìm ticket, công việc, phê duyệt, công ty và liên hệ…',
-    hint: 'Tìm ticket, công việc, phê duyệt, công ty và liên hệ theo số, tiêu đề hoặc tên.',
+    placeholder: 'Tìm ticket, công việc, công ty và liên hệ…',
+    hint: 'Tìm ticket, công việc, công ty và liên hệ theo số, tiêu đề hoặc tên.',
     searching: 'Đang tìm…',
     noResults: 'Không có kết quả khớp “{{q}}”',
     showAll: 'Xem tất cả trong {{list}}',
     groups: {
       tickets: 'Ticket',
       tasks: 'Công việc',
-      approvals: 'Phê duyệt',
       companies: 'Công ty',
       contacts: 'Liên hệ',
     },

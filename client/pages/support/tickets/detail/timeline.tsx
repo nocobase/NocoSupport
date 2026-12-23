@@ -40,6 +40,7 @@ import { Spinner } from '#components/ui/spinner';
 import { cn } from 'cn';
 
 import { TitleChange } from '../../title-change.js';
+import { ApprovalNumberText } from './approval-number-text.js';
 import { EntryFiles } from '../../attachments/entry-files.js';
 import { EntryMarkdown } from '../../attachments/entry-markdown.js';
 import {
@@ -89,7 +90,11 @@ import { NoteEditor } from './note-editor.js';
 import { PlatformMark } from '../../tasks/task-source.js';
 import { usePlatformCopy } from '../../tasks/platform-copy.js';
 import { type OlderTimeline, useOlderEntries } from './older-entries.js';
-import { activitySentences, type TimelineState } from './timeline-data.js';
+import {
+  activitySentences,
+  approvalReference,
+  type TimelineState,
+} from './timeline-data.js';
 import {
   AcknowledgementLines,
   DeliveryProblem,
@@ -585,7 +590,10 @@ function ActivityEntry({
         >
           {badges ?? (
             <TitleChange action={entry.action} changes={entry.changes}>
-              {sentences.join(t('tickets.activity.separator'))}
+              <ApprovalNumberText
+                text={sentences.join(t('tickets.activity.separator'))}
+                reference={approvalReference(entry, t)}
+              />
             </TitleChange>
           )}
           {via ? <span>{badges ? via : ` ${via}`}</span> : null}

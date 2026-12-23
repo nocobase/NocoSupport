@@ -33,8 +33,7 @@ export type SupportCollection =
   | 'companyServices'
   | 'services'
   | 'tickets'
-  | 'tasks'
-  | 'approvals';
+  | 'tasks';
 
 export type Policies<K extends SupportCollection> = Record<K, RepositoryPolicy>;
 

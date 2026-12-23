@@ -49,8 +49,7 @@ async function readNoticesIfAnswered(
 
 /**
  * What the support feature adds to the in-app items (inbox design §2.3): each item's notice from `GET /inbox/notices`
- * (its type, subject and data). An approval asked of the viewer is a notice like any other: it is
- * decided on its own page, where Assigned to me lists the waiting ones.
+ * (its type, subject and data). Approvals wait in the approvals plugin's own center, not here.
  */
 export const supportInboxSource: InboxSource = {
   id: 'support',

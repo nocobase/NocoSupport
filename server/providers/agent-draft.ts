@@ -44,12 +44,17 @@ export const draftView = async (
           .where('id', '=', result.taskId)
           .executeTakeFirst()
       : undefined;
+  // The approvals plugin's document the follow-up reports on; its id is its number. A run from before the plugin names
+  // an approval that is gone (not a number), and reads as none.
   const approval =
-    run.capability === 'draft' && typeof result?.approvalId === 'string'
+    run.capability === 'draft' &&
+    typeof result?.approvalId === 'string' &&
+    /^\d{1,18}$/u.test(result.approvalId)
       ? await root()
-          .query.selectFrom('approvals')
-          .select(['number', 'status'])
+          .query.selectFrom('approvalFlowDocuments')
+          .select(['id as number', 'status'])
           .where('id', '=', result.approvalId)
+          .where('status', 'in', ['approved', 'rejected'])
           .executeTakeFirst()
       : undefined;
   const latest = await root()

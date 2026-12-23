@@ -4,7 +4,6 @@ import { useTranslation } from '@nocobase/i18n/client';
 import {
   ArrowRightIcon,
   Building2Icon,
-  FileCheckIcon,
   ListTodoIcon,
   TicketIcon,
   UserRoundIcon,
@@ -28,8 +27,6 @@ import {
   CommandItem,
   CommandList,
 } from '#components/ui/command';
-import { useApprovalFormat } from './approvals/format.js';
-import type { ApprovalSummary } from './approvals/types.js';
 import type { TaskSummary } from './tasks/types.js';
 import { allTicketsLink } from './tickets/all-tickets-link.js';
 import { useTicketFormat } from './tickets/format.js';
@@ -41,7 +38,7 @@ const PER_GROUP = 5;
 /** Typing settles this long before a search is made. */
 const SETTLE_MS = 200;
 
-type GroupKey = 'tickets' | 'tasks' | 'approvals' | 'companies' | 'contacts';
+type GroupKey = 'tickets' | 'tasks' | 'companies' | 'contacts';
 
 /** A record found, as the dialog shows it. */
 interface Hit {
@@ -255,12 +252,11 @@ function Highlight({
 
 /**
  * The kinds the viewer may search, each read as its page reads it: every ticket and task with `view`, or only their
- * own tasks and approvals without it.
+ * own tasks without it.
  */
 function useSources(): readonly Source[] {
   const { t } = useTranslation();
   const ticketFormat = useTicketFormat();
-  const approvalFormat = useApprovalFormat();
   const page = (id: string) =>
     ({ resource: { type: 'page', id }, action: 'access' }) as const;
   const view = (id: string) =>
@@ -268,8 +264,6 @@ function useSources(): readonly Source[] {
   const tickets = useCan(page('support.tickets')).can;
   const tasks = useCan(page('support.tasks')).can;
   const allTasks = useCan(view('support.tasks')).can;
-  const approvals = useCan(page('support.approvals')).can;
-  const allApprovals = useCan(view('support.approvals')).can;
   const companies = useCan(page('support.companies')).can;
   const contacts = useCan(page('support.contacts')).can;
 
@@ -292,7 +286,6 @@ function useSources(): readonly Source[] {
       } | null,
     ) => named?.shortName || named?.name || '';
     const taskView = allTasks ? 'all' : 'mine';
-    const approvalView = allApprovals ? 'all' : 'mine';
     const all: (Source | false)[] = [
       tickets && {
         key: 'tickets',
@@ -325,25 +318,6 @@ function useSources(): readonly Source[] {
           to: `/tasks/${taskView}/${encodeURIComponent(row.id)}`,
         }),
       },
-      approvals && {
-        key: 'approvals',
-        icon: FileCheckIcon,
-        path: (q) => `approvals?${words(q, { view: approvalView })}`,
-        all: (q) => listed(`/approvals/${approvalView}`, q),
-        hit: (row: ApprovalSummary) => ({
-          id: row.id,
-          title: row.ticket
-            ? `${approvalFormat.itemName(row.item)} · ${row.ticket.title}`
-            : approvalFormat.itemName(row.item),
-          detail: [
-            t('approvals.numberLabel', { number: row.number }),
-            row.applicant?.name ?? '',
-          ]
-            .filter(Boolean)
-            .join(' · '),
-          to: `/approvals/${approvalView}/${encodeURIComponent(row.id)}`,
-        }),
-      },
       companies && {
         key: 'companies',
         icon: Building2Icon,
@@ -373,16 +347,5 @@ function useSources(): readonly Source[] {
       },
     ];
     return all.filter((source): source is Source => Boolean(source));
-  }, [
-    t,
-    ticketFormat,
-    approvalFormat,
-    tickets,
-    tasks,
-    allTasks,
-    approvals,
-    allApprovals,
-    companies,
-    contacts,
-  ]);
+  }, [t, ticketFormat, tickets, tasks, allTasks, companies, contacts]);
 }

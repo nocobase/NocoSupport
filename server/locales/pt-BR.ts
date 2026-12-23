@@ -88,30 +88,10 @@ const ptBR: AppServerResource = {
       title: '{{label}}: {{timer}} está atrasada',
       body: '{{title}}',
     },
-    approvalRequested: {
-      title: '{{actor}} pede sua decisão sobre {{label}}',
-      body: '{{item}}',
-    },
-    approvalDecided: {
-      title: '{{label}} foi {{outcome}}',
-      body: '{{item}} · {{actor}}',
-    },
-    approvalCommented: {
-      title: '{{actor}} comentou em {{label}}',
-      body: '{{comment}}',
-    },
-    outcomes: { approved: 'aprovada', rejected: 'rejeitada' },
     timers: {
       firstResponse: 'a primeira resposta',
       nextResponse: 'a próxima resposta',
       resolution: 'a resolução',
-    },
-    approvalItems: {
-      refund: 'Reembolso',
-      discount: 'Desconto',
-      extendService: 'Extensão do serviço',
-      outOfScope: 'Trabalho fora do escopo',
-      other: 'Outro',
     },
     someone: 'Alguém',
   },

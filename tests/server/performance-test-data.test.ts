@@ -48,7 +48,6 @@ test('generates a reproducible performance baseline', async ({
     tasks: 1250,
     taskEntries: 2500,
     ticketTaskLinks: 1250,
-    approvals: 500,
     supportAgentRuns: 500,
     messagingChats: 6,
   });
@@ -76,10 +75,7 @@ test('generates a reproducible performance baseline', async ({
     ticketId: p.ticketId,
     taskId: p.taskId,
   });
-  expect(entities.approvals[0]).toMatchObject({
-    id: p.approvalId,
-    ticketId: p.ticketId,
-  });
+  expect(entities.approvals).toBeUndefined();
   expect(entities.supportKnowledgeGaps[0]).toMatchObject({
     id: p.gapId,
     ticketId: p.ticketId,
@@ -124,7 +120,6 @@ test('generates a reproducible performance baseline', async ({
   for (const path of [
     `/tickets/${p.ticketId}`,
     `/tasks/${p.taskId}`,
-    `/approvals/${p.approvalId}`,
     `/tickets/${p.ticketId}/agentRuns/${p.runId}`,
     `/apiKeys/${p.keyId}`,
     `/systemApiKeys/${p.identityId}`,

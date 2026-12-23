@@ -1,6 +1,6 @@
 # Permission declarations
 
-Everything this application grants beyond pages is a `resource`: six business objects (`support.tickets`, `support.tasks`, `support.approvals`, `support.companies`, `support.contacts`, `support.companyServices`) and the administration items (`support.agent`, `support.mailboxes` and the like). The role editor builds itself from the declarations; there is no list in the client to keep in step.
+Everything this application grants beyond pages is a `resource`: five business objects (`support.tickets`, `support.tasks`, `support.companies`, `support.contacts`, `support.companyServices`) and the administration items (`support.agent`, `support.mailboxes` and the like). The role editor builds itself from the declarations; there is no list in the client to keep in step. Business approvals are the approvals plugin's, with its own permissions (`approvalFlows.flows`, `approvalFlows.documents`) and the roles its package names (`.agents/rules/approvals.md`).
 
 ## Where they are
 
@@ -20,7 +20,7 @@ Everything this application grants beyond pages is a `resource`: six business ob
 
 - `202612210001_convert_support_grants` converted roles, keys and rules once, with a journal table so it can be reversed. The connections plugin has its own.
 - The permission seeds before `202612210002_convert_seeded_support_grants` still write the old form, being history. On a new installation they run after the migrations, and that seed converts what they wrote. A new seed writes `resource` grants.
-- Code that reads `authorizationPermissionSets.grants` directly (`server/support/approvals.ts`, `server/providers/support-im/ticket-handler.ts`) matches `type: 'resource'`.
+- Code that reads `authorizationPermissionSets.grants` directly (`server/providers/support-im/ticket-handler.ts`) matches `type: 'resource'`.
 
 ## The static check
 

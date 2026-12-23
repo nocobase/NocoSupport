@@ -87,30 +87,10 @@ const zhTW: AppServerResource = {
       title: '{{label}} 的{{timer}}已逾時',
       body: '{{title}}',
     },
-    approvalRequested: {
-      title: '{{actor}} 提交了 {{label}}，等你審批',
-      body: '{{item}}',
-    },
-    approvalDecided: {
-      title: '{{label}} {{outcome}}',
-      body: '{{item}} · {{actor}}',
-    },
-    approvalCommented: {
-      title: '{{actor}} 在 {{label}} 上留言',
-      body: '{{comment}}',
-    },
-    outcomes: { approved: '已通過', rejected: '已拒絕' },
     timers: {
       firstResponse: '首次回應',
       nextResponse: '下次回應',
       resolution: '解決',
-    },
-    approvalItems: {
-      refund: '退款',
-      discount: '折扣',
-      extendService: '延長服務期間',
-      outOfScope: '合約外服務',
-      other: '其他',
     },
     someone: '有人',
   },

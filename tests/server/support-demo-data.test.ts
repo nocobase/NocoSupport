@@ -436,27 +436,34 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   // The story went through the lifecycles: every status is there, and the approvals were decided.
   const tickets = await query()
     .selectFrom('tickets')
-    .select(['id', 'status', 'createdAt'])
+    .select(['id', 'number', 'status', 'createdAt'])
     .where('id', '!=', realTicket.body.data.id)
     .execute();
   expect(new Set(tickets.map((t) => t.status))).toEqual(
     new Set(['open', 'paused', 'done']),
   );
+  // The approvals are documents of the approvals plugin, each on a demo ticket, moved by the story's people.
   const approvals = await query()
-    .selectFrom('approvals')
-    .select('status')
+    .selectFrom('approvalFlowDocuments')
+    .select(['id', 'status', 'refKey', 'approvalKey'])
     .execute();
   expect(new Set(approvals.map((a) => a.status))).toEqual(
-    new Set(['draft', 'pending', 'approved', 'rejected', 'withdrawn']),
+    new Set(['draft', 'running', 'approved', 'rejected', 'withdrawn']),
   );
-  // The administrator has approvals of their own on each view: one to decide, one decided, and their own requests.
-  const views = async (view: string) =>
-    (await send(admin, 'GET', `/approvals?view=${view}`)).body.data.map(
-      (row: { status: string }) => row.status,
-    );
-  expect(await views('approver')).toContain('pending');
-  expect(await views('mine')).toEqual(
-    expect.arrayContaining(['draft', 'pending', 'approved', 'rejected']),
+  const demoRefKeys = new Set(tickets.map((t) => `ticket:${String(t.number)}`));
+  for (const approval of approvals) {
+    expect(approval.approvalKey).toBe('support-request');
+    expect(demoRefKeys.has(String(approval.refKey))).toBe(true);
+  }
+  // Their hooks wrote the ticket timeline, a decision with its comment.
+  const decisions = await query()
+    .selectFrom('ticketEntries')
+    .select(['action', 'changes'])
+    .where('action', 'in', ['approvalApproved', 'approvalRejected'])
+    .execute();
+  expect(decisions.length).toBe(
+    approvals.filter((a) => ['approved', 'rejected'].includes(String(a.status)))
+      .length,
   );
   const tasks = await query().selectFrom('tasks').select('status').execute();
   expect(new Set(tasks.map((t) => t.status))).toEqual(
@@ -1586,9 +1593,20 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     .select(['userId', 'readAt'])
     .execute();
   expect(inbox.length).toBeGreaterThan(0);
+  // The story's people: its accounts, and whoever the import made a supervisor. A real supervisor is also told of the
+  // demo's pending business approvals, which the approvals plugin assigns by role, and keeps them unread.
+  const storyPeople = new Set(
+    (
+      await query()
+        .selectFrom('supportDemoRecords')
+        .select('recordId')
+        .where('collection', 'in', ['user', 'supervisorRole'])
+        .execute()
+    ).map((row) => String(row.recordId)),
+  );
   const unreadBy = new Map<string, number>();
   for (const item of inbox)
-    if (!item.readAt)
+    if (!item.readAt && storyPeople.has(String(item.userId)))
       unreadBy.set(
         String(item.userId),
         (unreadBy.get(String(item.userId)) ?? 0) + 1,
@@ -2064,21 +2082,23 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   expect(
     await query().selectFrom('ticketNextResponses').select('id').execute(),
   ).toEqual([]);
-  expect(await query().selectFrom('approvals').select('id').execute()).toEqual(
-    [],
-  );
+  expect(
+    await query().selectFrom('approvalFlowDocuments').select('id').execute(),
+  ).toEqual([]);
+  expect(
+    await query().selectFrom('approvalFlowRuns').select('id').execute(),
+  ).toEqual([]);
   // Numbering starts over at 1 where nothing is left, and carries on where a real ticket stays.
   const counters = Object.fromEntries(
     (
       await query()
         .selectFrom('supportCounters')
         .select(['key', 'value'])
-        .where('key', 'in', ['ticketNumber', 'taskNumber', 'approvalNumber'])
+        .where('key', 'in', ['ticketNumber', 'taskNumber'])
         .execute()
     ).map((row) => [row.key, Number(row.value)]),
   );
   expect(counters.taskNumber).toBe(0);
-  expect(counters.approvalNumber).toBe(0);
   expect(counters.ticketNumber).toBeGreaterThanOrEqual(
     Number(realTicket.body.data.number),
   );

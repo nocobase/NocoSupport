@@ -2824,7 +2824,6 @@ const ptBR: AppResource = {
     tags: 'Etiquetas',
     workflows: 'Gestão de fluxos de trabalho',
     tasks: 'Tarefas',
-    approvals: 'Aprovações',
     assignmentRules: 'Regras de atribuição',
     channelNotifications: 'Push de tickets',
     demoData: 'Dados de demonstração',
@@ -2837,7 +2836,7 @@ const ptBR: AppResource = {
       channelNotifications:
         'Publique tickets novos, com SLA violado e sem responsável nos canais de chat da sua equipe.',
       workflows:
-        'Os fluxos de trabalho de tickets, tarefas e aprovações, e cada execução deles.',
+        'Os fluxos de trabalho de tickets e tarefas, e cada execução deles.',
       channels:
         'Como os clientes enviam tickets: e-mail, apps de chat, o formulário web, a API e mais.',
       connections:
@@ -2892,19 +2891,15 @@ const ptBR: AppResource = {
       services: 'Catálogo de serviços',
       tickets: 'Tickets',
       tasks: 'Tarefas',
-      approvals: 'Aprovações',
     },
     companies: { title: 'Empresas' },
     contacts: { title: 'Contatos' },
     companyServices: { title: 'Serviços dos clientes' },
     tickets: { title: 'Tickets' },
     tasks: { title: 'Tarefas' },
-    approvals: { title: 'Aprovações' },
     recordAccess: {
       ticketsInvolved: 'Tickets de que são responsáveis ou participantes',
       tasksInvolved: 'Tarefas de que são responsáveis ou que criaram',
-      approvalsAssigned: 'Aprovações atribuídas a eles',
-      approvalsApplied: 'Aprovações que iniciaram',
     },
     actions: {
       connect: 'Conectar caixa de e-mail',
@@ -2966,14 +2961,6 @@ const ptBR: AppResource = {
         handle:
           'Editar tarefas, trocar o responsável e o status, e adicionar notas e vínculos, dentro do escopo selecionado.',
         delete: 'Excluir tarefas.',
-      },
-      approvals: {
-        view: 'Abrir as aprovações e ver o número e o título do ticket de cada uma. Abrir o ticket exige Visualizar em Tickets.',
-        create:
-          'Iniciar aprovações, editar e enviar os próprios rascunhos e aprovações retiradas, e retirar as próprias aprovações aguardando decisão.',
-        decide: 'Aprovar ou rejeitar as aprovações do escopo selecionado.',
-        delete:
-          'Excluir rascunhos e aprovações retiradas do escopo selecionado.',
       },
       companies: {
         view: 'Abrir as empresas e seus dados.',
@@ -3624,7 +3611,6 @@ const ptBR: AppResource = {
       contacts: 'Pesquisar contatos',
       tickets: 'Pesquisar tickets',
       tasks: 'Pesquisar tarefas',
-      approvals: 'Pesquisar aprovações',
       users: 'Pesquisar usuários',
       groups: 'Pesquisar grupos',
       mail: 'Pesquisar e-mails',
@@ -3985,8 +3971,6 @@ const ptBR: AppResource = {
       taskUnlinked: '{{actor}} desvinculou a tarefa {{task}}',
       taskStatusChanged: '{{actor}} moveu a tarefa {{task}}: {{from}} → {{to}}',
       taskDeleted: '{{actor}} excluiu a tarefa {{task}}',
-      approvalSubmitted:
-        '{{actor}} enviou a aprovação {{number}} ({{detail}}) para {{approver}}',
       approvalSubmittedNoApprover:
         '{{actor}} enviou a aprovação {{number}} ({{detail}})',
       approvalApproved: '{{actor}} aprovou {{number}} ({{detail}})',
@@ -4719,43 +4703,15 @@ const ptBR: AppResource = {
     },
   },
   approvals: {
-    title: 'Aprovações',
-    files: {
-      draftHint:
-        'Adicione ou remova arquivos em Editar; eles não podem ser alterados depois do envio.',
-      submitNote:
-        'Os arquivos também são enviados e não podem ser alterados depois.',
-    },
     numberLabel: 'A-{{number}}',
-    composer: {
-      label: 'Comentário',
-      placeholder: 'Escreva um comentário…',
-      send: 'Comentar',
-      failed: 'O comentário não foi enviado. Tente novamente.',
-      noFiles:
-        'Comentários em uma aprovação não recebem arquivos: adicione-os editando a aprovação.',
-    },
-    sorts: {
-      label: 'Ordenar',
-      'submittedAt:asc': 'Enviadas primeiro',
-      'submittedAt:desc': 'Enviadas por último',
-      'updatedAt:desc': 'Atualizadas recentemente',
-      'number:desc': 'Mais novas',
-    },
-    views: {
-      label: 'Visões de aprovações',
-      approver: 'Atribuídas a mim',
-      mine: 'Criadas por mim',
-      all: 'Todas',
-    },
-    new: 'Nova aprovação',
     status: {
-      all: 'Todos os status',
       draft: 'Rascunho',
-      pending: 'Pendente',
+      running: 'Pendente',
+      returned: 'Devolvida',
       approved: 'Aprovada',
       rejected: 'Rejeitada',
       withdrawn: 'Retirada',
+      terminated: 'Encerrada',
     },
     items: {
       refund: 'Reembolso',
@@ -4764,185 +4720,12 @@ const ptBR: AppResource = {
       outOfScope: 'Suporte fora do escopo',
       other: 'Outro',
     },
-    fields: {
-      item: 'Item',
-      ticket: 'Ticket',
-      description: 'Descrição',
-      applicant: 'Criada por',
-      approver: 'Aprovador',
-      owner: 'Responsável',
-      status: 'Status',
-      createdAt: 'Criada',
-      submittedAt: 'Enviada',
-      decidedAt: 'Decidida',
-      updatedAt: 'Atualizada',
-      comment: 'Comentário',
-    },
-    empty: {
-      approverTitle: 'Nenhuma aprovação atribuída a você',
-      approverDescription: 'As aprovações enviadas para você aparecem aqui.',
-      pendingTitle: 'Nada aguardando você',
-      pendingDescription: 'As que você decidiu estão em "Todos os status".',
-      showAll: 'Mostrar todos os status',
-      mineTitle: 'Você não iniciou nenhuma aprovação',
-      mineDescription:
-        'Quando um ticket precisar de reembolso, desconto ou algo além da sua alçada, crie uma aprovação a partir dele.',
-      allTitle: 'Ainda não há aprovações',
-      allDescription:
-        'Crie uma aprovação a partir de um ticket para alguém com alçada para decidir.',
-      noCreate: 'Criar aprovações exige permissão; peça a um administrador.',
-      noView:
-        'Você ainda não pode ver nem criar aprovações; peça a um administrador.',
-    },
-    detail: {
-      title: 'Aprovação',
-      noDescription: 'Sem descrição.',
-      noDescriptionEditable: 'Sem descrição. Clique duas vezes para adicionar.',
-      editDescription: 'Editar descrição',
-      changeTicket: 'Alterar o ticket vinculado',
-      changeTicketShort: 'Alterar',
-      ticketLocked: 'Só um rascunho pode passar para outro ticket.',
-      result: 'Decisão',
-      waiting: 'Aguardando {{name}}',
-      waitingNoApprover: 'Aguardando uma decisão',
-      withdrawnLine: 'Retirada por {{name}} em {{time}}',
-      history: 'Histórico',
-      info: 'Detalhes',
-      reloadFailed:
-        'Não foi possível atualizar; o que você vê pode estar desatualizado.',
-      someone: 'Alguém',
-    },
-    approverHint: {
-      matching: 'Lendo a configuração de aprovadores…',
-      ruleFailed: 'Não foi possível ler a configuração de aprovadores.',
-    },
-    actions: {
-      submit: 'Enviar para aprovação',
-      approve: 'Aprovar',
-      reject: 'Rejeitar',
-      withdraw: 'Retirar',
-      saveDraft: 'Salvar rascunho',
-    },
-    submitBlocked: {
-      description: 'Adicione uma descrição primeiro',
-    },
-    submitConfirm: {
-      title: 'Enviar a aprovação "{{number}}"?',
-      description:
-        'Ela não pode ser alterada enquanto estiver pendente, mas você pode retirá-la.',
-      noApprover: 'Nenhum aprovador definido: edite a aprovação e escolha um.',
-      noDescription: 'Adicione uma descrição primeiro.',
-      loadFailed: 'Não foi possível ler o aprovador. Tente novamente.',
-      edit: 'Editar',
-      confirm: 'Enviar',
-    },
-    approveDialog: {
-      title: 'Aprovar "{{number}}"',
-    },
-    rejectDialog: {
-      title: 'Rejeitar "{{number}}"',
-      reason: 'Motivo',
-      reasonRequired: 'Informe um motivo',
-    },
-    commentTooLong: 'Use no máximo {{max}} caracteres',
-    withdrawConfirm: {
-      title: 'Retirar a aprovação "{{number}}"?',
-      description:
-        'O aprovador não poderá mais aprová-la nem rejeitá-la. Você pode alterá-la e enviá-la de novo, ou excluí-la.',
-    },
-    delete: {
-      title: 'Excluir a aprovação "{{number}}"?',
-      description: 'Uma aprovação excluída não pode ser restaurada.',
-      done: 'Aprovação "{{number}}" excluída',
-      gone: 'A aprovação "{{number}}" já foi excluída.',
-      notDraft: 'Esta aprovação foi enviada e não pode mais ser excluída.',
-      failed: 'Não foi possível excluir. Tente novamente mais tarde.',
-    },
-    toast: {
-      saved: 'Rascunho "{{number}}" salvo',
-      submitted: '"{{number}}" enviada para {{name}}',
-      submittedNoName: '"{{number}}" enviada',
-      approved: '"{{number}}" aprovada',
-      rejected: '"{{number}}" rejeitada',
-      withdrawn: '"{{number}}" retirada',
-      changed: 'A aprovação acabou de mudar; ela foi atualizada.',
-      linkCopied: 'Link da aprovação copiado',
-    },
-    form: {
-      newTitle: 'Nova aprovação',
-      editTitle: 'Editar a aprovação "{{number}}"',
-      ticketRequired: 'Escolha um ticket',
-      itemRequired: 'Escolha um item',
-      descriptionRequired: 'Adicione uma descrição antes de enviar',
-      approverRequired: 'Escolha um aprovador antes de enviar',
-      approverSelf: 'Você não pode aprovar sua própria solicitação',
-      approverInvalid: 'Esta pessoa não pode aprovar; escolha outra',
-      approverNotConfigured:
-        'Escolha um dos aprovadores definidos para este item',
-      itemDisabled: 'Este item está desativado; escolha outro',
-      ticketPlaceholder: 'Pesquisar por número ou título do ticket…',
-      itemPlaceholder: 'Escolha um item',
-      approverPlaceholder: 'Pesquisar por nome…',
-      approverInline: 'Escolha um aprovador',
-      descriptionPlaceholder: 'Adicione uma descrição…',
-      noOwner: 'O ticket ainda não tem responsável',
-      ownerFromTicket: 'Aparece quando um ticket é escolhido',
-      ownerLocked:
-        'O responsável por uma aprovação é o responsável pelo ticket dela',
-      itemsLoading: 'Carregando itens…',
-      itemsFailed: 'Não foi possível carregar os itens de aprovação.',
-      itemDisabledSuffix: '{{name}} (desativado)',
-      notDraft: 'Esta aprovação foi enviada e não pode mais ser alterada.',
-      editForbidden:
-        'Só o solicitante pode alterar um rascunho ou uma aprovação retirada.',
-      forbidden: 'Você não pode alterar esta aprovação.',
-      ticketDenied: 'Você não pode criar uma aprovação neste ticket.',
-      failed: 'Não foi salvo. Tente novamente mais tarde.',
-    },
-    error: {
-      notFound: 'Esta aprovação não existe ou foi excluída.',
-      forbidden: 'Você não pode ver esta aprovação.',
-      decideForbidden: 'Você não pode agir sobre esta aprovação.',
-      failed: 'Não foi concluído. Tente novamente mais tarde.',
-    },
-    history: {
-      create: '{{actor}} criou o rascunho',
-      submit: '{{actor}} enviou para {{approver}}',
-      submitNoApprover: '{{actor}} enviou',
-      approve: '{{actor}} aprovou',
-      reject: '{{actor}} rejeitou',
-      withdraw: '{{actor}} retirou',
-      ticketChanged: '{{actor}} passou para outro ticket: {{from}} → {{to}}',
-      itemChanged: '{{actor}} alterou o item: {{from}} → {{to}}',
-      approverChanged: '{{actor}} alterou o aprovador: {{from}} → {{to}}',
-      approverSet: '{{actor}} definiu o aprovador como {{to}}',
-      approverCleared: '{{actor}} removeu o aprovador',
-      descriptionChanged: '{{actor}} alterou a descrição',
-      comment: 'Comentário: {{comment}}',
-    },
     card: {
       title: 'Aprovações',
-      empty: 'Ainda não há aprovações.',
+      start: 'Solicitar aprovação',
+      startFailed: 'Não foi possível solicitar a aprovação. Tente novamente.',
       failed: 'Não foi possível carregar as aprovações.',
-      approverLine: 'Aprovador: {{name}}',
-      copyLink: 'Copiar link da aprovação',
-      applicantLine: 'Solicitante: {{name}}',
-    },
-    lifecycle: {
-      created: 'Criada',
-      states: {
-        draft: 'Rascunho',
-        pending: 'Pendente',
-        approved: 'Aprovada',
-        rejected: 'Rejeitada',
-        withdrawn: 'Retirada',
-      },
-      transitions: {
-        submit: 'Enviar',
-        approve: 'Aprovar',
-        reject: 'Rejeitar',
-        withdraw: 'Retirar',
-      },
+      empty: 'Ainda não há aprovações.',
     },
   },
   tags: {
@@ -5048,12 +4831,6 @@ const ptBR: AppResource = {
       description: 'Tarefas de não concluídas a concluídas, e reabertas.',
       diagramLabel: 'Diagrama do tratamento de tarefas',
     },
-    approvals: {
-      title: 'Processo de aprovação',
-      description:
-        'As aprovações vão de rascunho a pendente e depois a aprovada, rejeitada ou retirada. O aprovador é escolhido pela configuração de aprovadores no envio.',
-      diagramLabel: 'Diagrama do processo de aprovação',
-    },
     empty: 'Ainda não há fluxos de trabalho',
     definitions: {
       detailTitle: 'Detalhes do fluxo de trabalho',
@@ -5072,7 +4849,6 @@ const ptBR: AppResource = {
     executions: {
       workflowFilter: 'Fluxo de trabalho',
       task: 'Tarefa',
-      approval: 'Aprovação',
       detailTitle: 'Detalhes da execução',
       empty: {
         title: 'Ainda não há execuções',
@@ -5125,14 +4901,8 @@ const ptBR: AppResource = {
       groups: {
         waitingCustomer: 'Aguardando o cliente',
         reopening: 'Reabertura',
-        approvers: 'Aprovadores',
       },
       enabled: 'Ativado',
-      approversDescription:
-        'Indique pessoas ou funções para cada item: uma pessoa decide; entre várias, o solicitante escolhe uma; sem nenhuma definida, o solicitante escolhe qualquer pessoa. Uma alteração vale para as aprovações criadas depois.',
-      approversPlaceholder: 'Escolha pessoas ou funções',
-      approversNone: 'Nenhum definido: o solicitante escolhe',
-      optionGroups: { role: 'Funções', user: 'Pessoas' },
       remindAfterDays: 'Lembrar o responsável após',
       closeAfterDays: 'Fechar após',
       closeAfterRemind: 'O dia de fechamento precisa vir depois do lembrete.',
@@ -5178,7 +4948,6 @@ const ptBR: AppResource = {
     categories: {
       tickets: 'Tickets',
       tasks: 'Tarefas',
-      approvals: 'Aprovações',
       agents: 'Agents',
       sources: 'Canais e documentos',
     },
@@ -5193,9 +4962,6 @@ const ptBR: AppResource = {
       taskAssigned: 'Tarefa atribuída a você',
       taskMentioned: 'Mencionado em uma tarefa',
       taskSyncFailed: 'A tarefa perdeu a issue',
-      approvalRequested: 'Aprovação aguardando você',
-      approvalDecided: 'Aprovação decidida',
-      approvalCommented: 'Comentário em uma aprovação',
       agentRunFailed: 'O Agent não conseguiu trabalhar',
       agentHandoff: 'O Agent repassa',
       knowledgeSyncFailed: 'Falha na sincronização de documentos',
@@ -5222,11 +4988,6 @@ const ptBR: AppResource = {
         'Quando alguém menciona você com @ em um comentário de tarefa',
       taskSyncFailed:
         'Quando uma tarefa de que você é responsável não consegue mais ler a issue ou o pull request do GitHub',
-      approvalRequested: 'Quando alguém envia uma aprovação que você decide',
-      approvalDecided:
-        'Quando uma aprovação que você enviou é aprovada ou rejeitada',
-      approvalCommented:
-        'Quando alguém comenta em uma aprovação que você enviou ou decide',
       agentRunFailed:
         'Quando o Agent não conseguiu trabalhar em um ticket de que você é responsável, ou não consegue chamar o modelo',
       agentHandoff:
@@ -5247,10 +5008,6 @@ const ptBR: AppResource = {
       taskAssigned: 'O novo responsável pela tarefa',
       taskMentioned: 'O colega mencionado',
       taskSyncFailed: 'O responsável pela tarefa',
-      approvalRequested: 'Os aprovadores',
-      approvalDecided: 'Quem enviou a aprovação',
-      approvalCommented:
-        'O solicitante e os aprovadores da aprovação, exceto quem comentou',
       agentRunFailed: 'O responsável pelo ticket',
       agentHandoff: 'O responsável pelo ticket',
       knowledgeSyncFailed: 'Quem salvou a fonte por último',
@@ -5258,11 +5015,11 @@ const ptBR: AppResource = {
     },
   },
   supportInbox: {
+    someone: 'Alguém',
     withFiles_one: ' (com {{count}} arquivo)',
     withFiles_other: ' (com {{count}} arquivos)',
     filesOnly_one: 'enviou {{count}} arquivo',
     filesOnly_other: 'enviou {{count}} arquivos',
-    approval: { open: 'Abrir aprovação' },
     objects: { task: 'Tarefa' },
     body: {
       recent: 'Atividade recente',
@@ -5272,13 +5029,11 @@ const ptBR: AppResource = {
       gone: {
         ticket: 'Este ticket foi excluído.',
         task: 'Esta tarefa foi excluída.',
-        approval: 'Esta aprovação foi excluída.',
         service: 'Este serviço foi removido da empresa.',
       },
       forbidden: {
         ticket: 'Você não pode mais ver este ticket.',
         task: 'Você não pode mais ver esta tarefa.',
-        approval: 'Você não pode mais ver esta aprovação.',
         company: 'Você não pode mais ver esta empresa.',
       },
     },
@@ -5385,20 +5140,6 @@ const ptBR: AppResource = {
       serviceExpiring: {
         label: 'Serviço terminando em breve',
         sentence: 'Termina em {{date}}',
-      },
-      approvalCommented: {
-        label: 'Comentário em aprovação',
-        byActor: '{{actor}}: {{comment}}',
-      },
-      approvalRequested: {
-        label: 'Aprovação aguardando minha decisão',
-        byActor: '{{actor}} enviou para sua decisão',
-      },
-      approvalDecided: {
-        label: 'Aprovação decidida',
-        approved: 'Aprovada por {{approver}}',
-        rejected: 'Rejeitada por {{approver}}: {{reason}}',
-        rejectedNoReason: 'Rejeitada por {{approver}}',
       },
     },
   },
@@ -5819,15 +5560,14 @@ const ptBR: AppResource = {
   globalSearch: {
     label: 'Pesquisar em tudo',
     nav: 'Pesquisar',
-    placeholder: 'Pesquise tickets, tarefas, aprovações, empresas e contatos…',
-    hint: 'Pesquise tickets, tarefas, aprovações, empresas e contatos por número, título ou nome.',
+    placeholder: 'Pesquise tickets, tarefas, empresas e contatos…',
+    hint: 'Pesquise tickets, tarefas, empresas e contatos por número, título ou nome.',
     searching: 'Pesquisando…',
     noResults: 'Nada corresponde a “{{q}}”',
     showAll: 'Ver tudo em {{list}}',
     groups: {
       tickets: 'Tickets',
       tasks: 'Tarefas',
-      approvals: 'Aprovações',
       companies: 'Empresas',
       contacts: 'Contatos',
     },

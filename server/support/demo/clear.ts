@@ -2,10 +2,10 @@
 //
 // - Companies and contacts go with what belongs to them: their contacts, service terms and tickets (a ticket someone
 //   added to a demo company by hand belongs to it too), the tickets' timeline, tags, participants, task links and
-//   approvals, and the files attached to any of these.
+//   approvals (documents of the approvals plugin, `approvals.ts`), and the files attached to any of these.
 // - A tracked task is deleted through `deleteTask`, so a real ticket it was linked to keeps a note that it went.
 // - A tracked service or tag stays when something outside the dataset uses it (a real company's term, a real ticket).
-// - The lifecycle log and parameter usages of the deleted tickets, tasks and approvals, and the inbox notices about
+// - The lifecycle log and parameter usages of the deleted tickets and tasks, and the inbox notices about
 //   them or for the demo accounts (with their in-app items), are deleted.
 // - Demo accounts are disabled, not deleted: user management keeps a deleted account's username and address, and this
 //   application does not configure account deletion. The next import enables them again.
@@ -20,13 +20,14 @@ import type { InAppStore } from '@nocobase/app-plugin-notification-in-app/server
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import { parameterIdentity } from '@nocobase/lifecycle';
 
-import { APPROVAL_LIFECYCLE } from '../../lifecycles/approvals.js';
 import { TASK_LIFECYCLE } from '../../lifecycles/tasks.js';
 import { TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
 import { LIFECYCLE_PARAMETER_SCOPE } from '../../providers/lifecycles.js';
 import { deleteFiles, FILES_COLLECTION } from '../files.js';
 import { removeSource } from '../knowledge-sources/sync.js';
 import { deleteTask, unlinkTask } from '../tasks.js';
+import { ticketRefKeys } from '../approval-ref.js';
+import { deleteApprovalDocuments } from './approvals.js';
 import { restartEmptyNumbering } from '../tickets.js';
 import { parseJson } from '../ticket-rows.js';
 import { chunks, isDemoEmail, SUPERVISOR_ROLE, trackedIds } from './records.js';
@@ -173,9 +174,23 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
     await idsWhere(root, 'tickets', 'companyId', companies),
     await idsWhere(root, 'tickets', 'contactId', contacts),
   );
+  // The approvals plugin's documents name their ticket by `refKey` (`server/support/approval-flow.ts`).
   const approvals = union(
-    tracked.approvals,
-    await idsWhere(root, 'approvals', 'ticketId', tickets),
+    tracked.approvalDocuments,
+    ...(await Promise.all(
+      chunks(tickets).map(async (part) =>
+        (
+          await root.query
+            .selectFrom('approvalFlowDocuments')
+            .select('id')
+            .where('refKey', 'in', [
+              ...(await ticketRefKeys(root, part)).values(),
+              '',
+            ])
+            .execute()
+        ).map((row) => str(row.id)),
+      ),
+    )),
   );
   const tasks = tracked.tasks;
   // Read before the tasks go: deleting a task deletes its entries, whose files are found by them.
@@ -219,7 +234,7 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
   });
   await context.progress(20);
 
-  // Their files: on the tickets and their entries, the approvals, the companies and their logos, the tasks and their
+  // Their files: on the tickets and their entries, the companies and their logos, the tasks and their
   // entries.
   await database.transaction(async (connection) => {
     const owners: [string, string[]][] = [
@@ -228,7 +243,6 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
         'ticketEntry',
         await idsWhere(connection, 'ticketEntries', 'ticketId', tickets),
       ],
-      ['approval', approvals],
       ['company', companies],
       // A logo someone uploaded to a demo company; the company row, and its `logoFileId`, go below.
       ['companyLogo', companies],
@@ -249,7 +263,7 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
   await context.progress(35);
 
   // Inbox notices about the records or for the demo accounts, and the in-app items they became.
-  const subjects = union(tickets, tasks, approvals, companies);
+  const subjects = union(tickets, tasks, companies);
   const notices: Row[] = [];
   for (const part of chunks(subjects))
     notices.push(
@@ -405,15 +419,9 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
         table,
         logins,
       );
-    // An approval's comments and edits go with it.
-    await deleteWhere(connection, 'approvalComments', 'approvalId', approvals);
-    await deleteWhere(
-      connection,
-      'approvalActivities',
-      'approvalId',
-      approvals,
-    );
-    await deleteWhere(connection, 'approvals', 'id', approvals);
+    // The approvals plugin has no service that deletes a submitted document, so its rows go from its tables, with
+    // their runs, tasks, timeline and files' rows (`approvals.ts`).
+    await deleteApprovalDocuments(connection, approvals);
     // A run over many tickets belongs to none of them: the story's grouping goes by its own id, with the groups it
     // wrote and what it asked of each ticket's owner.
     for (const [table, column] of [
@@ -657,7 +665,6 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
     for (const [lifecycle, ids] of [
       [TICKET_LIFECYCLE, tickets],
       [TASK_LIFECYCLE, tasks],
-      [APPROVAL_LIFECYCLE, approvals],
     ] as const) {
       for (const part of chunks(ids)) {
         for (const table of ['lifecycleEffectRuns', 'lifecycleTransitions'])

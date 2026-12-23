@@ -3,7 +3,7 @@ import { inboxKeys } from '@nocobase/app-plugin-notification-in-app/client/inbox
 import { useTranslation } from '@nocobase/i18n/client';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowUpRightIcon } from 'lucide-react';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
 import type { InboxPartProps } from '@nocobase/app-plugin-notification-in-app/client';
 import { LongText } from '#components/long-text';
@@ -25,12 +25,6 @@ import { EmptyValue } from '../../support/empty-value.js';
 import { statusOf } from '../../support/errors.js';
 import { LoadError } from '../../support/load-error.js';
 import { DetailSkeleton } from '../../support/skeletons.js';
-import {
-  History,
-  Result,
-  Section,
-} from '../../support/approvals/detail/parts.js';
-import type { ApprovalDetail } from '../../support/approvals/types.js';
 import type { TaskDetail } from '../../support/tasks/types.js';
 import { dueText, dueTitle } from '../../support/tasks/due.js';
 import { withFileNames } from '../../support/attachments/inline-files.js';
@@ -51,11 +45,29 @@ import {
   subjectId,
   textAt,
 } from './data.js';
-import { ApprovalInfoCard } from '../approval-info.js';
 import { useCalendarDate } from '../when.js';
 import { Hint } from '#components/hint';
 
-type ObjectKind = 'ticket' | 'task' | 'approval' | 'service';
+type ObjectKind = 'ticket' | 'task' | 'service';
+
+/** A titled part of a body, in a card as the inbox's pane shows it. */
+function Section({
+  title,
+  children,
+}: {
+  readonly title: string;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <section
+      aria-label={title}
+      className='flex flex-col gap-2 rounded-lg border bg-card p-4'
+    >
+      <h2 className='text-sm font-semibold'>{title}</h2>
+      {children}
+    </section>
+  );
+}
 
 /** A body's object could not be read: deleted (404), no longer visible (403), signed out (401), or a failure. */
 function ObjectFailure({
@@ -513,116 +525,6 @@ export function KnowledgeSyncBody({
         {t('supportInbox.types.knowledgeSyncFailed.sentence')}
       </p>
       <OpenButton onOpen={onOpen} label={t('supportInbox.open.sources')} />
-    </div>
-  );
-}
-
-/**
- * An approval waiting on the recipient: who it waits on, or what became of it since, what is asked and the approval's
- * particulars. It is decided on its own page, which the button opens.
- */
-export function ApprovalRequestedBody({
-  entry,
-  onOpen,
-}: InboxPartProps<null>): ReactElement {
-  const { t } = useTranslation();
-  const id = subjectId(entry, 'approval');
-  const approval = useObject<{ data: ApprovalDetail }>(
-    'approval',
-    id,
-    id ? `approvals/${encodeURIComponent(id)}` : null,
-  );
-  if (!id) return <MissingSubject />;
-  if (approval.error)
-    return (
-      <ObjectFailure
-        error={approval.error}
-        kind='approval'
-        onRetry={() => void approval.refetch()}
-      />
-    );
-  const detail = approval.data?.data;
-  if (!detail) return <BodySkeleton />;
-  return (
-    <div className='flex flex-col gap-4'>
-      <Result approval={detail} />
-      <Section title={t('approvals.fields.description')}>
-        {detail.description?.trim() ? (
-          <LongText lines={5}>
-            <Markdown>{detail.description}</Markdown>
-          </LongText>
-        ) : (
-          <p className='text-sm text-muted-foreground'>
-            {t('approvals.detail.noDescription')}
-          </p>
-        )}
-      </Section>
-      <ApprovalInfoCard approval={detail} />
-      <OpenButton onOpen={onOpen} label={t('supportInbox.approval.open')} />
-    </div>
-  );
-}
-
-/** Approval decided: the outcome with the approver's comment, and the approval's particulars. */
-export function ApprovalDecidedBody({
-  entry,
-  onOpen,
-}: InboxPartProps<null>): ReactElement {
-  const { t } = useTranslation();
-  const id = subjectId(entry, 'approval');
-  const approval = useObject<{ data: ApprovalDetail }>(
-    'approval',
-    id,
-    id ? `approvals/${encodeURIComponent(id)}` : null,
-  );
-  if (!id) return <MissingSubject />;
-  if (approval.error)
-    return (
-      <ObjectFailure
-        error={approval.error}
-        kind='approval'
-        onRetry={() => void approval.refetch()}
-      />
-    );
-  const detail = approval.data?.data;
-  if (!detail) return <BodySkeleton />;
-  return (
-    <div className='flex flex-col gap-4'>
-      <Result approval={detail} />
-      <ApprovalInfoCard approval={detail} />
-      <OpenButton onOpen={onOpen} label={t('supportInbox.approval.open')} />
-    </div>
-  );
-}
-
-/** A comment on an approval: what was said, by whom, then the approval as the decided one shows it. */
-export function ApprovalCommentedBody({
-  entry,
-  onOpen,
-}: InboxPartProps<null>): ReactElement {
-  const { t } = useTranslation();
-  const id = subjectId(entry, 'approval');
-  const approval = useObject<{ data: ApprovalDetail }>(
-    'approval',
-    id,
-    id ? `approvals/${encodeURIComponent(id)}` : null,
-  );
-  if (!id) return <MissingSubject />;
-  if (approval.error)
-    return (
-      <ObjectFailure
-        error={approval.error}
-        kind='approval'
-        onRetry={() => void approval.refetch()}
-      />
-    );
-  const detail = approval.data?.data;
-  if (!detail) return <BodySkeleton />;
-  return (
-    <div className='flex flex-col gap-4'>
-      <History approval={detail} />
-      <ApprovalInfoCard approval={detail} />
-      <OpenButton onOpen={onOpen} label={t('supportInbox.approval.open')} />
     </div>
   );
 }

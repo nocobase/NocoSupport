@@ -12,16 +12,10 @@ import { WorkflowExecutionList } from '#extensions/nocobase-workflow-management/
 import { useListData } from '#hooks/use-list-data';
 import { useUrlSearch } from '#hooks/use-url-search';
 
-import {
-  ApprovalStatusBadge,
-  TaskStatusBadge,
-  TicketStatusBadge,
-} from '../badges.js';
+import { TaskStatusBadge, TicketStatusBadge } from '../badges.js';
 import { LoadError } from '../load-error.js';
 import { useTicketFormat } from '../tickets/format.js';
 import { useTicketOptions } from '../tickets/options.js';
-import { useApprovalFormat } from '../approvals/format.js';
-import { APPROVAL_STATES } from '../approvals/types.js';
 import { TaskMark } from '../tasks/task-mark.js';
 import { TASK_STATES } from '../tasks/types.js';
 import { SubstatusIcon } from '../tickets/substatus-icon.js';
@@ -50,7 +44,7 @@ export interface Execution {
 }
 
 /**
- * The records one workflow runs on — tickets, tasks or approvals — with their current status, on that workflow's page
+ * The records one workflow runs on — tickets or tasks — with their current status, on that workflow's page
  * under its diagram, filtered and paged by the server, by the latest transition or by the state's stored code; status,
  * sort, order and page in the URL (Lifecycle UI, tasks design §3.10). No text search: the Filters menu alone. The
  * record's title and owner do not sort (T1.8). A row opens the record's run, a page under the workflow's.
@@ -67,17 +61,12 @@ export default function WorkflowExecutions({
   const { locale } = useLocale();
   const location = useLocation();
   const format = useTicketFormat();
-  const approvalFormat = useApprovalFormat();
   const { searchParams, search, inputProps, updateParams, clear } =
     useUrlSearch({
       resetParams: ['page'],
     });
   const states: readonly string[] =
-    workflow === 'tasks'
-      ? TASK_STATES
-      : workflow === 'approvals'
-        ? APPROVAL_STATES
-        : TICKET_STATES;
+    workflow === 'tasks' ? TASK_STATES : TICKET_STATES;
   const statusParam = searchParams.get('status');
   const status =
     statusParam && states.includes(statusParam) ? statusParam : undefined;
@@ -161,14 +150,12 @@ export default function WorkflowExecutions({
         label:
           workflow === 'tasks'
             ? t(`tasks.status.${value}`)
-            : workflow === 'approvals'
-              ? t(`approvals.status.${value}`)
-              : t(`tickets.status.${value}`),
-        // The marks the tasks and tickets show by their status; an approval's status is words alone.
+            : t(`tickets.status.${value}`),
+        // The marks the tasks and tickets show by their status.
         icon:
           workflow === 'tasks' ? (
             <TaskMark done={value === 'done'} className='size-3.5' />
-          ) : workflow === 'approvals' ? undefined : (
+          ) : (
             <SubstatusIcon status={value as TicketState} className='size-3.5' />
           ),
       })),
@@ -204,19 +191,14 @@ export default function WorkflowExecutions({
           >
             {workflow === 'tasks' && row.number !== null
               ? `${t('tasks.numberLabel', { number: row.number })} ${row.title}`
-              : workflow === 'approvals' && row.number !== null
-                ? approvalFormat.number(row.number)
-                : row.number === null
-                  ? row.title
-                  : `${format.number(row.number)} ${row.title}`}
+              : row.number === null
+                ? row.title
+                : `${format.number(row.number)} ${row.title}`}
           </RecordLink>
         ),
         state:
           workflow === 'tasks' && isOneOfValues(TASK_STATES, row.state) ? (
             <TaskStatusBadge status={row.state} />
-          ) : workflow === 'approvals' &&
-            isOneOfValues(APPROVAL_STATES, row.state) ? (
-            <ApprovalStatusBadge status={row.state} />
           ) : workflow === 'tickets' &&
             isOneOfValues(TICKET_STATES, row.state) ? (
             <TicketStatusBadge
@@ -295,9 +277,7 @@ export default function WorkflowExecutions({
         record:
           workflow === 'tasks'
             ? t('workflows.executions.task')
-            : workflow === 'approvals'
-              ? t('workflows.executions.approval')
-              : t('workflows.executions.record'),
+            : t('workflows.executions.record'),
         state: t('workflows.executions.state'),
         owner: t('workflows.executions.owner'),
         createdAt: t('workflows.executions.changedAt'),

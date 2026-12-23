@@ -59,7 +59,6 @@ import {
   portalSeesTicket,
 } from '../support/portal.js';
 import { pendingUploadsFull, rateLimited } from './support/api-limits.js';
-import { openableApproval } from './support/approval-access.js';
 import { CompanyLogo, SetCompanyLogoInput } from './support/schemas.js';
 import {
   authorizeAction,
@@ -288,8 +287,6 @@ export async function mayReadFile(
         ? reachesTask(database, authz, 'view', str(entry.taskId))
         : false;
     }
-    case 'approval':
-      return Boolean(await openableApproval(database, authz, userId, ownerId));
     // A company's attachments and its logo: whoever may view the company.
     case 'company':
     case 'companyLogo': {

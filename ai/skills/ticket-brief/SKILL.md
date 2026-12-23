@@ -39,7 +39,7 @@ These are the things the team can do on a ticket:
 - Write a note: something found or decided should be written down for colleagues before it is lost.
 - Follow a linked task: a linked task is still open and the ticket waits on it. Name the task.
 - Open a task: the ticket needs work from another team, such as a fix or a change, and no open task covers it.
-- Ask for an approval: the customer asks for something only an approval grants, such as a refund, a discount, a longer service or work beyond what was bought, and none is pending.
+- Ask for an approval: the customer asks for something only an approval grants, such as a refund, a discount, a longer service or work beyond what was bought, and none is still being decided. A colleague submits it from the ticket and a supervisor decides it in the approval center; nobody on the ticket decides it.
 - Close the ticket: the customer's need is met and nothing is left to do.
 - Wait for the customer: the team has answered and the next move is the customer's. Say when to follow up if they stay silent.
 

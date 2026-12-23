@@ -32,7 +32,7 @@ when comparing separate installations. All other generated ids are identical acr
 
 - 24 users including the administrator, 4 services, 250 companies, 250 service terms, 1,000 contacts and 20 tags.
 - 5,000 tickets, 25,000 timeline entries, 5,000 ticket tags and 5,000 participants.
-- 1,250 tasks with 1,250 ticket links and 2,500 entries, and 500 approvals.
+- 1,250 tasks with 1,250 ticket links and 2,500 entries. Business approvals are the approvals plugin's since 2026-12-22 and are not in the dataset.
 - 500 completed agent runs, one evaluation, one knowledge gap, one source and one help article with a space and version.
 - Seven connections, six bound chats with six contact links, one assignment rule and one notification rule.
 - One form request, one API client, three disabled keys including one system key, one mail server, account,
@@ -98,13 +98,13 @@ responses finds only the record it means.
 - Operations that delete, lock an account out or decide are bound in `bindings.paths` to records kept for them: the
   spare company, contact, task and draft, the manual ticket, a portal contact and a staff account no identity signs in
   as, and the submitted approval. Companies and contacts in use cannot be deleted (`COMPANY_IN_USE`,
-  `CONTACT_IN_USE`), and only tickets entered by hand without approvals can be.
+  `CONTACT_IN_USE`), and only tickets entered by hand can be.
 - Every operation key the manifest names (`on`, `bindings.paths`) must match an operation of the API document, or the
   scan reports it unused; the test checks this against the generated document.
 - The marker row records its shape's version; a database seeded by an earlier version is refused, not upgraded.
 
 ## Known gaps
 
-The manifest covers companies, contacts, tickets, tasks, approvals and portal tickets. Settings pages, knowledge,
+The manifest covers companies, contacts, tickets, tasks and portal tickets. Settings pages, knowledge,
 agent runs, mail, the API channel, files and the remaining ticket sub-resources have no protected records or
 declarations yet; a quality test reports them as without data.

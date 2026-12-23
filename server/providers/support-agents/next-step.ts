@@ -8,6 +8,7 @@ import type { Agents } from '@nocobase/app-plugin-agents/server/tokens';
 import type { DatabaseConnection } from '@nocobase/db';
 import { z } from 'zod';
 
+import { ticketRefKey } from '../../support/approval-ref.js';
 import { parseJson } from '../../support/ticket-rows.js';
 import { withoutNextSteps } from './investigation.js';
 import { conversationOf, conversationText, laterThan } from './summary.js';
@@ -86,6 +87,7 @@ export async function nextStepSubject(
       'tickets.substatusId',
     )
     .select([
+      'tickets.number',
       'tickets.title',
       'tickets.description',
       'tickets.status',
@@ -114,15 +116,12 @@ export async function nextStepSubject(
         .select(['tasks.number', 'tasks.title', 'tasks.status'])
         .where('ticketTaskLinks.ticketId', '=', ticketId)
         .execute(),
+      // The approvals plugin's documents on the ticket (`server/support/approval-flow.ts`), drafts left out.
       connection.query
-        .selectFrom('approvals')
-        .leftJoin('approvalItems', 'approvalItems.id', 'approvals.itemId')
-        .select([
-          'approvals.status',
-          'approvalItems.key as itemKey',
-          'approvalItems.name as itemName',
-        ])
-        .where('approvals.ticketId', '=', ticketId)
+        .selectFrom('approvalFlowDocuments')
+        .select(['status', 'data'])
+        .where('refKey', '=', ticketRefKey(Number(ticket.number)))
+        .where('status', '!=', 'draft')
         .execute(),
       // What the latest investigation concluded, if one finished: the next step builds on it rather than judging the
       // ticket afresh.
@@ -247,7 +246,7 @@ export async function nextStepSubject(
         status: task.status,
       })),
       approvals: approvals.map((approval) => ({
-        item: approval.itemName ?? approval.itemKey,
+        item: parseJson<{ item?: unknown }>(approval.data)?.item ?? null,
         status: approval.status,
       })),
       replyDraftWaiting: drafts !== undefined,

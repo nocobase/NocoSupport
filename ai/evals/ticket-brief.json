@@ -328,14 +328,14 @@
         "conversation": [
           {
             "from": "settled",
-            "text": "Approval for Refund (20000.00) was submitted."
+            "text": "Approval for refund (20000.00) was submitted."
           }
         ],
         "tasks": [],
         "approvals": [
           {
-            "item": "Refund",
-            "status": "pending"
+            "item": "refund",
+            "status": "running"
           }
         ],
         "replyDraftWaiting": false

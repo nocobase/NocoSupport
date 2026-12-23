@@ -145,9 +145,7 @@ export default function WorkflowDefinitionPage(): ReactElement {
             ? t('workflows.tickets.description')
             : workflow.name === 'tasks'
               ? t('workflows.tasks.description')
-              : workflow.name === 'approvals'
-                ? t('workflows.approvals.description')
-                : undefined
+              : undefined
         }
       />
       <WorkflowDefinitionDetail
@@ -192,9 +190,7 @@ export default function WorkflowDefinitionPage(): ReactElement {
               ariaLabel={
                 workflow.name === 'tasks'
                   ? t('workflows.tasks.diagramLabel')
-                  : workflow.name === 'approvals'
-                    ? t('workflows.approvals.diagramLabel')
-                    : t('workflows.diagramLabel')
+                  : t('workflows.diagramLabel')
               }
               presentation='process'
               stateKind={() => 'work'}

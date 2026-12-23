@@ -421,7 +421,6 @@ export const ticketsResource: ResourceDefinition = {
   usedOn: [
     ...TICKET_PAGES,
     'support.tasks',
-    'support.approvals',
     'support.companies',
     'support.contacts',
   ],
@@ -551,103 +550,6 @@ export const tasksResource: ResourceDefinition = {
   },
 };
 
-// Approvals. Everyone who works with tickets sees every approval and may start one; deciding reaches the approvals
-// assigned to the person; deleting a draft reaches one's own drafts, or every draft. Editing, submitting and
-// withdrawing a draft are the applicant's, which the lifecycle's guards decide under `create`.
-
-export const APPROVALS_RESOURCE = 'support.approvals';
-
-const approvalFields = [
-  'id',
-  'number',
-  'itemId',
-  'ticketId',
-  'amount',
-  'description',
-  'applicantId',
-  'approverId',
-  'approverSource',
-  'ruleId',
-  'status',
-  'statusChangedAt',
-  'lifecycleVersion',
-  'submittedAt',
-  'decidedAt',
-  'decisionComment',
-  'createdById',
-  'createdAt',
-  'updatedAt',
-] as const;
-
-/** Approvals assigned to the person for a decision. Registered with its resolver by the support provider. */
-export const approvalsAssigned = defineRecordAccess(
-  'support.approvalsAssigned',
-  (access) =>
-    access
-      .title(supportTitle('recordAccess.approvalsAssigned'))
-      .personal()
-      .collections('approvals')
-      .resolver(() => false),
-);
-
-/** Approvals the person applied for. Registered with its resolver by the support provider. */
-export const approvalsApplied = defineRecordAccess(
-  'support.approvalsApplied',
-  (access) =>
-    access
-      .title(supportTitle('recordAccess.approvalsApplied'))
-      .personal()
-      .collections('approvals')
-      .resolver(() => false),
-);
-
-const approvalRelations = {
-  ticket: { fields: ['id', 'number', 'title'] },
-} as const;
-
-export const approvalsResource: ResourceDefinition = {
-  id: APPROVALS_RESOURCE,
-  title: supportTitle('approvals.title'),
-  usedOn: ['support.approvals', ...TICKET_PAGES],
-  collections: { approvals: 'approvals' },
-  objectSlot: 'approvals',
-  actions: {
-    view: {
-      ...describe('approvals', 'view'),
-      scopes: [reads('approvals', approvalFields, approvalRelations)],
-    },
-    create: {
-      ...describe('approvals', 'create'),
-      scopes: [
-        {
-          slot: 'approvals',
-          on: 'create',
-          fields: approvalFields.filter(
-            (field) =>
-              field !== 'status' &&
-              field !== 'statusChangedAt' &&
-              field !== 'lifecycleVersion',
-          ),
-        },
-      ],
-    },
-    decide: {
-      ...describe('approvals', 'decide'),
-      scopes: [
-        {
-          slot: 'approvals',
-          on: 'update',
-          fields: ['decidedAt', 'decisionComment', 'updatedAt'],
-        },
-      ],
-    },
-    delete: {
-      ...describe('approvals', 'delete'),
-      scopes: [{ slot: 'approvals', on: 'delete' }],
-    },
-  },
-};
-
 interface ReadRelation {
   readonly fields: readonly string[];
   readonly relations?: Readonly<Record<string, ReadRelation>>;
@@ -683,8 +585,4 @@ export const READ_BACK: Readonly<
   companyServices: { fields: companyServiceFields },
   tickets: { fields: ticketFields, relations: readable(ticketRelations) },
   tasks: { fields: taskFields, relations: readable(taskRelations) },
-  approvals: {
-    fields: approvalFields,
-    relations: readable(approvalRelations),
-  },
 };

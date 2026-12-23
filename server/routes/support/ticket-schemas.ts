@@ -519,9 +519,6 @@ export const TicketDetail = TicketSummary.extend({
   descriptionFiles: SupportFile.array().meta({
     description: 'The files sent with the ticket when it was created.',
   }),
-  approvalCount: z.number().int().nullable().meta({
-    description: 'The ticket’s approvals; null without any approvals action.',
-  }),
   available: AvailableTransition.array(),
   can: z.object({
     handle: z.boolean(),

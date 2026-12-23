@@ -1,7 +1,6 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { BUILT_IN_ITEMS } from '../../approvals/types.js';
 import type { TicketFormat } from '../format.js';
 import type { Entry, EntryRefs, TicketState } from '../types.js';
 import type { MergedEntry } from './activity-merge.js';
@@ -225,7 +224,14 @@ function idsOf(value: unknown): string[] {
 }
 
 /** An activity entry as sentences, every id and key translated through the refs that came with it (design §3.4). */
-const BUILT_IN_ITEM_KEYS = new Set<string>(BUILT_IN_ITEMS);
+const BUILT_IN_ITEM_KEYS = new Set<string>([
+  // The support approval's items (approvals/support-request/model.json).
+  'refund',
+  'discount',
+  'extendService',
+  'outOfScope',
+  'other',
+]);
 /** Amounts with separators and two decimals; Chinese and English write them alike, so no locale is needed here. */
 const AMOUNT = new Intl.NumberFormat('en-US', {
   minimumFractionDigits: 2,
@@ -536,9 +542,28 @@ export function activitySentences(
       return [t('tickets.activity.fallback', { actor })];
   }
 }
+/** An approval entry's value as the change recorded it. */
+function approvalValue(entry: Entry, field: string): unknown {
+  return entry.changes?.find((item) => item.field === field)?.to;
+}
+
+/**
+ * An approval entry's document in the approval center, and its number as the entry's sentence writes it, so the
+ * timeline can make that number a link to the document's page.
+ */
+export function approvalReference(
+  entry: Entry,
+  t: Translate,
+): { readonly id: string; readonly label: string } | null {
+  const id = approvalValue(entry, 'approvalId');
+  const number = approvalValue(entry, 'approvalNumber');
+  if (typeof id !== 'string' && typeof id !== 'number') return null;
+  if (typeof number !== 'string' && typeof number !== 'number') return null;
+  return { id: String(id), label: t('approvals.numberLabel', { number }) };
+}
+
 function approvalActivity(entry: Entry, actor: string, t: Translate): string[] {
-  const value = (field: string) =>
-    entry.changes?.find((item) => item.field === field)?.to;
+  const value = (field: string) => approvalValue(entry, field);
   const number = value('approvalNumber');
   const key = value('approvalItemKey');
   const name = value('approvalItemName');
@@ -558,25 +583,17 @@ function approvalActivity(entry: Entry, actor: string, t: Translate): string[] {
           item,
           amount: AMOUNT.format(Number(amount)),
         });
-  const approver = value('approverName');
   const label =
     typeof number === 'number' || typeof number === 'string'
       ? t('approvals.numberLabel', { number })
       : '—';
-  if (entry.action === 'approvalSubmitted' && typeof approver !== 'string')
-    return [
-      t('tickets.activity.approvalSubmittedNoApprover', {
-        actor,
-        number: label,
-        detail,
-      }),
-    ];
+  // The approval center decides who approves, so a submission names no approver.
   return [
-    t(`tickets.activity.${entry.action}`, {
-      actor,
-      number: label,
-      detail,
-      approver,
-    }),
+    t(
+      entry.action === 'approvalSubmitted'
+        ? 'tickets.activity.approvalSubmittedNoApprover'
+        : `tickets.activity.${entry.action}`,
+      { actor, number: label, detail },
+    ),
   ];
 }

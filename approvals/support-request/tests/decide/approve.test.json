@@ -1,0 +1,32 @@
+{
+  "title": "A supervisor approves a refund started on its ticket, and both steps are recorded on the ticket",
+  "steps": [
+    { "action": "submit", "valuesFrom": "refund", "refKey": "ticket:1009" },
+    { "expect": "pendingExactly", "tasks": { "supervisor": ["supervisor"] } },
+    {
+      "expect": "document",
+      "status": "running",
+      "refKey": "ticket:1009",
+      "data": { "ticketNumber": 1009, "ticketTitle": "Export fails" }
+    },
+    { "action": "approve", "as": "supervisor", "comment": "OK" },
+    { "expect": "document", "status": "approved" },
+    {
+      "expect": "calls",
+      "calls": [
+        {
+          "name": "support.approvalTicket",
+          "args": { "refKey": "ticket:1009" }
+        },
+        {
+          "name": "support.recordApproval",
+          "args": { "event": "submitted", "item": "refund" }
+        },
+        {
+          "name": "support.recordApproval",
+          "args": { "event": "approved", "comment": "OK" }
+        }
+      ]
+    }
+  ]
+}

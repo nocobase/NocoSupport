@@ -32,9 +32,6 @@ export const NOTIFICATION_TYPES = [
   'ticketSlaWarning',
   'ticketSlaBreached',
   'ticketTaskCompleted',
-  'approvalRequested',
-  'approvalDecided',
-  'approvalCommented',
   'ticketReplyUndelivered',
   'taskSyncFailed',
   'agentRunFailed',
@@ -47,8 +44,6 @@ export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 /** The notification kind a type is sent as. */
 export const kindOf = (type: string): string => `support.${type}`;
 
-// An approval waiting on its approver is a notification like the others (`approvalRequested`), settled once it is
-// decided or withdrawn; a realtime hint on `INBOX_TOPIC` also tells the approver's sidebar count of approvals.
 export type NoticeType = NotificationType;
 
 /** A send is tried this many times (the reminder task retries) before the fact is given up as failed. */
@@ -70,7 +65,7 @@ export type NoticeJson =
   | { readonly [key: string]: NoticeJson };
 
 export interface NoticeSubject {
-  readonly type: 'ticket' | 'task' | 'approval' | 'company';
+  readonly type: 'ticket' | 'task' | 'company';
   readonly id: string;
   readonly label: string | null;
 }
@@ -472,7 +467,6 @@ export async function nameOf(
 }
 
 export const ticketLabel = (number: unknown): string => `#${str(number)}`;
-export const approvalLabel = (number: unknown): string => `A-${str(number)}`;
 
 /** The first characters of a message, on one line, as plain text. */
 export function excerpt(content: unknown, length = 140): string {

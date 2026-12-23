@@ -1,7 +1,7 @@
 // Attachments. Files are uploaded through `@nocobase/app-plugin-file`'s File Repository into the `supportFiles`
 // collection (the `supportFiles` exposure, routes in server/routes/files.ts) before the business write that uses
 // them. Until then a file belongs to its uploader alone and expires after `UNATTACHED_RETENTION_HOURS`. Saving the
-// ticket, the message, the note, the task, the approval or the company attaches the files it names (`fileIds`):
+// ticket, the message, the note, the task or the company attaches the files it names (`fileIds`):
 // each becomes the owning record's, for good, and is read and downloaded only by who may see that record. A failed
 // save attaches nothing, so the uploads stay usable for the retry.
 
@@ -34,7 +34,6 @@ export const FILE_OWNERS = [
   'ticketEntry',
   'task',
   'taskEntry',
-  'approval',
   'company',
   // A company's logo: the company's too, but never among its attachments (`companies.logoFileId` names it).
   'companyLogo',
@@ -243,7 +242,7 @@ const BLOCKED_EXTENSIONS = [
 export const UPLOAD_POLICY: {
   /** The largest file accepted, in MB. */
   readonly maxFileSizeMb: number;
-  /** The most files one record (a message, a note, a ticket, an approval, a company) holds. */
+  /** The most files one record (a message, a note, a ticket, a company) holds. */
   readonly maxFiles: number;
   /** Lower-case extensions never accepted. */
   readonly blockedExtensions: readonly string[];
@@ -284,8 +283,8 @@ export async function attachFiles(
     readonly actorId: string;
     readonly now?: Date;
     /**
-     * Whether the files the record already holds count towards `maxFiles`: true for an entry, a ticket or an
-     * approval draft, whose files are one set; false for a company, where `maxFiles` limits each batch.
+     * Whether the files the record already holds count towards `maxFiles`: true for an entry or a ticket, whose
+     * files are one set; false for a company, where `maxFiles` limits each batch.
      */
     readonly countHeld?: boolean;
   },
@@ -423,8 +422,8 @@ export async function fileContents(
 }
 
 /**
- * Gives a record's files back to their uploaders, unattached, so they expire unless attached again: what an
- * approval draft does with the files it no longer lists.
+ * Gives a record's files back to their uploaders, unattached, so they expire unless attached again, as
+ * deleting the record does.
  */
 export async function detachFiles(
   connection: DatabaseConnection,
@@ -576,10 +575,6 @@ export async function uploadRefusal(
   return null;
 }
 
-/**
- * Copies a record's files onto another as new files of their own (objects copied on the disk, new rows), so the two
- * never share one: what copying an approval into a new draft does.
- */
 /** Stores a logo the application made itself, as uploading one and setting it does: the company's until it is removed. */
 export async function storeCompanyLogo(
   connection: DatabaseConnection,

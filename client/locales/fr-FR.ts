@@ -2851,7 +2851,6 @@ const frFR: AppResource = {
     tags: 'Étiquettes',
     workflows: 'Gestion des workflows',
     tasks: 'Tâches',
-    approvals: 'Approbations',
     assignmentRules: 'Règles d’assignation',
     channelNotifications: 'Diffusion des tickets',
     demoData: 'Données de démonstration',
@@ -2864,7 +2863,7 @@ const frFR: AppResource = {
       channelNotifications:
         'Publier les nouveaux tickets, ceux en dépassement de SLA et ceux non assignés dans les canaux de discussion de votre équipe.',
       workflows:
-        'Les workflows des tickets, des tâches et des approbations, et chacune de leurs exécutions.',
+        'Les workflows des tickets et des tâches, et chacune de leurs exécutions.',
       channels:
         'Comment les clients envoient des tickets : e-mail, applications de discussion, formulaire web, API et plus encore.',
       connections:
@@ -2920,19 +2919,15 @@ const frFR: AppResource = {
       services: 'Catalogue de services',
       tickets: 'Tickets',
       tasks: 'Tâches',
-      approvals: 'Approbations',
     },
     companies: { title: 'Entreprises' },
     contacts: { title: 'Contacts' },
     companyServices: { title: 'Services des clients' },
     tickets: { title: 'Tickets' },
     tasks: { title: 'Tâches' },
-    approvals: { title: 'Approbations' },
     recordAccess: {
       ticketsInvolved: 'Tickets dont ils sont responsables ou participants',
       tasksInvolved: 'Tâches dont ils sont responsables ou qu’ils ont créées',
-      approvalsAssigned: 'Approbations qui leur sont assignées',
-      approvalsApplied: 'Approbations qu’ils ont lancées',
     },
     actions: {
       connect: 'Connecter une boîte mail',
@@ -2994,14 +2989,6 @@ const frFR: AppResource = {
         handle:
           'Modifier les tâches, changer leur responsable et leur statut, et ajouter des notes et des liens, dans le périmètre choisi.',
         delete: 'Supprimer des tâches.',
-      },
-      approvals: {
-        view: 'Ouvrir les approbations et voir le numéro et le titre du ticket de chacune. Ouvrir le ticket demande Voir sur Tickets.',
-        create:
-          'Lancer des approbations, modifier et soumettre ses propres brouillons et approbations retirées, et retirer ses propres approbations en attente de décision.',
-        decide: 'Approuver ou refuser les approbations du périmètre choisi.',
-        delete:
-          'Supprimer les brouillons et les approbations retirées du périmètre choisi.',
       },
       companies: {
         view: 'Ouvrir les entreprises et leurs informations.',
@@ -3662,7 +3649,6 @@ const frFR: AppResource = {
       contacts: 'Rechercher des contacts',
       tickets: 'Rechercher des tickets',
       tasks: 'Rechercher des tâches',
-      approvals: 'Rechercher des approbations',
       users: 'Rechercher des utilisateurs',
       groups: 'Rechercher des groupes',
       mail: 'Rechercher des e-mails',
@@ -4026,8 +4012,6 @@ const frFR: AppResource = {
       taskStatusChanged:
         '{{actor}} a déplacé la tâche {{task}} : {{from}} → {{to}}',
       taskDeleted: '{{actor}} a supprimé la tâche {{task}}',
-      approvalSubmitted:
-        '{{actor}} a soumis l’approbation {{number}} ({{detail}}) à {{approver}}',
       approvalSubmittedNoApprover:
         '{{actor}} a soumis l’approbation {{number}} ({{detail}})',
       approvalApproved: '{{actor}} a approuvé {{number}} ({{detail}})',
@@ -4765,43 +4749,15 @@ const frFR: AppResource = {
     },
   },
   approvals: {
-    title: 'Approbations',
-    files: {
-      draftHint:
-        'Ajoutez ou retirez des fichiers dans Modifier ; ils ne peuvent plus être changés après la soumission.',
-      submitNote:
-        'Les fichiers sont soumis aussi et ne pourront plus être changés ensuite.',
-    },
     numberLabel: 'A-{{number}}',
-    composer: {
-      label: 'Commentaire',
-      placeholder: 'Écrire un commentaire…',
-      send: 'Commenter',
-      failed: 'Le commentaire n’a pas été envoyé. Réessayez.',
-      noFiles:
-        'Les commentaires d’une approbation n’acceptent pas de fichiers : ajoutez-les en modifiant l’approbation.',
-    },
-    sorts: {
-      label: 'Trier',
-      'submittedAt:asc': 'Soumises en premier',
-      'submittedAt:desc': 'Soumises en dernier',
-      'updatedAt:desc': 'Mises à jour récemment',
-      'number:desc': 'Plus récentes',
-    },
-    views: {
-      label: 'Vues des approbations',
-      approver: 'Qui me sont assignées',
-      mine: 'Créées par moi',
-      all: 'Toutes',
-    },
-    new: 'Nouvelle approbation',
     status: {
-      all: 'Tous les statuts',
       draft: 'Brouillon',
-      pending: 'En attente',
+      running: 'En attente',
+      returned: 'Renvoyé',
       approved: 'Approuvé',
       rejected: 'Rejeté',
       withdrawn: 'Retiré',
+      terminated: 'Interrompu',
     },
     items: {
       refund: 'Remboursement',
@@ -4810,193 +4766,12 @@ const frFR: AppResource = {
       outOfScope: 'Support hors périmètre',
       other: 'Autre',
     },
-    fields: {
-      item: 'Objet',
-      ticket: 'Ticket',
-      description: 'Description',
-      applicant: 'Créée par',
-      approver: 'Approbateur',
-      owner: 'Responsable',
-      status: 'Statut',
-      createdAt: 'Créée le',
-      submittedAt: 'Soumise le',
-      decidedAt: 'Décidée le',
-      updatedAt: 'Mise à jour le',
-      comment: 'Commentaire',
-    },
-    empty: {
-      approverTitle: 'Aucune approbation ne vous est assignée',
-      approverDescription:
-        'Les approbations qui vous sont soumises apparaissent ici.',
-      pendingTitle: 'Rien ne vous attend',
-      pendingDescription:
-        'Celles que vous avez décidées sont sous « Tous les statuts ».',
-      showAll: 'Afficher tous les statuts',
-      mineTitle: 'Vous n’avez lancé aucune approbation',
-      mineDescription:
-        'Quand un ticket nécessite un remboursement, une remise ou quoi que ce soit au-delà de votre autorité, créez une approbation depuis ce ticket.',
-      allTitle: 'Aucune approbation pour l’instant',
-      allDescription:
-        'Créez une approbation depuis un ticket pour une personne habilitée à décider.',
-      noCreate:
-        'Créer des approbations nécessite une autorisation ; demandez à un administrateur.',
-      noView:
-        'Vous ne pouvez pas encore consulter ni créer d’approbations ; demandez à un administrateur.',
-    },
-    detail: {
-      title: 'Approbation',
-      noDescription: 'Aucune description.',
-      noDescriptionEditable:
-        'Aucune description. Double-cliquez pour en ajouter une.',
-      editDescription: 'Modifier la description',
-      changeTicket: 'Changer le ticket lié',
-      changeTicketShort: 'Changer',
-      ticketLocked: 'Seul un brouillon peut être déplacé vers un autre ticket.',
-      result: 'Décision',
-      waiting: 'En attente de {{name}}',
-      waitingNoApprover: 'En attente d’une décision',
-      withdrawnLine: 'Retirée par {{name}} le {{time}}',
-      history: 'Historique',
-      info: 'Détails',
-      reloadFailed:
-        'Impossible d’actualiser ; ce que vous voyez n’est peut-être plus à jour.',
-      someone: 'Quelqu’un',
-    },
-    approverHint: {
-      matching: 'Lecture du paramètre des approbateurs…',
-      ruleFailed: 'Impossible de lire le paramètre des approbateurs.',
-    },
-    actions: {
-      submit: 'Soumettre pour approbation',
-      approve: 'Approuver',
-      reject: 'Rejeter',
-      withdraw: 'Retirer',
-      saveDraft: 'Enregistrer le brouillon',
-    },
-    submitBlocked: {
-      description: 'Ajoutez d’abord une description',
-    },
-    submitConfirm: {
-      title: 'Soumettre l’approbation « {{number}} » ?',
-      description:
-        'Elle ne peut pas être modifiée tant qu’elle est en attente, mais vous pouvez la retirer.',
-      noApprover:
-        'Aucun approbateur n’est défini : modifiez l’approbation et choisissez-en un.',
-      noDescription: 'Ajoutez d’abord une description.',
-      loadFailed: 'Impossible de lire l’approbateur. Réessayez.',
-      edit: 'Modifier',
-      confirm: 'Soumettre',
-    },
-    approveDialog: {
-      title: 'Approuver « {{number}} »',
-    },
-    rejectDialog: {
-      title: 'Rejeter « {{number}} »',
-      reason: 'Motif',
-      reasonRequired: 'Saisissez un motif',
-    },
-    commentTooLong: 'Utilisez au plus {{max}} caractères',
-    withdrawConfirm: {
-      title: 'Retirer l’approbation « {{number}} » ?',
-      description:
-        'L’approbateur ne pourra plus l’approuver ni la rejeter. Vous pourrez la modifier et la soumettre à nouveau, ou la supprimer.',
-    },
-    delete: {
-      title: 'Supprimer l’approbation « {{number}} » ?',
-      description: 'Une approbation supprimée ne peut pas être restaurée.',
-      done: 'Approbation « {{number}} » supprimée',
-      gone: 'L’approbation « {{number}} » a déjà été supprimée.',
-      notDraft:
-        'Cette approbation a été soumise et ne peut plus être supprimée.',
-      failed: 'Suppression impossible. Réessayez plus tard.',
-    },
-    toast: {
-      saved: 'Brouillon « {{number}} » enregistré',
-      submitted: '« {{number}} » soumise à {{name}}',
-      submittedNoName: '« {{number}} » soumise',
-      approved: '« {{number}} » approuvée',
-      rejected: '« {{number}} » rejetée',
-      withdrawn: '« {{number}} » retirée',
-      changed: 'L’approbation vient de changer ; elle a été actualisée.',
-      linkCopied: 'Lien de l’approbation copié',
-    },
-    form: {
-      newTitle: 'Nouvelle approbation',
-      editTitle: 'Modifier l’approbation « {{number}} »',
-      ticketRequired: 'Choisissez un ticket',
-      itemRequired: 'Choisissez un objet',
-      descriptionRequired: 'Ajoutez une description avant de soumettre',
-      approverRequired: 'Choisissez un approbateur avant de soumettre',
-      approverSelf: 'Vous ne pouvez pas approuver votre propre demande',
-      approverInvalid:
-        'Cette personne ne peut pas approuver ; choisissez quelqu’un d’autre',
-      approverNotConfigured:
-        'Choisissez l’un des approbateurs définis pour cet objet',
-      itemDisabled: 'Cet objet est désactivé ; choisissez-en un autre',
-      ticketPlaceholder: 'Rechercher par numéro ou titre de ticket…',
-      itemPlaceholder: 'Choisir un objet',
-      approverPlaceholder: 'Rechercher par nom…',
-      approverInline: 'Choisir un approbateur',
-      descriptionPlaceholder: 'Ajouter une description…',
-      noOwner: 'Le ticket n’a pas encore de responsable',
-      ownerFromTicket: 'Affiché une fois le ticket choisi',
-      ownerLocked: 'Le responsable d’une approbation est celui de son ticket',
-      itemsLoading: 'Chargement des objets…',
-      itemsFailed: 'Impossible de charger les objets d’approbation.',
-      itemDisabledSuffix: '{{name}} (désactivé)',
-      notDraft:
-        'Cette approbation a été soumise et ne peut plus être modifiée.',
-      editForbidden:
-        'Seul le demandeur peut modifier un brouillon ou une approbation retirée.',
-      forbidden: 'Vous ne pouvez pas modifier cette approbation.',
-      ticketDenied: 'Vous ne pouvez pas créer d’approbation sur ce ticket.',
-      failed: 'Non enregistré. Réessayez plus tard.',
-    },
-    error: {
-      notFound: 'Cette approbation n’existe pas ou a été supprimée.',
-      forbidden: 'Vous ne pouvez pas consulter cette approbation.',
-      decideForbidden: 'Vous ne pouvez pas agir sur cette approbation.',
-      failed: 'L’opération n’a pas abouti. Réessayez plus tard.',
-    },
-    history: {
-      create: '{{actor}} a créé le brouillon',
-      submit: '{{actor}} l’a soumise à {{approver}}',
-      submitNoApprover: '{{actor}} l’a soumise',
-      approve: '{{actor}} l’a approuvée',
-      reject: '{{actor}} l’a rejetée',
-      withdraw: '{{actor}} l’a retirée',
-      ticketChanged:
-        '{{actor}} l’a déplacée vers un autre ticket : {{from}} → {{to}}',
-      itemChanged: '{{actor}} a changé l’objet : {{from}} → {{to}}',
-      approverChanged: '{{actor}} a changé l’approbateur : {{from}} → {{to}}',
-      approverSet: '{{actor}} a défini l’approbateur : {{to}}',
-      approverCleared: '{{actor}} a retiré l’approbateur',
-      descriptionChanged: '{{actor}} a modifié la description',
-      comment: 'Commentaire : {{comment}}',
-    },
     card: {
       title: 'Approbations',
-      empty: 'Aucune approbation pour l’instant.',
+      start: 'Demander une approbation',
+      startFailed: 'Impossible de demander l’approbation. Réessayez.',
       failed: 'Impossible de charger les approbations.',
-      approverLine: 'Approbateur : {{name}}',
-      copyLink: 'Copier le lien de l’approbation',
-      applicantLine: 'Demandeur : {{name}}',
-    },
-    lifecycle: {
-      created: 'Créée',
-      states: {
-        draft: 'Brouillon',
-        pending: 'En attente',
-        approved: 'Approuvé',
-        rejected: 'Rejeté',
-        withdrawn: 'Retiré',
-      },
-      transitions: {
-        submit: 'Soumettre',
-        approve: 'Approuver',
-        reject: 'Rejeter',
-        withdraw: 'Retirer',
-      },
+      empty: 'Aucune approbation pour l’instant.',
     },
   },
 
@@ -5105,12 +4880,6 @@ const frFR: AppResource = {
       description: 'Les tâches, de non terminées à terminées, et rouvertes.',
       diagramLabel: 'Diagramme du traitement des tâches',
     },
-    approvals: {
-      title: 'Processus d’approbation',
-      description:
-        'Les approbations passent de brouillon à en attente, puis approuvées, rejetées ou retirées. L’approbateur est choisi à la soumission selon le paramètre des approbateurs.',
-      diagramLabel: 'Diagramme du processus d’approbation',
-    },
 
     empty: 'Aucun workflow pour l’instant',
     definitions: {
@@ -5130,7 +4899,6 @@ const frFR: AppResource = {
     executions: {
       workflowFilter: 'Workflow',
       task: 'Tâche',
-      approval: 'Approbation',
       detailTitle: 'Détails de l’exécution',
       empty: {
         title: 'Aucune exécution pour l’instant',
@@ -5184,14 +4952,8 @@ const frFR: AppResource = {
       groups: {
         waitingCustomer: 'En attente du client',
         reopening: 'Réouverture',
-        approvers: 'Approbateurs',
       },
       enabled: 'Activé',
-      approversDescription:
-        'Désignez des personnes ou des rôles pour chaque objet : une seule personne décide ; s’il y en a plusieurs, le demandeur en choisit une ; si aucune n’est définie, le demandeur choisit qui il veut. Une modification s’applique aux approbations créées ensuite.',
-      approversPlaceholder: 'Choisir des personnes ou des rôles',
-      approversNone: 'Aucun défini : le demandeur choisit',
-      optionGroups: { role: 'Rôles', user: 'Personnes' },
       remindAfterDays: 'Relancer le responsable après',
       closeAfterDays: 'Fermer après',
       closeAfterRemind: 'Le jour de fermeture doit suivre la relance.',
@@ -5238,7 +5000,6 @@ const frFR: AppResource = {
     categories: {
       tickets: 'Tickets',
       tasks: 'Tâches',
-      approvals: 'Approbations',
       agents: 'Agents',
       sources: 'Canaux et documents',
     },
@@ -5253,9 +5014,6 @@ const frFR: AppResource = {
       taskAssigned: 'Tâche qui vous est assignée',
       taskMentioned: 'Mentionné dans une tâche',
       taskSyncFailed: 'Tâche ayant perdu son issue',
-      approvalRequested: 'Approbation qui vous attend',
-      approvalDecided: 'Approbation décidée',
-      approvalCommented: 'Commentaire sur une approbation',
       agentRunFailed: 'L’Agent n’a pas pu travailler',
       agentHandoff: 'L’Agent passe la main',
       knowledgeSyncFailed: 'Échec de la synchronisation des documents',
@@ -5282,12 +5040,6 @@ const frFR: AppResource = {
         'Quand quelqu’un vous @mentionne dans un commentaire de tâche',
       taskSyncFailed:
         'Quand une tâche dont vous êtes responsable ne peut plus lire son issue ou sa pull request GitHub',
-      approvalRequested:
-        'Quand quelqu’un soumet une approbation sur laquelle vous décidez',
-      approvalDecided:
-        'Quand une approbation que vous avez soumise est approuvée ou rejetée',
-      approvalCommented:
-        'Quand quelqu’un commente une approbation que vous avez soumise ou sur laquelle vous décidez',
       agentRunFailed:
         'Quand l’Agent n’a pas pu travailler sur un ticket dont vous êtes responsable, ou ne peut pas appeler son modèle',
       agentHandoff:
@@ -5308,10 +5060,6 @@ const frFR: AppResource = {
       taskAssigned: 'Le nouveau responsable de la tâche',
       taskMentioned: 'Le collègue mentionné',
       taskSyncFailed: 'Le responsable de la tâche',
-      approvalRequested: 'Les approbateurs',
-      approvalDecided: 'La personne qui a soumis l’approbation',
-      approvalCommented:
-        'Le demandeur et les approbateurs de l’approbation, sauf l’auteur du commentaire',
       agentRunFailed: 'Le responsable du ticket',
       agentHandoff: 'Le responsable du ticket',
       knowledgeSyncFailed: 'La dernière personne à avoir enregistré la source',
@@ -5319,11 +5067,11 @@ const frFR: AppResource = {
     },
   },
   supportInbox: {
+    someone: 'Quelqu’un',
     withFiles_one: ' (avec {{count}} fichier)',
     withFiles_other: ' (avec {{count}} fichiers)',
     filesOnly_one: 'a envoyé {{count}} fichier',
     filesOnly_other: 'a envoyé {{count}} fichiers',
-    approval: { open: 'Ouvrir l’approbation' },
     objects: { task: 'Tâche' },
     body: {
       recent: 'Activité récente',
@@ -5333,13 +5081,11 @@ const frFR: AppResource = {
       gone: {
         ticket: 'Ce ticket a été supprimé.',
         task: 'Cette tâche a été supprimée.',
-        approval: 'Cette approbation a été supprimée.',
         service: 'Ce service a été retiré de l’entreprise.',
       },
       forbidden: {
         ticket: 'Vous ne pouvez plus consulter ce ticket.',
         task: 'Vous ne pouvez plus consulter cette tâche.',
-        approval: 'Vous ne pouvez plus consulter cette approbation.',
         company: 'Vous ne pouvez plus consulter cette entreprise.',
       },
     },
@@ -5446,20 +5192,6 @@ const frFR: AppResource = {
       serviceExpiring: {
         label: 'Service bientôt terminé',
         sentence: 'Se termine le {{date}}',
-      },
-      approvalCommented: {
-        label: 'Commentaire sur une approbation',
-        byActor: '{{actor}} : {{comment}}',
-      },
-      approvalRequested: {
-        label: 'Approbation qui m’attend',
-        byActor: '{{actor}} l’a soumise à votre décision',
-      },
-      approvalDecided: {
-        label: 'Approbation décidée',
-        approved: 'Approuvée par {{approver}}',
-        rejected: 'Rejetée par {{approver}} : {{reason}}',
-        rejectedNoReason: 'Rejetée par {{approver}}',
       },
     },
   },
@@ -5891,16 +5623,14 @@ const frFR: AppResource = {
   globalSearch: {
     label: 'Tout rechercher',
     nav: 'Rechercher',
-    placeholder:
-      'Rechercher des tickets, tâches, approbations, entreprises et contacts…',
-    hint: 'Recherchez des tickets, tâches, approbations, entreprises et contacts par numéro, titre ou nom.',
+    placeholder: 'Rechercher des tickets, tâches, entreprises et contacts…',
+    hint: 'Recherchez des tickets, tâches, entreprises et contacts par numéro, titre ou nom.',
     searching: 'Recherche…',
     noResults: 'Aucun résultat pour « {{q}} »',
     showAll: 'Tout voir dans {{list}}',
     groups: {
       tickets: 'Tickets',
       tasks: 'Tâches',
-      approvals: 'Approbations',
       companies: 'Entreprises',
       contacts: 'Contacts',
     },

@@ -1,0 +1,22 @@
+{
+  "approval.name": "Geschäftsgenehmigung",
+  "category.support": "Support",
+  "node.supervisor": "Supervisor",
+  "field.item": "Genehmigungsgegenstand",
+  "field.amount": "Betrag",
+  "field.description": "Beschreibung",
+  "field.attachments": "Anhänge",
+  "field.ticketNumber": "Ticket",
+  "field.ticketTitle": "Tickettitel",
+  "help.description": "Was der Kunde braucht und warum es über die gekaufte Leistung hinausgeht.",
+  "option.item.refund": "Erstattung",
+  "option.item.discount": "Rabatt",
+  "option.item.extendService": "Leistungsverlängerung",
+  "option.item.outOfScope": "Support außerhalb des Leistungsumfangs",
+  "option.item.other": "Sonstiges",
+  "error.noTicket": "Starten Sie eine Geschäftsgenehmigung aus ihrem Ticket.",
+  "error.ticketGone": "Das Ticket existiert nicht mehr oder Sie dürfen es nicht öffnen.",
+  "error.ticketMerged": "Das Ticket wurde mit einem anderen zusammengeführt; starten Sie die Genehmigung dort.",
+  "hook.link.title": "Ticket verknüpfen",
+  "hook.record.title": "Im Ticket festhalten"
+}

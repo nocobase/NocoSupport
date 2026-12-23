@@ -14,13 +14,11 @@ import { NOTIFICATION_TYPES, type NotificationType } from './inbox.js';
 /** The application's client namespace: its package name. */
 export const KIND_TEXT_NAMESPACE = 'nocosupport';
 
-export type KindCategory =
-  'tickets' | 'tasks' | 'approvals' | 'agents' | 'sources';
+export type KindCategory = 'tickets' | 'tasks' | 'agents' | 'sources';
 
 export const KIND_CATEGORIES: Readonly<Record<KindCategory, string>> = {
   tickets: 'Tickets',
   tasks: 'Tasks',
-  approvals: 'Approvals',
   agents: 'Agents',
   sources: 'Channels and documents',
 };
@@ -97,24 +95,6 @@ export const KIND_TEXT: Readonly<Record<NotificationType, KindText>> = {
       'When a task you own can no longer read its GitHub issue or pull request',
     recipients: 'The task’s owner',
   },
-  approvalRequested: {
-    category: 'approvals',
-    name: 'Approval waiting on you',
-    trigger: 'When someone submits an approval you decide',
-    recipients: 'The approvers',
-  },
-  approvalDecided: {
-    category: 'approvals',
-    name: 'Approval decided',
-    trigger: 'When an approval you submitted is approved or rejected',
-    recipients: 'Who submitted the approval',
-  },
-  approvalCommented: {
-    category: 'approvals',
-    name: 'Comment on an approval',
-    trigger: 'When someone comments on an approval you submitted or decide',
-    recipients: 'The approval’s applicant and approvers, except who commented',
-  },
   agentRunFailed: {
     category: 'agents',
     name: 'Agent could not work',
@@ -182,9 +162,6 @@ const SAMPLE_PARAMS: Readonly<Record<string, string | number>> = {
   endDate: '2026-12-31',
   tickets: 12,
   usual: 5,
-  item: '@approvalItems.other',
-  outcome: '@outcomes.approved',
-  comment: 'An example comment.',
   error: 'Example error',
 };
 

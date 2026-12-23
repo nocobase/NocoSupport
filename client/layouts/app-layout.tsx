@@ -27,7 +27,9 @@ import {
   AppLayoutProviders,
   PageBreadcrumbProvider,
   PersonalSettingsBackground,
+  resolveMenuTitle,
   resolveSettingsMenu,
+  RouteSidebarContext,
   useMenuFolds,
 } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -60,8 +62,15 @@ import { brandImageSrc } from '#lib/brand-image';
 import { useShellConfig } from '#lib/shell-config';
 import { PersonalSettingsIdentity } from './components/personal-settings-identity.js';
 import {
+  RouteSidebarFooterItems,
+  RouteSidebarPrimaryAction,
+} from './components/route-sidebar-controls.js';
+import {
   buildPersonalSettingsNavigation,
+  buildRouteSidebarNavigation,
   buildSettingsNavigation,
+  collapseRouteSidebars,
+  findActiveRouteSidebar,
   matchRouteTree,
   useRouteNavigation,
   selectedNavigationId,
@@ -94,7 +103,7 @@ export function AppLayout({
   // The browser decides what it renders; this tells the server the same language so its messages match.
   useSyncServerLocale();
 
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { pathname, search } = useLocation();
   // `client.systemSettings.entry` and `client.app.watermark` from config.yml, rendered into the page.
   const { systemSettings, brand } = useShellConfig();
@@ -130,16 +139,50 @@ export function AppLayout({
   const settingsEntry = items.filter(
     (item) => item.route.name === SETTINGS_HOME,
   );
-  const menuItems = inSettings
-    ? settingsItems
-    : items.filter((item) => item.route.name !== SETTINGS_HOME);
+  // Application change (`.agents/rules/shell.md`): below the settings surfaces, a route declaring `sidebar` (the
+  // approval center) swaps the main menu for its own subtree's menu, and is one entry of the main menu.
+  const activeSidebarRoute = useMemo(
+    () => (inSettings ? undefined : findActiveRouteSidebar(routes, pathname)),
+    [inSettings, routes, pathname],
+  );
+  const inAlternateSidebar = inSettings || Boolean(activeSidebarRoute);
+  const sidebarItems = useMemo(
+    () =>
+      activeSidebarRoute && !loading
+        ? buildRouteSidebarNavigation(activeSidebarRoute, denied, routes)
+        : [],
+    [activeSidebarRoute, loading, denied, routes],
+  );
+  const backLabel = activeSidebarRoute?.sidebar?.backLabel;
+  const sidebarBackLabel =
+    activeSidebarRoute && backLabel !== undefined
+      ? resolveMenuTitle(
+          backLabel,
+          t,
+          i18n.language,
+          activeSidebarRoute.packageName,
+        )
+      : undefined;
+  const menuItems = useMemo(
+    () =>
+      inSettings
+        ? settingsItems
+        : collapseRouteSidebars(
+            items.filter((item) => item.route.name !== SETTINGS_HOME),
+          ),
+    [inSettings, settingsItems, items],
+  );
   const selectedKey = selectedNavigationId(
     routes,
     pathname,
     denied,
     search,
     // Application change: the layout's own additions to its menu (the ticket tags), but not to the settings menu.
-    inSettings ? settingsItems : extendMenu,
+    inSettings
+      ? settingsItems
+      : activeSidebarRoute
+        ? sidebarItems
+        : (navigation) => extendMenu(collapseRouteSidebars([...navigation])),
   );
   const badges = useContext(AppNavigationBadgesContext);
   const inSystemSettings = inSettings && !inPersonalSettings;
@@ -174,11 +217,19 @@ export function AppLayout({
       ) ?? false,
     [routes, pathname],
   );
+  const sidebarTitle =
+    activeSidebarRoute?.navigation?.title ??
+    activeSidebarRoute?.breadcrumb?.title;
   const navigationLabel = inPersonalSettings
     ? t('settings.personal.navigation')
     : inSettings
       ? t('settings.navigation', { defaultValue: 'Settings navigation' })
-      : t('navigation.label', { defaultValue: 'Application navigation' });
+      : activeSidebarRoute && sidebarTitle
+        ? t(sidebarTitle, {
+            ns: activeSidebarRoute.packageName,
+            defaultValue: sidebarTitle,
+          })
+        : t('navigation.label', { defaultValue: 'Application navigation' });
 
   return (
     // The shell owns the business route tree used by its pages and navigation; the plugins' layout providers wrap all
@@ -187,167 +238,194 @@ export function AppLayout({
       {/* The signed-in person's saved color mode and preset; choices made in the shell are saved to their account. */}
       <ThemeAccountSync />
       <RouteTreeProvider routes={routes} access={access}>
-        <PageBreadcrumbProvider>
-          <AppSidebarProvider>
-            {/* Application change (`.agents/rules/shell.md`): the global search, beside the brand, first in the
+        <RouteSidebarContext.Provider value={activeSidebarRoute?.id}>
+          <PageBreadcrumbProvider>
+            <AppSidebarProvider>
+              {/* Application change (`.agents/rules/shell.md`): the global search, beside the brand, first in the
                 collapsed sidebar, and on ⌘K / Ctrl K. */}
-            <GlobalSearchProvider>
-              <AppSidebar
-                action={<SearchBrandButton />}
-                label={navigationLabel}
-                // Settings keep the way back and the search or the person's identity in view above their menu.
-                top={
-                  inSettings ? (
+              <GlobalSearchProvider>
+                <AppSidebar
+                  action={<SearchBrandButton />}
+                  label={navigationLabel}
+                  workspace={activeSidebarRoute?.id}
+                  // Settings keep the way back and the search or the person's identity in view above their menu.
+                  top={
+                    inSettings ? (
+                      <>
+                        <SettingsBack />
+                        {inPersonalSettings ? (
+                          <PersonalSettingsIdentity />
+                        ) : (
+                          <SettingsSearch
+                            value={settingsQuery}
+                            onChange={setSettingsQuery}
+                          />
+                        )}
+                      </>
+                    ) : activeSidebarRoute ? (
+                      // A route sidebar keeps the way back, then its primary action, above its menu.
+                      <>
+                        <SettingsBack active label={sidebarBackLabel} />
+                        <RouteSidebarPrimaryAction
+                          sidebarRoute={activeSidebarRoute}
+                        />
+                      </>
+                    ) : undefined
+                  }
+                  footer={
                     <>
-                      <SettingsBack />
-                      {inPersonalSettings ? (
-                        <PersonalSettingsIdentity />
-                      ) : (
-                        <SettingsSearch
-                          value={settingsQuery}
-                          onChange={setSettingsQuery}
+                      {/* The System settings entry stays in view at the bottom of the sidebar, outside the scrolling menu. */}
+                      {activeSidebarRoute ? (
+                        <RouteSidebarFooterItems
+                          sidebarRoute={activeSidebarRoute}
                         />
-                      )}
+                      ) : null}
+                      {!inAlternateSidebar &&
+                      systemSettings.entry === 'sidebar' &&
+                      settingsEntry.length ? (
+                        <div className='app-navigation shrink-0 border-t border-sidebar-border'>
+                          <NavigationMenu
+                            items={settingsEntry}
+                            label={t('settings.title')}
+                            selectedKey={undefined}
+                          />
+                        </div>
+                      ) : null}
+                      <AppSidebarFooter />
                     </>
-                  ) : undefined
-                }
-                footer={
-                  <>
-                    {/* The System settings entry stays in view at the bottom of the sidebar, outside the scrolling menu. */}
-                    {!inSettings &&
-                    systemSettings.entry === 'sidebar' &&
-                    settingsEntry.length ? (
-                      <div className='app-navigation shrink-0 border-t border-sidebar-border'>
-                        <NavigationMenu
-                          items={settingsEntry}
-                          label={t('settings.title')}
-                          selectedKey={undefined}
-                        />
-                      </div>
-                    ) : null}
-                    <AppSidebarFooter />
-                  </>
-                }
-              >
-                {/* Application change: the application's own menu is drawn by `NavigationMenu`, whose sections, folds and
+                  }
+                >
+                  {/* Application change: the application's own menu is drawn by `NavigationMenu`, whose sections, folds and
                     summed counts the template's composed menu (`client/config/app-menu.ts`) has no place for. */}
-                {inSettings ? (
-                  <SettingsNavigation
-                    // Each settings area starts with its own folded containers.
-                    key={inPersonalSettings ? 'personal' : 'system'}
-                    nodes={settingsMenuNodes}
-                    label={navigationLabel}
-                    selectedKey={selectedKey}
-                    query={inSystemSettings ? settingsQuery : ''}
-                    folds={inPersonalSettings ? personalFolds : systemFolds}
-                  />
-                ) : (
-                  <NavigationMenu
-                    items={extendMenu(menuItems)}
-                    label={navigationLabel}
-                    selectedKey={selectedKey}
-                    before={<SearchNavButton />}
-                    badges={badges}
-                  />
-                )}
-              </AppSidebar>
-              {/* The template's column, which `client.layout.sidebarVariant: inset` raises as a card beside the sidebar. */}
-              <div
-                data-slot='sidebar-inset'
-                className='group/shell relative flex min-h-0 min-w-0 flex-1 flex-col bg-background md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:overflow-hidden md:peer-data-[variant=inset]:rounded-xl md:peer-data-[variant=inset]:bg-card md:peer-data-[variant=inset]:shadow-sm md:peer-data-[variant=inset]:ring-1 md:peer-data-[variant=inset]:ring-border md:peer-data-[variant=inset]:[--background:var(--card)] md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-2'
-              >
-                {/* Application change: a little lower on a phone, where every row of height counts (13 rather than 16). */}
-                <LayoutHeader className='sticky top-0 z-40 justify-between gap-2 max-md:h-13'>
-                  <div className='flex min-w-0 items-center gap-3'>
-                    <AppSidebarToggle />
-                    {/* Application change: on a phone, where the sidebar and its brand are folded away, the logo close
+                  {inSettings ? (
+                    <SettingsNavigation
+                      // Each settings area starts with its own folded containers.
+                      key={inPersonalSettings ? 'personal' : 'system'}
+                      nodes={settingsMenuNodes}
+                      label={navigationLabel}
+                      selectedKey={selectedKey}
+                      query={inSystemSettings ? settingsQuery : ''}
+                      folds={inPersonalSettings ? personalFolds : systemFolds}
+                    />
+                  ) : activeSidebarRoute ? (
+                    <NavigationMenu
+                      // Each route sidebar starts with its own folded containers.
+                      key={activeSidebarRoute.id}
+                      items={sidebarItems}
+                      label={navigationLabel}
+                      selectedKey={selectedKey}
+                      badges={badges}
+                    />
+                  ) : (
+                    <NavigationMenu
+                      items={extendMenu(menuItems)}
+                      label={navigationLabel}
+                      selectedKey={selectedKey}
+                      before={<SearchNavButton />}
+                      badges={badges}
+                    />
+                  )}
+                </AppSidebar>
+                {/* The template's column, which `client.layout.sidebarVariant: inset` raises as a card beside the sidebar. */}
+                <div
+                  data-slot='sidebar-inset'
+                  className='group/shell relative flex min-h-0 min-w-0 flex-1 flex-col bg-background md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:overflow-hidden md:peer-data-[variant=inset]:rounded-xl md:peer-data-[variant=inset]:bg-card md:peer-data-[variant=inset]:shadow-sm md:peer-data-[variant=inset]:ring-1 md:peer-data-[variant=inset]:ring-border md:peer-data-[variant=inset]:[--background:var(--card)] md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-2'
+                >
+                  {/* Application change: a little lower on a phone, where every row of height counts (13 rather than 16). */}
+                  <LayoutHeader className='sticky top-0 z-40 justify-between gap-2 max-md:h-13'>
+                    <div className='flex min-w-0 items-center gap-3'>
+                      <AppSidebarToggle />
+                      {/* Application change: on a phone, where the sidebar and its brand are folded away, the logo close
                         after the toggle, leading home as the sidebar's brand does and as the portal's header shows it,
                         at the sidebar's 18px, the height the logo guideline gives a signed-in page's corner, below which
                         the small version's light word blurs. Where the header has less width than that, as beside the
                         Demo Mode entry on a narrow phone, the logo draws smaller rather than running under the actions,
                         as NocoCRM's does (app-brand.tsx). */}
-                    <span className='-ml-2 flex min-w-0 md:hidden'>
-                      <AppBrand />
-                    </span>
-                    <div className='hidden h-5 w-px shrink-0 bg-border md:block' />
-                    {/* The current page's trail: the route tree's, or the one the page declares (`usePageBreadcrumb`).
+                      <span className='-ml-2 flex min-w-0 md:hidden'>
+                        <AppBrand />
+                      </span>
+                      <div className='hidden h-5 w-px shrink-0 bg-border md:block' />
+                      {/* The current page's trail: the route tree's, or the one the page declares (`usePageBreadcrumb`).
                         Application change: on a phone it keeps only the arrow back to the parent page, as the page's
                         own title names it just below, and not that while the page shows its own back button
                         (`data-page-back`, `client/components/page-header.tsx`). */}
-                    <Breadcrumbs
-                      denied={denied}
-                      className='max-md:[&_[data-slot=breadcrumb-page]]:hidden max-md:group-has-[[data-page-back]]/shell:[&_[data-parent-arrow]]:hidden'
-                    />
-                  </div>
-                  {/* System settings is the built-in `systemSettings` header action: shown by default with
-                      `entry: header`, otherwise only where `headerActionsMenu` names it. */}
-                  <HeaderActions
-                    systemSettings={
-                      settingsEntry.length === 0
-                        ? false
-                        : systemSettings.entry === 'header'
-                          ? 'default'
-                          : 'optional'
-                    }
-                  />
-                </LayoutHeader>
-                {/* A lasting network problem, in the column's flow below the header: the content row below gives up its
-                    height, so the notice never covers the navigation, the page or its sticky action bars. */}
-                <NetworkStatusBar />
-                {/* The content row: the page, and beside it the asides plugins register, which take the width they need
-                    while the page narrows. */}
-                <div className='relative flex min-h-0 flex-1'>
-                  <main className='app-brand-surface relative isolate min-h-0 min-w-0 flex-1 overflow-hidden'>
-                    {brand.watermark ? (
-                      <BrandWatermark
-                        className='-z-10'
-                        {...(brand.watermark.kind === 'image'
-                          ? { src: brandImageSrc(brand.watermark.url) }
-                          : {})}
+                      <Breadcrumbs
+                        denied={denied}
+                        className='max-md:[&_[data-slot=breadcrumb-page]]:hidden max-md:group-has-[[data-page-back]]/shell:[&_[data-parent-arrow]]:hidden'
                       />
-                    ) : null}
-                    {/* main only positions; the page scrolls in here, so a child page layer laid over main is neither
+                    </div>
+                    {/* System settings is the built-in `systemSettings` header action: shown by default with
+                      `entry: header`, otherwise only where `headerActionsMenu` names it. */}
+                    <HeaderActions
+                      systemSettings={
+                        settingsEntry.length === 0
+                          ? false
+                          : systemSettings.entry === 'header'
+                            ? 'default'
+                            : 'optional'
+                      }
+                    />
+                  </LayoutHeader>
+                  {/* A lasting network problem, in the column's flow below the header: the content row below gives up its
+                    height, so the notice never covers the navigation, the page or its sticky action bars. */}
+                  <NetworkStatusBar />
+                  {/* The content row: the page, and beside it the asides plugins register, which take the width they need
+                    while the page narrows. */}
+                  <div className='relative flex min-h-0 flex-1'>
+                    <main className='app-brand-surface relative isolate min-h-0 min-w-0 flex-1 overflow-hidden'>
+                      {brand.watermark ? (
+                        <BrandWatermark
+                          className='-z-10'
+                          {...(brand.watermark.kind === 'image'
+                            ? { src: brandImageSrc(brand.watermark.url) }
+                            : {})}
+                        />
+                      ) : null}
+                      {/* main only positions; the page scrolls in here, so a child page layer laid over main is neither
                         moved by the page's scrolling nor stretched by its height. */}
-                    {/* Application change (`.agents/rules/shell.md`): `app-scroll` marks the page's scrolling area for
+                      {/* Application change (`.agents/rules/shell.md`): `app-scroll` marks the page's scrolling area for
                         `use-stuck`; its bar is the global one, shown while scrolling. */}
-                    <div className='app-scroll h-full overflow-y-auto'>
-                      <Background>
-                        <RememberSettingsReturn inSettings={inSettings} />
-                        {/* Application change (`.agents/rules/shell.md`): every page of System settings keeps to the
+                      <div className='app-scroll h-full overflow-y-auto'>
+                        <Background>
+                          <RememberSettingsReturn
+                            inSettings={inAlternateSidebar}
+                          />
+                          {/* Application change (`.agents/rules/shell.md`): every page of System settings keeps to the
                             settings column, lists and covering pages included, without asking for it itself. */}
-                        <PageContainerClassContext.Provider
-                          value={inSettings ? settingsPage : undefined}
-                        >
-                          {/* Application change (`.agents/rules/shell.md`): and no page of System settings is wider
+                          <PageContainerClassContext.Provider
+                            value={inSettings ? settingsPage : undefined}
+                          >
+                            {/* Application change (`.agents/rules/shell.md`): and no page of System settings is wider
                               than the column, whatever frames it, a plugin's page included: the column holds the page
                               itself here, so one that takes no width option stays in it too. */}
-                          {/* Every page, a plugin's included, renders here: this is where it takes the theme's maximum
+                            {/* Every page, a plugin's included, renders here: this is where it takes the theme's maximum
                               content width (`--app-content-max-width`, none in Support's themes), or the whole column
                               on a full-width route. The child page layers inside it re-apply the same width. It stays
                               unpositioned, so those layers keep anchoring to main, and full height, so a page can fill
                               it. */}
-                          <div
-                            className='mx-auto h-full w-full max-w-(--app-layout-content-width)'
-                            data-slot='app-content'
-                            style={fullWidth ? FULL_WIDTH : CONTENT_WIDTH}
-                          >
-                            <SettingsColumn active={inSystemSettings}>
-                              <RouteLeaveBoundary hidden={loading}>
-                                <Outlet />
-                              </RouteLeaveBoundary>
-                            </SettingsColumn>
-                          </div>
-                        </PageContainerClassContext.Provider>
-                      </Background>
-                    </div>
-                  </main>
-                  <AppAsideOutlet />
+                            <div
+                              className='mx-auto h-full w-full max-w-(--app-layout-content-width)'
+                              data-slot='app-content'
+                              style={fullWidth ? FULL_WIDTH : CONTENT_WIDTH}
+                            >
+                              <SettingsColumn active={inSystemSettings}>
+                                <RouteLeaveBoundary hidden={loading}>
+                                  <Outlet />
+                                </RouteLeaveBoundary>
+                              </SettingsColumn>
+                            </div>
+                          </PageContainerClassContext.Provider>
+                        </Background>
+                      </div>
+                    </main>
+                    <AppAsideOutlet />
+                  </div>
                 </div>
-              </div>
-              {hasPersonalSettings && <PersonalSettingsDialog />}
-            </GlobalSearchProvider>
-          </AppSidebarProvider>
-        </PageBreadcrumbProvider>
+                {hasPersonalSettings && <PersonalSettingsDialog />}
+              </GlobalSearchProvider>
+            </AppSidebarProvider>
+          </PageBreadcrumbProvider>
+        </RouteSidebarContext.Provider>
       </RouteTreeProvider>
     </AppLayoutProviders>
   );

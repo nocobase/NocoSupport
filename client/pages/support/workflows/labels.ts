@@ -22,22 +22,9 @@ const AUTOMATIC = new Set([
 ]);
 const TASK_STATES = new Set(['todo', 'done', 'cancelled']);
 const TASK_TRANSITIONS = new Set(['complete', 'cancel', 'reopen', 'restore']);
-const APPROVAL_STATES = new Set([
-  'draft',
-  'pending',
-  'approved',
-  'rejected',
-  'withdrawn',
-]);
-const APPROVAL_TRANSITIONS = new Set([
-  'submit',
-  'approve',
-  'reject',
-  'withdraw',
-]);
 
 /** The workflows this application defines, in the order the catalog lists them. */
-export const WORKFLOWS = ['tickets', 'tasks', 'approvals'] as const;
+export const WORKFLOWS = ['tickets', 'tasks'] as const;
 export type WorkflowName = (typeof WORKFLOWS)[number];
 
 /**
@@ -53,22 +40,7 @@ export function useLifecycleLabels(lifecycle: string): {
     const created =
       lifecycle === 'tasks'
         ? t('tasks.lifecycle.created')
-        : lifecycle === 'approvals'
-          ? t('approvals.lifecycle.created')
-          : t('tickets.lifecycle.created');
-    if (lifecycle === 'approvals')
-      return {
-        state: (name) =>
-          APPROVAL_STATES.has(name)
-            ? t(`approvals.lifecycle.states.${name}`)
-            : name,
-        transition: (name) =>
-          name === '$create'
-            ? created
-            : APPROVAL_TRANSITIONS.has(name)
-              ? t(`approvals.lifecycle.transitions.${name}`)
-              : name,
-      };
+        : t('tickets.lifecycle.created');
     if (lifecycle === 'tasks')
       return {
         state: (name) =>
@@ -109,7 +81,5 @@ export function useWorkflowTitle(): (workflow: {
       ? t('workflows.tickets.title')
       : workflow.name === 'tasks'
         ? t('workflows.tasks.title')
-        : workflow.name === 'approvals'
-          ? t('workflows.approvals.title')
-          : workflow.title;
+        : workflow.title;
 }

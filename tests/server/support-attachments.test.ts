@@ -712,26 +712,10 @@ test('the upload policy: size, count, blocked and mislabelled types, never retry
   }
 });
 
-test('task notes, approvals and companies keep their own files, read through their records', async ({
-  app,
+test('task notes and companies keep their own files, read through their records', async ({
   testApp,
 }) => {
   const { agent, other, lead, nobody, company } = await world(testApp);
-  const contact = (
-    await send(lead, 'POST', '/contacts', {
-      name: '赵六',
-      companyId: company.id,
-    })
-  ).body.data;
-  const ticket = (
-    await send(agent, 'POST', '/tickets', {
-      title: '退款',
-      companyId: company.id,
-      contactId: contact.id,
-      ownerId: agent.user.id,
-    })
-  ).body.data;
-
   // A task note.
   const task = (
     await send(agent, 'POST', '/tasks', {
@@ -800,69 +784,6 @@ test('task notes, approvals and companies keep their own files, read through the
     (await download(testApp, descriptionFiles[0]!.contentUrl, other)).status,
   ).toBe(404);
 
-  // An approval: the draft's set is edited by the applicant, fixed at submission, copied as new files.
-  const items = (await send(lead, 'GET', '/approvalItems')).body.data as Body[];
-  const refund = items.find((item) => item.key === 'refund')!;
-  const first = await upload(
-    agent,
-    '发票.pdf',
-    bytes('%PDF-1.7'),
-    'application/pdf',
-  );
-  const second = await upload(
-    agent,
-    '合同.pdf',
-    bytes('%PDF-1.7'),
-    'application/pdf',
-  );
-  const draft = (
-    await send(agent, 'POST', '/approvals', {
-      ticketId: ticket.id,
-      itemId: refund.id,
-      description: '退款申请',
-      approverId: lead.user.id,
-      fileIds: [first.record.id],
-    })
-  ).body.data;
-  expect(draft.files.map((file: Body) => file.id)).toEqual([first.record.id]);
-  const edited = await send(agent, 'PATCH', `/approvals/${draft.id}`, {
-    version: draft.version,
-    fileIds: [second.record.id],
-  });
-  expect(edited.status).toBe(200);
-  expect(edited.body.data.files.map((file: Body) => file.id)).toEqual([
-    second.record.id,
-  ]);
-  // The file dropped from the draft is the uploader's again, to attach elsewhere or let expire.
-  expect(
-    (
-      await db(app)
-        .query.selectFrom('supportFiles')
-        .select('ownerType')
-        .where('id', '=', first.record.id)
-        .executeTakeFirst()
-    ).ownerType,
-  ).toBeNull();
-  const submitted = await send(agent, 'PATCH', `/approvals/${draft.id}`, {
-    version: edited.body.data.version,
-    submit: true,
-  });
-  expect(submitted.body.data.status).toBe('pending');
-  expect(
-    (
-      await send(agent, 'PATCH', `/approvals/${draft.id}`, {
-        version: submitted.body.data.version,
-        fileIds: [],
-      })
-    ).status,
-  ).toBe(409);
-  const approvalFile = submitted.body.data.files[0] as Body;
-  expect((await download(testApp, approvalFile.contentUrl, lead)).status).toBe(
-    200,
-  );
-  expect(
-    (await download(testApp, approvalFile.contentUrl, nobody)).status,
-  ).toBe(404);
   // A company: staff only; added and deleted with `edit`.
   const brochure = await upload(
     lead,
@@ -985,62 +906,6 @@ test('deleting a company removes only its logo and documents after commit', asyn
   await checkLogo(false);
   await checkDocument(false);
   await checkOther(true);
-});
-
-test('deleting a draft removes only its attachments after commit', async ({
-  app,
-  connection,
-  request,
-  testApp,
-}) => {
-  const { agent, lead, other, company } = await world(testApp);
-  const contact = (
-    await send(lead, 'POST', '/contacts', {
-      name: 'Applicant',
-      companyId: company.id,
-    })
-  ).body.data;
-  const ticket = (
-    await send(agent, 'POST', '/tickets', {
-      title: 'Refund',
-      companyId: company.id,
-      contactId: contact.id,
-      ownerId: agent.user.id,
-    })
-  ).body.data;
-  const items = (await send(lead, 'GET', '/approvalItems')).body.data as Body[];
-  const refund = items.find((item) => item.key === 'refund')!;
-  const create = async (submit: boolean) => {
-    const file = (await upload(agent, 'receipt.png')).record;
-    const approval = (
-      await send(agent, 'POST', '/approvals', {
-        ticketId: ticket.id,
-        itemId: refund.id,
-        description: 'Refund request',
-        approverId: lead.user.id,
-        fileIds: [file.id],
-        submit,
-      })
-    ).body.data;
-    return {
-      id: approval.id,
-      check: await trackFile({ app, connection }, file.id),
-    };
-  };
-  const draft = await create(false);
-  const pending = await create(true);
-  const path = `/approvals/${draft.id}`;
-  expect((await request(path, { method: 'DELETE' })).status).toBe(401);
-  expect((await send(other, 'DELETE', path)).status).toBe(403);
-  expect((await send(agent, 'DELETE', `/approvals/${pending.id}`)).status).toBe(
-    409,
-  );
-  await rollBackDelete(connection, agent, 'approvals', draft.id);
-  await draft.check(true);
-
-  expect((await send(agent, 'DELETE', path)).status).toBe(204);
-  await draft.check(false);
-  await pending.check(true);
 });
 
 test('the cleanup deletes what nobody attached, and attached files stay', async ({

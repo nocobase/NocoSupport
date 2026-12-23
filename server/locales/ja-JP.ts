@@ -87,30 +87,10 @@ const jaJP: AppServerResource = {
       title: '{{label}}：{{timer}}の期限を過ぎています',
       body: '{{title}}',
     },
-    approvalRequested: {
-      title: '{{actor}} が {{label}} の判断を依頼しています',
-      body: '{{item}}',
-    },
-    approvalDecided: {
-      title: '{{label}} が{{outcome}}されました',
-      body: '{{item}} · {{actor}}',
-    },
-    approvalCommented: {
-      title: '{{actor}} が {{label}} にコメントしました',
-      body: '{{comment}}',
-    },
-    outcomes: { approved: '承認', rejected: '却下' },
     timers: {
       firstResponse: '初回応答',
       nextResponse: '次回応答',
       resolution: '解決',
-    },
-    approvalItems: {
-      refund: '返金',
-      discount: '値引き',
-      extendService: 'サービス延長',
-      outOfScope: '対象外の作業',
-      other: 'その他',
     },
     someone: '誰か',
   },

@@ -88,30 +88,10 @@ const viVN: AppServerResource = {
       title: '{{label}}: {{timer}} đã quá hạn',
       body: '{{title}}',
     },
-    approvalRequested: {
-      title: '{{actor}} đề nghị bạn quyết định {{label}}',
-      body: '{{item}}',
-    },
-    approvalDecided: {
-      title: '{{label}} {{outcome}}',
-      body: '{{item}} · {{actor}}',
-    },
-    approvalCommented: {
-      title: '{{actor}} đã bình luận về {{label}}',
-      body: '{{comment}}',
-    },
-    outcomes: { approved: 'đã được phê duyệt', rejected: 'đã bị từ chối' },
     timers: {
       firstResponse: 'phản hồi đầu tiên',
       nextResponse: 'phản hồi tiếp theo',
       resolution: 'giải quyết',
-    },
-    approvalItems: {
-      refund: 'Hoàn tiền',
-      discount: 'Giảm giá',
-      extendService: 'Gia hạn dịch vụ',
-      outOfScope: 'Công việc ngoài phạm vi',
-      other: 'Khác',
     },
     someone: 'Có người',
   },

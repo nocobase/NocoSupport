@@ -69,6 +69,7 @@ import {
   sortableId,
   toDate,
 } from './ticket-rows.js';
+import { ticketRefKeys } from './approval-ref.js';
 import { isServiceAccount } from './service-accounts.js';
 import { emitTicketWebhooks } from './webhook-events.js';
 import {
@@ -503,7 +504,6 @@ const NUMBER_COUNTERS: readonly {
 }[] = [
   { key: TICKET_NUMBER_COUNTER, table: 'tickets' },
   { key: 'taskNumber', table: 'tasks' },
-  { key: 'approvalNumber', table: 'approvals' },
 ];
 
 /**
@@ -1196,6 +1196,8 @@ async function ticketsWithOpenWork(
   ids: readonly string[],
 ): Promise<Set<string>> {
   if (!ids.length) return new Set();
+  const refKeys = await ticketRefKeys(connection, ids);
+  const ticketOfRef = new Map([...refKeys].map(([id, ref]) => [ref, id]));
   const [tasks, approvals] = await Promise.all([
     connection.query
       .selectFrom('ticketTaskLinks')
@@ -1204,14 +1206,18 @@ async function ticketsWithOpenWork(
       .where('ticketTaskLinks.ticketId', 'in', [...ids])
       .where('tasks.status', '=', 'todo')
       .execute(),
+    // The approvals plugin's documents name their ticket by `refKey` (`server/support/approval-flow.ts`).
     connection.query
-      .selectFrom('approvals')
-      .select('ticketId')
-      .where('ticketId', 'in', [...ids])
-      .where('status', '=', 'open')
+      .selectFrom('approvalFlowDocuments')
+      .select('refKey')
+      .where('refKey', 'in', [...refKeys.values(), ''])
+      .where('status', 'in', ['running', 'returned'])
       .execute(),
   ]);
-  return new Set([...tasks, ...approvals].map((row) => str(row.ticketId)));
+  return new Set([
+    ...tasks.map((row) => str(row.ticketId)),
+    ...approvals.map((row) => ticketOfRef.get(str(row.refKey)) ?? ''),
+  ]);
 }
 
 function summarySla(row: Row, now: Date): TicketSummaryView['sla'] {
@@ -1246,8 +1252,6 @@ export interface TicketDetailExtras {
   can: { handle: boolean; assign: boolean; claim: boolean; delete: boolean };
   /** Linked tasks the caller may view, or null without the tasks `view`. */
   taskCount: number | null;
-  /** The ticket's approvals, or null without any approvals action. */
-  approvalCount: number | null;
   available: unknown[];
   /** How many days a done ticket may reopen within; only a done ticket needs it. */
   reopenWithinDays?: number;
@@ -1395,7 +1399,6 @@ export async function ticketDetail(
     ),
     version: Number(row.lifecycleVersion ?? 0),
     taskCount: extras.taskCount,
-    approvalCount: extras.approvalCount,
     descriptionFiles:
       (await filesOf(connection, 'ticket', [str(row.id)])).get(str(row.id)) ??
       [],

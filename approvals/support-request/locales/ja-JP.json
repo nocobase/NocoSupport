@@ -1,0 +1,22 @@
+{
+  "approval.name": "業務承認",
+  "category.support": "サポート",
+  "node.supervisor": "スーパーバイザー",
+  "field.item": "承認事項",
+  "field.amount": "金額",
+  "field.description": "説明",
+  "field.attachments": "添付ファイル",
+  "field.ticketNumber": "チケット",
+  "field.ticketTitle": "チケットのタイトル",
+  "help.description": "顧客が必要としていることと、購入済みサービスを超える理由。",
+  "option.item.refund": "返金",
+  "option.item.discount": "値引き",
+  "option.item.extendService": "サービス延長",
+  "option.item.outOfScope": "対象外のサポート",
+  "option.item.other": "その他",
+  "error.noTicket": "業務承認はチケットから開始してください。",
+  "error.ticketGone": "チケットが存在しないか、開く権限がありません。",
+  "error.ticketMerged": "このチケットは別のチケットに統合されました。そちらで承認を申請してください。",
+  "hook.link.title": "チケットを関連付ける",
+  "hook.record.title": "チケットに記録する"
+}

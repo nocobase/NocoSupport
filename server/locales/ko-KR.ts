@@ -88,30 +88,10 @@ const koKR: AppServerResource = {
       title: '{{label}}: {{timer}} 기한이 지났습니다',
       body: '{{title}}',
     },
-    approvalRequested: {
-      title: '{{actor}}님이 {{label}}에 대한 결정을 요청했습니다',
-      body: '{{item}}',
-    },
-    approvalDecided: {
-      title: '{{label}}이(가) {{outcome}}',
-      body: '{{item}} · {{actor}}',
-    },
-    approvalCommented: {
-      title: '{{actor}}님이 {{label}}에 댓글을 남겼습니다',
-      body: '{{comment}}',
-    },
-    outcomes: { approved: '승인되었습니다', rejected: '반려되었습니다' },
     timers: {
       firstResponse: '첫 응답',
       nextResponse: '다음 응답',
       resolution: '해결',
-    },
-    approvalItems: {
-      refund: '환불',
-      discount: '할인',
-      extendService: '서비스 연장',
-      outOfScope: '범위 외 작업',
-      other: '기타',
     },
     someone: '누군가',
   },

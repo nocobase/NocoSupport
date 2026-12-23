@@ -4,16 +4,16 @@ Read this before changing a definition in `server/lifecycles/`, what its paramet
 
 ## Identity
 
-Tickets, tasks and approvals each have one definition, version 1, whose `key` is its name. A record names the definition that created it in `lifecycleDefinition` (`definitionField`), written by the runtime only: no form, update endpoint or `set` writes it. A version already on `main` is frozen: a change to its behaviour is a new definition beside it, with the same key and the next version, as the framework's page describes. Titles and translations are edited in place.
+Tickets and tasks each have one definition (business approvals left the application's lifecycles on 2026-12-22 for the approvals plugin, `.agents/rules/approvals.md`), version 1, whose `key` is its name. A record names the definition that created it in `lifecycleDefinition` (`definitionField`), written by the runtime only: no form, update endpoint or `set` writes it. A version already on `main` is frozen: a change to its behaviour is a new definition beside it, with the same key and the next version, as the framework's page describes. Titles and translations are edited in place.
 
 ## A record keeps the parameters it was created with
 
 `runtime.create()` freezes the definition's parameters with the record. Every later read for that record (a transition's `parameters`, `runtime.resolveParameters` with the record) answers those values, whatever was saved since. A change of a setting therefore reaches records created afterwards only, and the settings copy says so.
 
-- Tickets freeze the reopening period and the three waiting-for-the-customer values; approvals freeze each item's approvers, drafts included. Tasks have no parameters.
-- Code outside a transition follows the same rule. The reminder sweep reads each waiting ticket's own values (`ticketParametersOf` in `server/support/presets.ts`); a draft approval is edited and submitted against its own approvers (`approverOptions` with `approvalId`, `configuredApprovers` with `selections`). `ticketParameters()` and `configuredApprovers` without `selections` answer the settings as they are now, which is right only where there is no record yet: a preview, or the settings page.
+- Tickets freeze the reopening period and the three waiting-for-the-customer values. Tasks have no parameters.
+- Code outside a transition follows the same rule. The reminder sweep reads each waiting ticket's own values (`ticketParametersOf` in `server/support/presets.ts`). `ticketParameters()` answers the settings as they are now, which is right only where there is no record yet: a preview, or the settings page.
 - Reading a record's frozen values inside a transaction must pass the transaction (`presetParameters.frozen`'s third argument): a read beside it waits on it, and on SQLite never returns.
-- A record without its parameters cannot be read at all (`PARAMETER_SNAPSHOT_MISSING`). Create every ticket and approval through the runtime, seeds, imports and the demo dataset included; `202611230200_freeze_lifecycle_parameters` supplemented the records older than this rule.
+- A record without its parameters cannot be read at all (`PARAMETER_SNAPSHOT_MISSING`). Create every ticket through the runtime, seeds, imports and the demo dataset included; `202611230200_freeze_lifecycle_parameters` supplemented the records older than this rule.
 
 ## Saved settings are one revision per definition
 

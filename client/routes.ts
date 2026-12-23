@@ -16,7 +16,6 @@ import {
   Shuffle,
   Slack,
   SquareCheckBig,
-  Stamp,
   Tags,
   Ticket,
   TrendingUp,
@@ -219,63 +218,12 @@ function ticketPageRoutes(
         componentLoader: () => import('./pages/support/tasks/link-task.js'),
         children: [],
       },
-      {
-        // New approval over the ticket, the ticket fixed (approvals design §3.8).
-        name: `${owner}-ticket-new-approval`,
-        path: 'new-approval',
-        authz: 'skip',
-        componentLoader: () => import('./pages/support/approvals/new.js'),
-        children: [],
-      },
       ...(nested
         ? []
         : [
             {
               ...taskPageRoutes(`${owner}-ticket`, true),
               path: 'tasks/:taskId',
-            },
-            {
-              ...approvalPageRoutes(`${owner}-ticket`, true),
-              path: 'approvals/:approvalId',
-            },
-          ]),
-    ],
-  };
-}
-
-/**
- * An approval's page, its edit dialog and, unless `nested`, its ticket's page, under every view that opens
- * an approval (approvals design §3.1: one level of nesting between approval and ticket pages, as tasks).
- */
-function approvalPageRoutes(owner: string, nested = false): PageRoute {
-  return {
-    name: `${owner}-approval`,
-    path: ':approvalId',
-    authz: 'skip',
-    componentLoader: () => import('./pages/support/approvals/detail/index.js'),
-    children: [
-      {
-        name: `${owner}-approval-edit`,
-        path: 'edit',
-        authz: 'skip',
-        componentLoader: () => import('./pages/support/approvals/edit.js'),
-        children: [],
-      },
-      {
-        // A draft moved to another ticket, as a task's tickets are linked: a dialog of its own.
-        name: `${owner}-approval-change-ticket`,
-        path: 'change-ticket',
-        authz: 'skip',
-        componentLoader: () =>
-          import('./pages/support/approvals/change-ticket.js'),
-        children: [],
-      },
-      ...(nested
-        ? []
-        : [
-            {
-              ...ticketPageRoutes(`${owner}-approval`, true),
-              path: 'tickets/:ticketId',
             },
           ]),
     ],
@@ -708,38 +656,6 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
                 componentLoader: () => import('./pages/support/tasks/new.js'),
               },
               taskPageRoutes('tasks-view'),
-            ],
-          },
-        ],
-      },
-      {
-        // The approvals: /approvals goes to its first allowed view, /approvals/:view is a view as a tab (approvals
-        // design §3.2).
-        name: 'approvals',
-        path: '/approvals',
-        auth: 'required',
-        authz: {
-          resource: { type: 'page', id: 'support.approvals' },
-          action: 'access',
-        },
-        navigation: { title: 'navigation.approvals', icon: Stamp },
-        componentLoader: () => import('./pages/support/approvals/index.js'),
-        children: [
-          {
-            name: 'approvals-view',
-            path: ':view',
-            authz: 'skip',
-            componentLoader: () => import('./pages/support/approvals/list.js'),
-            children: [
-              {
-                // …/:view/new: the create dialog, over the view.
-                name: 'approvals-view-new',
-                path: 'new',
-                authz: 'skip',
-                componentLoader: () =>
-                  import('./pages/support/approvals/new.js'),
-              },
-              approvalPageRoutes('approvals-view'),
             ],
           },
         ],
@@ -1353,7 +1269,7 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
           import('./pages/support/workflows/definition.js'),
         children: [
           {
-            // One record's run: `tickets/:id`, `tasks/:id` or `approvals/:id` (tasks design §3.10).
+            // One record's run: `tickets/:id` or `tasks/:id` (tasks design §3.10).
             name: 'workflowExecution',
             path: ':recordId',
             breadcrumb: { title: 'workflows.executions.detailTitle' },

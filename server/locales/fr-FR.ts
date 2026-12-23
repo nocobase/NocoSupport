@@ -89,30 +89,10 @@ const frFR: AppServerResource = {
       title: '{{label}} : {{timer}} en retard',
       body: '{{title}}',
     },
-    approvalRequested: {
-      title: '{{actor}} vous demande de statuer sur {{label}}',
-      body: '{{item}}',
-    },
-    approvalDecided: {
-      title: '{{label}} a été {{outcome}}',
-      body: '{{item}} · {{actor}}',
-    },
-    approvalCommented: {
-      title: '{{actor}} a commenté {{label}}',
-      body: '{{comment}}',
-    },
-    outcomes: { approved: 'approuvé', rejected: 'rejeté' },
     timers: {
       firstResponse: 'première réponse',
       nextResponse: 'réponse suivante',
       resolution: 'résolution',
-    },
-    approvalItems: {
-      refund: 'Remboursement',
-      discount: 'Remise',
-      extendService: 'Prolongation de service',
-      outOfScope: 'Travail hors périmètre',
-      other: 'Autre',
     },
     someone: 'Quelqu’un',
   },

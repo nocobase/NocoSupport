@@ -1,6 +1,6 @@
 /**
  * The quality dataset (APP_TEST_DATA=quality): the staff and portal customers on Support's permission ladder
- * (identities.ts), the companies, contacts, tickets, tasks and approvals between them, and the manifest a NocoBase
+ * (identities.ts), the companies, contacts, tickets and tasks between them, and the manifest a NocoBase
  * Studio quality test reads from application storage (quality/manifest.json). People are created through the users
  * plugin and the portal's own account sync, records through the services the routes use, so they carry the same
  * history, numbers, owners and lifecycle states as real ones.
@@ -28,7 +28,6 @@ import { userManagementServiceToken } from '@nocobase/app-plugin-users/server/to
 import type { Application } from '@nocobase/app-server/application';
 import { databaseManagerToken, type DatabaseConnection } from '@nocobase/db';
 import { lifecycleRuntimeToken } from '../../providers/lifecycles.js';
-import { createApproval, submitApproval } from '../../support/approvals.js';
 import {
   markCustomerAccount,
   syncPortalAccount,
@@ -39,8 +38,6 @@ import { createTicket } from '../../support/tickets.js';
 import { HELP_SPACE } from '../../support/knowledge-spaces.js';
 import { addDays, localDate } from '../../support/values.js';
 import {
-  APPLICANT,
-  APPROVER,
   type CompanyKey,
   type CustomerKey,
   QUALITY_AUTHENTICATION,
@@ -51,7 +48,6 @@ import {
   QUALITY_STAFF,
   type StaffKey,
   TASK_OWNERS,
-  draftDeleters,
   managers,
   portalReaders,
   staffReaders,
@@ -68,7 +64,6 @@ const BUSINESS_TABLES = [
   'contacts',
   'tickets',
   'tasks',
-  'approvals',
   'companyServices',
   'assignmentRules',
   'supportApiClients',
@@ -79,11 +74,8 @@ type BusinessTable = (typeof BUSINESS_TABLES)[number];
 /** Who owns the task only deleting reaches. */
 const SPARE_TASK_OWNER: StaffKey = 'agent';
 
-/** The approval item the approvals are for: required data, present without sample data. */
-const APPROVAL_ITEM = 'approval-item-other';
-
 /** The marker row's shape; a database an earlier generator seeded is refused, not upgraded. */
-const STATE_VERSION = 3;
+const STATE_VERSION = 4;
 
 /** What the marker row keeps: the ids the generator created. */
 interface QualityState {
@@ -96,19 +88,17 @@ interface QualityState {
   spareContact: string;
   /** A portal contact no identity signs in as: resetting its portal password locks nobody out. */
   sparePortal: { userId: string; contactId: string };
-  /** A task and a draft that only deleting reaches, so a deleted record is never one other operations bind. */
+  /** A task that only deleting reaches, so a deleted record is never one other operations bind. */
   spareTask: string;
-  spareDraft: string;
   /** A staff account no identity signs in as, for the user management operations that disable or reset one. */
   spareStaff: string;
   serviceId: string;
   /** One portal ticket per customer. */
   portalTickets: Record<CustomerKey, string>;
-  /** Entered by hand: the approvals' ticket, and one without approvals that may be deleted. */
+  /** Entered by hand: the tasks' ticket, and one that may be deleted. */
   staffTicket: string;
   manualTicket: string;
   tasks: Partial<Record<StaffKey, string>>;
-  approvals: { draft: string; pending: string };
   disposable: { operation: string; id: string; targetId?: string }[];
   /** One record for each settings and help page that opens a record by its id. */
   pages: QualityPageRecords;
@@ -253,11 +243,6 @@ function ownIds(state: QualityState): Record<BusinessTable, string[]> {
     tasks: [
       ...Object.values(state.tasks).filter((id): id is string => !!id),
       state.spareTask,
-    ],
-    approvals: [
-      state.approvals.draft,
-      state.approvals.pending,
-      state.spareDraft,
     ],
     companyServices: [state.pages.companyService],
     assignmentRules: [state.pages.assignmentRule],
@@ -571,30 +556,6 @@ async function generate(
   for (const owner of TASK_OWNERS) tasks[owner] = await task(owner, owner);
   const spareTask = await task('spare', SPARE_TASK_OWNER);
 
-  const approval = (key: string, submit: boolean) =>
-    database.transaction(async (connection) => {
-      const { id } = await createApproval(
-        connection,
-        runtime,
-        {
-          ticketId: staffTicket,
-          itemId: APPROVAL_ITEM,
-          amount: null,
-          description: marker('approval', key),
-          approverId: staff[APPROVER],
-        },
-        staff[APPLICANT],
-      );
-      if (submit)
-        await submitApproval(connection, runtime, id, staff[APPLICANT], 1);
-      return id;
-    });
-  const approvals = {
-    draft: await approval('draft', false),
-    pending: await approval('pending', true),
-  };
-  const spareDraft = await approval('spareDraft', false);
-
   const pages = await pageRecords(app, {
     administrator: staff.administrator,
     agent: staff.agent,
@@ -612,14 +573,12 @@ async function generate(
     spareContact,
     sparePortal,
     spareTask,
-    spareDraft,
     spareStaff,
     serviceId,
     portalTickets,
     staffTicket,
     manualTicket,
     tasks,
-    approvals,
     disposable,
     pages,
   };
@@ -940,19 +899,6 @@ const DECLARATIONS: QualityManifest['declarations'] = [
   { on: ['GET /api/tasks/{taskId}'], action: 'support.tasks/view' },
   { on: ['PATCH /api/tasks/{taskId}'], action: 'support.tasks/handle' },
   { on: ['DELETE /api/tasks/{taskId}'], action: 'support.tasks/delete' },
-  { on: ['GET /api/approvals/{approvalId}'], action: 'support.approvals/view' },
-  {
-    on: ['PATCH /api/approvals/{approvalId}'],
-    action: 'support.approvals/create',
-  },
-  {
-    on: ['DELETE /api/approvals/{approvalId}'],
-    action: 'support.approvals/delete',
-  },
-  {
-    on: ['POST /api/lifecycles/approvals/{recordId}/fire'],
-    action: 'support.approvals/decide',
-  },
   {
     on: ['GET /api/supportNavigationCounts'],
     access: 'signed-in',
@@ -1151,7 +1097,6 @@ async function manifestOf(
     contacts: 'contact',
     tickets: 'ticket',
     tasks: 'task',
-    approvals: 'approval',
   };
   /**
    * A record's base entry, which every operation binding its id reads: who reads it anywhere, its marker included
@@ -1278,21 +1223,6 @@ async function manifestOf(
   spareTask.only(refresh, { write: staff });
   spareTask.deletedBy(managers());
 
-  // A draft is its applicant's to change; deleting it is theirs and the managers'. A submitted approval is decided by
-  // its approver alone.
-  record('approvals', state.approvals.draft, 'draft', staff, [APPLICANT]);
-  record('approvals', state.spareDraft, 'spareDraft', staff, [
-    APPLICANT,
-  ]).deletedBy(draftDeleters(APPLICANT));
-  record(
-    'approvals',
-    state.approvals.pending,
-    'pending',
-    staff,
-    [APPROVER],
-    'personal',
-  );
-
   const entities: QualityManifest['entities'] = {
     services: [{ id: state.serviceId, isDefault: 'true' }],
     companies: [
@@ -1361,16 +1291,6 @@ async function manifestOf(
         ticketId: state.staffTicket,
       };
     }),
-    approvals: [
-      { key: 'draft', id: state.approvals.draft, status: 'draft' },
-      { key: 'pending', id: state.approvals.pending, status: 'pending' },
-      { key: 'spareDraft', id: state.spareDraft, status: 'draft' },
-    ].map((approval) => ({
-      ...approval,
-      applicantId: state.staff[APPLICANT],
-      approverId: state.staff[APPROVER],
-      ticketId: state.staffTicket,
-    })),
     users: [{ id: state.spareStaff, key: 'spareStaff' }],
     // What the pages that open a record by id need (`/companies/:companyId/services/:companyServiceId/edit`,
     // `/settings/assignment-rules/:ruleId/edit`, `/settings/api-access/:clientId/webhook`, `/help/:articleId`,
@@ -1434,8 +1354,7 @@ async function manifestOf(
         contactId: state.customers.customer.contactId,
         ticketId: state.staffTicket,
         taskId: state.tasks.agent!,
-        approvalId: state.approvals.draft,
-        recordId: state.approvals.draft,
+        recordId: state.staffTicket,
       },
       // Operations that delete, lock out or decide reach the records kept for them, never one other operations
       // bind or an identity signs in as.
@@ -1444,16 +1363,12 @@ async function manifestOf(
         'DELETE /api/contacts/{contactId}': { contactId: state.spareContact },
         'DELETE /api/tickets/{ticketId}': { ticketId: state.manualTicket },
         'DELETE /api/tasks/{taskId}': { taskId: state.spareTask },
-        'DELETE /api/approvals/{approvalId}': { approvalId: state.spareDraft },
         'POST /api/contacts/{contactId}/portalPassword': {
           contactId: state.sparePortal.contactId,
         },
         '/api/users/{userId}*': { userId: state.spareStaff },
         '/api/lifecycles/tickets/{recordId}*': { recordId: state.staffTicket },
         '/api/lifecycles/tasks/{recordId}*': { recordId: state.tasks.agent! },
-        'POST /api/lifecycles/approvals/{recordId}/fire': {
-          recordId: state.approvals.pending,
-        },
       },
     },
     declarations: DECLARATIONS,

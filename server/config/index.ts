@@ -1,3 +1,4 @@
+import { defineApprovalsConfig } from '@nocobase/app-plugin-approvals/server';
 import { defineAuditConfig, type AuditConfig } from '@nocobase/audit';
 import agents from './agents.js';
 import apiKeys from './api-keys.js';
@@ -48,6 +49,9 @@ import supportEvals from './support-evals.js';
 import demoMode from './demo-mode.js';
 
 const audit = defineAuditConfig();
+// The approvals plugin (Community): Support's business approval is delivered from `approvals/` (`.agents/rules/approvals.md`).
+const approvals: ReturnType<typeof defineApprovalsConfig> =
+  defineApprovalsConfig();
 
 const defaultConfigs: AppConfigFactory<{
   agents: ReturnType<typeof agents>;
@@ -93,6 +97,7 @@ const defaultConfigs: AppConfigFactory<{
   supportApi: ReturnType<typeof supportApi>;
   supportEvals: ReturnType<typeof supportEvals>;
   demoMode: ReturnType<typeof demoMode>;
+  approvals: ReturnType<typeof approvals>;
 }> = defaultAppConfigs({
   agents,
   apiKeys,
@@ -137,6 +142,7 @@ const defaultConfigs: AppConfigFactory<{
   supportApi,
   supportEvals,
   demoMode,
+  approvals,
 });
 
 export default defaultConfigs;
