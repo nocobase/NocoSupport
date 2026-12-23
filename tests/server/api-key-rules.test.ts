@@ -99,8 +99,20 @@ test('the page overrides config.yml with no limit and off, restores it, and new 
   expect((await (await create(null)).json()).error).toMatchObject({
     reason: 'SAME_AS_ME_DISABLED',
   });
+  // Better Auth's own endpoint, which makes only same-as-me keys, follows the rule too.
+  const createOwn = () =>
+    admin.fetch(
+      '/auth/api-key/create',
+      json({ name: `key ${randomUUID()}` }, 'POST'),
+    );
+  const refusedOwn = await createOwn();
+  expect(refusedOwn.status).toBe(403);
+  expect(await refusedOwn.json()).toMatchObject({
+    code: 'SAME_AS_ME_DISABLED',
+  });
   expect((await save(admin, { allowSameAsMe: true })).status).toBe(200);
   expect((await create(null)).status).toBe(201);
+  expect((await createOwn()).status).toBe(200);
 
   const restored = await save(admin, {
     restore: ['personalMaxDays', 'idleDisableDays'],

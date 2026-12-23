@@ -1849,7 +1849,7 @@ describe('task page', () => {
     );
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(
-      within(description).getByRole('textbox', {
+      await within(description).findByRole('textbox', {
         name: enUS.tasks.detail.editDescription,
       }),
     ).toHaveAttribute('contenteditable', 'true');
@@ -2067,9 +2067,10 @@ describe("ticket's 任务 card", () => {
       within(drawer).getByRole('button', { name: enUS.actions.close }),
     );
     await waitFor(() =>
-      expect(screen.getByTestId('location')).toHaveTextContent('/from-ticket'),
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        /^\/from-ticket$/u,
+      ),
     );
-    expect(screen.getByTestId('location')).not.toHaveTextContent('tasks');
   });
 
   it('ticks a task off from the checkbox before its title, with no status tag', async () => {

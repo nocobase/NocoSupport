@@ -405,6 +405,9 @@ const system: SystemResource = {
   'auth.foundation': 'Socle NocoBase',
   'auth.foundationDescription':
     'Données, contrôle d’accès et gouvernance fiables.',
+  'auth.extensible': 'Extensible',
+  'auth.extensibleDescription':
+    'Personnalisez par la configuration, les points d’extension, les plugins ou la reprise de fichiers source précis.',
   'auth.marketingFooter': 'Liberté en surface. Confiance en profondeur.',
   'status.loading': 'Chargement',
   'status.refreshing': 'Actualisation',
@@ -416,7 +419,6 @@ const system: SystemResource = {
   'status.retryFailedDescription':
     'Le chargement échoue encore. Recharger toute la page peut aider ; les modifications non enregistrées de cette page pourraient être perdues.',
   'navigation.brandHome': 'Accueil {{title}}',
-  'navigation.brandApps': 'Applications NocoBase',
   'routeOverlay.close': 'Fermer',
   'routeOverlay.discardTitle': 'Abandonner les modifications ?',
   'routeOverlay.discardDescription':
@@ -429,7 +431,7 @@ const system: SystemResource = {
   shell: {
     basedOnTemplate: 'Basé sur le modèle {{name}} v{{version}}',
     brandPartnership: 'AI + <brand>NocoBase</brand>',
-    buildReliableSystems: 'Créez des systèmes métier fiables',
+    buildReliableSystems: 'Créez avec l’IA. Créez sur NocoBase.',
   },
   home: {
     platform: 'Créez des systèmes métier fiables avec l’IA + NocoBase',
@@ -468,7 +470,16 @@ const system: SystemResource = {
       copyFailed:
         'Copie impossible. Sélectionnez le texte et copiez-le manuellement.',
     },
+    capabilitiesDescriptionWithNotEnabled:
+      'Ces fonctionnalités sont fournies avec l’application et votre agent les réutilise pour développer. Celles marquées « Non activée » sont préinstallées : ouvrez-en une pour voir comment l’activer.',
+    notEnabled: 'Non activée',
+    notEnabledLabel: '{{title}}, non activée. Voir comment l’activer',
     capabilities: {
+      approvals: {
+        title: 'Approbations',
+        description:
+          'Soumettez et traitez des approbations, consultez leur historique et gérez des circuits d’approbation versionnés.',
+      },
       auth: {
         title: 'Authentification',
         description:
@@ -553,6 +564,7 @@ const system: SystemResource = {
     title: 'NocoSupport',
   },
   actions: {
+    done: 'Terminé',
     close: 'Fermer',
     save: 'Enregistrer',
     cancel: 'Annuler',
@@ -595,7 +607,7 @@ const system: SystemResource = {
     sort: 'Trier',
     sortBy: 'Trier par',
     filters: 'Filtres',
-    filtersApplied: 'Filtres · {{count}}',
+    filtersApplied: 'Filtres ({{count}})',
     selectPage: 'Tout sélectionner sur cette page',
     hideColumn: 'Masquer',
     view: 'Affichage',

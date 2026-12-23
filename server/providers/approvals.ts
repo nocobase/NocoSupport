@@ -29,9 +29,11 @@ const actorIdOf = (actor: unknown): string | null =>
 export default class ApprovalsProvider extends ServiceProvider<Application> {
   readonly name = 'app/approvals';
 
-  override boot(): Promise<void> {
+  // In `register()`, not `boot()`: `pnpm build` checks the hooks against the registered functions of an application it
+  // never boots.
+  override register(): void {
     const { container } = this.app;
-    if (!container.has(approvalFunctionsToken)) return Promise.resolve();
+    if (!container.has(approvalFunctionsToken)) return;
     const functions = container.resolve(approvalFunctionsToken);
     functions.register(
       defineApprovalFunction({
@@ -88,7 +90,6 @@ export default class ApprovalsProvider extends ServiceProvider<Application> {
         }),
       }),
     );
-    return Promise.resolve();
   }
 
   /**

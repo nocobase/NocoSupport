@@ -95,6 +95,7 @@ export async function callApprovalFunction(
   return (async () =>
     fn.invoke(
       {
+        delivery: 'sync',
         db: connection,
         transaction: connection,
         container: app.container,

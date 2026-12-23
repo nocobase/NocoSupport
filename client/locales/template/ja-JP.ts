@@ -398,6 +398,9 @@ const system: SystemResource = {
     '柔軟なフレームワーク上で、画面を自由に構成できます。',
   'auth.foundation': 'NocoBase の基盤',
   'auth.foundationDescription': '信頼できるデータ、アクセス制御、ガバナンス。',
+  'auth.extensible': '拡張可能',
+  'auth.extensibleDescription':
+    '設定、拡張ポイント、プラグイン、または個別のソースの引き継ぎでカスタマイズできます。',
   'auth.marketingFooter': '上は自由に。下は確実に。',
   'status.loading': '読み込み中',
   'status.refreshing': '更新中',
@@ -409,7 +412,6 @@ const system: SystemResource = {
   'status.retryFailedDescription':
     'まだ読み込めません。ページ全体を再読み込みすると解決する場合がありますが、このページの未保存の変更は失われる可能性があります。',
   'navigation.brandHome': '{{title}} ホーム',
-  'navigation.brandApps': 'NocoBase アプリケーション',
   'routeOverlay.close': '閉じる',
   'routeOverlay.discardTitle': '変更を破棄しますか？',
   'routeOverlay.discardDescription': '変更は保存されておらず、失われます。',
@@ -421,7 +423,7 @@ const system: SystemResource = {
   shell: {
     basedOnTemplate: '{{name}} テンプレート v{{version}} ベース',
     brandPartnership: 'AI + <brand>NocoBase</brand>',
-    buildReliableSystems: '信頼できる業務システムを構築',
+    buildReliableSystems: 'AI で開発。NocoBase の上に構築。',
   },
   home: {
     platform: 'AI + NocoBase で信頼できる業務システムを構築',
@@ -460,7 +462,16 @@ const system: SystemResource = {
       copyFailed:
         'コピーできません。テキストを選択して手動でコピーしてください。',
     },
+    capabilitiesDescriptionWithNotEnabled:
+      'これらの機能はアプリケーションに含まれ、エージェントが開発時に再利用します。「未有効」と表示されたものはプリインストール済みです。開くと有効化の方法を確認できます。',
+    notEnabled: '未有効',
+    notEnabledLabel: '{{title}}、未有効。有効化の方法を見る',
     capabilities: {
+      approvals: {
+        title: '承認',
+        description:
+          '承認の申請と処理、記録の確認、バージョン管理された承認フローの管理を行います。',
+      },
       auth: {
         title: '認証',
         description:
@@ -544,6 +555,7 @@ const system: SystemResource = {
     title: 'NocoSupport',
   },
   actions: {
+    done: '完了',
     close: '閉じる',
     save: '保存',
     cancel: 'キャンセル',
@@ -586,7 +598,7 @@ const system: SystemResource = {
     sort: '並べ替え',
     sortBy: '並べ替えの基準',
     filters: 'フィルター',
-    filtersApplied: 'フィルター · {{count}}',
+    filtersApplied: 'フィルター ({{count}})',
     selectPage: 'このページをすべて選択',
     hideColumn: '非表示',
     view: '表示',

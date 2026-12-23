@@ -392,6 +392,9 @@ const system: SystemResource = {
     '유연한 프레임워크 위에서 자유롭게 인터페이스를 구성합니다.',
   'auth.foundation': 'NocoBase 기반',
   'auth.foundationDescription': '신뢰할 수 있는 데이터, 접근 제어, 거버넌스.',
+  'auth.extensible': '확장 가능',
+  'auth.extensibleDescription':
+    '설정, 확장 지점, 플러그인 또는 개별 소스 직접 관리로 맞춤 설정할 수 있습니다.',
   'auth.marketingFooter': '위에서는 자유롭게, 아래에서는 든든하게.',
   'status.loading': '불러오는 중',
   'status.refreshing': '새로 고치는 중',
@@ -403,7 +406,6 @@ const system: SystemResource = {
   'status.retryFailedDescription':
     '여전히 불러올 수 없습니다. 페이지 전체를 새로 고치면 해결될 수 있지만, 이 페이지에서 저장하지 않은 변경 사항이 사라질 수 있습니다.',
   'navigation.brandHome': '{{title}} 홈',
-  'navigation.brandApps': 'NocoBase 애플리케이션',
   'routeOverlay.close': '닫기',
   'routeOverlay.discardTitle': '변경 사항을 취소할까요?',
   'routeOverlay.discardDescription':
@@ -416,7 +418,7 @@ const system: SystemResource = {
   shell: {
     basedOnTemplate: '{{name}} 템플릿 v{{version}} 기반',
     brandPartnership: 'AI + <brand>NocoBase</brand>',
-    buildReliableSystems: '신뢰할 수 있는 비즈니스 시스템 구축',
+    buildReliableSystems: 'AI로 개발하고 NocoBase 위에 구축하세요.',
   },
   home: {
     platform: 'AI + NocoBase로 안정적인 업무 시스템 구축',
@@ -454,7 +456,16 @@ const system: SystemResource = {
       copied: '프롬프트를 복사했습니다',
       copyFailed: '복사할 수 없습니다. 텍스트를 선택해 직접 복사하세요.',
     },
+    capabilitiesDescriptionWithNotEnabled:
+      '이 기능들은 애플리케이션에 포함되어 있으며 에이전트가 개발할 때 재사용합니다. ‘사용 안 함’으로 표시된 기능은 미리 설치되어 있습니다. 열어서 활성화 방법을 확인하세요.',
+    notEnabled: '사용 안 함',
+    notEnabledLabel: '{{title}}, 사용 안 함. 활성화 방법 보기',
     capabilities: {
+      approvals: {
+        title: '승인',
+        description:
+          '승인을 요청하고 처리하며, 승인 기록을 확인하고 버전이 있는 승인 흐름을 관리합니다.',
+      },
       auth: {
         title: '인증',
         description:
@@ -536,6 +547,7 @@ const system: SystemResource = {
     title: 'NocoSupport',
   },
   actions: {
+    done: '완료',
     close: '닫기',
     save: '저장',
     cancel: '취소',
@@ -577,7 +589,7 @@ const system: SystemResource = {
     sort: '정렬',
     sortBy: '정렬 기준',
     filters: '필터',
-    filtersApplied: '필터 · {{count}}',
+    filtersApplied: '필터 ({{count}})',
     selectPage: '이 페이지 모두 선택',
     hideColumn: '숨기기',
     view: '보기',

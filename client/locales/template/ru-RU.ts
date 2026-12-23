@@ -427,6 +427,9 @@ const system: SystemResource = {
   'auth.foundation': 'Основа NocoBase',
   'auth.foundationDescription':
     'Надёжные данные, контроль доступа и управление.',
+  'auth.extensible': 'Расширяемость',
+  'auth.extensibleDescription':
+    'Настраивайте с помощью конфигурации, точек расширения, плагинов или замены отдельных исходных файлов.',
   'auth.marketingFooter': 'Свобода сверху. Уверенность в основе.',
   'status.loading': 'Загрузка',
   'status.refreshing': 'Обновление',
@@ -438,7 +441,6 @@ const system: SystemResource = {
   'status.retryFailedDescription':
     'Загрузить по-прежнему не удаётся. Может помочь перезагрузка всей страницы; несохранённые изменения на этой странице могут быть потеряны.',
   'navigation.brandHome': 'Главная {{title}}',
-  'navigation.brandApps': 'Приложения NocoBase',
   'routeOverlay.close': 'Закрыть',
   'routeOverlay.discardTitle': 'Отменить изменения?',
   'routeOverlay.discardDescription': 'Изменения не сохранены и будут потеряны.',
@@ -450,7 +452,7 @@ const system: SystemResource = {
   shell: {
     basedOnTemplate: 'На основе шаблона {{name}} v{{version}}',
     brandPartnership: 'AI + <brand>NocoBase</brand>',
-    buildReliableSystems: 'Создавайте надёжные бизнес-системы',
+    buildReliableSystems: 'Создавайте с ИИ. Создавайте на NocoBase.',
   },
   home: {
     platform: 'Создавайте надёжные бизнес-системы с ИИ и NocoBase',
@@ -489,7 +491,16 @@ const system: SystemResource = {
       copyFailed:
         'Не удалось скопировать. Выделите текст и скопируйте его вручную.',
     },
+    capabilitiesDescriptionWithNotEnabled:
+      'Эти возможности входят в приложение, и ваш агент использует их при разработке. Отмеченные «Не включено» уже установлены: откройте любую, чтобы узнать, как её включить.',
+    notEnabled: 'Не включено',
+    notEnabledLabel: '{{title}}, не включено. Как включить',
     capabilities: {
+      approvals: {
+        title: 'Согласования',
+        description:
+          'Отправляйте и обрабатывайте согласования, просматривайте записи и управляйте версиями процессов согласования.',
+      },
       auth: {
         title: 'Аутентификация',
         description:
@@ -573,6 +584,7 @@ const system: SystemResource = {
     title: 'NocoSupport',
   },
   actions: {
+    done: 'Готово',
     close: 'Закрыть',
     save: 'Сохранить',
     cancel: 'Отмена',
@@ -614,7 +626,7 @@ const system: SystemResource = {
     sort: 'Сортировка',
     sortBy: 'Сортировать по',
     filters: 'Фильтры',
-    filtersApplied: 'Фильтры · {{count}}',
+    filtersApplied: 'Фильтры ({{count}})',
     selectPage: 'Выбрать всё на этой странице',
     hideColumn: 'Скрыть',
     view: 'Вид',

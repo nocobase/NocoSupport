@@ -1,7 +1,8 @@
-// Ejected from @nocobase/app-plugin-users@3.0.0-beta.2: client/pages/users/users.tsx (sha256:37908de308a8) units: settingsUsers
+// Ejected from @nocobase/app-plugin-users@3.0.0-beta.3: client/pages/users/users.tsx (sha256:5e06ba1984cb) units: settingsUsers
 import {
   InviteUsersButton,
   NewUserButton,
+  RefreshButton,
   UserActions,
   UserCard,
   UserCreatedAt,
@@ -174,16 +175,25 @@ function UsersPageContent(): ReactElement {
           title={t('management.users')}
           description={t('management.usersDescription')}
           actions={
-            // Application change: a customer's account comes from its contact, so it is not created or invited here.
-            view === 'staff' && (invitations.canInvite || list.canCreate) ? (
-              <>
+            <>
+              {/* Application change: a customer's account comes from its contact, so it is not created or invited here. */}
+              {view === 'staff' && invitations.canInvite ? (
                 <InviteUsersButton
                   invitations={invitations}
                   options={assignable}
                 />
-                {list.canCreate ? <NewUserButton /> : null}
-              </>
-            ) : undefined
+              ) : null}
+              {view === 'staff' && list.canCreate ? <NewUserButton /> : null}
+              <RefreshButton
+                label={t('management.refresh')}
+                refreshing={list.table.loading || invitations.loading}
+                onRefresh={() => {
+                  reload();
+                  if (view === 'staff' && invitations.canInvite)
+                    invitations.reload();
+                }}
+              />
+            </>
           }
         />
         <AccountViewTabs view={view} />

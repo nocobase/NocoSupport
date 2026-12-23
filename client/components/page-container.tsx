@@ -22,7 +22,7 @@ export function PageContainer({
   const fromShell = useContext(PageContainerClassContext);
   return (
     <section
-      // Tighter on phones, so the first screen reaches the page's content (mobile.md M1.1).
+      // Tighter on phones, so the first screen reaches the page's content (ui-rules.md M1.1).
       className={cn(
         'mx-auto w-full max-w-page space-y-4 p-4 sm:space-y-6 sm:p-6 md:p-8',
         fromShell,

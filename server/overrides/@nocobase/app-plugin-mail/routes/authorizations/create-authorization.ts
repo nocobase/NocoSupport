@@ -1,4 +1,4 @@
-// Ejected from @nocobase/app-plugin-mail@3.0.0-beta.2: server/routes/authorizations/create-authorization.ts (sha256:5b2d03d3421a) units: mailCreateAuthorization
+// Ejected from @nocobase/app-plugin-mail@3.0.0-beta.3: server/routes/authorizations/create-authorization.ts (sha256:195ad3df6373) units: mailCreateAuthorization
 import { requireSignInSession } from '@nocobase/app-plugin-api-keys/server';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
@@ -12,7 +12,7 @@ import {
 } from '@nocobase/app-server/router';
 import { Hono } from 'hono';
 import {
-  type MailConfig,
+  resolveMailConfig,
   resolveMailOAuthCallbackUrl,
   resolveMailOAuthOrigin,
   mailServiceToken,
@@ -67,7 +67,7 @@ const mailCreateAuthorization: AppApiRouteContribution<AppPluginApplication> =
           identity.publicOrigin,
           new URL(context.req.url).origin,
         );
-        const configuredMail = config.get<MailConfig>('mail')!;
+        const configuredMail = resolveMailConfig(config.get('mail'));
         const redirectUri = resolveMailOAuthCallbackUrl(
           configuredMail.oauthCallbackUrl,
           origin,
