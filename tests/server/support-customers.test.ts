@@ -628,6 +628,50 @@ test('a supervisor manages services, primary contacts and conflicts', async ({
   ).toBe('COUNTRY_INVALID');
 });
 
+test('keeps a service only tickets still use, saying so', async ({
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const lead = await person(testApp, admin, 'keeper', ['support-supervisor']);
+  const companyId = (
+    await send(lead, 'POST', '/companies', {
+      name: '南山物流',
+      ownerId: lead.user.id,
+    })
+  ).body!.data.id as string;
+  const contactId = (
+    await send(lead, 'POST', '/contacts', { name: '甲', companyId })
+  ).body!.data.id as string;
+  // The company has no service of its own, so its ticket opens under the default one.
+  const ticket = await send(lead, 'POST', '/tickets', {
+    title: '无法登录',
+    companyId,
+    contactId,
+  });
+  expect(ticket.status).toBe(201);
+  const {
+    id: _id,
+    companyCount: _count,
+    updatedAt: _updated,
+    ...fields
+  } = (await send(lead, 'GET', '/services/service-premium')).body!.data;
+  expect(
+    (
+      await send(lead, 'PATCH', '/services/service-premium', {
+        ...fields,
+        isDefault: true,
+      })
+    ).status,
+  ).toBe(200);
+
+  const refused = await send(lead, 'DELETE', '/services/service-standard');
+  expect(refused.status).toBe(400);
+  expect(refused.body!.error.reason).toBe('SERVICE_IN_USE');
+  expect((await send(lead, 'GET', '/services/service-standard')).status).toBe(
+    200,
+  );
+});
+
 test('the seeded permission sets grant what the declarations define', async ({
   connection,
 }) => {

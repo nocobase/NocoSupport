@@ -3654,7 +3654,7 @@ const deDE: AppResource = {
         'Dies kann nicht rückgängig gemacht werden. Eine Leistung, die Kunden nutzen, kann nicht gelöscht, aber deaktiviert werden.',
       success: 'Leistung „{{name}}“ gelöscht',
       inUse:
-        'Kunden nutzen diese Leistung. Sie können sie stattdessen deaktivieren.',
+        'Kunden oder Tickets nutzen diese Leistung. Sie können sie stattdessen deaktivieren.',
       defaultRequired:
         'Dies ist die Standardleistung. Machen Sie zuerst eine andere Leistung zum Standard.',
     },

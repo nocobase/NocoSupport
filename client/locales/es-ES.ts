@@ -3596,7 +3596,7 @@ const esES: AppResource = {
         'No se puede deshacer. Un servicio que usan los clientes no se puede eliminar, pero sí desactivar.',
       success: 'Servicio «{{name}}» eliminado',
       inUse:
-        'Los clientes usan este servicio. Puedes desactivarlo en su lugar.',
+        'Hay clientes o tickets que usan este servicio. Puedes desactivarlo en su lugar.',
       defaultRequired:
         'Este es el servicio predeterminado. Haz primero que otro servicio sea el predeterminado.',
     },

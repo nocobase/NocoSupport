@@ -3322,7 +3322,7 @@ const zhTW: AppResource = {
       title: '刪除服務「{{name}}」？',
       description: '刪除後無法復原。被客戶使用的服務不能刪除，可以改為停用。',
       success: '已刪除服務「{{name}}」',
-      inUse: '有客戶在使用這個服務，可以改為停用。',
+      inUse: '有客戶或工單在使用這個服務，可以改為停用。',
       defaultRequired: '這是預設服務，請先把別的服務設為預設。',
     },
   },

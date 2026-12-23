@@ -550,13 +550,13 @@ export function serviceRoutes(
       tags,
       summary: 'Delete a service',
       operationId: 'deleteService',
-      description: `${description('update')} A service a company uses, or the default service, cannot be deleted.`,
+      description: `${description('update')} A service a company or a ticket uses, or the default service, cannot be deleted.`,
       responses: {
         '204': emptyResponse('The service was deleted.'),
         ...apiErrorResponses,
         '400': apiErrorResponse(
           400,
-          'Companies use the service (`SERVICE_IN_USE`), or it is the default (`DEFAULT_SERVICE_REQUIRED`).',
+          'Companies or tickets use the service (`SERVICE_IN_USE`), or it is the default (`DEFAULT_SERVICE_REQUIRED`).',
         ),
         '404': apiErrorResponse(
           404,
@@ -573,16 +573,19 @@ export function serviceRoutes(
           .findOne({ filter: { id: serviceId } });
         if (!current) throw serviceNotFound(serviceId);
         if (current.isDefault) throw defaultRequired();
-        const used = await connection.query
-          .selectFrom('companyServices')
-          .select('id')
-          .where('serviceId', '=', serviceId)
-          .executeTakeFirst();
-        if (used)
-          throw precondition(
-            'SERVICE_IN_USE',
-            'Companies use this service; disable it instead.',
-          );
+        // A ticket keeps the service it was opened under, also once its company no longer has it.
+        for (const collection of ['companyServices', 'tickets'] as const) {
+          const used = await connection.query
+            .selectFrom(collection)
+            .select('id')
+            .where('serviceId', '=', serviceId)
+            .executeTakeFirst();
+          if (used)
+            throw precondition(
+              'SERVICE_IN_USE',
+              'Companies or tickets use this service; disable it instead.',
+            );
+        }
         await connection
           .repository('services')
           .deleteOne({ filter: { id: serviceId } });

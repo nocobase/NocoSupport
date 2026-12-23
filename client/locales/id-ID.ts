@@ -3561,7 +3561,7 @@ const idID: AppResource = {
         'Tindakan ini tidak dapat dibatalkan. Layanan yang dipakai pelanggan tidak dapat dihapus, tetapi dapat dinonaktifkan.',
       success: 'Layanan "{{name}}" dihapus',
       inUse:
-        'Pelanggan memakai layanan ini. Anda dapat menonaktifkannya sebagai gantinya.',
+        'Pelanggan atau tiket memakai layanan ini. Anda dapat menonaktifkannya sebagai gantinya.',
       defaultRequired:
         'Ini layanan default. Jadikan layanan lain sebagai default terlebih dahulu.',
     },

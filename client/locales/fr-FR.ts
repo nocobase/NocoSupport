@@ -3624,7 +3624,7 @@ const frFR: AppResource = {
         'Cette action est irréversible. Un service utilisé par des clients ne peut pas être supprimé, mais il peut être désactivé.',
       success: 'Service « {{name}} » supprimé',
       inUse:
-        'Des clients utilisent ce service. Vous pouvez plutôt le désactiver.',
+        'Des clients ou des tickets utilisent ce service. Vous pouvez plutôt le désactiver.',
       defaultRequired:
         'Ceci est le service par défaut. Définissez d’abord un autre service par défaut.',
     },

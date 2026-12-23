@@ -3362,7 +3362,7 @@ const zhCN: AppResource = {
       title: '删除服务“{{name}}”？',
       description: '删除后无法恢复。被客户使用的服务不能删除，可以改为停用。',
       success: '已删除服务“{{name}}”',
-      inUse: '有客户在使用这个服务，可以改为停用。',
+      inUse: '有客户或工单在使用这个服务，可以改为停用。',
       defaultRequired: '这是默认服务，请先把别的服务设为默认。',
     },
   },

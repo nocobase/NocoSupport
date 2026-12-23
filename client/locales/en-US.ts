@@ -3578,7 +3578,8 @@ const enUS = {
       description:
         'This cannot be undone. A service customers use cannot be deleted, but it can be disabled.',
       success: 'Deleted service "{{name}}"',
-      inUse: 'Customers use this service. You can disable it instead.',
+      inUse:
+        'Customers or tickets use this service. You can disable it instead.',
       defaultRequired:
         'This is the default service. Make another service the default first.',
     },

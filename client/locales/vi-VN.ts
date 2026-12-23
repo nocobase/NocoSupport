@@ -3534,7 +3534,8 @@ const viVN: AppResource = {
       description:
         'Không thể hoàn tác. Không thể xóa dịch vụ khách hàng đang dùng, nhưng có thể tắt nó.',
       success: 'Đã xóa dịch vụ “{{name}}”',
-      inUse: 'Khách hàng đang dùng dịch vụ này. Bạn có thể tắt nó thay vì xóa.',
+      inUse:
+        'Khách hàng hoặc ticket đang dùng dịch vụ này. Bạn có thể tắt nó thay vì xóa.',
       defaultRequired:
         'Đây là dịch vụ mặc định. Hãy đặt một dịch vụ khác làm mặc định trước.',
     },

@@ -3588,7 +3588,8 @@ const ptBR: AppResource = {
       description:
         'Isto não pode ser desfeito. Um serviço usado por clientes não pode ser excluído, mas pode ser desativado.',
       success: 'Serviço "{{name}}" excluído',
-      inUse: 'Há clientes usando este serviço. Você pode desativá-lo.',
+      inUse:
+        'Há clientes ou tickets usando este serviço. Você pode desativá-lo.',
       defaultRequired:
         'Este é o serviço padrão. Defina outro serviço como padrão primeiro.',
     },
