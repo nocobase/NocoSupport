@@ -39,6 +39,9 @@ strictDepBuilds: false
 # tar stays on 7: tar 8 requires an `fs` option that @nocobase/backup and app-cli's pack-dist do not pass, so backups
 # and `pnpm build --tar` would fail. The advisories fixed only in tar 8 wait for those packages to move to it.
 overrides:
+  # Left out: the Agents and Knowledge plugins read slides with officeparser and its text recognition off, and the
+  # library adds about 17 MB to the deployment archive (see .agents/rules/build-and-deploy.md).
+  officeparser>tesseract.js: '-'
   tar@<7.5.24: ^7.5.24
   pdfjs-dist@<6.2.108: ^6.5.438
   dompurify@<3.5.0: ^3.5.1
