@@ -49,7 +49,7 @@ export function createApp(runtime: AppRuntimeContext): Application {
   app.addServiceProvider(MessageBrokerServiceProvider);
   // Compiles front-end code plugins hold as data, such as approval node pages, against this application's build.
   app.addServiceProvider(RuntimeModulesProvider);
-  // Application change: nosniff and clickjacking headers on every response, the embeddable web form excepted
+  // Application change: nosniff on every response, and the framing policy when security.frameAncestors is set
   // (`server/support/security-headers.ts`). First, so it also decorates what the later middleware answer.
   app.addHttpMiddleware(securityHeaders());
   app.addHttpMiddleware(requestLoggingMiddleware);

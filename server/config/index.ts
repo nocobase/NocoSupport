@@ -12,6 +12,8 @@ import authorization from './authorization.js';
 import notification from './notification.js';
 import mail from './mail.js';
 import secrets from './secrets.js';
+// Application change: which sites may embed the application (`server/support/security-headers.ts`).
+import security from './security.js';
 import session from './session.js';
 import server from './server.js';
 import spa from './spa.js';
@@ -62,6 +64,7 @@ const defaultConfigs: AppConfigFactory<{
   notification: ReturnType<typeof notification>;
   mail: ReturnType<typeof mail>;
   secrets: ReturnType<typeof secrets>;
+  security: ReturnType<typeof security>;
   session: ReturnType<typeof session>;
   server: ReturnType<typeof server>;
   spa: ReturnType<typeof spa>;
@@ -107,6 +110,7 @@ const defaultConfigs: AppConfigFactory<{
   notification,
   mail,
   secrets,
+  security,
   session,
   server,
   spa,
