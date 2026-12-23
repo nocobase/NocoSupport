@@ -44,7 +44,7 @@ export async function settledFor(
       .limit(1)
       .executeTakeFirst(),
     // An approval's decision is read from the entry the approvals plugin's hooks wrote on the ticket's timeline
-    // (`server/support/approval-flow.ts`): the approval lives in the plugin, decided in its approval center.
+    // (`server/support/approval-flow.ts`): the approval lives in the plugin, decided on its tasks.
     connection.query
       .selectFrom('ticketEntries')
       .select(['id', 'action', 'changes', 'at'])

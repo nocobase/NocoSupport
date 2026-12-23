@@ -168,6 +168,7 @@ export function usePendingFiles({
   kind,
   initial = [],
   keptInitial = false,
+  uploadOne,
   onSessionExpired,
   onChange,
 }: {
@@ -176,6 +177,11 @@ export function usePendingFiles({
   readonly initial?: readonly AttachedFile[];
   /** The initial files are saved on the record (removing only drops them). */
   readonly keptInitial?: boolean;
+  /**
+   * Uploads a file another way than the `supportFiles` uploads (an approval's go to the approvals plugin): nothing is
+   * deleted when it is removed, as whoever took it clears what is never used. Keep it stable between renders.
+   */
+  readonly uploadOne?: (file: File) => Promise<AttachedFile>;
   readonly onSessionExpired?: () => void;
   /** Every change of the done files, such as for a draft store. */
   readonly onChange?: (files: readonly AttachedFile[]) => void;
@@ -241,11 +247,16 @@ export function usePendingFiles({
           ),
         );
       set({ status: 'uploading', reason: undefined, retryable: undefined });
-      return repository.uploadOne({ file }, { signal: controller.signal }).then(
-        ({ record }) => {
+      const sent: Promise<unknown> = uploadOne
+        ? uploadOne(file)
+        : repository
+            .uploadOne({ file }, { signal: controller.signal })
+            .then(({ record }) => record);
+      return sent.then(
+        (record) => {
           controllersRef.current.delete(key);
           if (controller.signal.aborted) return undefined;
-          const attached = record as unknown as AttachedFile;
+          const attached = record as AttachedFile;
           const done = { ...attached, size: Number(attached.size) };
           set({ status: 'done', record: done });
           setAnnouncement(t('attachments.uploaded', { name: file.name }));
@@ -270,7 +281,7 @@ export function usePendingFiles({
         },
       );
     },
-    [repository, t, maxSize],
+    [repository, uploadOne, t, maxSize],
   );
 
   const start = useCallback(
@@ -332,7 +343,7 @@ export function usePendingFiles({
     (item: PendingFile) => {
       controllersRef.current.get(item.key)?.abort();
       controllersRef.current.delete(item.key);
-      if (item.status === 'done' && item.record && !item.kept)
+      if (item.status === 'done' && item.record && !item.kept && !uploadOne)
         void repository
           // A standard Repository write: it carries its own operation key (submission protection).
           .deleteOne({
@@ -341,7 +352,7 @@ export function usePendingFiles({
           })
           .catch(() => undefined);
     },
-    [repository],
+    [repository, uploadOne],
   );
 
   const remove = useCallback(

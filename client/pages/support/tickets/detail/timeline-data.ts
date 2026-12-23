@@ -548,7 +548,7 @@ function approvalValue(entry: Entry, field: string): unknown {
 }
 
 /**
- * An approval entry's document in the approval center, and its number as the entry's sentence writes it, so the
+ * An approval entry's document, and its number as the entry's sentence writes it, so the
  * timeline can make that number a link to the document's page.
  */
 export function approvalReference(
@@ -587,7 +587,7 @@ function approvalActivity(entry: Entry, actor: string, t: Translate): string[] {
     typeof number === 'number' || typeof number === 'string'
       ? t('approvals.numberLabel', { number })
       : '—';
-  // The approval center decides who approves, so a submission names no approver.
+  // The approval definition says who approves, so a submission names no approver.
   return [
     t(
       entry.action === 'approvalSubmitted'

@@ -3,7 +3,13 @@ import type { ReactElement, SVGProps } from 'react';
 import {
   ArchiveIcon,
   CircleCheckIcon,
+  CircleDashedIcon,
   CircleDotDashedIcon,
+  CircleSlashIcon,
+  CircleStopIcon,
+  CircleXIcon,
+  ClockIcon,
+  CornerUpLeftIcon,
   type LucideIcon,
   MessageCircleQuestionIcon,
   StarIcon,
@@ -408,37 +414,42 @@ export function TaskStatusBadge({
   );
 }
 
-// Approvals: the approvals plugin's documents, as the ticket page lists them.
+// Approvals: the approvals plugin's documents.
 
-const APPROVAL_STATE_TONE = {
-  draft: 'neutral',
-  running: 'info',
-  returned: 'warning',
-  approved: 'success',
-  rejected: 'danger',
-  withdrawn: 'neutral',
-  terminated: 'neutral',
-} as const satisfies Record<ApprovalState, string>;
+/** Each status's mark, in its tone: a list row shows it before the number, as a task's row its circle. */
+const APPROVAL_STATE_MARK = {
+  draft: { icon: CircleDashedIcon, className: 'text-muted-foreground' },
+  running: { icon: ClockIcon, className: 'text-primary' },
+  returned: { icon: CornerUpLeftIcon, className: 'text-(--status-warning)' },
+  approved: { icon: CircleCheckIcon, className: 'text-(--status-success)' },
+  rejected: { icon: CircleXIcon, className: 'text-destructive' },
+  withdrawn: { icon: CircleSlashIcon, className: 'text-muted-foreground' },
+  terminated: { icon: CircleStopIcon, className: 'text-muted-foreground' },
+} as const satisfies Record<
+  ApprovalState,
+  { icon: LucideIcon; className: string }
+>;
 
-/** An approval document's status as text, in the tone the approval center gives it. */
-export function ApprovalStatusBadge({
+/** An approval's status as its mark alone, named for screen readers; the caller names it on hover. */
+export function ApprovalStatusMark({
   status,
-  size,
+  decorative = false,
   className,
 }: {
   readonly status: ApprovalState;
-  readonly size?: 'sm';
+  /** Beside the status in words: hidden from screen readers, which read the words. */
+  readonly decorative?: boolean;
   readonly className?: string;
 }): ReactElement {
   const { t } = useTranslation();
+  const { icon: Icon, className: tone } = APPROVAL_STATE_MARK[status];
   return (
-    <StatusBadge
-      tone={APPROVAL_STATE_TONE[status]}
-      size={size}
-      className={className}
-    >
-      {t(`approvals.status.${status}`)}
-    </StatusBadge>
+    <Icon
+      {...(decorative
+        ? { 'aria-hidden': true }
+        : { role: 'img', 'aria-label': t(`approvals.status.${status}`) })}
+      className={cn('size-4 shrink-0', tone, className)}
+    />
   );
 }
 

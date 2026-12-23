@@ -118,6 +118,14 @@ describe('app client routes', () => {
       ]),
       { name: 'tasks', authorizedAs: 'support.tasks' },
       ...skipped(['tasks-view', 'tasks-view-new', ...taskPage('tasks-view')]),
+      // The approvals pages: an approval's page and the ticket's page open over each other, one level deep.
+      // Anyone may have one to decide: no page grant, the approvals plugin says what each may see.
+      ...skipped([
+        'approvals',
+        'approvals-view',
+        'approvals-view-new',
+        ...approvalPage('approvals-view'),
+      ]),
       { name: 'companies', authorizedAs: 'support.companies' },
       ...[
         'company-new',
@@ -487,7 +495,22 @@ function ticketPage(
     `${owner}-ticket-edit`,
     `${owner}-ticket-new-task`,
     `${owner}-ticket-link-task`,
-    ...(nested ? [] : taskPage(`${owner}-ticket`, true)),
+    `${owner}-ticket-new-approval`,
+    ...(nested
+      ? []
+      : [
+          ...taskPage(`${owner}-ticket`, true),
+          ...approvalPage(`${owner}-ticket`, true),
+        ]),
+  ];
+}
+
+/** An approval's page and what opens over it, as `approvalPageRoutes` names them; a nested one opens no ticket page. */
+function approvalPage(owner: string, nested = false): string[] {
+  return [
+    `${owner}-approval`,
+    `${owner}-approval-edit`,
+    ...(nested ? [] : ticketPage(`${owner}-approval`, true)),
   ];
 }
 

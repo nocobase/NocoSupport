@@ -167,6 +167,26 @@ describe.each([
   });
 });
 
+describe('an entry that first shows open', () => {
+  it('shows its children on any page, and stays folded once this browser folded it', async () => {
+    const user = userEvent.setup();
+    const open: RouteNavigationItem = {
+      route: { ...page('Group'), componentLoader: undefined },
+      children: [{ route: child, children: [] }],
+      fold: 'open',
+    };
+    const tree = shell([open], 'elsewhere', false);
+    const toggle = () => screen.getByRole('button', { name: 'Group' });
+    const { unmount } = render(tree, { wrapper: I18n });
+    expect(toggle()).toHaveAttribute('aria-expanded', 'true');
+    await user.click(toggle());
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+    unmount();
+    render(tree, { wrapper: I18n });
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+  });
+});
+
 describe('sections', () => {
   const group: RouteNavigationItem = {
     route: { ...page('Group'), componentLoader: undefined },

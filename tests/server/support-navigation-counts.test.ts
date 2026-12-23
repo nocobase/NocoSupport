@@ -125,10 +125,10 @@ test("the sidebar's counts are each list's own total, under that list's permissi
     myTickets: 2,
     'tickets-awaitingReply': 3,
   });
-  // Who may read no list has no count at all.
+  // Who may read no list has no count but of the approvals that wait on them, which anyone may be asked to decide.
   expect(
     (await send(nobody, 'GET', '/supportNavigationCounts')).body.data,
-  ).toEqual({});
+  ).toEqual({ approvals: 0 });
 
   // A list asked for its total alone reads no rows, and totals the same in any order.
   for (const sort of ['updatedAt', 'attention']) {

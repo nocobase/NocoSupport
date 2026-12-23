@@ -18,6 +18,10 @@ export const NAVIGATION_COUNTS = {
   'tickets-breached': { path: 'tickets', query: { view: 'breached' } },
   'tickets-warning': { path: 'tickets', query: { view: 'warning' } },
   tasks: { path: 'tasks', query: { view: 'mine' } },
+  approvals: {
+    path: 'approvals',
+    query: { view: 'approver', status: 'running' },
+  },
   pendingMail: { path: 'pendingMail', query: {} },
   formRequests: { path: 'formRequests', query: { view: 'pending' } },
   knowledgeGaps: { path: 'supportKnowledgeGaps', query: {} },

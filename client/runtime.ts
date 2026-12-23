@@ -42,7 +42,10 @@ const appRuntime = defineAppRuntime({
   ],
   // The Agents plugin's System settings › AI pages: Models, Skills and Usage are used there, beside the application's
   // Evaluations; the application runs no runners, so Agents and Runtimes are not.
+  // The approvals plugin's center (/approvals and what is under it) is not used: Support's own approval pages stand at
+  // that address (client/routes.ts), over the same documents. Its System settings › Approvals pages stay.
   excludedRouteIds: [
+    '@nocobase/app-plugin-approvals:approvals',
     '@nocobase/app-plugin-agents:agents',
     '@nocobase/app-plugin-agents:runtimes',
     // The Mail plugin's System settings › Mail: only the support mailboxes have mail accounts here, so what it showed

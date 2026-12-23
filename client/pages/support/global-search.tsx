@@ -37,7 +37,7 @@ const SearchContext = createContext<{
 } | null>(null);
 
 /**
- * Search across tickets, tasks, companies and contacts, opened by the icon beside the brand
+ * Search across tickets, tasks, approvals, companies and contacts, opened by the icon beside the brand
  * (`SearchBrandButton`), by Search first in the collapsed sidebar (`SearchNavButton`) or with ⌘K / Ctrl K on any
  * page. Each kind is read from its own list with the words typed, as that list searches them and within what the
  * viewer may see there; a kind whose page the viewer cannot open is not searched, and one its list refuses shows

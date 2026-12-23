@@ -4,7 +4,7 @@ import type { ReactElement } from 'react';
 import { RecordLink } from '#components/record-link';
 
 /**
- * An activity sentence whose approval number opens that approval's page in the approval center; the sentence as it
+ * An activity sentence whose approval number opens that approval's page; the sentence as it
  * is when it names no approval or the number is not in it.
  */
 export function ApprovalNumberText({

@@ -284,6 +284,8 @@ export function ticketViewNavigation(
     return {
       ...item,
       activePath: everything,
+      // Its views are where the day's work is picked: shown on every page until someone folds them away.
+      fold: 'open',
       route: { ...route, path: everything },
       children: [
         ...TICKET_MENU_VIEWS.map(viewEntry),

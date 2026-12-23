@@ -72,6 +72,29 @@ describe('what a transaction announces', () => {
     expect([...changes([event('tasks', 3)]).tasks!]).toEqual([]);
   });
 
+  it('names the approval documents written, and says some when only an event of one was, which names its run', () => {
+    const found = changes([
+      event('approvalFlowDocuments', [
+        { collection: 'approvalFlowDocuments', key: { id: '7' } },
+      ]),
+    ]);
+    expect([...found.approvals!]).toEqual(['7']);
+    expect(found.tickets).toBeNull();
+    expect(found.tasks).toBeNull();
+    // A comment writes an event only.
+    expect([
+      ...changes([
+        event('approvalFlowEvents', [
+          {
+            collection: 'approvalFlowEvents',
+            key: { id: '9' },
+            values: { runId: '3', action: 'comment' },
+          },
+        ]),
+      ]).approvals!,
+    ]).toEqual([]);
+  });
+
   it('says mail or form requests changed, and nothing of tickets it did not touch', () => {
     const found = changes([
       event('supportMailMessages', [
@@ -81,6 +104,7 @@ describe('what a transaction announces', () => {
     ]);
     expect(found.tickets).toBeNull();
     expect(found.tasks).toBeNull();
+    expect(found.approvals).toBeNull();
     expect([...found.intake].sort()).toEqual(['forms', 'mail']);
   });
 });
@@ -94,7 +118,7 @@ const test = createAppTest({
   },
 });
 
-test('every write to tickets, their rows, mail and form requests is observed, bulk ones staying one statement', async ({
+test('every write to tickets, their rows, approvals, what happened to them, mail and form requests is observed, bulk ones staying one statement', async ({
   testApp,
 }) => {
   const connection = testApp.application.container
@@ -107,6 +131,8 @@ test('every write to tickets, their rows, mail and form requests is observed, bu
     'ticketParticipants',
     'supportMailMessages',
     'supportFormRequests',
+    'approvalFlowDocuments',
+    'approvalFlowEvents',
   ]) {
     const created = await connection.explainRepositoryEvents({
       collection,

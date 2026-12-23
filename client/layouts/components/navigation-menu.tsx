@@ -820,7 +820,8 @@ export function NavigationSubItem({
 
 /**
  * A disclosure that opens when the selection moves into it and otherwise keeps what the person chose, so navigating
- * elsewhere does not discard other groups' state.
+ * elsewhere does not discard other groups' state. One that says `fold: 'open'` first shows open, as this browser last
+ * left it (application addition, `.agents/rules/shell.md`).
  */
 function useDisclosure(
   item: RouteNavigationItem,
@@ -829,7 +830,7 @@ function useDisclosure(
   const selected = containsSelection(item, selectedKey);
   const [disclosure, setDisclosure] = useState({
     key: selectedKey,
-    expanded: selected,
+    expanded: selected || readFold(item),
   });
   if (disclosure.key !== selectedKey)
     setDisclosure({
@@ -838,7 +839,10 @@ function useDisclosure(
     });
   return {
     expanded: disclosure.expanded,
-    setExpanded: (expanded) => setDisclosure({ key: selectedKey, expanded }),
+    setExpanded: (expanded) => {
+      writeFold(item, expanded);
+      setDisclosure({ key: selectedKey, expanded });
+    },
   };
 }
 

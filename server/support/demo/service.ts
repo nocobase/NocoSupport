@@ -653,7 +653,7 @@ export class SupportDemo {
           await inApp.update({ id: String(item.id), userId, action: 'read' });
     }
     // What the approvals plugin told the demo accounts, and whoever the import made a supervisor, about the story's approvals (asked, decided) was read then too: what still
-    // waits on someone is counted by the approval center, not by the inbox.
+    // waits on someone is counted by the approvals list, not by the inbox.
     // Its notices are effects of the approvals' transitions, sent a moment after them: wait for the queue to empty.
     while (Date.now() <= deadline) {
       const queued = await query()

@@ -12,6 +12,7 @@ import { useLocation } from 'react-router';
 import { useDataChange } from '#hooks/use-data-changes';
 
 import {
+  useApprovalsChanged,
   useIntakeChanged,
   useTasksChanged,
   useTicketsChanged,
@@ -258,6 +259,8 @@ function useCountNames(): readonly string[] | null {
     ...(mine.can ? ['myTickets'] : []),
     ...(all.can ? TICKET_VIEWS : []),
     ...(tasks.can ? ['tasks'] : []),
+    // Whatever waits on them: anyone may be an approver.
+    'approvals',
     ...(mail.can ? ['pendingMail'] : []),
     ...(forms.can ? ['formRequests'] : []),
     ...(knowledge.can ? ['knowledgeGaps'] : []),
@@ -310,7 +313,8 @@ export function useRefreshNavigationCounts(
 }
 
 /**
- * Mounted once above the staff shell: reads the counts again when tickets, tasks, intake or knowledge gaps change, on moving to another page when they were read more than FRESH_MS ago, so a change made on a
+ * Mounted once above the staff shell: reads the counts again when tickets, tasks, intake, knowledge gaps or the
+ * approval queue change, on moving to another page when they were read more than FRESH_MS ago, so a change made on a
  * page that did not announce it shows on the next one, and every minute.
  */
 export function useNavigationCountsLive(): void {
@@ -320,6 +324,7 @@ export function useNavigationCountsLive(): void {
   const refreshMail = useRefreshNavigationCounts(['pendingMail']);
   const refreshForms = useRefreshNavigationCounts(['formRequests']);
   const refreshGaps = useRefreshNavigationCounts(['knowledgeGaps']);
+  const refreshApprovals = useRefreshNavigationCounts(['approvals']);
   // Each topic watched only by who may see what it counts, as the server tells no one else on it.
   const names = useCountNames() ?? [];
   useTicketsChanged(
@@ -330,6 +335,7 @@ export function useNavigationCountsLive(): void {
   useIntakeChanged('mail', refreshMail, names.includes('pendingMail'));
   useIntakeChanged('forms', refreshForms, names.includes('formRequests'));
   useDataChange(['knowledgeGaps'], refreshGaps);
+  useApprovalsChanged(refreshApprovals);
   const queryClient = useQueryClient();
   const { pathname } = useLocation();
   const shownPathRef = useRef(pathname);

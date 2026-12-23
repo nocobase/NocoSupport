@@ -68,10 +68,14 @@ vi.mock('@nocobase/app-plugin-authorization/client', async (original) => ({
   >()),
   useCan: () => ({ can: true, isPending: false }),
 }));
+vi.mock('../../client/pages/support/approvals/permissions.js', () => ({
+  useApprovalPermissions: () => ({ views: ['approver'], pending: false }),
+}));
 vi.mock('#hooks/use-data-changes', () => ({ useDataChange: () => undefined }));
 vi.mock('../../client/pages/support/live.js', () => ({
   useTicketsChanged: () => undefined,
   useIntakeChanged: () => undefined,
+  useApprovalsChanged: () => undefined,
   // A task changing, as the live topic announces it once settled.
   useTasksChanged: (onChange: () => void) => {
     server.onTasks = onChange;
@@ -85,6 +89,7 @@ const ALL = [
   'tickets-breached',
   'tickets-warning',
   'tasks',
+  'approvals',
   'pendingMail',
   'formRequests',
   'knowledgeGaps',

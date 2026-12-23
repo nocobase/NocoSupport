@@ -15,8 +15,9 @@ export interface RouteNavigationItem extends FrameworkNavigationItem {
   /** With `activePath`: the query it stands for as well, ahead of an entry of the same URL without one. */
   readonly activeSearch?: Readonly<Record<string, string>>;
   /**
-   * Application addition (`.agents/rules/shell.md`): a section whose heading folds and opens it; the value is how it
-   * first shows on each visit, an open one staying folded once this browser folded it.
+   * Application addition (`.agents/rules/shell.md`): a section whose heading folds and opens it, or an entry with
+   * children under it (All tickets); the value is how it first shows on each visit, an open one staying folded once
+   * this browser folded it.
    */
   readonly fold?: 'open' | 'closed';
   readonly children: readonly RouteNavigationItem[];

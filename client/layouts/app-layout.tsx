@@ -138,8 +138,8 @@ export function AppLayout({
   const settingsEntry = items.filter(
     (item) => item.route.name === SETTINGS_HOME,
   );
-  // Application change (`.agents/rules/shell.md`): below the settings surfaces, a route declaring `sidebar` (the
-  // approval center) swaps the main menu for its own subtree's menu, and is one entry of the main menu.
+  // Application change (`.agents/rules/shell.md`): below the settings surfaces, a route declaring `sidebar` swaps
+  // the main menu for its own subtree's menu, and is one entry of the main menu. No registered route does now.
   const activeSidebarRoute = useMemo(
     () => (inSettings ? undefined : findActiveRouteSidebar(routes, pathname)),
     [inSettings, routes, pathname],
