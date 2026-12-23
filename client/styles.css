@@ -506,6 +506,11 @@ label:has(> .sr-only:focus-visible),
   padding-inline: calc(var(--spacing) * 3.5);
   color: color-mix(in oklch, var(--sidebar-foreground) 50%, var(--sidebar));
 }
+/* Application change: inside a sub-menu a heading starts where the sub-menu's
+   own rows do, whose padding is smaller than a top-level row's. */
+.app-navigation [data-slot='sidebar-menu-sub'] [data-sidebar='group-label'] {
+  padding-left: calc(var(--spacing) * 2.5);
+}
 .app-navigation [data-slot='sidebar-menu-button'] {
   height: calc(var(--spacing) * 8.5);
   gap: calc(var(--spacing) * 2);
