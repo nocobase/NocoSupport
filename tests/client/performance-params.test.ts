@@ -28,7 +28,6 @@ it('covers every dynamic application and plugin page with a parameter or a reaso
     'companies',
     'companyServices',
     'tasks',
-    'approvals',
     'kbDocs',
     'supportKnowledgeGaps',
     'supportAgentRuns',

@@ -71,6 +71,8 @@ export function routeParams(
       executionId: 'A ticket assistant execution needs a live model session.',
       token: 'An invitation token is a one-time credential.',
       entryId: 'The legacy Foundation page requires a completed source scan.',
+      approvalId:
+        'Approvals run on the approvals plugin, whose flow must be active; the dataset submits none.',
       version:
         "The approvals plugin's designer names a flow version, which the startup import assigns; the dataset creates no approval flow of its own.",
       tab: "The approvals plugin's designer tab belongs to a flow version, which the dataset does not name.",
