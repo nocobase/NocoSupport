@@ -34,6 +34,10 @@ import {
 } from '../../server/providers/support-agents/grouping.js';
 import { appendEntry } from '../../server/support/tickets.js';
 import { FakeModel } from './fixtures/fake-model.js';
+import {
+  callApprovalFunction,
+  ticketRef,
+} from '../helpers/support-approvals.js';
 
 const test = createAppTest({
   createServer: createSupportTestServer,
@@ -5077,34 +5081,21 @@ test('a refund is handed over to the owner as sensitive, with nothing prepared t
       .execute(),
   ).toEqual([]);
 
-  // The owner starts it themselves.
-  const refund = (
-    (await send(agent, 'GET', '/approvalItems')).body.data as Body[]
-  ).find((item) => item.key === 'refund')!;
-  const draft = (
-    await send(agent, 'POST', '/approvals', {
-      ticketId,
-      itemId: refund.id,
-      amount: '1200',
-      description: '客户要求退回重复扣的 1200 元。',
-      approverId: lead.user.id,
-    })
-  ).body.data;
-
-  const fire = (session: Session, transition: string, input: Body = {}) =>
-    send(session, 'POST', `/lifecycles/approvals/${draft.id}/fire`, {
-      transition,
-      input,
-      requestId: randomUUID(),
+  // The owner starts it themselves, and a supervisor decides it in the approval center: the package's hooks write both
+  // on the timeline.
+  for (const [actorId, event, comment] of [
+    [agent.user.id, 'submitted', null],
+    [lead.user.id, 'approved', '财务已原路退回，3 到 5 个工作日到账。'],
+  ] as const)
+    await callApprovalFunction(app, 'support.recordApproval', actorId, {
+      refKey: await ticketRef(app, ticketId),
+      event,
+      documentId: '7',
+      item: 'refund',
+      amount: 1200,
+      comment,
+      at: new Date().toISOString(),
     });
-  expect((await fire(agent, 'submit')).status).toBe(200);
-  expect(
-    (
-      await fire(lead, 'approve', {
-        comment: '财务已原路退回，3 到 5 个工作日到账。',
-      })
-    ).status,
-  ).toBe(200);
 
   // The decision is the owner's to tell the customer: no draft is prepared for it.
   expect(

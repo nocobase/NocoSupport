@@ -32,7 +32,6 @@ import { Spinner } from '#components/ui/spinner';
 import { Switch } from '#components/ui/switch';
 
 import { reasonOf, statusOf, violatedFields } from '../errors.js';
-import { type ApproverChoice, ApproversField } from './approvers-field.js';
 import { wholeNumber } from './numbers.js';
 import {
   GROUP_SPECS,
@@ -42,27 +41,11 @@ import {
   parameterHeadingId,
 } from './parameter-specs.js';
 
-type Draft = Readonly<
-  Record<string, string | boolean | readonly ApproverChoice[]>
->;
-
-/** Reviewer selections as stored: each choice in a group of its own, so any one of them may decide. */
-function choicesOf(value: unknown): ApproverChoice[] {
-  return Array.isArray(value)
-    ? (value as { type?: unknown; referenceId?: unknown }[]).map((item) => ({
-        type: item.type === 'role' ? 'role' : 'user',
-        referenceId:
-          typeof item.referenceId === 'string' ? item.referenceId : '',
-      }))
-    : [];
-}
+type Draft = Readonly<Record<string, string | boolean>>;
 
 /** A days field's text; the other kinds have none. */
 const textOf = (value: Draft[string] | undefined): string =>
   typeof value === 'string' ? value : '';
-
-const choiceList = (value: Draft[string] | undefined): ApproverChoice[] =>
-  Array.isArray(value) ? [...(value as readonly ApproverChoice[])] : [];
 
 function draftOf(group: ParameterGroup, spec: GroupSpec): Draft {
   return Object.fromEntries(
@@ -72,11 +55,9 @@ function draftOf(group: ParameterGroup, spec: GroupSpec): Draft {
         field.key,
         field.kind === 'switch'
           ? value === true
-          : field.kind === 'reviewers'
-            ? choicesOf(value)
-            : typeof value === 'number'
-              ? String(value)
-              : '',
+          : typeof value === 'number'
+            ? String(value)
+            : '',
       ];
     }),
   );
@@ -92,12 +73,7 @@ function valuesOf(
     values[field.key] =
       field.kind === 'switch'
         ? draft[field.key] === true
-        : field.kind === 'reviewers'
-          ? choiceList(draft[field.key]).map((choice, index) => ({
-              group: index + 1,
-              ...choice,
-            }))
-          : wholeNumber(textOf(draft[field.key]));
+        : wholeNumber(textOf(draft[field.key]));
   return values;
 }
 
@@ -105,11 +81,7 @@ function sameDraft(a: Draft, b: Draft, spec: GroupSpec): boolean {
   return spec.fields.every((field) =>
     field.kind === 'switch'
       ? a[field.key] === b[field.key]
-      : field.kind === 'reviewers'
-        ? JSON.stringify(choiceList(a[field.key])) ===
-          JSON.stringify(choiceList(b[field.key]))
-        : wholeNumber(textOf(a[field.key])) ===
-          wholeNumber(textOf(b[field.key])),
+      : wholeNumber(textOf(a[field.key])) === wholeNumber(textOf(b[field.key])),
   );
 }
 
@@ -124,7 +96,6 @@ type Problem =
 const GROUP_DESCRIPTION: Readonly<Record<string, string>> = {
   waitingCustomer: 'workflowPresets.waiting.description',
   reopening: 'workflowPresets.reopen.description',
-  approvers: 'workflows.params.approversDescription',
 };
 
 /**
@@ -420,21 +391,7 @@ export function ParameterGroupDialog({
                   </p>
                 ) : null}
                 {spec.fields.map((field) =>
-                  field.kind === 'reviewers' ? (
-                    <Field key={field.key}>
-                      <FieldLabel
-                        htmlFor={parameterFieldId(group.key, field.key)}
-                      >
-                        {t(`approvals.items.${field.key}`)}
-                      </FieldLabel>
-                      <ApproversField
-                        id={parameterFieldId(group.key, field.key)}
-                        value={choiceList(draft[field.key])}
-                        readOnly={readOnly}
-                        onChange={(next) => change(field.key, next)}
-                      />
-                    </Field>
-                  ) : field.kind === 'switch' ? (
+                  field.kind === 'switch' ? (
                     <Field key={field.key} orientation='horizontal'>
                       <Switch
                         id={parameterFieldId(group.key, field.key)}

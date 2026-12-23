@@ -86,7 +86,6 @@ const EDITS: Record<string, (marker: string) => Record<string, unknown>> = {
   contacts: () => ({ jobTitle: 'Edited' }),
   tickets: (marker) => ({ title: `${marker} edited` }),
   tasks: (marker) => ({ title: `${marker} edited` }),
-  approvals: (marker) => ({ description: `${marker} edited` }),
 };
 
 test('builds the quality dataset at startup, matching what the API enforces', async ({
@@ -122,8 +121,6 @@ test('builds the quality dataset at startup, matching what the API enforces', as
       'support.tickets/handle',
       'support.companies/edit',
       'support.tasks/handle.related',
-      'support.approvals/delete.related',
-      'support.approvals/decide.related',
     ]),
   );
   for (const grant of [
@@ -134,12 +131,7 @@ test('builds the quality dataset at startup, matching what the API enforces', as
   ])
     expect(identity('agent').grants).not.toContain(grant);
   expect(identity('supervisor').grants).toEqual(
-    expect.arrayContaining([
-      'support.tickets/delete',
-      'support.tasks/handle',
-      'support.approvals/delete',
-      'support.approvals/decide.related',
-    ]),
+    expect.arrayContaining(['support.tickets/delete', 'support.tasks/handle']),
   );
   expect(identity('member').grants).toEqual([]);
   for (const key of CUSTOMERS) expect(identity(key).grants).toEqual([]);
@@ -147,7 +139,7 @@ test('builds the quality dataset at startup, matching what the API enforces', as
   expect(manifest.entities.contacts).toHaveLength(6);
   expect(manifest.entities.tickets).toHaveLength(6);
   expect(manifest.entities.tasks).toHaveLength(4);
-  expect(manifest.entities.approvals).toHaveLength(3);
+  expect(manifest.entities.approvals).toBeUndefined();
   for (const table of [
     'companyServices',
     'assignmentRules',
@@ -264,8 +256,6 @@ test('builds the quality dataset at startup, matching what the API enforces', as
     ]);
 
   const paths = manifest.bindings.paths;
-  const pendingId =
-    paths['POST /api/lifecycles/approvals/{recordId}/fire']!.recordId!;
 
   // The portal shows a customer their own contact and company, and their colleagues on the tickets a sharing company's
   // customers see.
@@ -287,9 +277,8 @@ test('builds the quality dataset at startup, matching what the API enforces', as
       ).toBe(entry.read.includes(key));
   }
 
-  // Reading and editing every record through the business pages, by every identity. The submitted approval cannot be
-  // edited by anyone: it is decided below.
-  for (const entry of bases.filter((e) => e.id !== pendingId)) {
+  // Reading and editing every record through the business pages, by every identity.
+  for (const entry of bases) {
     const path = entry.readBack!;
     for (const key of everyone) {
       const session = sessions.get(key)!;
@@ -338,32 +327,12 @@ test('builds the quality dataset at startup, matching what the API enforces', as
       ).toBe(entry.write.includes(key));
     }
 
-  // Deciding the submitted approval: everyone else is refused, then its approver approves it.
-  const pending = bases.find((e) => e.id === pendingId)!;
-  const decide = (key: string) =>
-    send(
-      sessions.get(key)!,
-      'POST',
-      `/lifecycles/approvals/${pending.id}/fire`,
-      {
-        transition: 'approve',
-        input: {},
-        requestId: randomUUID(),
-      },
-    );
-  for (const key of everyone.filter((k) => !pending.write.includes(k)))
-    expect(
-      (await decide(key)).status,
-      `${key} deciding`,
-    ).toBeGreaterThanOrEqual(400);
-  expect((await decide(pending.write[0]!)).status).toBe(200);
-
   // Deleting reaches only the records kept for it: everyone outside the list is refused, then the last one in it
   // deletes.
   const deletes = entries(
     (e) => !!e.on?.some((op) => op.startsWith('DELETE ')),
   );
-  expect(deletes).toHaveLength(5);
+  expect(deletes).toHaveLength(4);
   for (const entry of deletes) {
     expect(Object.values(paths[entry.on![0]!]!)).toEqual([entry.id]);
     const path = `/api/${entry.entity}/${entry.id}`;

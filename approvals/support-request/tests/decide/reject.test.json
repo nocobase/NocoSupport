@@ -1,0 +1,24 @@
+{
+  "title": "A rejection needs a comment, which is recorded on the ticket",
+  "steps": [
+    { "action": "submit", "valuesFrom": "refund", "refKey": "ticket:1009" },
+    {
+      "action": "reject",
+      "as": "supervisor",
+      "expectError": { "reason": "COMMENT_REQUIRED" }
+    },
+    { "action": "reject", "as": "supervisor", "comment": "Not covered" },
+    { "expect": "document", "status": "rejected" },
+    {
+      "expect": "calls",
+      "calls": [
+        { "name": "support.approvalTicket" },
+        { "name": "support.recordApproval", "args": { "event": "submitted" } },
+        {
+          "name": "support.recordApproval",
+          "args": { "event": "rejected", "comment": "Not covered" }
+        }
+      ]
+    }
+  ]
+}

@@ -25,16 +25,10 @@ import {
   type ServiceToken,
 } from '@nocobase/service-provider';
 
-import {
-  approvalLifecycle,
-  type ApprovalLifecycleServices,
-} from '../lifecycles/approvals.js';
-import { configuredApprovers, decidesApprovals } from '../support/approvals.js';
 import { recordEndedNextResponse } from '../support/next-responses.js';
-import { activeUsers, appendEntry, userNames } from '../support/tickets.js';
-import { inboxRuntime, noticeSafely } from '../support/inbox.js';
+import { appendEntry } from '../support/tickets.js';
+import { inboxRuntime } from '../support/inbox.js';
 import { presetParameters, returnTicketsForTask } from '../support/presets.js';
-import { approvalNotices } from '../support/inbox-senders.js';
 import {
   taskLifecycle,
   type TaskLifecycleServices,
@@ -205,49 +199,6 @@ export function taskLifecycleServices(
   };
 }
 
-/** The approvals lifecycle's reads and writes, through the transaction a transition runs in. */
-export function approvalLifecycleServices(
-  connection: DatabaseConnection,
-): ApprovalLifecycleServices {
-  return {
-    approvals: {
-      item: async (id) => {
-        const row = await connection.query
-          .selectFrom('approvalItems')
-          .select(['id', 'key', 'name', 'enabled'])
-          .where('id', '=', id)
-          .executeTakeFirst();
-        return row
-          ? {
-              id: String(row.id),
-              key: String(row.key),
-              name: typeof row.name === 'string' ? row.name : null,
-              enabled: Boolean(row.enabled),
-            }
-          : undefined;
-      },
-      // An enabled colleague who may decide approvals.
-      eligibleApprover: async (userId) =>
-        (await activeUsers(connection, [userId])).has(userId) &&
-        (await decidesApprovals(connection, userId)),
-      personName: async (userId) =>
-        (await userNames(connection, [userId])).get(userId)?.name ?? null,
-      configuredApprovers: (input) => configuredApprovers(connection, input),
-    },
-    timeline: {
-      ticket: (ticketId, activity) =>
-        appendTicketActivity(connection, { ...activity, ticketId }),
-    },
-    inbox: {
-      approval: async (record, fact, actorId) => {
-        await noticeSafely(connection, 'approval', (savepoint) =>
-          approvalNotices(savepoint, record, fact, actorId),
-        );
-      },
-    },
-  };
-}
-
 /** Registers the application's lifecycles, with their services and parameters, on a runtime. */
 export function registerLifecycles(
   runtime: LifecycleRuntime,
@@ -258,16 +209,6 @@ export function registerLifecycles(
     // A transition hands its transaction's connection; outside one, reads go through the default connection.
     services: (handle) =>
       ticketLifecycleServices(
-        (handle as DatabaseConnection | undefined) ?? database.connection(),
-      ),
-    parameterConfiguration: {
-      store: parameters,
-      scope: () => LIFECYCLE_PARAMETER_SCOPE,
-    },
-  });
-  runtime.register(approvalLifecycle, {
-    services: (handle) =>
-      approvalLifecycleServices(
         (handle as DatabaseConnection | undefined) ?? database.connection(),
       ),
     parameterConfiguration: {

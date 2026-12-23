@@ -1,0 +1,34 @@
+{
+  "fields": [
+    {
+      "name": "item",
+      "type": "enum",
+      "interface": "select",
+      "values": ["refund", "discount", "extendService", "outOfScope", "other"]
+    },
+    {
+      "name": "amount",
+      "type": "decimal",
+      "interface": "money",
+      "scale": 2,
+      "validation": { "minimum": 0 }
+    },
+    {
+      "name": "description",
+      "type": "text",
+      "interface": "textarea",
+      "validation": { "maxLength": 10000 }
+    },
+    { "name": "attachments", "type": "hasMany", "target": "files" },
+    {
+      "name": "ticketNumber",
+      "type": "integer",
+      "readOnly": true
+    },
+    {
+      "name": "ticketTitle",
+      "type": "string",
+      "readOnly": true
+    }
+  ]
+}

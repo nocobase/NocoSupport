@@ -7,7 +7,6 @@ export const SCALE = {
   contacts: 1000,
   tickets: 5000,
   tasks: 1250,
-  approvals: 500,
 };
 
 // Independent of generation order. Keep the namespace and sequence when extending a table.
@@ -25,6 +24,7 @@ const namespace = {
   task: 11,
   link: 12,
   taskEntry: 13,
+  // 14 belonged to the application's own approvals, which the approvals plugin replaced.
   approval: 14,
   rule: 15,
   run: 16,
@@ -200,17 +200,6 @@ export function records(admin: string, channels: Map<string, string>) {
       content: i ? `Checked request ${n}` : null,
     })),
   );
-  const approvals = rows(SCALE.approvals, (n) => ({
-    id: id('approval', n),
-    number: n,
-    itemId: 'approval-item-other',
-    ticketId: id('ticket', n),
-    applicantId: admin,
-    createdById: admin,
-    description: `Review request ${n}`,
-    createdAt: time(n, 7),
-    updatedAt: time(n, 7),
-  }));
   return {
     user,
     services,
@@ -225,7 +214,6 @@ export function records(admin: string, channels: Map<string, string>) {
     tasks,
     ticketTaskLinks,
     taskEntries,
-    approvals,
     ...pageRecords(admin, channels),
   };
 }

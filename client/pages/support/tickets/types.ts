@@ -1,6 +1,5 @@
 import type { FilterDimension, FilterKeyword } from '#components/filter-menu';
 
-import type { ApprovalsOutletContext } from '../approvals/types.js';
 import type { AttachedFile } from '../attachments/types.js';
 import type { TasksOutletContext } from '../tasks/types.js';
 import type { CompanyLogo, Named } from '../types.js';
@@ -457,10 +456,7 @@ export interface TicketOptionsState {
  * What the ticket page passes to what opens over it: its edit dialog, the task dialogs (New task, Link existing task) and a
  * linked task's page, which is nested (tasks design §3.1).
  */
-export interface TicketPageOutletContext
-  extends
-    TasksOutletContext,
-    Omit<ApprovalsOutletContext, 'reload' | 'nested' | 'fromTicket'> {
+export interface TicketPageOutletContext extends TasksOutletContext {
   readonly ticket: TicketDetail;
   /** The ticket the dialog saved, shown at once. */
   readonly onSaved: (ticket: TicketDetail) => void;

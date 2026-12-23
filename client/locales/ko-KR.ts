@@ -2742,7 +2742,6 @@ const koKR: AppResource = {
     tags: '태그',
     workflows: '워크플로 관리',
     tasks: '작업',
-    approvals: '승인',
     assignmentRules: '배정 규칙',
     channelNotifications: '티켓 푸시',
     demoData: '데모 데이터',
@@ -2753,7 +2752,7 @@ const koKR: AppResource = {
         '회사, 서비스, 출처, 태그에 따라 새 티켓을 누구에게 배정할지 정합니다.',
       channelNotifications:
         '새 티켓, SLA 위반 티켓, 미배정 티켓을 팀 채팅 채널에 게시합니다.',
-      workflows: '티켓, 작업, 승인 워크플로와 모든 실행 기록입니다.',
+      workflows: '티켓 및 작업 워크플로와 모든 실행 기록입니다.',
       channels:
         '고객이 티켓을 보내는 방법입니다: 이메일, 채팅 앱, 웹 양식, API 등.',
       connections:
@@ -2807,19 +2806,15 @@ const koKR: AppResource = {
       services: '서비스 카탈로그',
       tickets: '티켓',
       tasks: '작업',
-      approvals: '승인',
     },
     companies: { title: '회사' },
     contacts: { title: '연락처' },
     companyServices: { title: '고객의 서비스' },
     tickets: { title: '티켓' },
     tasks: { title: '작업' },
-    approvals: { title: '승인' },
     recordAccess: {
       ticketsInvolved: '담당하거나 참여한 티켓',
       tasksInvolved: '담당하거나 만든 작업',
-      approvalsAssigned: '배정된 승인',
-      approvalsApplied: '요청한 승인',
     },
     actions: {
       connect: '메일함 연결',
@@ -2881,13 +2876,6 @@ const koKR: AppResource = {
         handle:
           '선택한 범위의 작업을 편집하고, 담당자와 상태를 바꾸고, 메모와 링크를 추가합니다.',
         delete: '작업을 삭제합니다.',
-      },
-      approvals: {
-        view: "승인과 각 승인이 속한 티켓의 번호와 제목을 봅니다. 티켓을 열려면 티켓의 '보기' 권한이 필요합니다.",
-        create:
-          '승인을 요청하고, 자신의 초안과 철회한 승인을 편집·제출하며, 결정 대기 중인 자신의 승인을 철회합니다.',
-        decide: '선택한 범위의 승인을 승인하거나 반려합니다.',
-        delete: '선택한 범위의 초안과 철회된 승인을 삭제합니다.',
       },
       companies: {
         view: '회사와 그 상세 정보를 봅니다.',
@@ -3518,7 +3506,6 @@ const koKR: AppResource = {
       contacts: '연락처 검색',
       tickets: '티켓 검색',
       tasks: '작업 검색',
-      approvals: '승인 검색',
       users: '사용자 검색',
       groups: '그룹 검색',
       mail: '메일 검색',
@@ -3878,8 +3865,6 @@ const koKR: AppResource = {
       taskStatusChanged:
         '{{actor}}님이 작업 {{task}}을(를) 이동했습니다: {{from}} → {{to}}',
       taskDeleted: '{{actor}}님이 작업 {{task}}을(를) 삭제했습니다',
-      approvalSubmitted:
-        '{{actor}}님이 승인 {{number}}({{detail}})을(를) {{approver}}님에게 제출했습니다',
       approvalSubmittedNoApprover:
         '{{actor}}님이 승인 {{number}}({{detail}})을(를) 제출했습니다',
       approvalApproved:
@@ -4598,42 +4583,15 @@ const koKR: AppResource = {
   },
 
   approvals: {
-    title: '승인',
-    files: {
-      draftHint:
-        '파일은 편집에서 추가하거나 제거하세요. 제출 후에는 변경할 수 없습니다.',
-      submitNote: '파일도 함께 제출되며 이후 변경할 수 없습니다.',
-    },
     numberLabel: 'A-{{number}}',
-    composer: {
-      label: '댓글',
-      placeholder: '댓글 작성…',
-      send: '댓글',
-      failed: '댓글을 보내지 못했습니다. 다시 시도하세요.',
-      noFiles:
-        '승인 댓글에는 파일을 넣을 수 없습니다. 승인을 편집해 추가하세요.',
-    },
-    sorts: {
-      label: '정렬',
-      'submittedAt:asc': '먼저 제출된 순',
-      'submittedAt:desc': '나중에 제출된 순',
-      'updatedAt:desc': '최근 업데이트 순',
-      'number:desc': '최신 순',
-    },
-    views: {
-      label: '승인 보기',
-      approver: '나에게 배정됨',
-      mine: '내가 만듦',
-      all: '전체',
-    },
-    new: '새 승인',
     status: {
-      all: '모든 상태',
       draft: '초안',
-      pending: '대기 중',
+      running: '대기 중',
+      returned: '반송됨',
       approved: '승인됨',
       rejected: '반려됨',
       withdrawn: '철회됨',
+      terminated: '종료됨',
     },
     items: {
       refund: '환불',
@@ -4642,180 +4600,12 @@ const koKR: AppResource = {
       outOfScope: '범위 외 지원',
       other: '기타',
     },
-    fields: {
-      item: '항목',
-      ticket: '티켓',
-      description: '설명',
-      applicant: '만든 사람',
-      approver: '승인자',
-      owner: '담당자',
-      status: '상태',
-      createdAt: '생성일',
-      submittedAt: '제출일',
-      decidedAt: '결정일',
-      updatedAt: '수정일',
-      comment: '댓글',
-    },
-    empty: {
-      approverTitle: '나에게 배정된 승인이 없습니다',
-      approverDescription: '나에게 제출된 승인이 여기에 표시됩니다.',
-      pendingTitle: '나를 기다리는 항목이 없습니다',
-      pendingDescription: '결정한 항목은 "모든 상태"에 있습니다.',
-      showAll: '모든 상태 보기',
-      mineTitle: '아직 시작한 승인이 없습니다',
-      mineDescription:
-        '티켓에 환불, 할인 등 내 권한을 넘는 일이 필요하면 티켓에서 승인을 만드세요.',
-      allTitle: '아직 승인이 없습니다',
-      allDescription: '결정 권한이 있는 사람에게 티켓에서 승인을 만드세요.',
-      noCreate: '승인을 만들려면 권한이 필요합니다. 관리자에게 문의하세요.',
-      noView: '아직 승인을 보거나 만들 수 없습니다. 관리자에게 문의하세요.',
-    },
-    detail: {
-      title: '승인',
-      noDescription: '설명이 없습니다.',
-      noDescriptionEditable: '설명이 없습니다. 두 번 클릭해 추가하세요.',
-      editDescription: '설명 편집',
-      changeTicket: '연결된 티켓 변경',
-      changeTicketShort: '변경',
-      ticketLocked: '초안만 다른 티켓으로 옮길 수 있습니다.',
-      result: '결정',
-      waiting: '{{name}}님의 결정 대기 중',
-      waitingNoApprover: '결정 대기 중',
-      withdrawnLine: '{{name}}님이 {{time}}에 철회함',
-      history: '기록',
-      info: '세부 정보',
-      reloadFailed:
-        '새로 고치지 못했습니다. 표시된 내용이 최신이 아닐 수 있습니다.',
-      someone: '누군가',
-    },
-    approverHint: {
-      matching: '승인자 설정을 읽는 중…',
-      ruleFailed: '승인자 설정을 읽지 못했습니다.',
-    },
-    actions: {
-      submit: '승인 요청 제출',
-      approve: '승인',
-      reject: '반려',
-      withdraw: '철회',
-      saveDraft: '초안 저장',
-    },
-    submitBlocked: {
-      description: '먼저 설명을 추가하세요',
-    },
-    submitConfirm: {
-      title: '승인 "{{number}}"을(를) 제출할까요?',
-      description: '대기 중에는 변경할 수 없지만 철회할 수 있습니다.',
-      noApprover: '승인자가 정해지지 않았습니다. 승인을 편집해 선택하세요.',
-      noDescription: '먼저 설명을 추가하세요.',
-      loadFailed: '승인자를 읽지 못했습니다. 다시 시도하세요.',
-      edit: '편집',
-      confirm: '제출',
-    },
-    approveDialog: {
-      title: '"{{number}}" 승인',
-    },
-    rejectDialog: {
-      title: '"{{number}}" 반려',
-      reason: '이유',
-      reasonRequired: '이유를 입력하세요',
-    },
-    commentTooLong: '최대 {{max}}자까지 입력하세요',
-    withdrawConfirm: {
-      title: '승인 "{{number}}"을(를) 철회할까요?',
-      description:
-        '승인자가 더 이상 승인하거나 반려할 수 없습니다. 변경해 다시 제출하거나 삭제할 수 있습니다.',
-    },
-    delete: {
-      title: '승인 "{{number}}"을(를) 삭제할까요?',
-      description: '삭제한 승인은 복원할 수 없습니다.',
-      done: '승인 "{{number}}"을(를) 삭제했습니다',
-      gone: '승인 "{{number}}"은(는) 이미 삭제되었습니다.',
-      notDraft: '제출된 승인이라 더 이상 삭제할 수 없습니다.',
-      failed: '삭제하지 못했습니다. 나중에 다시 시도하세요.',
-    },
-    toast: {
-      saved: '초안 "{{number}}"을(를) 저장했습니다',
-      submitted: '"{{number}}"을(를) {{name}}님에게 제출했습니다',
-      submittedNoName: '"{{number}}"을(를) 제출했습니다',
-      approved: '"{{number}}"을(를) 승인했습니다',
-      rejected: '"{{number}}"을(를) 반려했습니다',
-      withdrawn: '"{{number}}"을(를) 철회했습니다',
-      changed: '승인이 방금 변경되어 새로 고쳤습니다.',
-      linkCopied: '승인 링크를 복사했습니다',
-    },
-    form: {
-      newTitle: '새 승인',
-      editTitle: '승인 "{{number}}" 편집',
-      ticketRequired: '티켓을 선택하세요',
-      itemRequired: '항목을 선택하세요',
-      descriptionRequired: '제출하기 전에 설명을 추가하세요',
-      approverRequired: '제출하기 전에 승인자를 선택하세요',
-      approverSelf: '자신의 요청은 승인할 수 없습니다',
-      approverInvalid: '이 사람은 승인할 수 없습니다. 다른 사람을 선택하세요',
-      approverNotConfigured: '이 항목에 설정된 승인자 중 한 명을 선택하세요',
-      itemDisabled: '이 항목은 사용 중지되었습니다. 다른 항목을 선택하세요',
-      ticketPlaceholder: '티켓 번호 또는 제목으로 검색…',
-      itemPlaceholder: '항목 선택',
-      approverPlaceholder: '이름으로 검색…',
-      approverInline: '승인자 선택',
-      descriptionPlaceholder: '설명 추가…',
-      noOwner: '티켓에 아직 담당자가 없습니다',
-      ownerFromTicket: '티켓을 선택하면 표시됩니다',
-      ownerLocked: '승인의 담당자는 티켓의 담당자입니다',
-      itemsLoading: '항목을 불러오는 중…',
-      itemsFailed: '승인 항목을 불러오지 못했습니다.',
-      itemDisabledSuffix: '{{name}}(사용 중지됨)',
-      notDraft: '제출된 승인이라 더 이상 변경할 수 없습니다.',
-      editForbidden: '초안이나 철회된 승인은 신청자만 변경할 수 있습니다.',
-      forbidden: '이 승인을 변경할 수 없습니다.',
-      ticketDenied: '이 티켓에서 승인을 만들 수 없습니다.',
-      failed: '저장하지 못했습니다. 나중에 다시 시도하세요.',
-    },
-    error: {
-      notFound: '이 승인이 없거나 삭제되었습니다.',
-      forbidden: '이 승인을 볼 수 없습니다.',
-      decideForbidden: '이 승인을 처리할 수 없습니다.',
-      failed: '처리되지 않았습니다. 나중에 다시 시도하세요.',
-    },
-    history: {
-      create: '{{actor}}님이 초안을 만들었습니다',
-      submit: '{{actor}}님이 {{approver}}님에게 제출했습니다',
-      submitNoApprover: '{{actor}}님이 제출했습니다',
-      approve: '{{actor}}님이 승인했습니다',
-      reject: '{{actor}}님이 반려했습니다',
-      withdraw: '{{actor}}님이 철회했습니다',
-      ticketChanged:
-        '{{actor}}님이 다른 티켓으로 옮겼습니다: {{from}} → {{to}}',
-      itemChanged: '{{actor}}님이 항목을 변경했습니다: {{from}} → {{to}}',
-      approverChanged: '{{actor}}님이 승인자를 변경했습니다: {{from}} → {{to}}',
-      approverSet: '{{actor}}님이 승인자를 {{to}}님으로 설정했습니다',
-      approverCleared: '{{actor}}님이 승인자를 지웠습니다',
-      descriptionChanged: '{{actor}}님이 설명을 변경했습니다',
-      comment: '댓글: {{comment}}',
-    },
     card: {
       title: '승인',
-      empty: '아직 승인이 없습니다.',
+      start: '승인 요청',
+      startFailed: '승인을 요청하지 못했습니다. 다시 시도하세요.',
       failed: '승인을 불러오지 못했습니다.',
-      approverLine: '승인자 {{name}}',
-      copyLink: '승인 링크 복사',
-      applicantLine: '신청자 {{name}}',
-    },
-    lifecycle: {
-      created: '생성됨',
-      states: {
-        draft: '초안',
-        pending: '대기 중',
-        approved: '승인됨',
-        rejected: '반려됨',
-        withdrawn: '철회됨',
-      },
-      transitions: {
-        submit: '제출',
-        approve: '승인',
-        reject: '반려',
-        withdraw: '철회',
-      },
+      empty: '아직 승인이 없습니다.',
     },
   },
 
@@ -4917,12 +4707,6 @@ const koKR: AppResource = {
       description: '작업이 미완료에서 완료로, 그리고 다시 열림으로 이동합니다.',
       diagramLabel: '작업 처리 다이어그램',
     },
-    approvals: {
-      title: '승인 프로세스',
-      description:
-        '승인은 초안에서 대기 중으로, 이후 승인됨, 반려됨 또는 철회됨으로 이동합니다. 승인자는 제출할 때 승인자 설정에 따라 정해집니다.',
-      diagramLabel: '승인 프로세스 다이어그램',
-    },
 
     empty: '아직 워크플로가 없습니다',
     definitions: {
@@ -4942,7 +4726,6 @@ const koKR: AppResource = {
     executions: {
       workflowFilter: '워크플로',
       task: '작업',
-      approval: '승인',
       detailTitle: '실행 세부 정보',
       empty: {
         title: '아직 실행이 없습니다',
@@ -4993,14 +4776,8 @@ const koKR: AppResource = {
       groups: {
         waitingCustomer: '고객 대기',
         reopening: '다시 열기',
-        approvers: '승인자',
       },
       enabled: '사용',
-      approversDescription:
-        '항목마다 사람 또는 역할을 지정하세요. 한 명이면 그 사람이 결정하고, 여러 명이면 신청자가 한 명을 고르며, 지정하지 않으면 신청자가 누구든 고를 수 있습니다. 변경 사항은 이후 만든 승인에 적용됩니다.',
-      approversPlaceholder: '사람 또는 역할 선택',
-      approversNone: '지정 안 됨: 신청자가 선택',
-      optionGroups: { role: '역할', user: '사람' },
       remindAfterDays: '담당자에게 알림',
       closeAfterDays: '닫기',
       closeAfterRemind: '닫는 날은 알림 이후여야 합니다.',
@@ -5043,7 +4820,6 @@ const koKR: AppResource = {
     categories: {
       tickets: '티켓',
       tasks: '작업',
-      approvals: '승인',
       agents: 'Agent',
       sources: '채널 및 문서',
     },
@@ -5058,9 +4834,6 @@ const koKR: AppResource = {
       taskAssigned: '나에게 배정된 작업',
       taskMentioned: '작업에서 멘션됨',
       taskSyncFailed: '작업이 이슈를 잃음',
-      approvalRequested: '나를 기다리는 승인',
-      approvalDecided: '승인 결정됨',
-      approvalCommented: '승인 댓글',
       agentRunFailed: 'Agent 작업 실패',
       agentHandoff: 'Agent 인계',
       knowledgeSyncFailed: '문서 동기화 실패',
@@ -5079,10 +4852,6 @@ const koKR: AppResource = {
       taskMentioned: '누군가 작업 댓글에서 나를 @멘션할 때',
       taskSyncFailed:
         '내가 담당한 작업이 GitHub 이슈나 풀 리퀘스트를 더 이상 읽을 수 없을 때',
-      approvalRequested: '누군가 내가 결정할 승인을 제출할 때',
-      approvalDecided: '내가 제출한 승인이 승인되거나 반려될 때',
-      approvalCommented:
-        '누군가 내가 제출했거나 결정하는 승인에 댓글을 남길 때',
       agentRunFailed:
         'Agent가 내가 담당한 티켓을 처리하지 못했거나 모델을 호출할 수 없을 때',
       agentHandoff: 'Agent가 내가 담당한 티켓을 사람이 맡아야 한다고 판단할 때',
@@ -5101,9 +4870,6 @@ const koKR: AppResource = {
       taskAssigned: '작업의 새 담당자',
       taskMentioned: '멘션된 동료',
       taskSyncFailed: '작업의 담당자',
-      approvalRequested: '승인자',
-      approvalDecided: '승인을 제출한 사람',
-      approvalCommented: '댓글 작성자를 제외한 승인 신청자와 승인자',
       agentRunFailed: '티켓의 담당자',
       agentHandoff: '티켓의 담당자',
       knowledgeSyncFailed: '소스를 마지막으로 저장한 사람',
@@ -5111,11 +4877,11 @@ const koKR: AppResource = {
     },
   },
   supportInbox: {
+    someone: '누군가',
     withFiles_one: '(파일 {{count}}개 포함)',
     withFiles_other: '(파일 {{count}}개 포함)',
     filesOnly_one: '파일 {{count}}개를 보냄',
     filesOnly_other: '파일 {{count}}개를 보냄',
-    approval: { open: '승인 열기' },
     objects: { task: '작업' },
     body: {
       recent: '최근 활동',
@@ -5125,13 +4891,11 @@ const koKR: AppResource = {
       gone: {
         ticket: '이 티켓은 삭제되었습니다.',
         task: '이 작업은 삭제되었습니다.',
-        approval: '이 승인은 삭제되었습니다.',
         service: '이 서비스는 회사에서 제거되었습니다.',
       },
       forbidden: {
         ticket: '더 이상 이 티켓을 볼 수 없습니다.',
         task: '더 이상 이 작업을 볼 수 없습니다.',
-        approval: '더 이상 이 승인을 볼 수 없습니다.',
         company: '더 이상 이 회사를 볼 수 없습니다.',
       },
     },
@@ -5234,20 +4998,6 @@ const koKR: AppResource = {
       serviceExpiring: {
         label: '서비스 곧 종료',
         sentence: '{{date}}에 종료',
-      },
-      approvalCommented: {
-        label: '승인 댓글',
-        byActor: '{{actor}}: {{comment}}',
-      },
-      approvalRequested: {
-        label: '나를 기다리는 승인',
-        byActor: '{{actor}}님이 결정을 요청했습니다',
-      },
-      approvalDecided: {
-        label: '승인 결정됨',
-        approved: '{{approver}}님이 승인함',
-        rejected: '{{approver}}님이 반려함: {{reason}}',
-        rejectedNoReason: '{{approver}}님이 반려함',
       },
     },
   },
@@ -5658,15 +5408,14 @@ const koKR: AppResource = {
   globalSearch: {
     label: '전체 검색',
     nav: '검색',
-    placeholder: '티켓, 작업, 승인, 회사, 연락처 검색…',
-    hint: '번호, 제목 또는 이름으로 티켓, 작업, 승인, 회사, 연락처를 검색합니다.',
+    placeholder: '티켓, 작업, 회사, 연락처 검색…',
+    hint: '번호, 제목 또는 이름으로 티켓, 작업, 회사, 연락처를 검색합니다.',
     searching: '검색 중…',
     noResults: '“{{q}}”와 일치하는 항목이 없습니다',
     showAll: '{{list}}에서 모두 보기',
     groups: {
       tickets: '티켓',
       tasks: '작업',
-      approvals: '승인',
       companies: '회사',
       contacts: '연락처',
     },

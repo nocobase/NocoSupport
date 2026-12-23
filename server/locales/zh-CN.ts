@@ -86,30 +86,10 @@ const zhCN: AppServerResource = {
       title: '{{label}} 的{{timer}}已超时',
       body: '{{title}}',
     },
-    approvalRequested: {
-      title: '{{actor}} 提交了 {{label}}，等你审批',
-      body: '{{item}}',
-    },
-    approvalDecided: {
-      title: '{{label}} {{outcome}}',
-      body: '{{item}} · {{actor}}',
-    },
-    approvalCommented: {
-      title: '{{actor}} 评论了 {{label}}',
-      body: '{{comment}}',
-    },
-    outcomes: { approved: '已通过', rejected: '已拒绝' },
     timers: {
       firstResponse: '首次响应',
       nextResponse: '下次响应',
       resolution: '解决',
-    },
-    approvalItems: {
-      refund: '退款',
-      discount: '折扣',
-      extendService: '延长服务期',
-      outOfScope: '合同外服务',
-      other: '其他',
     },
     someone: '有人',
   },

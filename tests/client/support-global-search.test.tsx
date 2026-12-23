@@ -50,11 +50,10 @@ const search = (
   </SidebarProvider>
 );
 
-// Pages the viewer may open: every kind but contacts; tasks and approvals only their own.
+// Pages the viewer may open: every kind but contacts; tasks only their own.
 const grants: Grants = {
   'page:support.tickets': ['access'],
   'page:support.tasks': ['access'],
-  'page:support.approvals': ['access'],
   'page:support.companies': ['access'],
   'resource:support.tickets': ['view'],
 };
@@ -75,7 +74,6 @@ function searchApi() {
     if (call.path === 'tasks')
       // Its list refuses: the kind is left out, the rest still show.
       return apiError(403, 'TASK_VIEW_DENIED');
-    if (call.path === 'approvals') return { data: [], meta: { total: 0 } };
     if (call.path === 'companies')
       return {
         data: [{ id: 'c1', name: 'Export Logistics', shortName: null }],
@@ -99,7 +97,7 @@ it('searches every kind the viewer may open from ⌘K, each as its list searches
   expect(
     await within(dialog).findByText(`${enUS.globalSearch.groups.tickets} · 2`),
   ).toBeTruthy();
-  // Each list is asked with the words and a handful of rows; tasks and approvals in the viewer's own view.
+  // Each list is asked with the words and a handful of rows; tasks in the viewer's own view.
   const asked = (path: string) =>
     api.mock.calls.find(([call]) => call.path === path)?.[0].query;
   expect(asked('tickets')).toMatchObject({
@@ -112,19 +110,13 @@ it('searches every kind the viewer may open from ⌘K, each as its list searches
     view: 'mine',
     status: 'all',
   });
-  expect(asked('approvals')).toMatchObject({ q: 'export', view: 'mine' });
   // Contacts' page is not the viewer's: not searched.
   expect(api.mock.calls.some(([call]) => call.path === 'contacts')).toBe(false);
 
-  // A refused kind and an empty one show no group; more than shown offers the whole list.
+  // A refused kind shows no group; more than shown offers the whole list.
   expect(
     within(dialog).queryByText(
       new RegExp(`^${enUS.globalSearch.groups.tasks}`),
-    ),
-  ).toBeNull();
-  expect(
-    within(dialog).queryByText(
-      new RegExp(`^${enUS.globalSearch.groups.approvals}`),
     ),
   ).toBeNull();
   expect(

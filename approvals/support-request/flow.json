@@ -1,0 +1,26 @@
+{
+  "start": {
+    "allUsers": false,
+    "draft": true,
+    "initiators": [
+      {
+        "type": "role",
+        "params": { "roles": ["support-agent", "support-supervisor"] }
+      }
+    ]
+  },
+  "settings": { "withdraw": "beforeFirstAction", "onEmpty": "fail" },
+  "nodes": [
+    {
+      "key": "supervisor",
+      "type": "approve",
+      "name": "node.supervisor",
+      "mode": "any",
+      "assignee": {
+        "type": "role",
+        "params": { "roles": ["support-supervisor"] }
+      },
+      "actions": { "return": ["applicant"] }
+    }
+  ]
+}

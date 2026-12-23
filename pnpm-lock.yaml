@@ -32,6 +32,9 @@ importers:
       '@nocobase/app-plugin-api-keys':
         specifier: 3.0.0-beta.2
         version: 3.0.0-beta.2(bdc413a9eedf531b5ede24b625fa5278)
+      '@nocobase/app-plugin-approvals':
+        specifier: 3.0.0-beta.1
+        version: 3.0.0-beta.1(2f61c64724a00fa1870588ce31348050)
       '@nocobase/app-plugin-authentication':
         specifier: 3.0.0-beta.2
         version: 3.0.0-beta.2(8d027419ad1fa744e593cf174ed88f73)
@@ -2931,6 +2934,15 @@ packages:
     resolution: {integrity: sha512-wgm9Ehl2jpeqP3zw/7mo3kRHFp5MEDhqAdwy1fTGkHAwnkGOVsgpvQhL8B5n1qlb01jV3n/bI0ZfZp5lWA1k4w==}
     engines: {node: '>=18.0.0'}
 
+  '@jitl/quickjs-ffi-types@0.31.0':
+    resolution: {integrity: sha512-1yrgvXlmXH2oNj3eFTrkwacGJbmM0crwipA3ohCrjv52gBeDaD7PsTvFYinlAnqU8iPME3LGP437yk05a2oejw==}
+
+  '@jitl/quickjs-wasmfile-release-asyncify@0.31.0':
+    resolution: {integrity: sha512-uz0BbQYTxNsFkvkurd7vk2dOg57ElTBLCuvNtRl4rgrtbC++NIndD5qv2+AXb6yXDD3Uy1O2PCwmoaH0eXgEOg==}
+
+  '@jitl/quickjs-wasmfile-release-sync@0.31.0':
+    resolution: {integrity: sha512-hYduecOByj9AsAfsJhZh5nA6exokmuFC8cls39+lYmTCGY51bgjJJJwReEu7Ff7vBWaQCL6TeDdVlnp2WYz0jw==}
+
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
 
@@ -3198,6 +3210,42 @@ packages:
       react: ^19.0.0
       react-dom: ^19.2.8
       react-router: ^7.18.5
+
+  '@nocobase/app-plugin-approvals@3.0.0-beta.1':
+    resolution: {integrity: sha512-+iTvXoN0ZGk3ykJRqv52EalJvVh540oHDjZTgARkC56IRcqoDuuvaDpNpqlpnBFq9uwexn73uzJVFH+NHK5Y1Q==}
+    engines: {node: '>=24.0.0'}
+    peerDependencies:
+      '@base-ui/react': ^1.6.0
+      '@nocobase/app-cli': ^3.0.0-beta.2
+      '@nocobase/app-client': ^4.0.0-beta.26
+      '@nocobase/app-plugin-authentication': ^3.0.0-beta.2
+      '@nocobase/app-plugin-authorization': ^3.0.0-beta.2
+      '@nocobase/app-plugin-concurrency': ^3.0.0-beta.1
+      '@nocobase/app-plugin-file': ^3.0.0-beta.1
+      '@nocobase/app-plugin-notification': ^3.0.0-beta.2
+      '@nocobase/app-plugin-users': ^3.0.0-beta.2
+      '@nocobase/app-server': ^5.0.0-beta.25
+      '@nocobase/audit': ^3.0.0-beta.2
+      '@nocobase/db': ^3.0.0-beta.1
+      '@nocobase/db-sqlite': ^3.0.0-beta.1
+      '@nocobase/i18n': ^3.0.0-beta.1
+      '@nocobase/lifecycle': ^3.0.0-beta.1
+      '@nocobase/service-provider': ^3.0.0-beta.1
+      '@oclif/core': ^4.14.0
+      '@tanstack/react-query': ^5.81.5
+      class-variance-authority: ^0.7.1
+      cn: ^0.4.0
+      lucide-react: ^0.487.0
+      react: ^19.0.0
+      react-day-picker: ^10.0.1
+      react-router: ^7.0.0
+    peerDependenciesMeta:
+      '@nocobase/app-plugin-concurrency':
+        optional: true
+      '@nocobase/app-plugin-notification':
+        optional: true
+      '@nocobase/db-sqlite':
+        optional: true
 
   '@nocobase/app-plugin-authentication@3.0.0-beta.2':
     resolution: {integrity: sha512-5DZsE68TgQ8CDOz009q+sEIMdDiWJ9XI5nNA8h8/AqQUlybjxrUqgIWBm5GJqfW956JJzt0jlGRPZLNYpJ6WIA==}
@@ -8415,6 +8463,9 @@ packages:
   quick-format-unescaped@4.0.4:
     resolution: {integrity: sha512-tYC1Q1hgyRuHgloV/YXs2w15unPVh8qfu/qCTfhTYamaw7fyhumKa2yGpdSo87vY32rIclj+4fWYQXUMs9EHvg==}
 
+  quickjs-emscripten-core@0.31.0:
+    resolution: {integrity: sha512-oQz8p0SiKDBc1TC7ZBK2fr0GoSHZKA0jZIeXxsnCyCs4y32FStzCW4d1h6E1sE0uHDMbGITbk2zhNaytaoJwXQ==}
+
   radix3@1.1.2:
     resolution: {integrity: sha512-b484I/7b8rDEdSDKckSSBA8knMpcdsXudlE/LNL639wFoHKwLbEkQFZHWEYwDC0wa0FKUcCY+GAF73Z7wxNVFA==}
 
@@ -10829,6 +10880,16 @@ snapshots:
     dependencies:
       minipass: 7.1.3
 
+  '@jitl/quickjs-ffi-types@0.31.0': {}
+
+  '@jitl/quickjs-wasmfile-release-asyncify@0.31.0':
+    dependencies:
+      '@jitl/quickjs-ffi-types': 0.31.0
+
+  '@jitl/quickjs-wasmfile-release-sync@0.31.0':
+    dependencies:
+      '@jitl/quickjs-ffi-types': 0.31.0
+
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
@@ -11169,6 +11230,43 @@ snapshots:
       - svelte
       - vitest
       - vue
+
+  '@nocobase/app-plugin-approvals@3.0.0-beta.1(2f61c64724a00fa1870588ce31348050)':
+    dependencies:
+      '@base-ui/react': 1.9.0(@date-fns/tz@1.5.0)(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@jitl/quickjs-wasmfile-release-asyncify': 0.31.0
+      '@jitl/quickjs-wasmfile-release-sync': 0.31.0
+      '@nocobase/app-cli': 3.0.0-beta.2(82f2c1751873e83e5eba9ce86f975aa2)
+      '@nocobase/app-client': 4.0.0-beta.26(@noble/hashes@2.3.0)(@nocobase/authorization@3.0.0-beta.1(@nocobase/db@3.0.0-beta.1(mysql2@3.26.2(@types/node@24.19.2))(pg-query-stream@4.17.1(pg@8.23.1))(pg@8.23.1)))(@nocobase/i18n@3.0.0-beta.1(hono@4.13.14)(react-i18next@17.1.13(i18next@27.2.11(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(react@19.3.1)(typescript@7.0.2))(@nocobase/repository-input@3.0.0-beta.1)(@nocobase/service-provider@3.0.0-beta.1)(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.1))(lucide-react@0.487.0(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react-i18next@17.1.13(i18next@27.2.11(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(react-router@7.18.5(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+      '@nocobase/app-plugin-authentication': 3.0.0-beta.2(8d027419ad1fa744e593cf174ed88f73)
+      '@nocobase/app-plugin-authorization': 3.0.0-beta.2(patch_hash=f6ebd7213f8071085b3672e85adc6ab34ced59acb2a85f695acbd5e9a2e6d092)(9e78f3f9a0338f010fb40c933bd8eb75)
+      '@nocobase/app-plugin-file': 3.0.0-beta.1(71b141e4b35982a194708f6e47d12040)
+      '@nocobase/app-plugin-users': 3.0.0-beta.2(patch_hash=c2c059a32d1942e4b7bd26227fed5ea0cd25c419337ab6cadd8d0c6447867132)(bdfb3b2e059d3f768f14414eb88bee7f)
+      '@nocobase/app-server': 5.0.0-beta.25(f9d87782baebbc829f0c333168b2a874)
+      '@nocobase/audit': 3.0.0-beta.2(@nocobase/app-server@5.0.0-beta.25(f9d87782baebbc829f0c333168b2a874))(@nocobase/i18n@3.0.0-beta.1(hono@4.13.14)(react-i18next@17.1.13(i18next@27.2.11(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(react@19.3.1)(typescript@7.0.2))(@nocobase/service-provider@3.0.0-beta.1)
+      '@nocobase/db': 3.0.0-beta.1(mysql2@3.26.2(@types/node@24.19.2))(pg-query-stream@4.17.1(pg@8.23.1))(pg@8.23.1)(tedious@20.4.1)
+      '@nocobase/i18n': 3.0.0-beta.1(hono@4.13.14)(react-i18next@17.1.13(i18next@27.2.11(typescript@7.0.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@7.0.2))(react@19.3.1)(typescript@7.0.2)
+      '@nocobase/lifecycle': 3.0.0-beta.1(@nocobase/db@3.0.0-beta.1(mysql2@3.26.2(@types/node@24.19.2))(pg-query-stream@4.17.1(pg@8.23.1))(pg@8.23.1)(tedious@20.4.1))(@nocobase/jobs@3.0.0-beta.2)(react@19.3.1)
+      '@nocobase/service-provider': 3.0.0-beta.1
+      '@oclif/core': 4.14.0
+      '@tanstack/react-query': 5.105.0(@types/react@19.3.0)(react@19.3.1)
+      ajv: 8.20.0
+      class-variance-authority: 0.7.1
+      cn: 0.4.0
+      esbuild: 0.28.2
+      hono: 4.13.14
+      lucide-react: 0.487.0(react@19.3.1)
+      quickjs-emscripten-core: 0.31.0
+      react: 19.3.1
+      react-day-picker: 10.0.2(@types/react@19.3.0)(react@19.3.1)
+      react-router: 7.18.5(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      typescript6: typescript@6.0.3
+      yaml: 2.9.1
+      zod: 4.6.7
+    optionalDependencies:
+      '@nocobase/app-plugin-concurrency': 3.0.0-beta.1(@nocobase/app-server@5.0.0-beta.25(45c7cc8a8a3645fdd0cf98d3b13f7428))(@nocobase/concurrency@3.0.0-beta.1)(@nocobase/service-provider@3.0.0-beta.1)
+      '@nocobase/app-plugin-notification': 3.0.0-beta.2(494f79940e3cfdf38ec0dc72247c1fbd)
+      '@nocobase/db-sqlite': 3.0.0-beta.1(@nocobase/db@3.0.0-beta.1(mysql2@3.26.2(@types/node@24.19.2))(pg-query-stream@4.17.1(pg@8.23.1))(pg@8.23.1))(mysql2@3.26.2(@types/node@24.19.2))(pg-query-stream@4.17.1(pg@8.23.1))(pg@8.23.1)
 
   '@nocobase/app-plugin-authentication@3.0.0-beta.2(8d027419ad1fa744e593cf174ed88f73)':
     dependencies:
@@ -16579,6 +16677,10 @@ snapshots:
   queue-microtask@1.2.3: {}
 
   quick-format-unescaped@4.0.4: {}
+
+  quickjs-emscripten-core@0.31.0:
+    dependencies:
+      '@jitl/quickjs-ffi-types': 0.31.0
 
   radix3@1.1.2: {}
 

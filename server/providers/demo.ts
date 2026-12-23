@@ -1,4 +1,5 @@
 import { scopedApiKeysToken } from '@nocobase/app-plugin-api-keys/server';
+import { approvalDocumentsToken } from '@nocobase/app-plugin-approvals/server/tokens';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 import { knowledgeToken } from '@nocobase/app-plugin-knowledge/server/tokens';
 import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication';
@@ -17,6 +18,7 @@ import {
 import type { ImConnection } from './support-im/connection.js';
 import type { DemoChatConnection } from '../support/demo/import.js';
 import { SupportDemo } from '../support/demo/service.js';
+import { readerAuthorization } from '../support/reader-authorization.js';
 import { EVAL_ROOT_DIR, EVAL_SETS } from './support-agents/eval-sets.js';
 import { lifecycleParametersToken } from './lifecycles.js';
 import { supportAgentsToken } from './support-agents.js';
@@ -97,6 +99,17 @@ export default class DemoProvider extends ServiceProvider<Application> {
             });
         },
         knowledge: () => container.resolve(knowledgeToken),
+        approvalDocuments: () =>
+          container.has(approvalDocumentsToken)
+            ? container.resolve(approvalDocumentsToken)
+            : undefined,
+        approvalViewer: async (userId) => ({
+          id: userId,
+          authorization: await readerAuthorization(
+            container.resolve(authorizationToken),
+            userId,
+          ),
+        }),
         startSource: (sourceId) =>
           container.resolve(supportKnowledgeSourcesToken).start(sourceId),
         issueConnectionId: (platform) =>

@@ -321,15 +321,9 @@ export async function settledText(
   if (entry.action === 'approvalSubmitted') return `${what} was submitted.`;
   if (entry.action === 'approvalWithdrawn') return `${what} was withdrawn.`;
   const decided = entry.action === 'approvalApproved' ? 'approved' : 'rejected';
-  const approval = await connection.query
-    .selectFrom('approvals')
-    .select('decisionComment')
-    .where('id', '=', value('approvalId'))
-    .executeTakeFirst();
-  const comment =
-    typeof approval?.decisionComment === 'string'
-      ? approval.decisionComment.slice(0, TASK_CHARACTERS)
-      : '';
+  // A decision's entry keeps the approver's comment (`server/support/approval-flow.ts`); older entries, written before
+  // the approvals plugin, have none.
+  const comment = value('comment').slice(0, TASK_CHARACTERS);
   return comment
     ? `${what} was ${decided}: ${comment}`
     : `${what} was ${decided}.`;

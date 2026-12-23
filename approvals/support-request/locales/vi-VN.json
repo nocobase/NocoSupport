@@ -1,0 +1,22 @@
+{
+  "approval.name": "Phê duyệt nghiệp vụ",
+  "category.support": "Hỗ trợ",
+  "node.supervisor": "Giám sát",
+  "field.item": "Hạng mục phê duyệt",
+  "field.amount": "Số tiền",
+  "field.description": "Mô tả",
+  "field.attachments": "Tệp đính kèm",
+  "field.ticketNumber": "Phiếu hỗ trợ",
+  "field.ticketTitle": "Tiêu đề phiếu",
+  "help.description": "Khách hàng cần gì và vì sao vượt quá dịch vụ đã mua.",
+  "option.item.refund": "Hoàn tiền",
+  "option.item.discount": "Giảm giá",
+  "option.item.extendService": "Gia hạn dịch vụ",
+  "option.item.outOfScope": "Hỗ trợ ngoài phạm vi",
+  "option.item.other": "Khác",
+  "error.noTicket": "Hãy bắt đầu phê duyệt nghiệp vụ từ phiếu hỗ trợ của nó.",
+  "error.ticketGone": "Phiếu không còn tồn tại hoặc bạn không có quyền mở.",
+  "error.ticketMerged": "Phiếu này đã được gộp vào phiếu khác; hãy gửi phê duyệt ở đó.",
+  "hook.link.title": "Liên kết phiếu",
+  "hook.record.title": "Ghi vào phiếu"
+}

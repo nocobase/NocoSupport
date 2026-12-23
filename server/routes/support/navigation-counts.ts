@@ -42,7 +42,7 @@ export function navigationCountRoutes(
       summary: "Read the sidebar's counts",
       operationId: 'getSupportNavigationCounts',
       description:
-        "The totals of the lists the staff sidebar counts, by entry: `myTickets` and the tickets' views of work (`tickets-unassigned`, `tickets-awaitingReply`, `tickets-breached`, `tickets-warning`), `tasks` (the caller's), `approvals` (waiting on the caller), `pendingMail`, `formRequests` and `knowledgeGaps`. Each is its list's `meta.total` under that list's own permissions; one the caller may not read, or that failed, is left out. `names` asks for some of them, all by default.",
+        "The totals of the lists the staff sidebar counts, by entry: `myTickets` and the tickets' views of work (`tickets-unassigned`, `tickets-awaitingReply`, `tickets-breached`, `tickets-warning`), `tasks` (the caller's), `pendingMail`, `formRequests` and `knowledgeGaps`. Each is its list's `meta.total` under that list's own permissions; one the caller may not read, or that failed, is left out. `names` asks for some of them, all by default.",
       responses: {
         '200': dataResponse(
           z

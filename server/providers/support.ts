@@ -44,9 +44,6 @@ import {
   WECHAT_SETTINGS,
   AGENT_SETTINGS,
   HELP_CENTER_SETTINGS,
-  approvalsApplied,
-  approvalsAssigned,
-  approvalsResource,
   tasksInvolved,
   tasksResource,
   ticketsInvolved,
@@ -195,7 +192,6 @@ async function assertNothingRestsOn(
   const work = [
     await any('tickets', 'ownerId', ['status', '!=', 'done']),
     await any('tasks', 'ownerId', ['status', '=', 'todo']),
-    await any('approvals', 'approverId', ['status', '=', 'pending']),
     await any('companies', 'ownerId'),
     await any('contacts', 'ownerId'),
     // An external document source syncs as whoever saved it last (.agents/rules/knowledge-sources.md).
@@ -204,7 +200,7 @@ async function assertNothingRestsOn(
   if (work.some(Boolean))
     throw new UserRoleScopeError(
       'USER_HAS_OPEN_WORK',
-      'This person still owns open tickets, tasks, pending approvals, companies or contacts, or an external document source syncs as them: hand them over first.',
+      'This person still owns open tickets, tasks, companies or contacts, or an external document source syncs as them: hand them over first.',
       409,
     );
   for (const table of SERVICE_ACCOUNT_TABLES)
@@ -299,7 +295,6 @@ export default class SupportProvider extends ServiceProvider<Application> {
       'services',
       'tickets',
       'tasks',
-      'approvals',
     ])
       authz.database.collections.add({
         name,
@@ -336,26 +331,9 @@ export default class SupportProvider extends ServiceProvider<Application> {
       ),
     );
 
-    // Approvals: decided by the approver they are assigned to; a draft deleted by its applicant.
-    authz.recordAccess.define(
-      approvalsAssigned.resolver(({ principal }) =>
-        principal.type === 'user'
-          ? condition('approverId', '$eq', principal.id)
-          : false,
-      ),
-    );
-    authz.recordAccess.define(
-      approvalsApplied.resolver(({ principal }) =>
-        principal.type === 'user'
-          ? condition('applicantId', '$eq', principal.id)
-          : false,
-      ),
-    );
-
     for (const resource of [
       ticketsResource,
       tasksResource,
-      approvalsResource,
       companiesResource,
       contactsResource,
       companyServicesResource,

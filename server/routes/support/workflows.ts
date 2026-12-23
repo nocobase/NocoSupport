@@ -20,10 +20,6 @@ import {
 import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
-import {
-  APPROVAL_LIFECYCLE,
-  approvalLifecycle,
-} from '../../lifecycles/approvals.js';
 import { TASK_LIFECYCLE } from '../../lifecycles/tasks.js';
 import { ticketLifecycle, TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
 import { LIFECYCLE_PARAMETER_SCOPE } from '../../providers/lifecycles.js';
@@ -65,7 +61,7 @@ interface Workflow {
   numbered: boolean;
   /** The text field `q` matches and rows show as their title; null for records without one. */
   titleField: string | null;
-  /** Who the record is with now: a ticket's or task's owner, an approval's approver. */
+  /** Who the record is with now: a ticket's or task's owner. */
   ownerField: string;
 }
 
@@ -87,15 +83,6 @@ const WORKFLOWS: readonly Workflow[] = [
     numbered: true,
     titleField: 'title',
     ownerField: 'ownerId',
-  },
-  {
-    name: APPROVAL_LIFECYCLE,
-    title: 'Approvals',
-    collection: 'approvals',
-    groups: approvalLifecycle.parameterConfiguration?.groups ?? [],
-    numbered: true,
-    titleField: null,
-    ownerField: 'approverId',
   },
 ];
 
@@ -173,7 +160,7 @@ const Execution = z
     recordId: z.string(),
     number: z.number().int().nullable().meta({
       description:
-        "The record's number: a ticket's, a task's or an approval's; null for a record without one.",
+        "The record's number: a ticket's or a task's; null for a record without one.",
     }),
     title: z.string(),
     state: z.string(),

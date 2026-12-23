@@ -1,0 +1,13 @@
+{
+  "title": "Only a supervisor decides; an agent is not offered the step",
+  "steps": [
+    {
+      "expect": "path",
+      "as": "agent",
+      "startable": true,
+      "values": { "item": "refund" },
+      "nodes": ["supervisor"],
+      "assignees": { "supervisor": ["supervisor"] }
+    }
+  ]
+}

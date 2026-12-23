@@ -21,10 +21,6 @@ import { AuthorizationDeniedError } from '@nocobase/authorization/core';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
-import {
-  APPROVAL_LIFECYCLE,
-  approvalLifecycle,
-} from '../../lifecycles/approvals.js';
 import { taskLifecycle, TASK_LIFECYCLE } from '../../lifecycles/tasks.js';
 import {
   TICKET_LIFECYCLE,
@@ -309,7 +305,6 @@ const GroupVersion = z
 const GROUPS: Readonly<Record<string, readonly ParameterGroup[]>> = {
   [TICKET_LIFECYCLE]: ticketLifecycle.parameterConfiguration?.groups ?? [],
   [TASK_LIFECYCLE]: taskLifecycle.parameterConfiguration?.groups ?? [],
-  [APPROVAL_LIFECYCLE]: approvalLifecycle.parameterConfiguration?.groups ?? [],
 };
 
 const ruleNotFound = (id: string) =>

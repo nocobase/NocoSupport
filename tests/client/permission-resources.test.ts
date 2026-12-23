@@ -7,7 +7,6 @@ import { describe, expect, it } from 'vitest';
 import clientLocales from '../../client/locales/index.ts';
 import appRuntime from '../../client/runtime.js';
 import {
-  approvalsResource,
   companiesResource,
   companyServicesResource,
   contactsResource,
@@ -24,7 +23,6 @@ import {
 const resources: readonly ResourceDefinition[] = [
   ticketsResource,
   tasksResource,
-  approvalsResource,
   companiesResource,
   contactsResource,
   companyServicesResource,

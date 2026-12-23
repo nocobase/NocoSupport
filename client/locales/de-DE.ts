@@ -2866,7 +2866,6 @@ const deDE: AppResource = {
     tags: 'Tags',
     workflows: 'Workflow-Verwaltung',
     tasks: 'Aufgaben',
-    approvals: 'Genehmigungen',
     assignmentRules: 'Zuweisungsregeln',
     channelNotifications: 'Ticket-Push',
     demoData: 'Demodaten',
@@ -2879,7 +2878,7 @@ const deDE: AppResource = {
       channelNotifications:
         'Neue Tickets, Tickets mit SLA-Verletzung und nicht zugewiesene Tickets in die Chatkanäle Ihres Teams posten.',
       workflows:
-        'Die Workflows für Tickets, Aufgaben und Genehmigungen und jeder ihrer Läufe.',
+        'Die Workflows für Tickets und Aufgaben und jeder ihrer Läufe.',
       channels:
         'Wie Kunden Tickets senden: E-Mail, Chat-Apps, Webformular, API und mehr.',
       connections:
@@ -2935,21 +2934,17 @@ const deDE: AppResource = {
       services: 'Leistungskatalog',
       tickets: 'Tickets',
       tasks: 'Aufgaben',
-      approvals: 'Genehmigungen',
     },
     companies: { title: 'Unternehmen' },
     contacts: { title: 'Kontakte' },
     companyServices: { title: 'Leistungen der Kunden' },
     tickets: { title: 'Tickets' },
     tasks: { title: 'Aufgaben' },
-    approvals: { title: 'Genehmigungen' },
     recordAccess: {
       ticketsInvolved:
         'Tickets, für die sie verantwortlich sind oder an denen sie beteiligt sind',
       tasksInvolved:
         'Aufgaben, für die sie verantwortlich sind oder die sie erstellt haben',
-      approvalsAssigned: 'Ihnen zugewiesene Genehmigungen',
-      approvalsApplied: 'Von ihnen angeforderte Genehmigungen',
     },
     actions: {
       connect: 'Postfach verbinden',
@@ -3011,14 +3006,6 @@ const deDE: AppResource = {
         handle:
           'Aufgaben im gewählten Bereich bearbeiten, Verantwortlichen und Status ändern sowie Notizen und Verknüpfungen hinzufügen.',
         delete: 'Aufgaben löschen.',
-      },
-      approvals: {
-        view: 'Genehmigungen öffnen und Nummer und Titel des jeweiligen Tickets sehen. Zum Öffnen des Tickets braucht es Anzeigen bei Tickets.',
-        create:
-          'Genehmigungen anfordern, eigene Entwürfe und zurückgezogene Genehmigungen bearbeiten und einreichen sowie eigene Genehmigungen zurückziehen, die auf eine Entscheidung warten.',
-        decide: 'Genehmigungen im gewählten Bereich genehmigen oder ablehnen.',
-        delete:
-          'Entwürfe und zurückgezogene Genehmigungen im gewählten Bereich löschen.',
       },
       companies: {
         view: 'Unternehmen und ihre Angaben öffnen.',
@@ -3690,7 +3677,6 @@ const deDE: AppResource = {
       contacts: 'Kontakte suchen',
       tickets: 'Tickets suchen',
       tasks: 'Aufgaben suchen',
-      approvals: 'Genehmigungen suchen',
       users: 'Benutzer suchen',
       groups: 'Gruppen suchen',
       mail: 'E-Mails suchen',
@@ -4062,8 +4048,6 @@ const deDE: AppResource = {
       taskStatusChanged:
         '{{actor}} hat die Aufgabe {{task}} verschoben: {{from}} → {{to}}',
       taskDeleted: '{{actor}} hat die Aufgabe {{task}} gelöscht',
-      approvalSubmitted:
-        '{{actor}} hat die Genehmigung {{number}} ({{detail}}) an {{approver}} übermittelt',
       approvalSubmittedNoApprover:
         '{{actor}} hat die Genehmigung {{number}} ({{detail}}) übermittelt',
       approvalApproved: '{{actor}} hat {{number}} ({{detail}}) genehmigt',
@@ -4814,43 +4798,15 @@ const deDE: AppResource = {
     },
   },
   approvals: {
-    title: 'Genehmigungen',
-    files: {
-      draftHint:
-        'Fügen Sie Dateien unter Bearbeiten hinzu oder entfernen Sie sie; nach dem Übermitteln können sie nicht mehr geändert werden.',
-      submitNote:
-        'Die Dateien werden mit übermittelt und können danach nicht mehr geändert werden.',
-    },
     numberLabel: 'A-{{number}}',
-    composer: {
-      label: 'Kommentar',
-      placeholder: 'Kommentar schreiben…',
-      send: 'Kommentieren',
-      failed: 'Der Kommentar wurde nicht gesendet. Versuchen Sie es erneut.',
-      noFiles:
-        'Kommentare zu einer Genehmigung nehmen keine Dateien an: Fügen Sie sie hinzu, indem Sie die Genehmigung bearbeiten.',
-    },
-    sorts: {
-      label: 'Sortieren',
-      'submittedAt:asc': 'Zuerst übermittelte',
-      'submittedAt:desc': 'Zuletzt übermittelte',
-      'updatedAt:desc': 'Zuletzt aktualisiert',
-      'number:desc': 'Neueste',
-    },
-    views: {
-      label: 'Genehmigungsansichten',
-      approver: 'Mir zugewiesen',
-      mine: 'Von mir erstellt',
-      all: 'Alle',
-    },
-    new: 'Neue Genehmigung',
     status: {
-      all: 'Alle Status',
       draft: 'Entwurf',
-      pending: 'Ausstehend',
+      running: 'Ausstehend',
+      returned: 'Zurückgegeben',
       approved: 'Genehmigt',
       rejected: 'Abgelehnt',
       withdrawn: 'Zurückgezogen',
+      terminated: 'Abgebrochen',
     },
     items: {
       refund: 'Erstattung',
@@ -4859,200 +4815,13 @@ const deDE: AppResource = {
       outOfScope: 'Support außerhalb des Leistungsumfangs',
       other: 'Sonstiges',
     },
-    fields: {
-      item: 'Gegenstand',
-      ticket: 'Ticket',
-      description: 'Beschreibung',
-      applicant: 'Erstellt von',
-      approver: 'Genehmigende Person',
-      owner: 'Verantwortlich',
-      status: 'Status',
-      createdAt: 'Erstellt',
-      submittedAt: 'Übermittelt',
-      decidedAt: 'Entschieden',
-      updatedAt: 'Aktualisiert',
-      comment: 'Kommentar',
-    },
-    empty: {
-      approverTitle: 'Ihnen sind keine Genehmigungen zugewiesen',
-      approverDescription: 'An Sie übermittelte Genehmigungen erscheinen hier.',
-      pendingTitle: 'Nichts wartet auf Sie',
-      pendingDescription:
-        'Die von Ihnen entschiedenen finden Sie unter „Alle Status“.',
-      showAll: 'Alle Status anzeigen',
-      mineTitle: 'Sie haben noch keine Genehmigung angefordert',
-      mineDescription:
-        'Braucht ein Ticket eine Erstattung, einen Rabatt oder etwas außerhalb Ihrer Befugnis, erstellen Sie daraus eine Genehmigung.',
-      allTitle: 'Noch keine Genehmigungen',
-      allDescription:
-        'Erstellen Sie aus einem Ticket eine Genehmigung für jemanden, der entscheiden darf.',
-      noCreate:
-        'Zum Erstellen von Genehmigungen ist eine Berechtigung nötig; fragen Sie einen Administrator.',
-      noView:
-        'Sie können noch keine Genehmigungen ansehen oder erstellen; fragen Sie einen Administrator.',
-    },
-    detail: {
-      title: 'Genehmigung',
-      noDescription: 'Keine Beschreibung.',
-      noDescriptionEditable:
-        'Keine Beschreibung. Doppelklicken, um eine hinzuzufügen.',
-      editDescription: 'Beschreibung bearbeiten',
-      changeTicket: 'Verknüpftes Ticket ändern',
-      changeTicketShort: 'Ändern',
-      ticketLocked: 'Nur ein Entwurf kann zu einem anderen Ticket wechseln.',
-      result: 'Entscheidung',
-      waiting: 'Wartet auf {{name}}',
-      waitingNoApprover: 'Wartet auf eine Entscheidung',
-      withdrawnLine: 'Zurückgezogen von {{name}} am {{time}}',
-      history: 'Verlauf',
-      info: 'Details',
-      reloadFailed:
-        'Aktualisieren nicht möglich; die Anzeige ist möglicherweise veraltet.',
-      someone: 'Jemand',
-    },
-    approverHint: {
-      matching: 'Einstellung der genehmigenden Personen wird gelesen…',
-      ruleFailed:
-        'Die Einstellung der genehmigenden Personen konnte nicht gelesen werden.',
-    },
-    actions: {
-      submit: 'Zur Genehmigung übermitteln',
-      approve: 'Genehmigen',
-      reject: 'Ablehnen',
-      withdraw: 'Zurückziehen',
-      saveDraft: 'Entwurf speichern',
-    },
-    submitBlocked: {
-      description: 'Fügen Sie zuerst eine Beschreibung hinzu',
-    },
-    submitConfirm: {
-      title: 'Genehmigung „{{number}}“ übermitteln?',
-      description:
-        'Solange sie aussteht, kann sie nicht geändert, aber zurückgezogen werden.',
-      noApprover:
-        'Keine genehmigende Person festgelegt: Bearbeiten Sie die Genehmigung und wählen Sie eine.',
-      noDescription: 'Fügen Sie zuerst eine Beschreibung hinzu.',
-      loadFailed:
-        'Die genehmigende Person konnte nicht gelesen werden. Versuchen Sie es erneut.',
-      edit: 'Bearbeiten',
-      confirm: 'Übermitteln',
-    },
-    approveDialog: {
-      title: '„{{number}}“ genehmigen',
-    },
-    rejectDialog: {
-      title: '„{{number}}“ ablehnen',
-      reason: 'Grund',
-      reasonRequired: 'Geben Sie einen Grund ein',
-    },
-    commentTooLong: 'Verwenden Sie höchstens {{max}} Zeichen',
-    withdrawConfirm: {
-      title: 'Genehmigung „{{number}}“ zurückziehen?',
-      description:
-        'Die genehmigende Person kann sie dann nicht mehr genehmigen oder ablehnen. Sie können sie ändern und erneut übermitteln oder löschen.',
-    },
-    delete: {
-      title: 'Genehmigung „{{number}}“ löschen?',
-      description:
-        'Eine gelöschte Genehmigung kann nicht wiederhergestellt werden.',
-      done: 'Genehmigung „{{number}}“ gelöscht',
-      gone: 'Genehmigung „{{number}}“ wurde bereits gelöscht.',
-      notDraft:
-        'Diese Genehmigung wurde übermittelt und kann nicht mehr gelöscht werden.',
-      failed: 'Löschen nicht möglich. Versuchen Sie es später erneut.',
-    },
-    toast: {
-      saved: 'Entwurf „{{number}}“ gespeichert',
-      submitted: '„{{number}}“ an {{name}} übermittelt',
-      submittedNoName: '„{{number}}“ übermittelt',
-      approved: '„{{number}}“ genehmigt',
-      rejected: '„{{number}}“ abgelehnt',
-      withdrawn: '„{{number}}“ zurückgezogen',
-      changed: 'Die Genehmigung wurde gerade geändert und neu geladen.',
-      linkCopied: 'Genehmigungslink kopiert',
-    },
-    form: {
-      newTitle: 'Neue Genehmigung',
-      editTitle: 'Genehmigung „{{number}}“ bearbeiten',
-      ticketRequired: 'Wählen Sie ein Ticket',
-      itemRequired: 'Wählen Sie einen Gegenstand',
-      descriptionRequired:
-        'Fügen Sie vor dem Übermitteln eine Beschreibung hinzu',
-      approverRequired:
-        'Wählen Sie vor dem Übermitteln eine genehmigende Person',
-      approverSelf: 'Sie können Ihre eigene Anfrage nicht genehmigen',
-      approverInvalid:
-        'Diese Person kann nicht genehmigen; wählen Sie jemand anderen',
-      approverNotConfigured:
-        'Wählen Sie eine der für diesen Gegenstand festgelegten genehmigenden Personen',
-      itemDisabled:
-        'Dieser Gegenstand ist deaktiviert; wählen Sie einen anderen',
-      ticketPlaceholder: 'Nach Ticketnummer oder Titel suchen…',
-      itemPlaceholder: 'Gegenstand auswählen',
-      approverPlaceholder: 'Nach Namen suchen…',
-      approverInline: 'Genehmigende Person auswählen',
-      descriptionPlaceholder: 'Beschreibung hinzufügen…',
-      noOwner: 'Das Ticket hat noch keinen Verantwortlichen',
-      ownerFromTicket: 'Wird angezeigt, sobald ein Ticket gewählt ist',
-      ownerLocked:
-        'Verantwortlich für eine Genehmigung ist der Verantwortliche ihres Tickets',
-      itemsLoading: 'Gegenstände werden geladen…',
-      itemsFailed: 'Die Genehmigungsgegenstände konnten nicht geladen werden.',
-      itemDisabledSuffix: '{{name}} (deaktiviert)',
-      notDraft:
-        'Diese Genehmigung wurde übermittelt und kann nicht mehr geändert werden.',
-      editForbidden:
-        'Nur die anfordernde Person kann einen Entwurf oder eine zurückgezogene Genehmigung ändern.',
-      forbidden: 'Sie können diese Genehmigung nicht ändern.',
-      ticketDenied: 'Sie können für dieses Ticket keine Genehmigung erstellen.',
-      failed: 'Nicht gespeichert. Versuchen Sie es später erneut.',
-    },
-    error: {
-      notFound: 'Diese Genehmigung existiert nicht oder wurde gelöscht.',
-      forbidden: 'Sie können diese Genehmigung nicht ansehen.',
-      decideForbidden: 'Sie können über diese Genehmigung nicht entscheiden.',
-      failed: 'Das hat nicht geklappt. Versuchen Sie es später erneut.',
-    },
-    history: {
-      create: '{{actor}} hat den Entwurf erstellt',
-      submit: '{{actor}} hat sie an {{approver}} übermittelt',
-      submitNoApprover: '{{actor}} hat sie übermittelt',
-      approve: '{{actor}} hat sie genehmigt',
-      reject: '{{actor}} hat sie abgelehnt',
-      withdraw: '{{actor}} hat sie zurückgezogen',
-      ticketChanged:
-        '{{actor}} hat sie zu einem anderen Ticket verschoben: {{from}} → {{to}}',
-      itemChanged: '{{actor}} hat den Gegenstand geändert: {{from}} → {{to}}',
-      approverChanged:
-        '{{actor}} hat die genehmigende Person geändert: {{from}} → {{to}}',
-      approverSet: '{{actor}} hat {{to}} als genehmigende Person festgelegt',
-      approverCleared: '{{actor}} hat die genehmigende Person entfernt',
-      descriptionChanged: '{{actor}} hat die Beschreibung geändert',
-      comment: 'Kommentar: {{comment}}',
-    },
     card: {
       title: 'Genehmigungen',
-      empty: 'Noch keine Genehmigungen.',
+      start: 'Genehmigung beantragen',
+      startFailed:
+        'Die Genehmigung konnte nicht beantragt werden. Versuchen Sie es erneut.',
       failed: 'Die Genehmigungen konnten nicht geladen werden.',
-      approverLine: 'Genehmigende Person: {{name}}',
-      copyLink: 'Genehmigungslink kopieren',
-      applicantLine: 'Angefordert von {{name}}',
-    },
-    lifecycle: {
-      created: 'Erstellt',
-      states: {
-        draft: 'Entwurf',
-        pending: 'Ausstehend',
-        approved: 'Genehmigt',
-        rejected: 'Abgelehnt',
-        withdrawn: 'Zurückgezogen',
-      },
-      transitions: {
-        submit: 'Übermitteln',
-        approve: 'Genehmigen',
-        reject: 'Ablehnen',
-        withdraw: 'Zurückziehen',
-      },
+      empty: 'Noch keine Genehmigungen.',
     },
   },
   tags: {
@@ -5156,12 +4925,6 @@ const deDE: AppResource = {
         'Aufgaben von nicht erledigt zu erledigt und wieder geöffnet.',
       diagramLabel: 'Diagramm der Aufgabenbearbeitung',
     },
-    approvals: {
-      title: 'Genehmigungsprozess',
-      description:
-        'Genehmigungen gehen vom Entwurf zu ausstehend, dann zu genehmigt, abgelehnt oder zurückgezogen. Die genehmigende Person wird beim Übermitteln über die Einstellung der genehmigenden Personen bestimmt.',
-      diagramLabel: 'Diagramm des Genehmigungsprozesses',
-    },
     empty: 'Noch keine Workflows',
     definitions: {
       detailTitle: 'Workflow-Details',
@@ -5180,7 +4943,6 @@ const deDE: AppResource = {
     executions: {
       workflowFilter: 'Workflow',
       task: 'Aufgabe',
-      approval: 'Genehmigung',
       detailTitle: 'Ausführungsdetails',
       empty: {
         title: 'Noch keine Ausführungen',
@@ -5233,14 +4995,8 @@ const deDE: AppResource = {
       groups: {
         waitingCustomer: 'Warten auf den Kunden',
         reopening: 'Wiederöffnen',
-        approvers: 'Genehmigende Personen',
       },
       enabled: 'Aktiviert',
-      approversDescription:
-        'Legen Sie für jeden Gegenstand Personen oder Rollen fest: Eine Person entscheidet allein; aus mehreren wählt die anfordernde Person eine; ist niemand festgelegt, wählt die anfordernde Person beliebig. Eine Änderung gilt für danach erstellte Genehmigungen.',
-      approversPlaceholder: 'Personen oder Rollen auswählen',
-      approversNone: 'Nicht festgelegt: Die anfordernde Person wählt',
-      optionGroups: { role: 'Rollen', user: 'Personen' },
       remindAfterDays: 'Verantwortlichen erinnern nach',
       closeAfterDays: 'Schließen nach',
       closeAfterRemind:
@@ -5286,7 +5042,6 @@ const deDE: AppResource = {
     categories: {
       tickets: 'Tickets',
       tasks: 'Aufgaben',
-      approvals: 'Genehmigungen',
       agents: 'Agenten',
       sources: 'Kanäle und Dokumente',
     },
@@ -5301,9 +5056,6 @@ const deDE: AppResource = {
       taskAssigned: 'Aufgabe Ihnen zugewiesen',
       taskMentioned: 'In einer Aufgabe erwähnt',
       taskSyncFailed: 'Aufgabe hat ihr Issue verloren',
-      approvalRequested: 'Genehmigung wartet auf Sie',
-      approvalDecided: 'Über Genehmigung entschieden',
-      approvalCommented: 'Kommentar zu einer Genehmigung',
       agentRunFailed: 'Agent konnte nicht arbeiten',
       agentHandoff: 'Agent übergibt',
       knowledgeSyncFailed: 'Dokumentsynchronisierung fehlgeschlagen',
@@ -5329,12 +5081,6 @@ const deDE: AppResource = {
       taskMentioned: 'Wenn jemand Sie in einem Aufgabenkommentar mit @ erwähnt',
       taskSyncFailed:
         'Wenn eine Aufgabe, für die Sie verantwortlich sind, ihr GitHub-Issue oder ihren Pull Request nicht mehr lesen kann',
-      approvalRequested:
-        'Wenn jemand eine Genehmigung übermittelt, über die Sie entscheiden',
-      approvalDecided:
-        'Wenn eine von Ihnen übermittelte Genehmigung genehmigt oder abgelehnt wird',
-      approvalCommented:
-        'Wenn jemand eine Genehmigung kommentiert, die Sie übermittelt haben oder über die Sie entscheiden',
       agentRunFailed:
         'Wenn der Agent an einem Ticket, für das Sie verantwortlich sind, nicht arbeiten konnte oder sein Modell nicht aufrufen kann',
       agentHandoff:
@@ -5355,10 +5101,6 @@ const deDE: AppResource = {
       taskAssigned: 'Der neue Verantwortliche der Aufgabe',
       taskMentioned: 'Der erwähnte Kollege',
       taskSyncFailed: 'Der Verantwortliche der Aufgabe',
-      approvalRequested: 'Die genehmigenden Personen',
-      approvalDecided: 'Wer die Genehmigung übermittelt hat',
-      approvalCommented:
-        'Anfordernde und genehmigende Personen der Genehmigung, außer der kommentierenden',
       agentRunFailed: 'Der Verantwortliche des Tickets',
       agentHandoff: 'Der Verantwortliche des Tickets',
       knowledgeSyncFailed: 'Wer die Quelle zuletzt gespeichert hat',
@@ -5366,11 +5108,11 @@ const deDE: AppResource = {
     },
   },
   supportInbox: {
+    someone: 'Jemand',
     withFiles_one: ' (mit {{count}} Datei)',
     withFiles_other: ' (mit {{count}} Dateien)',
     filesOnly_one: 'hat {{count}} Datei gesendet',
     filesOnly_other: 'hat {{count}} Dateien gesendet',
-    approval: { open: 'Genehmigung öffnen' },
     objects: { task: 'Aufgabe' },
     body: {
       recent: 'Letzte Aktivität',
@@ -5380,13 +5122,11 @@ const deDE: AppResource = {
       gone: {
         ticket: 'Dieses Ticket wurde gelöscht.',
         task: 'Diese Aufgabe wurde gelöscht.',
-        approval: 'Diese Genehmigung wurde gelöscht.',
         service: 'Diese Leistung wurde vom Unternehmen entfernt.',
       },
       forbidden: {
         ticket: 'Sie können dieses Ticket nicht mehr ansehen.',
         task: 'Sie können diese Aufgabe nicht mehr ansehen.',
-        approval: 'Sie können diese Genehmigung nicht mehr ansehen.',
         company: 'Sie können dieses Unternehmen nicht mehr ansehen.',
       },
     },
@@ -5493,20 +5233,6 @@ const deDE: AppResource = {
       serviceExpiring: {
         label: 'Leistung endet bald',
         sentence: 'Endet am {{date}}',
-      },
-      approvalCommented: {
-        label: 'Kommentar zu einer Genehmigung',
-        byActor: '{{actor}}: {{comment}}',
-      },
-      approvalRequested: {
-        label: 'Genehmigung wartet auf mich',
-        byActor: '{{actor}} hat sie Ihnen zur Entscheidung übermittelt',
-      },
-      approvalDecided: {
-        label: 'Über Genehmigung entschieden',
-        approved: 'Genehmigt von {{approver}}',
-        rejected: 'Abgelehnt von {{approver}}: {{reason}}',
-        rejectedNoReason: 'Abgelehnt von {{approver}}',
       },
     },
   },
@@ -5936,16 +5662,14 @@ const deDE: AppResource = {
   globalSearch: {
     label: 'Alles durchsuchen',
     nav: 'Suche',
-    placeholder:
-      'Tickets, Aufgaben, Genehmigungen, Unternehmen und Kontakte suchen…',
-    hint: 'Tickets, Aufgaben, Genehmigungen, Unternehmen und Kontakte nach Nummer, Titel oder Name suchen.',
+    placeholder: 'Tickets, Aufgaben, Unternehmen und Kontakte suchen…',
+    hint: 'Tickets, Aufgaben, Unternehmen und Kontakte nach Nummer, Titel oder Name suchen.',
     searching: 'Wird gesucht…',
     noResults: 'Nichts passt zu „{{q}}“',
     showAll: 'Alle in {{list}} anzeigen',
     groups: {
       tickets: 'Tickets',
       tasks: 'Aufgaben',
-      approvals: 'Genehmigungen',
       companies: 'Unternehmen',
       contacts: 'Kontakte',
     },

@@ -1,0 +1,22 @@
+{
+  "approval.name": "업무 승인",
+  "category.support": "지원",
+  "node.supervisor": "슈퍼바이저",
+  "field.item": "승인 항목",
+  "field.amount": "금액",
+  "field.description": "설명",
+  "field.attachments": "첨부 파일",
+  "field.ticketNumber": "티켓",
+  "field.ticketTitle": "티켓 제목",
+  "help.description": "고객에게 필요한 것과 구매한 서비스를 넘어서는 이유.",
+  "option.item.refund": "환불",
+  "option.item.discount": "할인",
+  "option.item.extendService": "서비스 연장",
+  "option.item.outOfScope": "범위 외 지원",
+  "option.item.other": "기타",
+  "error.noTicket": "업무 승인은 티켓에서 시작하세요.",
+  "error.ticketGone": "티켓이 없거나 열 권한이 없습니다.",
+  "error.ticketMerged": "이 티켓은 다른 티켓에 병합되었습니다. 그 티켓에서 승인을 요청하세요.",
+  "hook.link.title": "티켓 연결",
+  "hook.record.title": "티켓에 기록"
+}

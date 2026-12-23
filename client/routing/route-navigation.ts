@@ -289,3 +289,91 @@ export function filterRouteTree(
       : [];
   });
 }
+
+// Application change (`.agents/rules/shell.md`): a route's independent sidebar (`route.sidebar`), from the 3.0.0-beta.11
+// template's `route-navigation.ts`, without its `sidebarMenus` configuration, which this application does not have.
+
+/** The route whose independent sidebar the location is inside, the way `layout: 'fullWidth'` is found. */
+export function findActiveRouteSidebar(
+  routes: readonly AppClientRegisteredRoute[],
+  pathname: string,
+): AppClientRegisteredRoute | undefined {
+  return matchRouteTree(routes, pathname)?.find(({ route }) => route.sidebar)
+    ?.route;
+}
+
+/**
+ * The main menu's view of routes with an independent sidebar: each stays one entry without its children, which live in
+ * its own sidebar. A group, having no page of its own, leads to the first page of its subtree the viewer may open.
+ */
+export function collapseRouteSidebars(
+  items: readonly RouteNavigationItem[],
+): RouteNavigationItem[] {
+  return items.flatMap((item) => {
+    if (item.route.sidebar === undefined) {
+      const children = collapseRouteSidebars(item.children);
+      return [
+        children.every((child, index) => child === item.children[index])
+          ? item
+          : { ...item, children },
+      ];
+    }
+    if (item.route.componentLoader) return [{ ...item, children: [] }];
+    const target = firstNavigationPage(item.children);
+    if (!target) return [];
+    return [
+      {
+        ...item,
+        route: Object.freeze({
+          ...item.route,
+          path: target.path,
+          componentLoader: target.componentLoader,
+        }),
+        children: [],
+      },
+    ];
+  });
+}
+
+/**
+ * The permission-filtered entries of a route's independent sidebar: its own subtree, the route itself excluded. A page
+ * hides everything below it, so the sidebar is empty when the viewer may not open the route or any of its ancestors.
+ */
+export function buildRouteSidebarNavigation(
+  sidebarRoute: AppClientRegisteredRoute,
+  denied: ReadonlySet<string>,
+  routes: readonly AppClientRegisteredRoute[],
+): RouteNavigationItem[] {
+  const ancestry = findRouteAncestry(routes, sidebarRoute.id) ?? [sidebarRoute];
+  if (ancestry.some((route) => denied.has(routeKey(route)))) return [];
+  // An optional entry, such as the page the sidebar's primary action opens, is not listed again.
+  return stripOptionalRouteItems(
+    visibleRouteNavigation(sidebarRoute.children ?? EMPTY_ARRAY, denied),
+  );
+}
+
+/** A registered route by its `id` and the routes above it, outermost first. */
+function findRouteAncestry(
+  routes: readonly AppClientRegisteredRoute[],
+  id: string,
+): AppClientRegisteredRoute[] | undefined {
+  for (const route of routes) {
+    if (route.id === id) return [route];
+    const nested = findRouteAncestry(route.children ?? EMPTY_ARRAY, id);
+    if (nested) return [route, ...nested];
+  }
+  return undefined;
+}
+
+/** A registered route by its `id`, at any depth. */
+export function findRouteById(
+  routes: readonly AppClientRegisteredRoute[],
+  id: string,
+): AppClientRegisteredRoute | undefined {
+  for (const route of routes) {
+    if (route.id === id) return route;
+    const nested = findRouteById(route.children ?? EMPTY_ARRAY, id);
+    if (nested) return nested;
+  }
+  return undefined;
+}

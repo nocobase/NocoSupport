@@ -1,0 +1,8 @@
+{
+  "name": "approval.name",
+  "icon": "badge-check",
+  "category": "category.support",
+  "title": "#{{ticketNumber}} {{ticketTitle}}",
+  "summary": ["item", "amount", "ticketNumber"],
+  "startFormOrder": ["item", "amount", "description", "attachments"]
+}

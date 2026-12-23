@@ -88,30 +88,10 @@ const ruRU: AppServerResource = {
       title: '{{label}}: просрочено — {{timer}}',
       body: '{{title}}',
     },
-    approvalRequested: {
-      title: '{{actor}} просит вас принять решение: {{label}}',
-      body: '{{item}}',
-    },
-    approvalDecided: {
-      title: '{{label}}: {{outcome}}',
-      body: '{{item}} · {{actor}}',
-    },
-    approvalCommented: {
-      title: '{{actor}} комментирует {{label}}',
-      body: '{{comment}}',
-    },
-    outcomes: { approved: 'одобрено', rejected: 'отклонено' },
     timers: {
       firstResponse: 'первый ответ',
       nextResponse: 'следующий ответ',
       resolution: 'решение',
-    },
-    approvalItems: {
-      refund: 'Возврат средств',
-      discount: 'Скидка',
-      extendService: 'Продление услуги',
-      outOfScope: 'Работы вне объёма услуг',
-      other: 'Другое',
     },
     someone: 'Кто-то',
   },

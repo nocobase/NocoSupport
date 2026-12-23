@@ -3,18 +3,18 @@
  * Support's model (server/support/resources.ts and the permission sets its seeds create):
  *
  * - The administrator holds the root set: everything.
- * - A support supervisor works on every record and every settings page, but decides only the approvals assigned to
- *   them (`support.approvalsAssigned`).
- * - A support agent sees and handles every ticket, edits every company and contact but deletes none, handles only the
- *   tasks they own or created (`support.tasksInvolved`) and deletes only their own approval drafts
- *   (`support.approvalsApplied`); they neither assign nor delete tickets.
+ * - A support supervisor works on every record and every settings page.
+ * - A support agent sees and handles every ticket, edits every company and contact but deletes none, and handles only
+ *   the tasks they own or created (`support.tasksInvolved`); they neither assign nor delete tickets.
+ * - Approvals are the approvals plugin's (`approvals/support-request/`), which decides who starts and decides them; the
+ *   dataset holds none.
  * - A person with only Member holds no support access at all.
  * - A customer signs in to the portal with an account of their contact, which holds no role: the portal authorizes by
  *   that link alone (server/routes/support/portal.ts). A contact sees their own tickets, and their company's when the
  *   company shares tickets (`shareTickets`).
  *
- * Each identity is the nearest outsider of the next: a second supervisor for the approval assigned to the first, a
- * second agent for the first one's task and draft, a colleague in the same company for a customer's ticket when the
+ * Each identity is the nearest outsider of the next: a second supervisor beside the first, a second agent for the
+ * first one's task, a colleague in the same company for a customer's ticket when the
  * company does not share tickets, and another company's customer for a company that does.
  */
 
@@ -56,20 +56,19 @@ export const QUALITY_STAFF: readonly StaffSpec[] = [
   {
     key: 'supervisor',
     roles: ['support-supervisor'],
-    purpose:
-      'Support supervisor: every record and settings page; decides the approvals assigned to them.',
+    purpose: 'Support supervisor: every record and settings page.',
   },
   {
     key: 'otherSupervisor',
     roles: ['support-supervisor'],
     purpose:
-      'A second support supervisor: the nearest outsider for deciding the approval assigned to the first.',
+      'A second support supervisor: the nearest outsider for the first one’s own task.',
   },
   {
     key: 'agent',
     roles: ['support-agent'],
     purpose:
-      'Support agent: handles every ticket, edits companies and contacts, handles only their own tasks and deletes only their own approval drafts.',
+      'Support agent: handles every ticket, edits companies and contacts, and handles only their own tasks.',
   },
   {
     key: 'otherAgent',
@@ -119,14 +118,12 @@ export const QUALITY_CUSTOMERS: readonly CustomerSpec[] = [
   },
 ];
 
-/** The staff who own a task each, and the agent who applies for the two approvals. */
+/** The staff who own a task each. */
 export const TASK_OWNERS: readonly StaffKey[] = [
   'supervisor',
   'agent',
   'otherAgent',
 ];
-export const APPLICANT: StaffKey = 'agent';
-export const APPROVER: StaffKey = 'supervisor';
 
 /** The operations that end the acting session, each given its own person. */
 export const QUALITY_DISPOSABLE_OPERATIONS = [
@@ -146,7 +143,7 @@ const keysWith = (role: string) =>
   );
 const supervisors = keysWith('support-supervisor');
 
-/** Everyone with a support role, who views every ticket, task, approval, company and contact. */
+/** Everyone with a support role, who views every ticket, task, company and contact. */
 export function staffReaders(): StaffKey[] {
   return QUALITY_STAFF.filter((spec) => spec.key !== 'member').map(
     (spec) => spec.key,
@@ -161,11 +158,6 @@ export function managers(): StaffKey[] {
 /** Who handles a task `owner` owns and created: the managers, and its owner. */
 export function taskHandlers(owner: StaffKey): StaffKey[] {
   return [...new Set([...managers(), owner])];
-}
-
-/** Who deletes a draft `applicant` applied for: the managers, and its applicant. */
-export function draftDeleters(applicant: StaffKey): StaffKey[] {
-  return [...new Set([...managers(), applicant])];
 }
 
 /** Who reads a ticket in the portal: its contact, and every colleague when the company shares tickets. */

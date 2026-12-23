@@ -42,6 +42,7 @@ import jira from '@nocobase/app-plugin-jira/client';
 import nocobaseStudio from '@nocobase/app-plugin-nocobase-studio/client';
 import messaging from '@nocobase/app-plugin-messaging/client';
 import demoMode from '@nocobase/app-plugin-demo-mode/client';
+import approvals from '@nocobase/app-plugin-approvals/client';
 
 // Array order is contribution order. A plugin is enabled by appearing in this
 // list; removing its entry and its import disables it.
@@ -91,6 +92,7 @@ const clientPlugins: AppClientPlugins = defineClientPlugins([
   demoMode(),
   // System settings › Appearance: the title, logos, icon, watermark and the defaults everyone starts with.
   config(),
+  approvals(),
 ]);
 
 export default clientPlugins;

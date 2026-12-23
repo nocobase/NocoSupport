@@ -10,7 +10,7 @@ import {
 
 /**
  * Above the staff shell (`client/routing/app-router.tsx`): gives the sidebar its counts — My tickets' and All
- * tickets' views of work, Tasks, Approvals, Pending mail, the web form's requests and Knowledge gaps, read together
+ * tickets' views of work, Tasks, Pending mail, the web form's requests and Knowledge gaps, read together
  * in one request (`useNavigationCounts`) — and each group channel's. The events that change them are watched here
  * once, on every staff page (`useNavigationCountsLive`). The inbox's own refresh runs in the in-app plugin's header
  * badge, which is mounted for as long as the person is signed in.

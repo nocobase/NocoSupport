@@ -1,0 +1,7 @@
+{
+  "refund": {
+    "item": "refund",
+    "amount": 1200,
+    "description": "Refund the March fee."
+  }
+}

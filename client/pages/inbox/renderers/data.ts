@@ -21,9 +21,6 @@ export const NOTICE_TYPES = [
   'ticketTaskCompleted',
   // No longer sent (2026-11-30), as `taskDueSoon`.
   'serviceExpiring',
-  'approvalRequested',
-  'approvalDecided',
-  'approvalCommented',
   'ticketReplyUndelivered',
   'taskSyncFailed',
   'agentRunFailed',

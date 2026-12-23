@@ -2801,7 +2801,6 @@ const idID: AppResource = {
     tags: 'Tag',
     workflows: 'Manajemen alur kerja',
     tasks: 'Tugas',
-    approvals: 'Persetujuan',
     assignmentRules: 'Aturan penugasan',
     channelNotifications: 'Push tiket',
     demoData: 'Data demo',
@@ -2813,8 +2812,7 @@ const idID: AppResource = {
         'Kepada siapa tiket baru diberikan, berdasarkan perusahaan, layanan, sumber, atau tagnya.',
       channelNotifications:
         'Posting tiket baru, yang melanggar SLA, dan yang belum ditugaskan ke kanal obrolan tim Anda.',
-      workflows:
-        'Alur kerja tiket, tugas, dan persetujuan, serta setiap eksekusinya.',
+      workflows: 'Alur kerja tiket dan tugas, serta setiap eksekusinya.',
       channels:
         'Cara pelanggan mengirim tiket: email, aplikasi obrolan, formulir web, API, dan lainnya.',
       connections:
@@ -2868,19 +2866,15 @@ const idID: AppResource = {
       services: 'Katalog layanan',
       tickets: 'Tiket',
       tasks: 'Tugas',
-      approvals: 'Persetujuan',
     },
     companies: { title: 'Perusahaan' },
     contacts: { title: 'Kontak' },
     companyServices: { title: 'Layanan milik pelanggan' },
     tickets: { title: 'Tiket' },
     tasks: { title: 'Tugas' },
-    approvals: { title: 'Persetujuan' },
     recordAccess: {
       ticketsInvolved: 'Tiket yang mereka tangani atau ikuti',
       tasksInvolved: 'Tugas yang mereka tangani atau buat',
-      approvalsAssigned: 'Persetujuan yang ditugaskan kepada mereka',
-      approvalsApplied: 'Persetujuan yang mereka ajukan',
     },
     actions: {
       connect: 'Hubungkan kotak surat',
@@ -2942,15 +2936,6 @@ const idID: AppResource = {
         handle:
           'Mengedit tugas, mengganti penanggung jawab dan status, serta menambah catatan dan tautan, dalam cakupan yang dipilih.',
         delete: 'Menghapus tugas.',
-      },
-      approvals: {
-        view: 'Membuka persetujuan dan melihat nomor serta judul tiket masing-masing. Membuka tiket memerlukan Lihat pada Tiket.',
-        create:
-          'Mengajukan persetujuan, mengedit dan mengirim draf serta persetujuan yang ditarik milik sendiri, dan menarik persetujuan sendiri yang menunggu keputusan.',
-        decide:
-          'Menyetujui atau menolak persetujuan dalam cakupan yang dipilih.',
-        delete:
-          'Menghapus draf dan persetujuan yang ditarik dalam cakupan yang dipilih.',
       },
       companies: {
         view: 'Membuka perusahaan dan detailnya.',
@@ -3598,7 +3583,6 @@ const idID: AppResource = {
       contacts: 'Cari kontak',
       tickets: 'Cari tiket',
       tasks: 'Cari tugas',
-      approvals: 'Cari persetujuan',
       users: 'Cari pengguna',
       groups: 'Cari grup',
       mail: 'Cari surat',
@@ -3961,8 +3945,6 @@ const idID: AppResource = {
       taskStatusChanged:
         '{{actor}} memindahkan tugas {{task}}: {{from}} → {{to}}',
       taskDeleted: '{{actor}} menghapus tugas {{task}}',
-      approvalSubmitted:
-        '{{actor}} mengajukan persetujuan {{number}} ({{detail}}) kepada {{approver}}',
       approvalSubmittedNoApprover:
         '{{actor}} mengajukan persetujuan {{number}} ({{detail}})',
       approvalApproved: '{{actor}} menyetujui {{number}} ({{detail}})',
@@ -4687,42 +4669,15 @@ const idID: AppResource = {
     },
   },
   approvals: {
-    title: 'Persetujuan',
-    files: {
-      draftHint:
-        'Tambah atau hapus berkas di Edit; berkas tidak dapat diubah setelah diajukan.',
-      submitNote: 'Berkas ikut diajukan dan tidak dapat diubah setelahnya.',
-    },
     numberLabel: 'A-{{number}}',
-    composer: {
-      label: 'Komentar',
-      placeholder: 'Tulis komentar…',
-      send: 'Kirim komentar',
-      failed: 'Komentar tidak terkirim. Coba lagi.',
-      noFiles:
-        'Komentar pada persetujuan tidak menerima berkas: tambahkan dengan mengedit persetujuan.',
-    },
-    sorts: {
-      label: 'Urutkan',
-      'submittedAt:asc': 'Diajukan paling awal',
-      'submittedAt:desc': 'Diajukan paling akhir',
-      'updatedAt:desc': 'Baru diperbarui',
-      'number:desc': 'Terbaru',
-    },
-    views: {
-      label: 'Tampilan persetujuan',
-      approver: 'Ditugaskan kepada saya',
-      mine: 'Dibuat oleh saya',
-      all: 'Semua',
-    },
-    new: 'Persetujuan baru',
     status: {
-      all: 'Semua status',
       draft: 'Draf',
-      pending: 'Menunggu',
+      running: 'Menunggu',
+      returned: 'Dikembalikan',
       approved: 'Disetujui',
       rejected: 'Ditolak',
       withdrawn: 'Ditarik',
+      terminated: 'Dihentikan',
     },
     items: {
       refund: 'Pengembalian dana',
@@ -4731,192 +4686,12 @@ const idID: AppResource = {
       outOfScope: 'Dukungan di luar cakupan',
       other: 'Lainnya',
     },
-    fields: {
-      item: 'Item',
-      ticket: 'Tiket',
-      description: 'Deskripsi',
-      applicant: 'Dibuat oleh',
-      approver: 'Pemberi persetujuan',
-      owner: 'Penanggung jawab',
-      status: 'Status',
-      createdAt: 'Dibuat',
-      submittedAt: 'Diajukan',
-      decidedAt: 'Diputuskan',
-      updatedAt: 'Diperbarui',
-      comment: 'Komentar',
-    },
-    empty: {
-      approverTitle: 'Tidak ada persetujuan yang ditugaskan kepada Anda',
-      approverDescription:
-        'Persetujuan yang diajukan kepada Anda muncul di sini.',
-      pendingTitle: 'Tidak ada yang menunggu Anda',
-      pendingDescription: 'Yang sudah Anda putuskan ada di "Semua status".',
-      showAll: 'Tampilkan semua status',
-      mineTitle: 'Anda belum mengajukan persetujuan',
-      mineDescription:
-        'Jika tiket memerlukan pengembalian dana, diskon, atau apa pun di luar wewenang Anda, buat persetujuan dari tiket itu.',
-      allTitle: 'Belum ada persetujuan',
-      allDescription:
-        'Buat persetujuan dari tiket untuk orang yang berwenang memutuskan.',
-      noCreate:
-        'Membuat persetujuan memerlukan izin; tanyakan kepada administrator.',
-      noView:
-        'Anda belum dapat melihat atau membuat persetujuan; tanyakan kepada administrator.',
-    },
-    detail: {
-      title: 'Persetujuan',
-      noDescription: 'Tanpa deskripsi.',
-      noDescriptionEditable:
-        'Tanpa deskripsi. Klik dua kali untuk menambahkan.',
-      editDescription: 'Edit deskripsi',
-      changeTicket: 'Ubah tiket tertaut',
-      changeTicketShort: 'Ubah',
-      ticketLocked: 'Hanya draf yang dapat dipindahkan ke tiket lain.',
-      result: 'Keputusan',
-      waiting: 'Menunggu {{name}}',
-      waitingNoApprover: 'Menunggu keputusan',
-      withdrawnLine: 'Ditarik oleh {{name}} pada {{time}}',
-      history: 'Riwayat',
-      info: 'Detail',
-      reloadFailed:
-        'Tidak dapat dimuat ulang; yang Anda lihat mungkin sudah usang.',
-      someone: 'Seseorang',
-    },
-    approverHint: {
-      matching: 'Membaca pengaturan pemberi persetujuan…',
-      ruleFailed: 'Pengaturan pemberi persetujuan tidak dapat dibaca.',
-    },
-    actions: {
-      submit: 'Ajukan persetujuan',
-      approve: 'Setujui',
-      reject: 'Tolak',
-      withdraw: 'Tarik',
-      saveDraft: 'Simpan draf',
-    },
-    submitBlocked: {
-      description: 'Tambahkan deskripsi terlebih dahulu',
-    },
-    submitConfirm: {
-      title: 'Ajukan persetujuan "{{number}}"?',
-      description:
-        'Tidak dapat diubah selama menunggu, tetapi Anda dapat menariknya.',
-      noApprover:
-        'Belum ada pemberi persetujuan: edit persetujuan dan pilih salah satu.',
-      noDescription: 'Tambahkan deskripsi terlebih dahulu.',
-      loadFailed: 'Pemberi persetujuan tidak dapat dibaca. Coba lagi.',
-      edit: 'Edit',
-      confirm: 'Ajukan',
-    },
-    approveDialog: {
-      title: 'Setujui "{{number}}"',
-    },
-    rejectDialog: {
-      title: 'Tolak "{{number}}"',
-      reason: 'Alasan',
-      reasonRequired: 'Masukkan alasan',
-    },
-    commentTooLong: 'Gunakan maksimal {{max}} karakter',
-    withdrawConfirm: {
-      title: 'Tarik persetujuan "{{number}}"?',
-      description:
-        'Pemberi persetujuan tidak dapat lagi menyetujui atau menolaknya. Anda dapat mengubahnya dan mengajukannya lagi, atau menghapusnya.',
-    },
-    delete: {
-      title: 'Hapus persetujuan "{{number}}"?',
-      description: 'Persetujuan yang dihapus tidak dapat dipulihkan.',
-      done: 'Persetujuan "{{number}}" dihapus',
-      gone: 'Persetujuan "{{number}}" sudah dihapus.',
-      notDraft: 'Persetujuan ini sudah diajukan dan tidak dapat dihapus lagi.',
-      failed: 'Tidak dapat menghapus. Coba lagi nanti.',
-    },
-    toast: {
-      saved: 'Draf "{{number}}" tersimpan',
-      submitted: '"{{number}}" diajukan kepada {{name}}',
-      submittedNoName: '"{{number}}" diajukan',
-      approved: '"{{number}}" disetujui',
-      rejected: '"{{number}}" ditolak',
-      withdrawn: '"{{number}}" ditarik',
-      changed: 'Persetujuan baru saja berubah; sudah dimuat ulang.',
-      linkCopied: 'Tautan persetujuan disalin',
-    },
-    form: {
-      newTitle: 'Persetujuan baru',
-      editTitle: 'Edit persetujuan "{{number}}"',
-      ticketRequired: 'Pilih tiket',
-      itemRequired: 'Pilih item',
-      descriptionRequired: 'Tambahkan deskripsi sebelum mengajukan',
-      approverRequired: 'Pilih pemberi persetujuan sebelum mengajukan',
-      approverSelf: 'Anda tidak dapat menyetujui permintaan Anda sendiri',
-      approverInvalid:
-        'Orang ini tidak dapat memberi persetujuan; pilih orang lain',
-      approverNotConfigured:
-        'Pilih salah satu pemberi persetujuan yang diatur untuk item ini',
-      itemDisabled: 'Item ini nonaktif; pilih yang lain',
-      ticketPlaceholder: 'Cari berdasarkan nomor atau judul tiket…',
-      itemPlaceholder: 'Pilih item',
-      approverPlaceholder: 'Cari berdasarkan nama…',
-      approverInline: 'Pilih pemberi persetujuan',
-      descriptionPlaceholder: 'Tambahkan deskripsi…',
-      noOwner: 'Tiket belum memiliki penanggung jawab',
-      ownerFromTicket: 'Ditampilkan setelah tiket dipilih',
-      ownerLocked:
-        'Penanggung jawab persetujuan adalah penanggung jawab tiketnya',
-      itemsLoading: 'Memuat item…',
-      itemsFailed: 'Item persetujuan tidak dapat dimuat.',
-      itemDisabledSuffix: '{{name}} (nonaktif)',
-      notDraft: 'Persetujuan ini sudah diajukan dan tidak dapat diubah lagi.',
-      editForbidden:
-        'Hanya pemohon yang dapat mengubah draf atau persetujuan yang ditarik.',
-      forbidden: 'Anda tidak dapat mengubah persetujuan ini.',
-      ticketDenied: 'Anda tidak dapat membuat persetujuan pada tiket ini.',
-      failed: 'Tidak tersimpan. Coba lagi nanti.',
-    },
-    error: {
-      notFound: 'Persetujuan ini tidak ada atau sudah dihapus.',
-      forbidden: 'Anda tidak dapat melihat persetujuan ini.',
-      decideForbidden: 'Anda tidak dapat menindaklanjuti persetujuan ini.',
-      failed: 'Gagal. Coba lagi nanti.',
-    },
-    history: {
-      create: '{{actor}} membuat draf',
-      submit: '{{actor}} mengajukannya kepada {{approver}}',
-      submitNoApprover: '{{actor}} mengajukannya',
-      approve: '{{actor}} menyetujuinya',
-      reject: '{{actor}} menolaknya',
-      withdraw: '{{actor}} menariknya',
-      ticketChanged:
-        '{{actor}} memindahkannya ke tiket lain: {{from}} → {{to}}',
-      itemChanged: '{{actor}} mengubah item: {{from}} → {{to}}',
-      approverChanged:
-        '{{actor}} mengganti pemberi persetujuan: {{from}} → {{to}}',
-      approverSet: '{{actor}} menetapkan pemberi persetujuan {{to}}',
-      approverCleared: '{{actor}} menghapus pemberi persetujuan',
-      descriptionChanged: '{{actor}} mengubah deskripsi',
-      comment: 'Komentar: {{comment}}',
-    },
     card: {
       title: 'Persetujuan',
-      empty: 'Belum ada persetujuan.',
+      start: 'Ajukan persetujuan',
+      startFailed: 'Persetujuan tidak dapat diajukan. Coba lagi.',
       failed: 'Persetujuan tidak dapat dimuat.',
-      approverLine: 'Pemberi persetujuan {{name}}',
-      copyLink: 'Salin tautan persetujuan',
-      applicantLine: 'Pemohon {{name}}',
-    },
-    lifecycle: {
-      created: 'Dibuat',
-      states: {
-        draft: 'Draf',
-        pending: 'Menunggu',
-        approved: 'Disetujui',
-        rejected: 'Ditolak',
-        withdrawn: 'Ditarik',
-      },
-      transitions: {
-        submit: 'Ajukan',
-        approve: 'Setujui',
-        reject: 'Tolak',
-        withdraw: 'Tarik',
-      },
+      empty: 'Belum ada persetujuan.',
     },
   },
   tags: {
@@ -5018,12 +4793,6 @@ const idID: AppResource = {
       description: 'Tugas dari belum selesai ke selesai, dan dibuka kembali.',
       diagramLabel: 'Diagram penanganan tugas',
     },
-    approvals: {
-      title: 'Proses persetujuan',
-      description:
-        'Persetujuan bergerak dari draf ke menunggu, lalu disetujui, ditolak, atau ditarik. Pemberi persetujuan dipilih berdasarkan pengaturan pemberi persetujuan saat diajukan.',
-      diagramLabel: 'Diagram proses persetujuan',
-    },
     empty: 'Belum ada alur kerja',
     definitions: {
       detailTitle: 'Detail alur kerja',
@@ -5042,7 +4811,6 @@ const idID: AppResource = {
     executions: {
       workflowFilter: 'Alur kerja',
       task: 'Tugas',
-      approval: 'Persetujuan',
       detailTitle: 'Detail eksekusi',
       empty: {
         title: 'Belum ada eksekusi',
@@ -5094,14 +4862,8 @@ const idID: AppResource = {
       groups: {
         waitingCustomer: 'Menunggu pelanggan',
         reopening: 'Pembukaan kembali',
-        approvers: 'Pemberi persetujuan',
       },
       enabled: 'Aktif',
-      approversDescription:
-        'Tentukan orang atau peran untuk setiap item: satu orang yang memutuskan; jika beberapa, pemohon memilih salah satu; jika tidak diatur, pemohon memilih siapa saja. Perubahan berlaku untuk persetujuan yang dibuat setelahnya.',
-      approversPlaceholder: 'Pilih orang atau peran',
-      approversNone: 'Tidak diatur: pemohon yang memilih',
-      optionGroups: { role: 'Peran', user: 'Orang' },
       remindAfterDays: 'Ingatkan penanggung jawab setelah',
       closeAfterDays: 'Tutup setelah',
       closeAfterRemind: 'Hari penutupan harus setelah pengingat.',
@@ -5145,7 +4907,6 @@ const idID: AppResource = {
     categories: {
       tickets: 'Tiket',
       tasks: 'Tugas',
-      approvals: 'Persetujuan',
       agents: 'Agent',
       sources: 'Saluran dan dokumen',
     },
@@ -5160,9 +4921,6 @@ const idID: AppResource = {
       taskAssigned: 'Tugas ditugaskan kepada Anda',
       taskMentioned: 'Disebut dalam tugas',
       taskSyncFailed: 'Tugas kehilangan issue-nya',
-      approvalRequested: 'Persetujuan menunggu Anda',
-      approvalDecided: 'Persetujuan diputuskan',
-      approvalCommented: 'Komentar pada persetujuan',
       agentRunFailed: 'Agent tidak dapat bekerja',
       agentHandoff: 'Agent mengalihkan',
       knowledgeSyncFailed: 'Sinkronisasi dokumen gagal',
@@ -5185,12 +4943,6 @@ const idID: AppResource = {
       taskMentioned: 'Saat seseorang menyebut Anda (@) dalam komentar tugas',
       taskSyncFailed:
         'Saat tugas yang Anda tangani tidak lagi dapat membaca issue atau pull request GitHub-nya',
-      approvalRequested:
-        'Saat seseorang mengajukan persetujuan yang Anda putuskan',
-      approvalDecided:
-        'Saat persetujuan yang Anda ajukan disetujui atau ditolak',
-      approvalCommented:
-        'Saat seseorang mengomentari persetujuan yang Anda ajukan atau putuskan',
       agentRunFailed:
         'Saat Agent tidak dapat menangani tiket Anda, atau tidak dapat memanggil modelnya',
       agentHandoff:
@@ -5211,10 +4963,6 @@ const idID: AppResource = {
       taskAssigned: 'Penanggung jawab baru tugas',
       taskMentioned: 'Rekan kerja yang disebut',
       taskSyncFailed: 'Penanggung jawab tugas',
-      approvalRequested: 'Para pemberi persetujuan',
-      approvalDecided: 'Orang yang mengajukan persetujuan',
-      approvalCommented:
-        'Pemohon dan pemberi persetujuan, kecuali yang berkomentar',
       agentRunFailed: 'Penanggung jawab tiket',
       agentHandoff: 'Penanggung jawab tiket',
       knowledgeSyncFailed: 'Orang yang terakhir menyimpan sumber',
@@ -5222,11 +4970,11 @@ const idID: AppResource = {
     },
   },
   supportInbox: {
+    someone: 'Seseorang',
     withFiles_one: ' (dengan {{count}} berkas)',
     withFiles_other: ' (dengan {{count}} berkas)',
     filesOnly_one: 'mengirim {{count}} berkas',
     filesOnly_other: 'mengirim {{count}} berkas',
-    approval: { open: 'Buka persetujuan' },
     objects: { task: 'Tugas' },
     body: {
       recent: 'Aktivitas terbaru',
@@ -5236,13 +4984,11 @@ const idID: AppResource = {
       gone: {
         ticket: 'Tiket ini sudah dihapus.',
         task: 'Tugas ini sudah dihapus.',
-        approval: 'Persetujuan ini sudah dihapus.',
         service: 'Layanan ini sudah dihapus dari perusahaan.',
       },
       forbidden: {
         ticket: 'Anda tidak dapat lagi melihat tiket ini.',
         task: 'Anda tidak dapat lagi melihat tugas ini.',
-        approval: 'Anda tidak dapat lagi melihat persetujuan ini.',
         company: 'Anda tidak dapat lagi melihat perusahaan ini.',
       },
     },
@@ -5349,20 +5095,6 @@ const idID: AppResource = {
       serviceExpiring: {
         label: 'Layanan segera berakhir',
         sentence: 'Berakhir pada {{date}}',
-      },
-      approvalCommented: {
-        label: 'Komentar persetujuan',
-        byActor: '{{actor}}: {{comment}}',
-      },
-      approvalRequested: {
-        label: 'Persetujuan menunggu saya',
-        byActor: '{{actor}} mengajukannya untuk Anda putuskan',
-      },
-      approvalDecided: {
-        label: 'Persetujuan diputuskan',
-        approved: 'Disetujui oleh {{approver}}',
-        rejected: 'Ditolak oleh {{approver}}: {{reason}}',
-        rejectedNoReason: 'Ditolak oleh {{approver}}',
       },
     },
   },
@@ -5786,15 +5518,14 @@ const idID: AppResource = {
   globalSearch: {
     label: 'Cari semuanya',
     nav: 'Cari',
-    placeholder: 'Cari tiket, tugas, persetujuan, perusahaan, dan kontak…',
-    hint: 'Cari tiket, tugas, persetujuan, perusahaan, dan kontak berdasarkan nomor, judul, atau nama.',
+    placeholder: 'Cari tiket, tugas, perusahaan, dan kontak…',
+    hint: 'Cari tiket, tugas, perusahaan, dan kontak berdasarkan nomor, judul, atau nama.',
     searching: 'Mencari…',
     noResults: 'Tidak ada yang cocok dengan “{{q}}”',
     showAll: 'Lihat semua di {{list}}',
     groups: {
       tickets: 'Tiket',
       tasks: 'Tugas',
-      approvals: 'Persetujuan',
       companies: 'Perusahaan',
       contacts: 'Kontak',
     },

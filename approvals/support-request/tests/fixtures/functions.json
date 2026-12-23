@@ -1,0 +1,6 @@
+{
+  "support.approvalTicket": {
+    "result": { "number": 1009, "title": "Export fails", "merged": false }
+  },
+  "support.recordApproval": { "result": { "recorded": true } }
+}

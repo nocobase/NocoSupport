@@ -44,7 +44,6 @@ export async function createWork(
   for (const [table, key] of [
     ['tickets', 'ticketNumber'],
     ['tasks', 'taskNumber'],
-    ['approvals', 'approvalNumber'],
   ] as const) {
     const rows = tables[table];
     const records: Row[] = [];

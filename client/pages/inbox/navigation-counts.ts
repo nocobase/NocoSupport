@@ -1,4 +1,4 @@
-import { useApiClient, useRealtimeTopic } from '@nocobase/app-client';
+import { useApiClient } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import {
   type Query,
@@ -11,7 +11,6 @@ import { useLocation } from 'react-router';
 
 import { useDataChange } from '#hooks/use-data-changes';
 
-import { useApprovalPermissions } from '../support/approvals/permissions.js';
 import {
   useIntakeChanged,
   useTasksChanged,
@@ -32,9 +31,6 @@ const REFRESH_MS = 60_000;
 // How long counts just read stay current when the viewer moves to another page: a redirect (Home to My tickets to its
 // first ticket) moves several times in a row and would otherwise read them once for each.
 const FRESH_MS = 10_000;
-
-/** The realtime topic the server tells an approver on when an approval enters or leaves their queue. */
-const SUPPORT_INBOX_TOPIC = 'support:inbox';
 
 const TICKET_VIEWS = [
   'tickets-unassigned',
@@ -242,7 +238,6 @@ function useCountNames(): readonly string[] | null {
     resource: { type: 'page', id: 'support.tasks' },
     action: 'access',
   });
-  const approvals = useApprovalPermissions();
   const mail = useCan({
     resource: { type: 'resource', id: 'support.pendingMail' },
     action: 'read',
@@ -256,17 +251,13 @@ function useCountNames(): readonly string[] | null {
     action: 'read.all',
   });
   if (
-    [mine, all, tasks, mail, forms, knowledge].some(
-      (grant) => grant.isPending,
-    ) ||
-    approvals.pending
+    [mine, all, tasks, mail, forms, knowledge].some((grant) => grant.isPending)
   )
     return null;
   return [
     ...(mine.can ? ['myTickets'] : []),
     ...(all.can ? TICKET_VIEWS : []),
     ...(tasks.can ? ['tasks'] : []),
-    ...(approvals.views.includes('approver') ? ['approvals'] : []),
     ...(mail.can ? ['pendingMail'] : []),
     ...(forms.can ? ['formRequests'] : []),
     ...(knowledge.can ? ['knowledgeGaps'] : []),
@@ -319,8 +310,7 @@ export function useRefreshNavigationCounts(
 }
 
 /**
- * Mounted once above the staff shell: reads the counts again when tickets, tasks, intake, knowledge gaps or the
- * approval queue change, on moving to another page when they were read more than FRESH_MS ago, so a change made on a
+ * Mounted once above the staff shell: reads the counts again when tickets, tasks, intake or knowledge gaps change, on moving to another page when they were read more than FRESH_MS ago, so a change made on a
  * page that did not announce it shows on the next one, and every minute.
  */
 export function useNavigationCountsLive(): void {
@@ -330,7 +320,6 @@ export function useNavigationCountsLive(): void {
   const refreshMail = useRefreshNavigationCounts(['pendingMail']);
   const refreshForms = useRefreshNavigationCounts(['formRequests']);
   const refreshGaps = useRefreshNavigationCounts(['knowledgeGaps']);
-  const refreshApprovals = useRefreshNavigationCounts(['approvals']);
   // Each topic watched only by who may see what it counts, as the server tells no one else on it.
   const names = useCountNames() ?? [];
   useTicketsChanged(
@@ -341,7 +330,6 @@ export function useNavigationCountsLive(): void {
   useIntakeChanged('mail', refreshMail, names.includes('pendingMail'));
   useIntakeChanged('forms', refreshForms, names.includes('formRequests'));
   useDataChange(['knowledgeGaps'], refreshGaps);
-  useRealtimeTopic(SUPPORT_INBOX_TOPIC, refreshApprovals);
   const queryClient = useQueryClient();
   const { pathname } = useLocation();
   const shownPathRef = useRef(pathname);

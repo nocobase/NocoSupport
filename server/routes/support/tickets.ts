@@ -50,7 +50,6 @@ import {
   type TicketDetailView,
 } from '../../support/tickets.js';
 import { type Priority } from '../../support/values.js';
-import { ticketApprovalCount } from './approval-access.js';
 import {
   fieldError,
   ListMeta,
@@ -63,6 +62,7 @@ import {
   userIdOf,
   type SupportEnv,
 } from './shared.js';
+import { ticketRefKey } from '../../support/approval-ref.js';
 import { linkedTaskCount } from './task-access.js';
 import {
   availableTransitions,
@@ -129,12 +129,11 @@ export async function detailFor(
     reachesTicketWith(deps.database, deletePolicy, id),
   ]);
   const runtime = deps.runtime();
-  const [available, days, taskCount, approvalCount] = await Promise.all([
+  const [available, days, taskCount] = await Promise.all([
     availableTransitions(runtime, id, userId, handle),
     // Only a done ticket shows until when it reopens: the others skip reading the lifecycle's parameters again.
     row.status === 'done' ? reopenWithinDays(runtime, row) : undefined,
     linkedTaskCount(deps.database, authz, { ticketId: id }),
-    ticketApprovalCount(deps.database, authz, id),
   ]);
   return ticketDetail(deps.database.connection(), row, {
     // Anyone who handles tickets may take one nobody owns, even one out of their reach until they do.
@@ -145,7 +144,6 @@ export async function detailFor(
       delete: deletable,
     },
     taskCount,
-    approvalCount,
     available,
     reopenWithinDays: days,
   });
@@ -476,10 +474,11 @@ export function ticketRoutes(deps: TicketRouteDeps): Hono<SupportEnv> {
             'TICKET_NOT_MANUAL',
             'Only a ticket entered by hand can be deleted; close this one instead.',
           );
+        // Any approvals plugin document on the ticket, drafts included (`server/support/approval-flow.ts`).
         const approval = await connection.query
-          .selectFrom('approvals')
+          .selectFrom('approvalFlowDocuments')
           .select('id')
-          .where('ticketId', '=', ticketId)
+          .where('refKey', '=', ticketRefKey(Number(row.number)))
           .executeTakeFirst();
         if (approval)
           throw precondition(

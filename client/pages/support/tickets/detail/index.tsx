@@ -67,11 +67,8 @@ import { useListData } from '#hooks/use-list-data';
 import { useMediaQuery } from '#hooks/use-media-query';
 import { useTitleAway } from '#hooks/use-title-away';
 
-import {
-  TICKET_APPROVALS_TITLE_ID,
-  TicketApprovalsCard,
-} from '../../approvals/ticket-card.js';
 import { DeleteDialog } from '../../delete-dialog.js';
+import { TicketApprovalsCard } from './approvals-card.js';
 import { statusOf } from '../../errors.js';
 import { LoadError } from '../../load-error.js';
 import { DetailSkeleton } from '../../skeletons.js';
@@ -278,16 +275,9 @@ function useTicketPage({
   // On a phone, whether the title has scrolled up under the toolbar, which then shows its first line.
   const headRef = useRef<HTMLDivElement>(null);
   const clearFocusTask = useCallback(() => setFocusTaskId(null), []);
-  const [focusApprovalId, setFocusApprovalId] = useState<string | null>(null);
-  const clearFocusApproval = useCallback(() => setFocusApprovalId(null), []);
-  // A task or an approval brought into view (a dialog over the ticket created or linked it) is in the side column: its
-  // tab opens.
+  // A task brought into view (a dialog over the ticket created or linked it) is in the side column: its tab opens.
   const focusTask = useCallback((id: string | null) => {
     setFocusTaskId(id);
-    if (id) setPane('details');
-  }, []);
-  const focusApproval = useCallback((id: string | null) => {
-    setFocusApprovalId(id);
     if (id) setPane('details');
   }, []);
 
@@ -379,15 +369,6 @@ function useTicketPage({
     reloadNewest();
     reloadList?.();
   }, [reloadTicket, reloadNewest, reloadList]);
-  // An approval opened over this ticket was deleted: its card's title takes the focus (approvals design §3.7).
-  const focusApprovalsTitle = useCallback(() => {
-    const focus = (): void =>
-      document.getElementById(TICKET_APPROVALS_TITLE_ID)?.focus();
-    requestAnimationFrame(focus);
-    window.setTimeout(() => {
-      if (document.activeElement === document.body) focus();
-    }, 400);
-  }, []);
   const focusTasksTitle = useCallback(() => {
     const focus = (): void =>
       document.getElementById(TICKET_TASKS_TITLE_ID)?.focus();
@@ -574,8 +555,6 @@ function useTicketPage({
               owner: ticket.owner,
             },
             focusTask,
-            focusApproval,
-            focusAfterApprovalDelete: focusApprovalsTitle,
           }
         : undefined,
     [
@@ -586,8 +565,6 @@ function useTicketPage({
       tasksChanged,
       focusTasksTitle,
       focusTask,
-      focusApproval,
-      focusApprovalsTitle,
     ],
   );
 
@@ -661,8 +638,6 @@ function useTicketPage({
     phone,
     headRef,
     clearFocusTask,
-    focusApprovalId,
-    clearFocusApproval,
     request,
     reloadTicket,
     notFound,
@@ -1327,8 +1302,6 @@ function TicketAside({ model }: { model: ReturnType<typeof useTicketPage> }) {
     pane,
     sideFolded,
     clearFocusTask,
-    focusApprovalId,
-    clearFocusApproval,
     request,
     ticket,
 
@@ -1397,13 +1370,10 @@ function TicketAside({ model }: { model: ReturnType<typeof useTicketPage> }) {
           onSettled={tasksSettled}
         />
         <TicketApprovalsCard
-          ticketId={ticket.id}
+          ticketNumber={ticket.number}
           // Merged into another: tasks and approvals are added on that one.
           canHandle={ticket.can.handle && !merged}
-          nested={nested}
           revision={request.revision}
-          focusApprovalId={focusApprovalId}
-          onFocused={clearFocusApproval}
           onSettled={approvalsSettled}
         />
         <SlaCard ticket={ticket} />

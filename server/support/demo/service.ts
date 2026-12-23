@@ -27,7 +27,19 @@ import {
   type DemoImportContext,
 } from './import.js';
 import type { DemoEvalSet } from './evals.js';
-import { chunks, trackedIds } from './records.js';
+import { chunks, trackedIds, type DemoCollection } from './records.js';
+import {
+  demoApprovals,
+  type DemoApprovalDocuments,
+  type DemoApprovalViewerOf,
+} from './approvals.js';
+
+const approvalsOf = (deps: SupportDemoDependencies) => {
+  const documents = deps.approvalDocuments?.();
+  return documents
+    ? demoApprovals(deps.database, documents, deps.approvalViewer)
+    : undefined;
+};
 
 const STATE_ID = 'demo';
 /** A run that has not moved its heartbeat for this long is taken as interrupted. */
@@ -91,6 +103,10 @@ export interface SupportDemoDependencies {
   readonly remind?: () => Promise<unknown>;
   /** Where the dataset's help and internal articles go. */
   readonly knowledge: () => Knowledge;
+  /** The approvals plugin's documents service, which the story's approvals are started through; absent, none are. */
+  readonly approvalDocuments?: () => DemoApprovalDocuments | undefined;
+  /** Who acts on those approvals, with their authorization resolved. */
+  readonly approvalViewer?: DemoApprovalViewerOf;
   /** Starts a document source's sync in the background, for the sources the dataset adds. */
   readonly startSource?: (sourceId: string) => Promise<unknown>;
   /** Support's connection on an issue tracker (`github`, `linear`, `jira`, `studio`), which the demo's tasks follow issues through. */
@@ -182,16 +198,18 @@ function parseAccounts(value: unknown): DemoAccount[] {
 const isLanguage = (value: unknown): value is DemoLanguage =>
   (DEMO_LANGUAGES as readonly unknown[]).includes(value);
 
+/** Each count the status reports: what the import tracked of it, and the table it is in. */
 const TABLES = {
-  services: 'services',
-  tags: 'tags',
-  companies: 'companies',
-  contacts: 'contacts',
-  companyServices: 'companyServices',
-  tickets: 'tickets',
-  tasks: 'tasks',
-  approvals: 'approvals',
-};
+  services: ['services', 'services'],
+  tags: ['tags', 'tags'],
+  companies: ['companies', 'companies'],
+  contacts: ['contacts', 'contacts'],
+  companyServices: ['companyServices', 'companyServices'],
+  tickets: ['tickets', 'tickets'],
+  tasks: ['tasks', 'tasks'],
+  // The approvals plugin's documents (`approvals.ts`).
+  approvals: ['approvalDocuments', 'approvalFlowDocuments'],
+} as const satisfies Record<string, readonly [DemoCollection, string]>;
 
 /** How long the import waits for its notifications to reach the inboxes, and how often it looks. */
 const INBOX_WAIT_MS = 30_000;
@@ -249,17 +267,18 @@ export class SupportDemo {
     const state = this.stateOf(row);
     const tracked = await trackedIds(connection);
     const counts = {} as Record<DemoCountKey, number>;
-    for (const collection of Object.keys(TABLES) as (keyof typeof TABLES)[]) {
+    for (const key of Object.keys(TABLES) as (keyof typeof TABLES)[]) {
+      const [collection, table] = TABLES[key];
       let count = 0;
       for (const part of chunks(tracked[collection]))
         count += (
           await connection.query
-            .selectFrom(TABLES[collection])
+            .selectFrom(table)
             .select('id')
             .where('id', 'in', part)
             .execute()
         ).length;
-      counts[collection] = count;
+      counts[key] = count;
     }
     const accounts =
       state.status === 'none' ? [] : parseAccounts(row?.accounts);
@@ -516,6 +535,7 @@ export class SupportDemo {
       },
       users: this.deps.users(),
       accounts: this.deps.accounts(),
+      approvals: approvalsOf(this.deps),
       withoutRoles: this.deps.withoutRoles,
       knowledge: this.deps.knowledge(),
       startSource: this.deps.startSource,
@@ -551,7 +571,7 @@ export class SupportDemo {
    * The story happened over weeks, and its people read what they were told then: once the import's notifications, and
    * the reminders its timers are due for, are in their inboxes, each person keeps unread only the few about what moved
    * last (the customer agent's handovers first, then the records whose customer wrote or which came in most recently),
-   * and the rest are read.
+   * and the rest are read, the approvals plugin's notices included.
    */
   private async readOlderNotices(since: Date): Promise<void> {
     const inApp = this.deps.inApp();
@@ -589,7 +609,7 @@ export class SupportDemo {
     // When what each notice is about last moved: a ticket's customer writing, else its creation.
     const moved = new Map<string, number>();
     const subjects = [...new Set(rows.map((row) => String(row.subjectId)))];
-    for (const table of ['tickets', 'tasks', 'approvals'] as const)
+    for (const table of ['tickets', 'tasks'] as const)
       for (const part of chunks(subjects))
         for (const record of await query()
           .selectFrom(table)
@@ -632,6 +652,44 @@ export class SupportDemo {
           .execute())
           await inApp.update({ id: String(item.id), userId, action: 'read' });
     }
+    // What the approvals plugin told the demo accounts, and whoever the import made a supervisor, about the story's approvals (asked, decided) was read then too: what still
+    // waits on someone is counted by the approval center, not by the inbox.
+    // Its notices are effects of the approvals' transitions, sent a moment after them: wait for the queue to empty.
+    while (Date.now() <= deadline) {
+      const queued = await query()
+        .selectFrom('approvalFlowEffectRuns')
+        .select('id')
+        .where('status', 'in', ['queued', 'running'])
+        .limit(1)
+        .execute();
+      if (queued.length === 0) break;
+      await new Promise((resolve) => setTimeout(resolve, INBOX_POLL_MS));
+    }
+    const ours = new Set(rows.map((row) => String(row.notificationId)));
+    const accounts = new Set(
+      (
+        await query()
+          .selectFrom('supportDemoRecords')
+          .select('recordId')
+          .where('collection', 'in', ['user', 'supervisorRole'])
+          .execute()
+      ).map((row) => String(row.recordId)),
+    );
+    for (const item of await query()
+      .selectFrom('notificationInAppItems')
+      .select(['id', 'userId', 'notificationId'])
+      .where('createdAt', '>=', since)
+      .where('readAt', 'is', null)
+      .execute())
+      if (
+        accounts.has(String(item.userId)) &&
+        !ours.has(String(item.notificationId))
+      )
+        await inApp.update({
+          id: String(item.id),
+          userId: String(item.userId),
+          action: 'read',
+        });
   }
 
   /** A connection that did not come up says so on its own page; the dataset stands either way. */

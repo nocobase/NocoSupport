@@ -630,7 +630,6 @@ test('workflow management lists the tasks lifecycle and its executions', async (
   expect(catalog.body.data.map((w: Body) => w.name)).toEqual([
     'tickets',
     'tasks',
-    'approvals',
   ]);
   expect((await send(lead, 'GET', '/workflows/tasks')).body.data).toMatchObject(
     { name: 'tasks', parameterGroups: [] },

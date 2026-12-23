@@ -1,0 +1,22 @@
+{
+  "approval.name": "業務審批",
+  "category.support": "支援",
+  "node.supervisor": "主管",
+  "field.item": "審批事項",
+  "field.amount": "金額",
+  "field.description": "說明",
+  "field.attachments": "附件",
+  "field.ticketNumber": "工單",
+  "field.ticketTitle": "工單標題",
+  "help.description": "客戶需要什麼，以及為什麼超出所購服務。",
+  "option.item.refund": "退款",
+  "option.item.discount": "折扣",
+  "option.item.extendService": "延長服務期間",
+  "option.item.outOfScope": "服務範圍外支援",
+  "option.item.other": "其他",
+  "error.noTicket": "請從工單發起業務審批。",
+  "error.ticketGone": "工單已不存在，或你無權開啟。",
+  "error.ticketMerged": "此工單已合併到其他工單，請在那裡發起審批。",
+  "hook.link.title": "關聯工單",
+  "hook.record.title": "記到工單上"
+}

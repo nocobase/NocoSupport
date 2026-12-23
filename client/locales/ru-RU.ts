@@ -2899,7 +2899,6 @@ const ruRU: AppResource = {
     tags: 'Теги',
     workflows: 'Управление рабочими процессами',
     tasks: 'Задачи',
-    approvals: 'Согласования',
     assignmentRules: 'Правила назначения',
     channelNotifications: 'Рассылка тикетов',
     demoData: 'Демо-данные',
@@ -2911,8 +2910,7 @@ const ruRU: AppResource = {
         'Кому достаётся новый тикет — по его компании, услуге, источнику или тегам.',
       channelNotifications:
         'Публикуйте новые тикеты, тикеты с нарушенным SLA и неназначенные тикеты в чаты вашей команды.',
-      workflows:
-        'Рабочие процессы тикетов, задач и согласований и каждый их запуск.',
+      workflows: 'Рабочие процессы тикетов и задач и каждый их запуск.',
       channels:
         'Как клиенты присылают тикеты: эл. почта, мессенджеры, веб-форма, API и другое.',
       connections:
@@ -2967,19 +2965,15 @@ const ruRU: AppResource = {
       services: 'Каталог услуг',
       tickets: 'Тикеты',
       tasks: 'Задачи',
-      approvals: 'Согласования',
     },
     companies: { title: 'Компании' },
     contacts: { title: 'Контакты' },
     companyServices: { title: 'Услуги клиентов' },
     tickets: { title: 'Тикеты' },
     tasks: { title: 'Задачи' },
-    approvals: { title: 'Согласования' },
     recordAccess: {
       ticketsInvolved: 'Тикеты, за которые отвечает или в которых участвует',
       tasksInvolved: 'Задачи, за которые отвечает или которые создал',
-      approvalsAssigned: 'Согласования, назначенные ему',
-      approvalsApplied: 'Согласования, которые он запустил',
     },
     actions: {
       connect: 'Подключить ящик',
@@ -3041,14 +3035,6 @@ const ruRU: AppResource = {
         handle:
           'Редактировать задачи, менять ответственного и статус, добавлять заметки и связи в выбранной области.',
         delete: 'Удалять задачи.',
-      },
-      approvals: {
-        view: 'Открывать согласования и видеть номер и название тикета каждого. Чтобы открыть тикет, нужен просмотр тикетов.',
-        create:
-          'Запускать согласования, редактировать и отправлять свои черновики и отозванные согласования, отзывать свои согласования, ожидающие решения.',
-        decide: 'Одобрять или отклонять согласования в выбранной области.',
-        delete:
-          'Удалять черновики и отозванные согласования в выбранной области.',
       },
       companies: {
         view: 'Открывать компании и их данные.',
@@ -3716,7 +3702,6 @@ const ruRU: AppResource = {
       contacts: 'Поиск контактов',
       tickets: 'Поиск тикетов',
       tasks: 'Поиск задач',
-      approvals: 'Поиск согласований',
       users: 'Поиск пользователей',
       groups: 'Поиск групп',
       mail: 'Поиск писем',
@@ -4079,8 +4064,6 @@ const ruRU: AppResource = {
       taskStatusChanged:
         '{{actor}} переводит задачу {{task}}: {{from}} → {{to}}',
       taskDeleted: '{{actor}} удаляет задачу {{task}}',
-      approvalSubmitted:
-        '{{actor}} отправляет согласование {{number}} ({{detail}}) на решение {{approver}}',
       approvalSubmittedNoApprover:
         '{{actor}} отправляет согласование {{number}} ({{detail}})',
       approvalApproved: '{{actor}} одобряет {{number}} ({{detail}})',
@@ -4804,43 +4787,15 @@ const ruRU: AppResource = {
     },
   },
   approvals: {
-    title: 'Согласования',
-    files: {
-      draftHint:
-        'Добавляйте и удаляйте файлы через «Изменить»; после отправки их изменить нельзя.',
-      submitNote:
-        'Файлы отправляются вместе с согласованием, и изменить их потом нельзя.',
-    },
     numberLabel: 'A-{{number}}',
-    composer: {
-      label: 'Комментарий',
-      placeholder: 'Напишите комментарий…',
-      send: 'Комментировать',
-      failed: 'Комментарий не отправлен. Повторите попытку.',
-      noFiles:
-        'Комментарии к согласованию не принимают файлы: добавьте их, изменив согласование.',
-    },
-    sorts: {
-      label: 'Сортировка',
-      'submittedAt:asc': 'Сначала отправленные раньше',
-      'submittedAt:desc': 'Сначала отправленные позже',
-      'updatedAt:desc': 'Недавно обновлённые',
-      'number:desc': 'Новые',
-    },
-    views: {
-      label: 'Представления согласований',
-      approver: 'Назначенные мне',
-      mine: 'Созданные мной',
-      all: 'Все',
-    },
-    new: 'Новое согласование',
     status: {
-      all: 'Все статусы',
       draft: 'Черновик',
-      pending: 'На рассмотрении',
+      running: 'На рассмотрении',
+      returned: 'Возвращено',
       approved: 'Одобрено',
       rejected: 'Отклонено',
       withdrawn: 'Отозвано',
+      terminated: 'Прекращено',
     },
     items: {
       refund: 'Возврат средств',
@@ -4849,186 +4804,12 @@ const ruRU: AppResource = {
       outOfScope: 'Поддержка вне объёма услуг',
       other: 'Другое',
     },
-    fields: {
-      item: 'Предмет',
-      ticket: 'Тикет',
-      description: 'Описание',
-      applicant: 'Автор',
-      approver: 'Согласующий',
-      owner: 'Ответственный',
-      status: 'Статус',
-      createdAt: 'Создано',
-      submittedAt: 'Отправлено',
-      decidedAt: 'Решение принято',
-      updatedAt: 'Обновлено',
-      comment: 'Комментарий',
-    },
-    empty: {
-      approverTitle: 'Нет согласований, назначенных вам',
-      approverDescription: 'Здесь появляются согласования, отправленные вам.',
-      pendingTitle: 'Ничего не ждёт вашего решения',
-      pendingDescription: 'Решённые вами — в разделе «Все статусы».',
-      showAll: 'Показать все статусы',
-      mineTitle: 'Вы ещё не запускали согласований',
-      mineDescription:
-        'Когда тикету нужен возврат средств, скидка или что-то сверх ваших полномочий, создайте из него согласование.',
-      allTitle: 'Согласований пока нет',
-      allDescription:
-        'Создайте согласование из тикета для того, кто уполномочен принять решение.',
-      noCreate:
-        'Для создания согласований нужны права; обратитесь к администратору.',
-      noView:
-        'Вы пока не можете просматривать и создавать согласования; обратитесь к администратору.',
-    },
-    detail: {
-      title: 'Согласование',
-      noDescription: 'Нет описания.',
-      noDescriptionEditable: 'Нет описания. Дважды щёлкните, чтобы добавить.',
-      editDescription: 'Изменить описание',
-      changeTicket: 'Изменить связанный тикет',
-      changeTicketShort: 'Изменить',
-      ticketLocked: 'Перенести в другой тикет можно только черновик.',
-      result: 'Решение',
-      waiting: 'Ожидает решения: {{name}}',
-      waitingNoApprover: 'Ожидает решения',
-      withdrawnLine: 'Отозвал(а) {{name}} {{time}}',
-      history: 'История',
-      info: 'Сведения',
-      reloadFailed:
-        'Не удалось обновить; показанные данные могут быть устаревшими.',
-      someone: 'Кто-то',
-    },
-    approverHint: {
-      matching: 'Читаем настройку согласующих…',
-      ruleFailed: 'Не удалось прочитать настройку согласующих.',
-    },
-    actions: {
-      submit: 'Отправить на согласование',
-      approve: 'Одобрить',
-      reject: 'Отклонить',
-      withdraw: 'Отозвать',
-      saveDraft: 'Сохранить черновик',
-    },
-    submitBlocked: {
-      description: 'Сначала добавьте описание',
-    },
-    submitConfirm: {
-      title: 'Отправить согласование «{{number}}»?',
-      description:
-        'Пока оно на рассмотрении, изменить его нельзя, но можно отозвать.',
-      noApprover:
-        'Согласующий не определён: измените согласование и выберите его.',
-      noDescription: 'Сначала добавьте описание.',
-      loadFailed: 'Не удалось прочитать согласующего. Повторите попытку.',
-      edit: 'Изменить',
-      confirm: 'Отправить',
-    },
-    approveDialog: {
-      title: 'Одобрить «{{number}}»',
-    },
-    rejectDialog: {
-      title: 'Отклонить «{{number}}»',
-      reason: 'Причина',
-      reasonRequired: 'Укажите причину',
-    },
-    commentTooLong: 'Не более {{max}} символов',
-    withdrawConfirm: {
-      title: 'Отозвать согласование «{{number}}»?',
-      description:
-        'Согласующий больше не сможет одобрить или отклонить его. Его можно изменить и отправить снова или удалить.',
-    },
-    delete: {
-      title: 'Удалить согласование «{{number}}»?',
-      description: 'Удалённое согласование нельзя восстановить.',
-      done: 'Согласование «{{number}}» удалено',
-      gone: 'Согласование «{{number}}» уже удалено.',
-      notDraft: 'Это согласование отправлено, удалить его больше нельзя.',
-      failed: 'Не удалось удалить. Повторите позже.',
-    },
-    toast: {
-      saved: 'Черновик «{{number}}» сохранён',
-      submitted: '«{{number}}» отправлено: {{name}}',
-      submittedNoName: '«{{number}}» отправлено',
-      approved: '«{{number}}» одобрено',
-      rejected: '«{{number}}» отклонено',
-      withdrawn: '«{{number}}» отозвано',
-      changed: 'Согласование только что изменилось; данные обновлены.',
-      linkCopied: 'Ссылка на согласование скопирована',
-    },
-    form: {
-      newTitle: 'Новое согласование',
-      editTitle: 'Изменить согласование «{{number}}»',
-      ticketRequired: 'Выберите тикет',
-      itemRequired: 'Выберите предмет',
-      descriptionRequired: 'Добавьте описание перед отправкой',
-      approverRequired: 'Выберите согласующего перед отправкой',
-      approverSelf: 'Нельзя согласовать собственный запрос',
-      approverInvalid: 'Этот человек не может согласовывать; выберите другого',
-      approverNotConfigured:
-        'Выберите одного из согласующих, заданных для этого предмета',
-      itemDisabled: 'Этот предмет выключен; выберите другой',
-      ticketPlaceholder: 'Поиск по номеру или заголовку тикета…',
-      itemPlaceholder: 'Выберите предмет',
-      approverPlaceholder: 'Поиск по имени…',
-      approverInline: 'Выберите согласующего',
-      descriptionPlaceholder: 'Добавьте описание…',
-      noOwner: 'У тикета пока нет ответственного',
-      ownerFromTicket: 'Показывается после выбора тикета',
-      ownerLocked: 'Ответственный за согласование — ответственный за его тикет',
-      itemsLoading: 'Загрузка предметов…',
-      itemsFailed: 'Не удалось загрузить предметы согласования.',
-      itemDisabledSuffix: '{{name}} (выключен)',
-      notDraft: 'Это согласование отправлено, изменить его больше нельзя.',
-      editForbidden:
-        'Изменить черновик или отозванное согласование может только автор.',
-      forbidden: 'Вы не можете изменить это согласование.',
-      ticketDenied: 'Вы не можете создать согласование в этом тикете.',
-      failed: 'Не сохранено. Повторите позже.',
-    },
-    error: {
-      notFound: 'Это согласование не существует или было удалено.',
-      forbidden: 'У вас нет доступа к этому согласованию.',
-      decideForbidden: 'Вы не можете принимать решения по этому согласованию.',
-      failed: 'Не получилось. Повторите позже.',
-    },
-    history: {
-      create: '{{actor}} создаёт черновик',
-      submit: '{{actor}} отправляет на решение {{approver}}',
-      submitNoApprover: '{{actor}} отправляет на согласование',
-      approve: '{{actor}} одобряет',
-      reject: '{{actor}} отклоняет',
-      withdraw: '{{actor}} отзывает',
-      ticketChanged: '{{actor}} переносит в другой тикет: {{from}} → {{to}}',
-      itemChanged: '{{actor}} меняет предмет: {{from}} → {{to}}',
-      approverChanged: '{{actor}} меняет согласующего: {{from}} → {{to}}',
-      approverSet: '{{actor}} назначает согласующего: {{to}}',
-      approverCleared: '{{actor}} снимает согласующего',
-      descriptionChanged: '{{actor}} меняет описание',
-      comment: 'Комментарий: {{comment}}',
-    },
     card: {
       title: 'Согласования',
-      empty: 'Согласований пока нет.',
+      start: 'Запросить согласование',
+      startFailed: 'Не удалось запросить согласование. Попробуйте ещё раз.',
       failed: 'Не удалось загрузить согласования.',
-      approverLine: 'Согласующий: {{name}}',
-      copyLink: 'Копировать ссылку на согласование',
-      applicantLine: 'Автор: {{name}}',
-    },
-    lifecycle: {
-      created: 'Создано',
-      states: {
-        draft: 'Черновик',
-        pending: 'На рассмотрении',
-        approved: 'Одобрено',
-        rejected: 'Отклонено',
-        withdrawn: 'Отозвано',
-      },
-      transitions: {
-        submit: 'Отправить',
-        approve: 'Одобрить',
-        reject: 'Отклонить',
-        withdraw: 'Отозвать',
-      },
+      empty: 'Согласований пока нет.',
     },
   },
   tags: {
@@ -5135,12 +4916,6 @@ const ruRU: AppResource = {
       description: 'Задачи от невыполненных к выполненным и повторно открытые.',
       diagramLabel: 'Схема обработки задач',
     },
-    approvals: {
-      title: 'Процесс согласования',
-      description:
-        'Согласования переходят из черновика на рассмотрение, затем одобряются, отклоняются или отзываются. Согласующий выбирается при отправке по настройке согласующих.',
-      diagramLabel: 'Схема процесса согласования',
-    },
     empty: 'Рабочих процессов пока нет',
     definitions: {
       detailTitle: 'Сведения о рабочем процессе',
@@ -5161,7 +4936,6 @@ const ruRU: AppResource = {
     executions: {
       workflowFilter: 'Рабочий процесс',
       task: 'Задача',
-      approval: 'Согласование',
       detailTitle: 'Сведения о выполнении',
       empty: {
         title: 'Выполнений пока нет',
@@ -5214,14 +4988,8 @@ const ruRU: AppResource = {
       groups: {
         waitingCustomer: 'Ожидание клиента',
         reopening: 'Повторное открытие',
-        approvers: 'Согласующие',
       },
       enabled: 'Включено',
-      approversDescription:
-        'Укажите людей или роли для каждого предмета: если один человек — решает он; если несколько — автор выбирает одного из них; если никого — автор выбирает любого. Изменение применяется к согласованиям, созданным после него.',
-      approversPlaceholder: 'Выберите людей или роли',
-      approversNone: 'Не задано: выбирает автор',
-      optionGroups: { role: 'Роли', user: 'Люди' },
       remindAfterDays: 'Напомнить ответственному через',
       closeAfterDays: 'Закрыть через',
       closeAfterRemind: 'День закрытия должен наступать после напоминания.',
@@ -5265,7 +5033,6 @@ const ruRU: AppResource = {
     categories: {
       tickets: 'Тикеты',
       tasks: 'Задачи',
-      approvals: 'Согласования',
       agents: 'Agent',
       sources: 'Каналы и документы',
     },
@@ -5280,9 +5047,6 @@ const ruRU: AppResource = {
       taskAssigned: 'Вам назначена задача',
       taskMentioned: 'Упоминание в задаче',
       taskSyncFailed: 'Задача потеряла связь с Issue',
-      approvalRequested: 'Согласование ждёт вас',
-      approvalDecided: 'По согласованию принято решение',
-      approvalCommented: 'Комментарий к согласованию',
       agentRunFailed: 'Agent не смог поработать',
       agentHandoff: 'Agent передаёт работу',
       knowledgeSyncFailed: 'Ошибка синхронизации документов',
@@ -5307,12 +5071,6 @@ const ruRU: AppResource = {
       taskMentioned: 'Когда кто-то @-упоминает вас в комментарии к задаче',
       taskSyncFailed:
         'Когда задача, за которую вы отвечаете, больше не может прочитать свою Issue или Pull Request на GitHub',
-      approvalRequested:
-        'Когда кто-то отправляет согласование, по которому решение принимаете вы',
-      approvalDecided:
-        'Когда отправленное вами согласование одобрено или отклонено',
-      approvalCommented:
-        'Когда кто-то комментирует согласование, которое вы отправили или по которому принимаете решение',
       agentRunFailed:
         'Когда Agent не смог поработать над тикетом, за который вы отвечаете, или не может вызвать свою модель',
       agentHandoff:
@@ -5333,10 +5091,6 @@ const ruRU: AppResource = {
       taskAssigned: 'Новый ответственный за задачу',
       taskMentioned: 'Упомянутый коллега',
       taskSyncFailed: 'Ответственный за задачу',
-      approvalRequested: 'Согласующие',
-      approvalDecided: 'Тот, кто отправил согласование',
-      approvalCommented:
-        'Автор и согласующие согласования, кроме написавшего комментарий',
       agentRunFailed: 'Ответственный за тикет',
       agentHandoff: 'Ответственный за тикет',
       knowledgeSyncFailed: 'Тот, кто последним сохранял источник',
@@ -5344,6 +5098,7 @@ const ruRU: AppResource = {
     },
   },
   supportInbox: {
+    someone: 'Кто-то',
     withFiles_one: ' (с {{count}} файлом)',
     withFiles_other: ' (файлов: {{count}})',
     withFiles_few: ' (файлов: {{count}})',
@@ -5352,7 +5107,6 @@ const ruRU: AppResource = {
     filesOnly_other: 'отправил(а) файлы ({{count}})',
     filesOnly_few: 'отправил(а) файлы ({{count}})',
     filesOnly_many: 'отправил(а) файлы ({{count}})',
-    approval: { open: 'Открыть согласование' },
     objects: { task: 'Задача' },
     body: {
       recent: 'Недавняя активность',
@@ -5362,13 +5116,11 @@ const ruRU: AppResource = {
       gone: {
         ticket: 'Этот тикет удалён.',
         task: 'Эта задача удалена.',
-        approval: 'Это согласование удалено.',
         service: 'Эта услуга удалена из компании.',
       },
       forbidden: {
         ticket: 'Вы больше не можете просматривать этот тикет.',
         task: 'Вы больше не можете просматривать эту задачу.',
-        approval: 'Вы больше не можете просматривать это согласование.',
         company: 'Вы больше не можете просматривать эту компанию.',
       },
     },
@@ -5471,20 +5223,6 @@ const ruRU: AppResource = {
       serviceExpiring: {
         label: 'Услуга скоро закончится',
         sentence: 'Заканчивается {{date}}',
-      },
-      approvalCommented: {
-        label: 'Комментарий к согласованию',
-        byActor: '{{actor}}: {{comment}}',
-      },
-      approvalRequested: {
-        label: 'Согласование ждёт меня',
-        byActor: '{{actor}} отправляет его вам на решение',
-      },
-      approvalDecided: {
-        label: 'По согласованию принято решение',
-        approved: 'Одобрил(а) {{approver}}',
-        rejected: 'Отклонил(а) {{approver}}: {{reason}}',
-        rejectedNoReason: 'Отклонил(а) {{approver}}',
       },
     },
   },
@@ -5911,15 +5649,14 @@ const ruRU: AppResource = {
   globalSearch: {
     label: 'Поиск по всему',
     nav: 'Поиск',
-    placeholder: 'Поиск тикетов, задач, согласований, компаний и контактов…',
-    hint: 'Ищите тикеты, задачи, согласования, компании и контакты по номеру, заголовку или имени.',
+    placeholder: 'Поиск тикетов, задач, компаний и контактов…',
+    hint: 'Ищите тикеты, задачи, компании и контакты по номеру, заголовку или имени.',
     searching: 'Поиск…',
     noResults: 'Ничего не найдено по запросу «{{q}}»',
     showAll: 'Показать все в разделе «{{list}}»',
     groups: {
       tickets: 'Тикеты',
       tasks: 'Задачи',
-      approvals: 'Согласования',
       companies: 'Компании',
       contacts: 'Контакты',
     },

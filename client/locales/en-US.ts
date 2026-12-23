@@ -2819,7 +2819,6 @@ const enUS = {
     tags: 'Tags',
     workflows: 'Workflow management',
     tasks: 'Tasks',
-    approvals: 'Approvals',
     assignmentRules: 'Assignment rules',
     channelNotifications: 'Ticket push',
     demoData: 'Demo data',
@@ -2832,8 +2831,7 @@ const enUS = {
         'Who a new ticket goes to, by its company, service, source or tags.',
       channelNotifications:
         "Post new, SLA-breached and unassigned tickets to your team's chat channels.",
-      workflows:
-        'The ticket, task and approval workflows, and every run of them.',
+      workflows: 'The ticket and task workflows, and every run of them.',
       channels:
         'How customers send tickets: email, chat apps, the web form, the API and more.',
       connections:
@@ -2891,19 +2889,15 @@ const enUS = {
       services: 'Service catalog',
       tickets: 'Tickets',
       tasks: 'Tasks',
-      approvals: 'Approvals',
     },
     companies: { title: 'Companies' },
     contacts: { title: 'Contacts' },
     companyServices: { title: "Customers' services" },
     tickets: { title: 'Tickets' },
     tasks: { title: 'Tasks' },
-    approvals: { title: 'Approvals' },
     recordAccess: {
       ticketsInvolved: 'Tickets they own or take part in',
       tasksInvolved: 'Tasks they own or created',
-      approvalsAssigned: 'Approvals assigned to them',
-      approvalsApplied: 'Approvals they started',
     },
     actions: {
       connect: 'Connect mailbox',
@@ -2965,14 +2959,6 @@ const enUS = {
         handle:
           'Edit tasks, change their owner and status, and add notes and links, within the selected scope.',
         delete: 'Delete tasks.',
-      },
-      approvals: {
-        view: "Open approvals and see the number and title of each one's ticket. Opening the ticket needs View on Tickets.",
-        create:
-          "Start approvals, edit and submit one's own drafts and withdrawn approvals, and withdraw one's own approvals awaiting a decision.",
-        decide: 'Approve or reject approvals within the selected scope.',
-        delete:
-          'Delete draft and withdrawn approvals within the selected scope.',
       },
       companies: {
         view: 'Open companies and their details.',
@@ -3618,7 +3604,6 @@ const enUS = {
       contacts: 'Search contacts',
       tickets: 'Search tickets',
       tasks: 'Search tasks',
-      approvals: 'Search approvals',
       users: 'Search users',
       groups: 'Search groups',
       mail: 'Search mail',
@@ -3978,8 +3963,6 @@ const enUS = {
       taskUnlinked: '{{actor}} unlinked task {{task}}',
       taskStatusChanged: '{{actor}} moved task {{task}}: {{from}} → {{to}}',
       taskDeleted: '{{actor}} deleted task {{task}}',
-      approvalSubmitted:
-        '{{actor}} submitted approval {{number}} ({{detail}}) to {{approver}}',
       approvalSubmittedNoApprover:
         '{{actor}} submitted approval {{number}} ({{detail}})',
       approvalApproved: '{{actor}} approved {{number}} ({{detail}})',
@@ -4688,43 +4671,15 @@ const enUS = {
   },
 
   approvals: {
-    title: 'Approvals',
-    files: {
-      draftHint:
-        "Add or remove files in Edit; they can't be changed after submitting.",
-      submitNote:
-        "The files are submitted too and can't be changed afterwards.",
-    },
     numberLabel: 'A-{{number}}',
-    composer: {
-      label: 'Comment',
-      placeholder: 'Write a comment…',
-      send: 'Comment',
-      failed: "The comment wasn't sent. Try again.",
-      noFiles:
-        'Comments on an approval take no files: add them by editing the approval.',
-    },
-    sorts: {
-      label: 'Sort',
-      'submittedAt:asc': 'Submitted first',
-      'submittedAt:desc': 'Submitted last',
-      'updatedAt:desc': 'Recently updated',
-      'number:desc': 'Newest',
-    },
-    views: {
-      label: 'Approval views',
-      approver: 'Assigned to me',
-      mine: 'Created by me',
-      all: 'All',
-    },
-    new: 'New approval',
     status: {
-      all: 'All statuses',
       draft: 'Draft',
-      pending: 'Pending',
+      running: 'Pending',
+      returned: 'Returned',
       approved: 'Approved',
       rejected: 'Rejected',
       withdrawn: 'Withdrawn',
+      terminated: 'Terminated',
     },
     items: {
       refund: 'Refund',
@@ -4733,181 +4688,12 @@ const enUS = {
       outOfScope: 'Out-of-scope support',
       other: 'Other',
     },
-    fields: {
-      item: 'Item',
-      ticket: 'Ticket',
-      description: 'Description',
-      applicant: 'Created by',
-      approver: 'Approver',
-      owner: 'Owner',
-      status: 'Status',
-      createdAt: 'Created',
-      submittedAt: 'Submitted',
-      decidedAt: 'Decided',
-      updatedAt: 'Updated',
-      comment: 'Comment',
-    },
-    empty: {
-      approverTitle: 'No approvals assigned to you',
-      approverDescription: 'Approvals submitted to you appear here.',
-      pendingTitle: 'Nothing is waiting on you',
-      pendingDescription: 'The ones you decided are under "All statuses".',
-      showAll: 'Show all statuses',
-      mineTitle: 'You have not started an approval',
-      mineDescription:
-        'When a ticket needs a refund, a discount or anything beyond your authority, create an approval from it.',
-      allTitle: 'No approvals yet',
-      allDescription:
-        'Create an approval from a ticket for someone with the authority to decide.',
-      noCreate: 'Creating approvals needs permission; ask an administrator.',
-      noView: 'You cannot view or create approvals yet; ask an administrator.',
-    },
-    detail: {
-      title: 'Approval',
-      noDescription: 'No description.',
-      noDescriptionEditable: 'No description. Double-click to add one.',
-      editDescription: 'Edit description',
-      changeTicket: 'Change the linked ticket',
-      changeTicketShort: 'Change',
-      ticketLocked: 'Only a draft can move to another ticket.',
-      result: 'Decision',
-      waiting: 'Waiting for {{name}}',
-      waitingNoApprover: 'Waiting for a decision',
-      withdrawnLine: 'Withdrawn by {{name}} on {{time}}',
-      history: 'History',
-      info: 'Details',
-      reloadFailed: 'Could not refresh; what you see may be out of date.',
-      someone: 'Someone',
-    },
-    approverHint: {
-      matching: 'Reading the approvers setting…',
-      ruleFailed: "Couldn't read the approvers setting.",
-    },
-    actions: {
-      submit: 'Submit for approval',
-      approve: 'Approve',
-      reject: 'Reject',
-      withdraw: 'Withdraw',
-      saveDraft: 'Save draft',
-    },
-    submitBlocked: {
-      description: 'Add a description first',
-    },
-    submitConfirm: {
-      title: 'Submit approval "{{number}}"?',
-      description:
-        'It cannot be changed while pending, but you can withdraw it.',
-      noApprover: 'No approver is settled: edit the approval and choose one.',
-      noDescription: 'Add a description first.',
-      loadFailed: 'Could not read the approver. Try again.',
-      edit: 'Edit',
-      confirm: 'Submit',
-    },
-    approveDialog: {
-      title: 'Approve "{{number}}"',
-    },
-    rejectDialog: {
-      title: 'Reject "{{number}}"',
-      reason: 'Reason',
-      reasonRequired: 'Enter a reason',
-    },
-    commentTooLong: 'Use at most {{max}} characters',
-    withdrawConfirm: {
-      title: 'Withdraw approval "{{number}}"?',
-      description:
-        'The approver can no longer approve or reject it. You can change it and submit it again, or delete it.',
-    },
-    delete: {
-      title: 'Delete approval "{{number}}"?',
-      description: 'A deleted approval cannot be restored.',
-      done: 'Deleted approval "{{number}}"',
-      gone: 'Approval "{{number}}" was already deleted.',
-      notDraft: 'This approval was submitted and can no longer be deleted.',
-      failed: "Couldn't delete. Try again later.",
-    },
-    toast: {
-      saved: 'Saved draft "{{number}}"',
-      submitted: 'Submitted "{{number}}" to {{name}}',
-      submittedNoName: 'Submitted "{{number}}"',
-      approved: 'Approved "{{number}}"',
-      rejected: 'Rejected "{{number}}"',
-      withdrawn: 'Withdrew "{{number}}"',
-      changed: 'The approval just changed; it has been refreshed.',
-      linkCopied: 'Approval link copied',
-    },
-    form: {
-      newTitle: 'New approval',
-      editTitle: 'Edit approval "{{number}}"',
-      ticketRequired: 'Pick a ticket',
-      itemRequired: 'Pick an item',
-      descriptionRequired: 'Add a description before submitting',
-      approverRequired: 'Pick an approver before submitting',
-      approverSelf: 'You cannot approve your own request',
-      approverInvalid: 'This person cannot approve; pick someone else',
-      approverNotConfigured: 'Choose one of the approvers set for this item',
-      itemDisabled: 'This item is disabled; pick another',
-      ticketPlaceholder: 'Search by ticket number or title…',
-      itemPlaceholder: 'Pick an item',
-      approverPlaceholder: 'Search by name…',
-      approverInline: 'Pick an approver',
-      descriptionPlaceholder: 'Add a description…',
-      noOwner: 'The ticket has no owner yet',
-      ownerFromTicket: 'Shown once a ticket is chosen',
-      ownerLocked: 'An approval’s owner is its ticket’s owner',
-      itemsLoading: 'Loading items…',
-      itemsFailed: 'Could not load the approval items.',
-      itemDisabledSuffix: '{{name}} (disabled)',
-      notDraft: 'This approval was submitted and can no longer be changed.',
-      editForbidden:
-        'Only the applicant can change a draft or a withdrawn approval.',
-      forbidden: 'You cannot change this approval.',
-      ticketDenied: 'You cannot create an approval on this ticket.',
-      failed: 'Not saved. Try again later.',
-    },
-    error: {
-      notFound: 'This approval does not exist or was deleted.',
-      forbidden: 'You cannot view this approval.',
-      decideForbidden: 'You cannot act on this approval.',
-      failed: 'That did not go through. Try again later.',
-    },
-    history: {
-      create: '{{actor}} created the draft',
-      submit: '{{actor}} submitted it to {{approver}}',
-      submitNoApprover: '{{actor}} submitted it',
-      approve: '{{actor}} approved it',
-      reject: '{{actor}} rejected it',
-      withdraw: '{{actor}} withdrew it',
-      ticketChanged: '{{actor}} moved it to another ticket: {{from}} → {{to}}',
-      itemChanged: '{{actor}} changed the item: {{from}} → {{to}}',
-      approverChanged: '{{actor}} changed the approver: {{from}} → {{to}}',
-      approverSet: '{{actor}} set the approver to {{to}}',
-      approverCleared: '{{actor}} cleared the approver',
-      descriptionChanged: '{{actor}} changed the description',
-      comment: 'Comment: {{comment}}',
-    },
     card: {
       title: 'Approvals',
-      empty: 'No approvals yet.',
+      start: 'Start approval',
+      startFailed: 'The approval could not be started. Try again.',
       failed: 'Could not load the approvals.',
-      approverLine: 'Approver {{name}}',
-      copyLink: 'Copy approval link',
-      applicantLine: 'Applicant {{name}}',
-    },
-    lifecycle: {
-      created: 'Created',
-      states: {
-        draft: 'Draft',
-        pending: 'Pending',
-        approved: 'Approved',
-        rejected: 'Rejected',
-        withdrawn: 'Withdrawn',
-      },
-      transitions: {
-        submit: 'Submit',
-        approve: 'Approve',
-        reject: 'Reject',
-        withdraw: 'Withdraw',
-      },
+      empty: 'No approvals yet.',
     },
   },
 
@@ -5010,12 +4796,6 @@ const enUS = {
       description: 'Tasks from not done to done, and reopened.',
       diagramLabel: 'Task handling diagram',
     },
-    approvals: {
-      title: 'Approval process',
-      description:
-        'Approvals go from draft to pending, then approved, rejected or withdrawn. The approver is chosen by the approvers setting on submission.',
-      diagramLabel: 'Approval process diagram',
-    },
 
     empty: 'No workflows yet',
     definitions: {
@@ -5035,7 +4815,6 @@ const enUS = {
     executions: {
       workflowFilter: 'Workflow',
       task: 'Task',
-      approval: 'Approval',
       detailTitle: 'Execution details',
       empty: {
         title: 'No executions yet',
@@ -5086,14 +4865,8 @@ const enUS = {
       groups: {
         waitingCustomer: 'Waiting for the customer',
         reopening: 'Reopening',
-        approvers: 'Approvers',
       },
       enabled: 'Enabled',
-      approversDescription:
-        'Name people or roles for each item: one person decides it; from several, the applicant picks one; with none set, the applicant picks anyone. A change applies to approvals created afterwards.',
-      approversPlaceholder: 'Choose people or roles',
-      approversNone: 'None set: the applicant chooses',
-      optionGroups: { role: 'Roles', user: 'People' },
       remindAfterDays: 'Remind the owner after',
       closeAfterDays: 'Close after',
       closeAfterRemind: 'The closing day must come after the reminder.',
@@ -5138,7 +4911,6 @@ const enUS = {
     categories: {
       tickets: 'Tickets',
       tasks: 'Tasks',
-      approvals: 'Approvals',
       agents: 'Agents',
       sources: 'Channels and documents',
     },
@@ -5153,9 +4925,6 @@ const enUS = {
       taskAssigned: 'Task assigned to you',
       taskMentioned: 'Mentioned in a task',
       taskSyncFailed: 'Task lost its issue',
-      approvalRequested: 'Approval waiting on you',
-      approvalDecided: 'Approval decided',
-      approvalCommented: 'Comment on an approval',
       agentRunFailed: 'Agent could not work',
       agentHandoff: 'Agent hands over',
       knowledgeSyncFailed: 'Document sync failed',
@@ -5177,10 +4946,6 @@ const enUS = {
       taskMentioned: 'When someone @-mentions you in a task comment',
       taskSyncFailed:
         'When a task you own can no longer read its GitHub issue or pull request',
-      approvalRequested: 'When someone submits an approval you decide',
-      approvalDecided: 'When an approval you submitted is approved or rejected',
-      approvalCommented:
-        'When someone comments on an approval you submitted or decide',
       agentRunFailed:
         'When the agent could not work on a ticket you own, or cannot call its model',
       agentHandoff:
@@ -5201,10 +4966,6 @@ const enUS = {
       taskAssigned: 'The task’s new owner',
       taskMentioned: 'The colleague mentioned',
       taskSyncFailed: 'The task’s owner',
-      approvalRequested: 'The approvers',
-      approvalDecided: 'Who submitted the approval',
-      approvalCommented:
-        'The approval’s applicant and approvers, except who commented',
       agentRunFailed: 'The ticket’s owner',
       agentHandoff: 'The ticket’s owner',
       knowledgeSyncFailed: 'Who saved the source last',
@@ -5212,11 +4973,11 @@ const enUS = {
     },
   },
   supportInbox: {
+    someone: 'Someone',
     withFiles_one: ' (with {{count}} file)',
     withFiles_other: ' (with {{count}} files)',
     filesOnly_one: 'sent {{count}} file',
     filesOnly_other: 'sent {{count}} files',
-    approval: { open: 'Open approval' },
     objects: { task: 'Task' },
     body: {
       recent: 'Recent activity',
@@ -5226,13 +4987,11 @@ const enUS = {
       gone: {
         ticket: 'This ticket was deleted.',
         task: 'This task was deleted.',
-        approval: 'This approval was deleted.',
         service: 'This service was removed from the company.',
       },
       forbidden: {
         ticket: 'You can no longer view this ticket.',
         task: 'You can no longer view this task.',
-        approval: 'You can no longer view this approval.',
         company: 'You can no longer view this company.',
       },
     },
@@ -5336,20 +5095,6 @@ const enUS = {
       serviceExpiring: {
         label: 'Service ending soon',
         sentence: 'Ends on {{date}}',
-      },
-      approvalCommented: {
-        label: 'Approval comment',
-        byActor: '{{actor}}: {{comment}}',
-      },
-      approvalRequested: {
-        label: 'Approval waiting for me',
-        byActor: '{{actor}} submitted it for your decision',
-      },
-      approvalDecided: {
-        label: 'Approval decided',
-        approved: 'Approved by {{approver}}',
-        rejected: 'Rejected by {{approver}}: {{reason}}',
-        rejectedNoReason: 'Rejected by {{approver}}',
       },
     },
   },
@@ -5761,15 +5506,14 @@ const enUS = {
   globalSearch: {
     label: 'Search everything',
     nav: 'Search',
-    placeholder: 'Search tickets, tasks, approvals, companies and contacts…',
-    hint: 'Search tickets, tasks, approvals, companies and contacts by number, title or name.',
+    placeholder: 'Search tickets, tasks, companies and contacts…',
+    hint: 'Search tickets, tasks, companies and contacts by number, title or name.',
     searching: 'Searching…',
     noResults: 'Nothing matches “{{q}}”',
     showAll: 'See all in {{list}}',
     groups: {
       tickets: 'Tickets',
       tasks: 'Tasks',
-      approvals: 'Approvals',
       companies: 'Companies',
       contacts: 'Contacts',
     },

@@ -1,5 +1,6 @@
 // Writes the demo dataset's story through the support feature's own services: accounts through user management,
-// tickets, tasks and approvals created and moved through their lifecycles on a runtime whose clock the story sets,
+// tickets and tasks created and moved through their lifecycles on a runtime whose clock the story sets, approvals
+// through the approvals plugin (`approvals.ts`),
 // timeline entries through `appendEntry`, SLA timers through the same functions the entries route uses. Every record
 // it creates is tracked (`supportDemoRecords`) in the transaction that creates it, so removal finds exactly them.
 
@@ -17,10 +18,6 @@ import {
   SYSTEM_ACTOR,
 } from '@nocobase/lifecycle';
 
-import {
-  APPROVAL_LIFECYCLE,
-  SubmitRefused,
-} from '../../lifecycles/approvals.js';
 import {
   DEMO_SLACK_BOT_ID,
   DEMO_SLACK_CHANNEL_ID,
@@ -50,7 +47,7 @@ const JIRA_NOT_FOUND = 'JIRA_NOT_FOUND';
 const STUDIO_NOT_FOUND = 'STUDIO_NOT_FOUND';
 import { TASK_LIFECYCLE } from '../../lifecycles/tasks.js';
 import { TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
-import { createApproval, submitApproval } from '../approvals.js';
+import type { DemoApprovals } from './approvals.js';
 import { markCustomerAccount, syncPortalAccount } from '../portal.js';
 import { storeCompanyLogo } from '../files.js';
 import { recordEndedNextResponse } from '../next-responses.js';
@@ -343,6 +340,8 @@ export interface DemoImportContext {
   readonly setClock: (at: Date) => void;
   readonly users: UserManagementService;
   readonly accounts: UserAdministrationService;
+  /** The approvals plugin's documents, as the story's people (`approvals.ts`); absent, the demo starts none. */
+  readonly approvals?: DemoApprovals;
   /** Takes the platform's default roles off a portal account just created, as the contacts route does. */
   readonly withoutRoles: (
     connection: DatabaseConnection,
@@ -812,81 +811,63 @@ export async function importDemo(
     );
   await context.progress(88);
 
-  // The administrator becomes a supervisor before the approvals, which go to them as to one: an approval submitted to
-  // someone the approvers setting does not name is refused. Late, still: their browser reads its permissions again the
+  // The administrator becomes a supervisor before the approvals, whose tasks go to every supervisor when submitted, so
+  // that the approvals the story has them decide reach them. Late, still: their browser reads its permissions again the
   // moment their roles change, and every page they have open waits for the answer; made at the start, that wait lasted
   // the whole import.
   if (admin) await makeAdministratorSupervisor(context, admin.userId);
-  for (const approval of content.approvals) await importApproval(approval);
+  const approvals = context.approvals;
+  if (approvals)
+    for (const approval of content.approvals)
+      await importApproval(approvals, approval);
   async function importApproval(
+    service: DemoApprovals,
     approval: (typeof content.approvals)[number],
   ): Promise<void> {
+    const ticketId = tickets.get(approval.ticket);
+    const applicant = staff.get(approval.applicant);
+    // The approver is any supervisor (`approvals/support-request/flow.json`): whom the story names, else the supervisor.
+    const approver = staff.get(approval.approver) ?? staff.get('supervisor');
+    if (!ticketId || !applicant || !approver) return;
+    const created = hoursAgo(context, approval.createdHoursAgo);
+    let documentId: string | null = null;
     try {
-      await importApprovalIn(approval);
-    } catch (error: unknown) {
-      // The installation's own approvers setting may not offer whom the story sends it to: left out, said so.
-      if (!(error instanceof SubmitRefused)) throw error;
-      context.warn(
-        'A demo approval was left out: the approvers setting refused it.',
-        {
-          approval: approval.key,
-        },
-      );
-    }
-  }
-  async function importApprovalIn(
-    approval: (typeof content.approvals)[number],
-  ): Promise<void> {
-    await database.transaction(async (connection) => {
-      const item = await connection.query
-        .selectFrom('approvalItems')
-        .select('id')
-        .where('key', '=', approval.item)
-        .where('enabled', '=', true)
-        .executeTakeFirst();
-      const ticketId = tickets.get(approval.ticket);
-      if (!item || !ticketId) {
-        context.warn('A demo approval was left out: its item is not in use.', {
-          item: approval.item,
-        });
-        return;
-      }
-      const created = hoursAgo(context, approval.createdHoursAgo);
-      context.setClock(created);
-      const applicantId = staff.get(approval.applicant)!.userId;
-      const approverId = staff.get(approval.approver)!.userId;
-      const { id } = await createApproval(
-        connection,
-        context.runtime,
+      documentId = await service.start(
         {
           ticketId,
-          itemId: str(item.id),
+          applicantId: applicant.userId,
+          item: approval.item,
           amount: approval.amount,
           description: approval.description,
-          approverId,
+          submit: approval.outcome !== 'draft',
         },
-        applicantId,
-        created,
+        after(context, created, approval.submitAt ?? 0),
       );
-      await track(connection, 'approvals', [id]);
-      if (approval.outcome === 'draft') return;
-      context.setClock(after(context, created, approval.submitAt ?? 0));
-      await submitApproval(connection, context.runtime, id, applicantId, 1);
-      if (approval.outcome === 'pending') return;
-      context.setClock(after(context, created, approval.decideAt ?? 0));
-      const decision =
-        approval.outcome === 'approved'
-          ? 'approve'
-          : approval.outcome === 'rejected'
-            ? 'reject'
-            : 'withdraw';
-      await context.runtime.fire(APPROVAL_LIFECYCLE, id, decision, {
-        actor: { id: decision === 'withdraw' ? applicantId : approverId },
-        manual: true,
-        input: approval.comment ? { comment: approval.comment } : {},
-        transaction: connection,
+      await database.transaction((connection) =>
+        track(connection, 'approvalDocuments', [documentId!]),
+      );
+      if (approval.outcome === 'draft' || approval.outcome === 'pending')
+        return;
+      const at = after(context, created, approval.decideAt ?? 0);
+      if (approval.outcome === 'withdrawn')
+        await service.withdraw(documentId, ticketId, applicant.userId, at);
+      else
+        await service.decide(
+          documentId,
+          ticketId,
+          approver.userId,
+          approval.outcome === 'approved' ? 'approve' : 'reject',
+          approval.comment ?? null,
+          at,
+        );
+    } catch (error: unknown) {
+      // The installation may have closed the approval, or changed who starts or decides it: left out, said so.
+      context.warn('A demo approval was left out: the approval refused it.', {
+        approval: approval.key,
+        document: documentId,
+        error: error instanceof Error ? error.message : String(error),
       });
-    });
+    }
   }
   const articles = await importArticles(
     context,

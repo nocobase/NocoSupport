@@ -91,30 +91,10 @@ const enUS = {
       title: '{{label}}: {{timer}} is overdue',
       body: '{{title}}',
     },
-    approvalRequested: {
-      title: '{{actor}} asks you to decide {{label}}',
-      body: '{{item}}',
-    },
-    approvalDecided: {
-      title: '{{label}} was {{outcome}}',
-      body: '{{item}} · {{actor}}',
-    },
-    approvalCommented: {
-      title: '{{actor}} commented on {{label}}',
-      body: '{{comment}}',
-    },
-    outcomes: { approved: 'approved', rejected: 'rejected' },
     timers: {
       firstResponse: 'first response',
       nextResponse: 'next response',
       resolution: 'resolution',
-    },
-    approvalItems: {
-      refund: 'Refund',
-      discount: 'Discount',
-      extendService: 'Service extension',
-      outOfScope: 'Out-of-scope work',
-      other: 'Other',
     },
     someone: 'Someone',
   },

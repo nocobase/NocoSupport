@@ -5,6 +5,8 @@
 
 import type { DatabaseConnection } from '@nocobase/db';
 
+import { parseJson } from '../../support/ticket-rows.js';
+
 const TASK_CHARACTERS = 6000;
 const MOST_TASK_ENTRIES = 20;
 
@@ -41,41 +43,43 @@ export async function settledFor(
       .orderBy('tasks.completedAt', 'desc')
       .limit(1)
       .executeTakeFirst(),
+    // An approval's decision is read from the entry the approvals plugin's hooks wrote on the ticket's timeline
+    // (`server/support/approval-flow.ts`): the approval lives in the plugin, decided in its approval center.
     connection.query
-      .selectFrom('approvals')
-      .leftJoin('approvalItems', 'approvalItems.id', 'approvals.itemId')
-      .select([
-        'approvals.id',
-        'approvals.status',
-        'approvals.amount',
-        'approvals.decisionComment',
-        'approvals.decidedAt',
-        'approvalItems.key as itemKey',
-        'approvalItems.name as itemName',
-      ])
-      .where('approvals.ticketId', '=', ticketId)
-      .where('approvals.status', 'in', ['approved', 'rejected'])
-      .orderBy('approvals.decidedAt', 'desc')
+      .selectFrom('ticketEntries')
+      .select(['id', 'action', 'changes', 'at'])
+      .where('ticketId', '=', ticketId)
+      .where('action', 'in', ['approvalApproved', 'approvalRejected'])
+      .orderBy('at', 'desc')
+      .orderBy('id', 'desc')
       .limit(1)
       .executeTakeFirst(),
   ]);
-  if (
-    approval &&
-    (!task || timeOf(approval.decidedAt) > timeOf(task.completedAt))
-  )
+  if (approval && (!task || timeOf(approval.at) > timeOf(task.completedAt))) {
+    const changes =
+      parseJson<readonly { field?: unknown; to?: unknown }[]>(
+        approval.changes,
+      ) ?? [];
+    const value = (field: string): string | null => {
+      const to = changes.find((change) => change.field === field)?.to;
+      return typeof to === 'string' || typeof to === 'number'
+        ? String(to)
+        : null;
+    };
+    const amount = value('amount');
+    const comment = value('comment');
     return {
-      ref: { approvalId: String(approval.id) },
+      ref: { approvalId: value('approvalId') ?? String(approval.id) },
       settled: JSON.stringify({
         kind: 'approval',
-        item: approval.itemName ?? approval.itemKey,
-        decision: approval.status,
-        amount: approval.amount === null ? null : Number(approval.amount),
-        comment:
-          typeof approval.decisionComment === 'string'
-            ? approval.decisionComment.slice(0, TASK_CHARACTERS)
-            : null,
+        item: value('approvalItemName') ?? value('approvalItemKey'),
+        decision:
+          approval.action === 'approvalApproved' ? 'approved' : 'rejected',
+        amount: amount === null ? null : Number(amount),
+        comment: comment === null ? null : comment.slice(0, TASK_CHARACTERS),
       }),
     };
+  }
   if (!task) return null;
   const taskId = String(task.id);
   const notes = await connection.query

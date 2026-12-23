@@ -1,0 +1,22 @@
+{
+  "approval.name": "Бизнес-согласование",
+  "category.support": "Поддержка",
+  "node.supervisor": "Руководитель",
+  "field.item": "Предмет согласования",
+  "field.amount": "Сумма",
+  "field.description": "Описание",
+  "field.attachments": "Вложения",
+  "field.ticketNumber": "Тикет",
+  "field.ticketTitle": "Название тикета",
+  "help.description": "Что нужно клиенту и почему это выходит за рамки купленной услуги.",
+  "option.item.refund": "Возврат средств",
+  "option.item.discount": "Скидка",
+  "option.item.extendService": "Продление услуги",
+  "option.item.outOfScope": "Поддержка вне объёма услуг",
+  "option.item.other": "Другое",
+  "error.noTicket": "Начните бизнес-согласование из его тикета.",
+  "error.ticketGone": "Тикет удалён, или у вас нет прав на его открытие.",
+  "error.ticketMerged": "Обращение объединено с другим; запустите согласование там.",
+  "hook.link.title": "Связать тикет",
+  "hook.record.title": "Записать в тикет"
+}

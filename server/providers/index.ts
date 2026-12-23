@@ -1,4 +1,5 @@
 import TestDataProvider from '../test-data/provider.js';
+import ApprovalsProvider from './approvals.js';
 import ConversationSharingProvider from './conversation-sharing.js';
 import DemoProvider from './demo.js';
 import SupportDemoModeProvider from './support-demo-mode.js';
@@ -33,6 +34,7 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   SubmissionProvider,
   LifecycleProvider,
   SupportProvider,
+  ApprovalsProvider,
   InboxProvider,
   SupportChannelNotificationsProvider,
   SupportLiveProvider,

@@ -1,0 +1,7 @@
+{
+  "actors": {
+    "agent": { "roles": ["support-agent"] },
+    "supervisor": { "roles": ["support-supervisor"] }
+  },
+  "defaultApplicant": "agent"
+}

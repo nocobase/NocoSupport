@@ -18,8 +18,8 @@ import { userIdOf, type SupportEnv } from './shared.js';
 import { denied } from './ticket-access.js';
 
 // The inbox's application endpoints. The in-app items themselves (list, read state, deletion) are
-// `@nocobase/app-plugin-notification-in-app`'s, under `/api/notificationInApp`; the approvals waiting on the caller
-// are `GET /approvals?view=approver&status=pending`. These answer what the support feature knows about the caller's
+// `@nocobase/app-plugin-notification-in-app`'s, under `/api/notificationInApp`; approvals, and the approvals waiting
+// on the caller, are the approvals plugin's own (`/api/approvalFlows`). These answer what the support feature knows about the caller's
 // items: their own data only. A customer's portal account has no inbox: 403 `PORTAL_ACCOUNT_NOT_ALLOWED`.
 
 const tags = ['Inbox'];
@@ -43,7 +43,7 @@ const Notice = z
     type: z.enum(NOTIFICATION_TYPES),
     subject: z
       .object({
-        type: z.enum(['ticket', 'task', 'approval', 'company']),
+        type: z.enum(['ticket', 'task', 'company']),
         id: z.string(),
         label: z.string().nullable(),
       })

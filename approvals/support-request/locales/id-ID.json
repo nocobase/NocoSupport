@@ -1,0 +1,22 @@
+{
+  "approval.name": "Persetujuan bisnis",
+  "category.support": "Dukungan",
+  "node.supervisor": "Supervisor",
+  "field.item": "Hal persetujuan",
+  "field.amount": "Jumlah",
+  "field.description": "Deskripsi",
+  "field.attachments": "Lampiran",
+  "field.ticketNumber": "Tiket",
+  "field.ticketTitle": "Judul tiket",
+  "help.description": "Apa yang dibutuhkan pelanggan dan mengapa melampaui layanan yang dibeli.",
+  "option.item.refund": "Pengembalian dana",
+  "option.item.discount": "Diskon",
+  "option.item.extendService": "Perpanjangan layanan",
+  "option.item.outOfScope": "Dukungan di luar cakupan",
+  "option.item.other": "Lainnya",
+  "error.noTicket": "Mulai persetujuan bisnis dari tiketnya.",
+  "error.ticketGone": "Tiket sudah tidak ada atau Anda tidak dapat membukanya.",
+  "error.ticketMerged": "Tiket ini telah digabungkan ke tiket lain; ajukan persetujuan di sana.",
+  "hook.link.title": "Tautkan tiket",
+  "hook.record.title": "Catat di tiket"
+}

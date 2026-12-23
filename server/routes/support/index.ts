@@ -25,8 +25,6 @@ import { helpCenterRoutes } from './help-center.js';
 import { knowledgeSourceRoutes } from './knowledge-sources.js';
 import { supportKnowledgeSourcesToken } from '../../providers/support-knowledge-sources.js';
 import { ticketAssistantRoutes } from './ticket-assistant.js';
-import { approvalSettingsRoutes } from './approval-settings.js';
-import { approvalRoutes } from './approvals.js';
 import { assigneeRoutes } from './assignees.js';
 import { inboxRoutes } from './inbox.js';
 import { reportRoutes } from './report.js';
@@ -358,20 +356,6 @@ export const supportRoutes: AppApiRouteContribution<Application> =
         authenticate,
         authorization,
       }),
-    );
-    router.route(
-      '/',
-      approvalRoutes({
-        database,
-        runtime,
-        appName: app.appName,
-        authenticate,
-        authorization,
-      }),
-    );
-    router.route(
-      '/',
-      approvalSettingsRoutes(database, authenticate, authorization),
     );
     router.route('/', inboxRoutes(database, authenticate));
     router.route('/', reportRoutes(database, authenticate, authorization));

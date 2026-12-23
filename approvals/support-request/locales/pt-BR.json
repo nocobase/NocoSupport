@@ -1,0 +1,22 @@
+{
+  "approval.name": "Aprovação de negócio",
+  "category.support": "Suporte",
+  "node.supervisor": "Supervisor",
+  "field.item": "Item de aprovação",
+  "field.amount": "Valor",
+  "field.description": "Descrição",
+  "field.attachments": "Anexos",
+  "field.ticketNumber": "Ticket",
+  "field.ticketTitle": "Título do ticket",
+  "help.description": "O que o cliente precisa e por que vai além do serviço contratado.",
+  "option.item.refund": "Reembolso",
+  "option.item.discount": "Desconto",
+  "option.item.extendService": "Extensão do serviço",
+  "option.item.outOfScope": "Suporte fora do escopo",
+  "option.item.other": "Outro",
+  "error.noTicket": "Inicie uma aprovação de negócio a partir do ticket.",
+  "error.ticketGone": "O ticket não existe mais ou você não pode abri-lo.",
+  "error.ticketMerged": "O ticket foi mesclado a outro; inicie a aprovação nele.",
+  "hook.link.title": "Vincular o ticket",
+  "hook.record.title": "Registrar no ticket"
+}

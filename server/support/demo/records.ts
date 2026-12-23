@@ -46,7 +46,8 @@ export const DEMO_COLLECTIONS = [
   'connections',
   // The demo's chat groups, with what was said in them and sent to them, found by their chat ids.
   'messagingChats',
-  'approvals',
+  // Documents of the approvals plugin's business approval, deleted from its tables on removal (`approvals.ts`).
+  'approvalDocuments',
   // Knowledge articles: the plugin keeps them, so removal archives them rather than deleting.
   'knowledgeDocs',
   // External document sources the import added (one already there is used as it is): removal stops a sync and

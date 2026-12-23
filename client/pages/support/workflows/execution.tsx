@@ -20,7 +20,6 @@ import { useTicketFormat } from '../tickets/format.js';
 import { RefreshButton } from '../tickets/refresh-button.js';
 import type { Execution } from './executions.js';
 import { useLifecycleLabels, useWorkflowTitle } from './labels.js';
-import { useApprovalFormat } from '../approvals/format.js';
 
 interface ExecutionDetail {
   readonly record: Execution & { readonly version: number };
@@ -57,7 +56,6 @@ export default function WorkflowExecutionPage(): ReactElement {
   const format = useTicketFormat();
   const labels = useLifecycleLabels(lifecycle);
   const title = useWorkflowTitle();
-  const approvalFormat = useApprovalFormat();
   const request = useListData<{ data: ExecutionDetail }>(
     `workflows/${encodeURIComponent(lifecycle)}/executions/${encodeURIComponent(recordId)}`,
   );
@@ -121,11 +119,9 @@ export default function WorkflowExecutionPage(): ReactElement {
         // Beside the title, back to the page the person came from (`.agents/rules/shell.md`, "Back button").
         back={<BackButton />}
         title={
-          lifecycle === 'approvals' && execution.record.number !== null
-            ? approvalFormat.number(execution.record.number)
-            : execution.record.number === null
-              ? execution.record.title
-              : `${format.number(execution.record.number)} · ${execution.record.title}`
+          execution.record.number === null
+            ? execution.record.title
+            : `${format.number(execution.record.number)} · ${execution.record.title}`
         }
         description={[
           title({ name: lifecycle, title: '' }),
@@ -227,9 +223,7 @@ export default function WorkflowExecutionPage(): ReactElement {
               ariaLabel={
                 lifecycle === 'tasks'
                   ? t('workflows.tasks.diagramLabel')
-                  : lifecycle === 'approvals'
-                    ? t('workflows.approvals.diagramLabel')
-                    : t('workflows.diagramLabel')
+                  : t('workflows.diagramLabel')
               }
               presentation='process'
               stateKind={() => 'work'}

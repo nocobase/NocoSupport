@@ -17,6 +17,6 @@ A reply on the target goes back where the customer last wrote, and only there (`
 
 No agent works on a merged ticket: `insertRun` queues nothing for it and a run queued before the merge ends `skipped` (`ticketMerged`); its page keeps the last summary to read, without its buttons, common actions or same-problem card. The target's detail lists the tickets merged into it (`mergedFrom`), shown in its properties.
 
-A merged ticket is read only. The update, claim and status routes, linking a task and starting or moving an approval to it answer `TICKET_MERGED` (`ticketMerged` in `server/support/tickets.ts`); only a note may still be written on it. The ticket pickers of tasks and approvals still offer it, with `mergedIntoNumber`, shown as merged and not to be chosen.
+A merged ticket is read only. The update, claim and status routes, and linking a task to it answer `TICKET_MERGED`, and a business approval does not start on it (`error.ticketMerged`) (`ticketMerged` in `server/support/tickets.ts`); only a note may still be written on it. The task's ticket picker still offers it, with `mergedIntoNumber`, shown as merged and not to be chosen.
 
 So any write that is work on a ticket goes through `appendEntry` with the person as `actorType: 'person'`, or it does not count.

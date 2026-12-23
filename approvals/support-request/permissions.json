@@ -1,0 +1,26 @@
+{
+  "fields": {
+    "item": { "start": "req", "resubmit": "edit", "supervisor": "read" },
+    "amount": { "start": "edit", "resubmit": "edit", "supervisor": "read" },
+    "description": {
+      "start": "req",
+      "resubmit": "edit",
+      "supervisor": "read"
+    },
+    "attachments": {
+      "start": "edit",
+      "resubmit": "edit",
+      "supervisor": "read"
+    },
+    "ticketNumber": {
+      "start": "read",
+      "resubmit": "read",
+      "supervisor": "read"
+    },
+    "ticketTitle": {
+      "start": "read",
+      "resubmit": "read",
+      "supervisor": "read"
+    }
+  }
+}

@@ -171,6 +171,7 @@ Standard Repository writes require an operation key through the registered submi
 | [.agents/rules/databases.md](.agents/rules/databases.md)                         | Changing a migration, a query or a search: what PostgreSQL and MySQL refuse that SQLite forgives             |
 | [.agents/rules/quality-data.md](.agents/rules/quality-data.md)                   | Changing permissions, a business table or a route the quality test dataset (`APP_TEST_DATA`) covers          |
 | [.agents/rules/permissions.md](.agents/rules/permissions.md)                     | Declaring or checking a permission, or converting stored grants                                              |
+| [.agents/rules/approvals.md](.agents/rules/approvals.md)                         | Changing the business approval, its package, its hooks, or what a ticket shows of its approvals              |
 
 ## Visible and manageable role assignments
 

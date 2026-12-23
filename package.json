@@ -163,12 +163,14 @@
     "@nocobase/app-cli": "3.0.0-beta.2",
     "@nocobase/app-plugin-agents": "3.0.0-beta.2",
     "@nocobase/app-plugin-api-keys": "3.0.0-beta.2",
+    "@nocobase/app-plugin-approvals": "3.0.0-beta.1",
     "@nocobase/app-plugin-authentication": "3.0.0-beta.2",
     "@nocobase/app-plugin-authorization": "3.0.0-beta.2",
     "@nocobase/app-plugin-authz-default-access": "3.0.0-beta.1",
     "@nocobase/app-plugin-authz-restriction-rules": "3.0.0-beta.1",
     "@nocobase/app-plugin-authz-sharing-rules": "3.0.0-beta.1",
     "@nocobase/app-plugin-concurrency": "3.0.0-beta.1",
+    "@nocobase/app-plugin-config": "3.0.0-beta.2",
     "@nocobase/app-plugin-connections": "workspace:*",
     "@nocobase/app-plugin-database-explorer": "3.0.0-beta.1",
     "@nocobase/app-plugin-demo-mode": "3.0.0-beta.2",
@@ -207,6 +209,7 @@
     "@nocobase/i18n": "3.0.0-beta.1",
     "@nocobase/jobs": "3.0.0-beta.2",
     "@nocobase/lifecycle": "3.0.0-beta.1",
+    "@nocobase/logging": "3.0.0-beta.1",
     "@nocobase/message-broker": "3.0.0-beta.1",
     "@nocobase/queue": "3.0.0-beta.1",
     "@nocobase/realtime": "3.0.0-beta.1",
@@ -223,9 +226,7 @@
     "jose": "6.2.13",
     "jsdom": "^30.0.1",
     "marked": "17.0.6",
-    "zod": "^4.6.6",
-    "@nocobase/logging": "3.0.0-beta.1",
-    "@nocobase/app-plugin-config": "3.0.0-beta.2"
+    "zod": "^4.6.6"
   },
   "imports": {
     "#components/*": "./client/components/*.js",

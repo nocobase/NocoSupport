@@ -1,0 +1,12 @@
+{
+  "title": "An approval not started from a ticket is refused",
+  "steps": [
+    {
+      "action": "submit",
+      "valuesFrom": "refund",
+      "expectError": {
+        "reason": "HOOK_REJECTED"
+      }
+    }
+  ]
+}

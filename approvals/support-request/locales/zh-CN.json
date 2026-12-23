@@ -1,0 +1,22 @@
+{
+  "approval.name": "业务审批",
+  "category.support": "支持",
+  "node.supervisor": "主管",
+  "field.item": "审批事项",
+  "field.amount": "金额",
+  "field.description": "说明",
+  "field.attachments": "附件",
+  "field.ticketNumber": "工单",
+  "field.ticketTitle": "工单标题",
+  "help.description": "客户需要什么，以及为什么超出了所购服务。",
+  "option.item.refund": "退款",
+  "option.item.discount": "折扣",
+  "option.item.extendService": "延长服务期",
+  "option.item.outOfScope": "服务范围外支持",
+  "option.item.other": "其他",
+  "error.noTicket": "请从工单发起业务审批。",
+  "error.ticketGone": "工单已不存在，或你无权打开。",
+  "error.ticketMerged": "该工单已合并到其他工单，请在那里发起审批。",
+  "hook.link.title": "关联工单",
+  "hook.record.title": "记到工单上"
+}
