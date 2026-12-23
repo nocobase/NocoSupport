@@ -5,6 +5,7 @@ import DemoProvider from './demo.js';
 import SupportDemoModeProvider from './support-demo-mode.js';
 import SupportSampleDataProvider from './support-sample-data.js';
 import FilesProvider from './files.js';
+import RetiredSchedulesProvider from './retired-schedules.js';
 import InboxProvider from './inbox.js';
 import SupportChannelNotificationsProvider from './support-channel-notifications.js';
 import LifecycleProvider from './lifecycles.js';
@@ -60,6 +61,7 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   SupportDemoModeProvider,
   SupportSampleDataProvider,
   ConversationSharingProvider,
+  RetiredSchedulesProvider,
   // Application change: the test dataset (server/test-data/), last so every service it creates records
   // through is ready; it does nothing unless APP_TEST_DATA is set.
   TestDataProvider,
