@@ -7,6 +7,10 @@ import messaging, {
   DefaultMessagingPlatformRegistry,
   messagingPlatformsToken,
 } from '@nocobase/app-plugin-messaging/client';
+import notification, {
+  createNotificationChannelTypeRegistry,
+  notificationChannelTypesToken,
+} from '@nocobase/app-plugin-notification/client';
 import { renderWithApp } from '@nocobase/app-testing/client';
 import { ServiceContainer } from '@nocobase/service-provider';
 import type { ClientApplication } from '@nocobase/app-client';
@@ -46,6 +50,8 @@ describe('Discord connection form', () => {
     container.singleton(connectionFormsToken, () => registry);
     const platforms = new DefaultMessagingPlatformRegistry();
     container.singleton(messagingPlatformsToken, () => platforms);
+    const channelTypes = createNotificationChannelTypeRegistry();
+    container.singleton(notificationChannelTypesToken, () => channelTypes);
     await new DiscordFormProvider({
       container,
     } as unknown as ClientApplication).boot();
@@ -65,6 +71,10 @@ describe('Discord connection form', () => {
     expect(platforms.get('discord')).toEqual({
       platform: 'discord',
       thread: { key: 'messaging.thread', ns: DISCORD_NS },
+    });
+    // The notification settings page calls its channels what the Connections page calls the platform.
+    expect(channelTypes.get('discord')).toMatchObject({
+      title: { key: 'connection.title', ns: DISCORD_NS },
     });
   });
 
@@ -86,7 +96,7 @@ describe('Discord connection form', () => {
       />,
       {
         namespace: DISCORD_NS,
-        plugins: [connections(), messaging(), discord()],
+        plugins: [connections(), messaging(), notification(), discord()],
       },
     );
     expect(await screen.findByText('Bot token')).toBeInTheDocument();
@@ -150,7 +160,7 @@ describe('Discord connection form', () => {
       ]),
       {
         namespace: DISCORD_NS,
-        plugins: [connections(), messaging(), discord()],
+        plugins: [connections(), messaging(), notification(), discord()],
       },
     );
     expect(await screen.findByText('Servers')).toBeInTheDocument();
@@ -187,7 +197,7 @@ describe('Discord connection form', () => {
       />,
       {
         namespace: DISCORD_NS,
-        plugins: [connections(), messaging(), discord()],
+        plugins: [connections(), messaging(), notification(), discord()],
       },
     );
     expect(

@@ -7,6 +7,10 @@ import messaging, {
   DefaultMessagingPlatformRegistry,
   messagingPlatformsToken,
 } from '@nocobase/app-plugin-messaging/client';
+import notification, {
+  createNotificationChannelTypeRegistry,
+  notificationChannelTypesToken,
+} from '@nocobase/app-plugin-notification/client';
 import { renderWithApp } from '@nocobase/app-testing/client';
 import { ServiceContainer } from '@nocobase/service-provider';
 import type { ClientApplication } from '@nocobase/app-client';
@@ -43,6 +47,8 @@ describe('Slack connection form', () => {
     container.singleton(connectionFormsToken, () => registry);
     const platforms = new DefaultMessagingPlatformRegistry();
     container.singleton(messagingPlatformsToken, () => platforms);
+    const channelTypes = createNotificationChannelTypeRegistry();
+    container.singleton(notificationChannelTypesToken, () => channelTypes);
     await new SlackFormProvider({
       container,
     } as unknown as ClientApplication).boot();
@@ -56,6 +62,10 @@ describe('Slack connection form', () => {
     expect(platforms.get('slack')).toEqual({
       platform: 'slack',
       thread: { key: 'messaging.thread', ns: SLACK_NS },
+    });
+    // The notification settings page calls its channels what the Connections page calls the platform.
+    expect(channelTypes.get('slack')).toMatchObject({
+      title: { key: 'connection.title', ns: SLACK_NS },
     });
   });
 
@@ -73,7 +83,7 @@ describe('Slack connection form', () => {
         errors={{}}
         disabled={false}
       />,
-      { namespace: SLACK_NS, plugins: [connections(), messaging(), slack()] },
+      { namespace: SLACK_NS, plugins: [connections(), messaging(), notification(), slack()] },
     );
     expect(await screen.findByText('Bot token')).toBeInTheDocument();
     expect(screen.getByText('Slack apps')).toHaveAttribute(
@@ -114,7 +124,7 @@ describe('Slack connection form', () => {
         { id: 'C1', name: 'support', private: false },
         { id: 'C2', name: 'vip-support', private: true },
       ]),
-      { namespace: SLACK_NS, plugins: [connections(), messaging(), slack()] },
+      { namespace: SLACK_NS, plugins: [connections(), messaging(), notification(), slack()] },
     );
     expect(await screen.findByText('Channels')).toBeInTheDocument();
     expect(screen.getByText('support')).toBeInTheDocument();

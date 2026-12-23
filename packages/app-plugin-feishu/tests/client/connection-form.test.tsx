@@ -3,6 +3,10 @@ import connections, {
   DefaultConnectionFormRegistry,
   type ConnectionView,
 } from '@nocobase/app-plugin-connections/client';
+import notification, {
+  createNotificationChannelTypeRegistry,
+  notificationChannelTypesToken,
+} from '@nocobase/app-plugin-notification/client';
 import { renderWithApp } from '@nocobase/app-testing/client';
 import { ServiceContainer } from '@nocobase/service-provider';
 import type { ClientApplication } from '@nocobase/app-client';
@@ -37,6 +41,8 @@ describe('Feishu connection form', () => {
     const container = new ServiceContainer();
     const registry = new DefaultConnectionFormRegistry();
     container.singleton(connectionFormsToken, () => registry);
+    const channelTypes = createNotificationChannelTypeRegistry();
+    container.singleton(notificationChannelTypesToken, () => channelTypes);
     await new FeishuFormProvider({
       container,
     } as unknown as ClientApplication).boot();
@@ -45,6 +51,10 @@ describe('Feishu connection form', () => {
       defaultSettings: { appId: '', domain: 'feishu' },
       account: { key: 'connection.account', ns: FEISHU_NS },
       runs: false,
+    });
+    // The notification settings page calls its channels what the Connections page calls the platform.
+    expect(channelTypes.get('feishu')).toMatchObject({
+      title: { key: 'connection.title', ns: FEISHU_NS },
     });
   });
 
@@ -63,7 +73,7 @@ describe('Feishu connection form', () => {
         errors={{}}
         disabled={false}
       />,
-      { namespace: FEISHU_NS, plugins: [connections(), feishu()] },
+      { namespace: FEISHU_NS, plugins: [connections(), notification(), feishu()] },
     );
     expect(await screen.findByText('App Secret')).toBeInTheDocument();
     expect(screen.getByText('developer console')).toHaveAttribute(
@@ -113,7 +123,7 @@ describe('Feishu connection form', () => {
         },
         { id: 'oc_labs', name: 'Acme labs', avatar: null },
       ]),
-      { namespace: FEISHU_NS, plugins: [connections(), feishu()] },
+      { namespace: FEISHU_NS, plugins: [connections(), notification(), feishu()] },
     );
     expect(await screen.findByText('Groups')).toBeInTheDocument();
     expect(screen.getByText('Acme support')).toBeInTheDocument();

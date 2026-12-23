@@ -3,13 +3,17 @@ import type { ClientApplication } from '@nocobase/app-client';
 import type { ClientServiceProviderConstructor } from '@nocobase/app-client/plugins';
 import { connectionFormsToken } from '@nocobase/app-plugin-connections/client';
 import { messagingPlatformsToken } from '@nocobase/app-plugin-messaging/client';
+import { notificationChannelTypesToken } from '@nocobase/app-plugin-notification/client';
 import { ServiceProvider } from '@nocobase/service-provider';
 
 import { DiscordMark } from '../components/mark.js';
 import { DISCORD_NS, DISCORD_PLATFORM } from '../constants.js';
 import { describeDiscordIdentity } from '../identity.js';
 
-/** Adds the Discord connection form to the Connections page, and tells messaging what Discord calls a thread. */
+/**
+ * Adds the Discord connection form to the Connections page,
+ * tells messaging what Discord calls a thread, and names its notification channel on the settings page.
+ */
 export class DiscordFormProvider extends ServiceProvider<ClientApplication> {
   public readonly name: string = '@nocobase/app-plugin-discord/client';
 
@@ -42,6 +46,17 @@ export class DiscordFormProvider extends ServiceProvider<ClientApplication> {
     this.app.container.resolve(messagingPlatformsToken).register({
       platform: DISCORD_PLATFORM,
       thread: { key: 'messaging.thread', ns: DISCORD_NS },
+    });
+    // The notification settings page names a channel by its type's id unless the client registers a display for it: the
+    // server's label is not shown for a type that is its own message family.
+    this.app.container.resolve(notificationChannelTypesToken).register({
+      type: DISCORD_PLATFORM,
+      title: {
+        key: 'connection.title',
+        ns: DISCORD_NS,
+        defaultValue: 'Discord',
+      },
+      icon: DiscordMark,
     });
     return Promise.resolve();
   }

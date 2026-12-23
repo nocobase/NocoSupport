@@ -3,13 +3,17 @@ import type { ClientApplication } from '@nocobase/app-client';
 import type { ClientServiceProviderConstructor } from '@nocobase/app-client/plugins';
 import { connectionFormsToken } from '@nocobase/app-plugin-connections/client';
 import { messagingPlatformsToken } from '@nocobase/app-plugin-messaging/client';
+import { notificationChannelTypesToken } from '@nocobase/app-plugin-notification/client';
 import { ServiceProvider } from '@nocobase/service-provider';
 
 import { SlackMark } from '../components/mark.js';
 import { SLACK_NS, SLACK_PLATFORM } from '../constants.js';
 import { describeSlackIdentity } from '../identity.js';
 
-/** Adds the Slack connection form to the Connections page, and tells messaging what Slack calls a thread. */
+/**
+ * Adds the Slack connection form to the Connections page,
+ * tells messaging what Slack calls a thread, and names its notification channel on the settings page.
+ */
 export class SlackFormProvider extends ServiceProvider<ClientApplication> {
   public readonly name: string = '@nocobase/app-plugin-slack/client';
 
@@ -42,6 +46,17 @@ export class SlackFormProvider extends ServiceProvider<ClientApplication> {
     this.app.container.resolve(messagingPlatformsToken).register({
       platform: SLACK_PLATFORM,
       thread: { key: 'messaging.thread', ns: SLACK_NS },
+    });
+    // The notification settings page names a channel by its type's id unless the client registers a display for it: the
+    // server's label is not shown for a type that is its own message family.
+    this.app.container.resolve(notificationChannelTypesToken).register({
+      type: SLACK_PLATFORM,
+      title: {
+        key: 'connection.title',
+        ns: SLACK_NS,
+        defaultValue: 'Slack',
+      },
+      icon: SlackMark,
     });
     return Promise.resolve();
   }
