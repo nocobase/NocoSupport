@@ -28,6 +28,8 @@ import { DetailSkeleton } from '../../support/skeletons.js';
 import type { TaskDetail } from '../../support/tasks/types.js';
 import { dueText, dueTitle } from '../../support/tasks/due.js';
 import { withFileNames } from '../../support/attachments/inline-files.js';
+import { descriptionWords } from '../../support/description-words.js';
+import { entryActorName } from '../../support/tickets/entry-actor.js';
 import { useTicketFormat } from '../../support/tickets/format.js';
 import { activitySentences } from '../../support/tickets/detail/timeline-data.js';
 import type {
@@ -160,21 +162,9 @@ interface EntriesPage {
   readonly meta: { readonly refs: EntryRefs };
 }
 
-/** A timeline entry's actor, as the ticket's timeline names it. */
-function useActorName(): (entry: Entry, refs: EntryRefs) => string {
-  const { t } = useTranslation();
-  return (entry, refs) => {
-    const name =
-      entry.actor?.name ??
-      (entry.actorId ? refs.users[entry.actorId]?.name : undefined) ??
-      (entry.actorType === 'system'
-        ? t('tickets.timeline.system')
-        : t('tickets.timeline.someone'));
-    return entry.actorType === 'customer'
-      ? t('tickets.activity.customerActor', { name })
-      : name;
-  };
-}
+/** A message's first words on one line, without its Markdown's marks. */
+const messageWords = (content: string): string =>
+  descriptionWords(withFileNames(content)).replace(/\s+/gu, ' ').slice(0, 140);
 
 /** The ticket types' body (inbox design §6.2): the customer's message, the ticket's summary and its last activity. */
 export function TicketBody({
@@ -184,7 +174,6 @@ export function TicketBody({
   const { t } = useTranslation();
   const format = useTicketFormat();
   const labels = usePropertyLabels();
-  const actorName = useActorName();
   const id = subjectId(entry, 'ticket');
   const path = id ? `tickets/${encodeURIComponent(id)}` : null;
   const ticket = useObject<{ data: TicketDetail }>('ticket', id, path);
@@ -256,14 +245,23 @@ export function TicketBody({
         <Section title={t('supportInbox.body.recent')}>
           <ol className='flex flex-col gap-2'>
             {[...page.data].reverse().map((item) => {
-              const actor = actorName(item, refs);
+              const name = entryActorName(
+                item,
+                refs,
+                detail.contact?.name ?? t('tickets.timeline.customer'),
+                t,
+              );
+              const actor =
+                item.actorType === 'customer'
+                  ? t('tickets.activity.customerActor', { name })
+                  : name;
               const sentences =
                 item.type === 'activity'
                   ? activitySentences(item, refs, actor, t, format)
                   : [
                       t('supportInbox.body.said', {
                         actor,
-                        text: withFileNames(item.content ?? '').slice(0, 140),
+                        text: messageWords(item.content ?? ''),
                       }),
                     ];
               return (

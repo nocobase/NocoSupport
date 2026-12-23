@@ -95,6 +95,7 @@ import {
   approvalReference,
   type TimelineState,
 } from './timeline-data.js';
+import { entryActorName } from '../entry-actor.js';
 import {
   AcknowledgementLines,
   DeliveryProblem,
@@ -497,20 +498,7 @@ interface EntryItemProps {
 function EntryItem(props: EntryItemProps): ReactElement {
   const { entry, refs, contactName, format, ticket, onEntryEdited } = props;
   const { t } = useTranslation();
-  const name =
-    entry.actor?.name ??
-    (entry.actorId ? refs.users[entry.actorId]?.name : undefined) ??
-    (entry.actorType === 'system'
-      ? t('tickets.timeline.system')
-      : entry.actorType === 'agent'
-        ? // Named by what did it, the capability as Agent settings names it, where that says more than "Agent".
-          t(`tickets.timeline.agents.${entry.agentCapability ?? ''}`, {
-            defaultValue: t('tickets.timeline.agent'),
-          })
-        : // A customer's message that came in by mail has no account behind it: it is the ticket's contact's.
-          entry.actorType === 'customer'
-          ? contactName
-          : t('tickets.timeline.someone'));
+  const name = entryActorName(entry, refs, contactName, t);
   // A customer writing in the portal reads as one, in words (portal design §3.8).
   const customer = entry.actorType === 'customer';
   const actorName = customer

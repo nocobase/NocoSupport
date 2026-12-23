@@ -95,6 +95,7 @@ const notices = [
   },
 ];
 
+let entriesAnswer: (() => unknown) | undefined;
 let messagesAnswer: (call: ApiCall) => unknown;
 let noticesAnswer: () => unknown;
 let watched: { topic: string; onEvent?: (payload: unknown) => void }[] = [];
@@ -113,6 +114,21 @@ const api = vi.fn((call: ApiCall): unknown => {
   if (method === 'DELETE' && path.startsWith('notificationInApp/messages/'))
     return new Response(null, { status: 204 });
   if (method === 'GET' && path === 'inbox/notices') return noticesAnswer();
+  if (entriesAnswer && method === 'GET' && path === 'tickets/t-1')
+    return {
+      data: {
+        ...ticket,
+        status: 'open',
+        substatus: null,
+        priority: 'normal',
+        company: null,
+        owner: null,
+        contact: { id: 'c-li', name: 'Li Lei' },
+        sla: { status: 'none' },
+      },
+    };
+  if (entriesAnswer && method === 'GET' && path === 'tickets/t-1/entries')
+    return entriesAnswer();
   if (method === 'GET' && path === 'tasks') return tasksAnswer(call);
   if (method === 'GET' && path === 'formRequests')
     return { data: [], meta: { page: 1, pageSize: 1, total: 3 } };
@@ -187,6 +203,7 @@ function render(
 
 beforeEach(() => {
   api.mockClear();
+  entriesAnswer = undefined;
   noticesAnswer = () => ({ data: notices });
   messagesAnswer = () => ({ data: messages, meta: {} });
   watched = [];
@@ -217,6 +234,43 @@ describe('inbox: 收件箱', () => {
     expect(
       api.mock.calls.some(([call]) => call.path.startsWith('tickets/')),
     ).toBe(false);
+  });
+  it('names the agent in a ticket’s recent activity and reads its note without Markdown marks', async () => {
+    const entry = {
+      ticketId: 't-1',
+      actorId: null,
+      actor: null,
+      changes: null,
+      at: '2026-10-30T06:00:00.000Z',
+    };
+    entriesAnswer = () => ({
+      data: [
+        {
+          ...entry,
+          id: 'e-2',
+          type: 'customerMessage',
+          actorType: 'customer',
+          content: 'It **still** fails',
+        },
+        {
+          ...entry,
+          id: 'e-1',
+          type: 'note',
+          actorType: 'agent',
+          agentCapability: 'investigation',
+          content:
+            '### Conclusion\n\nSee [the guide](https://docs.example/a) first',
+        },
+      ],
+      meta: { refs: { users: {} } },
+    });
+    await render('/inbox?item=m-1');
+    expect(
+      await screen.findByText(
+        'Investigate tickets: Conclusion See the guide first',
+      ),
+    ).toBeVisible();
+    expect(screen.getByText('Li Lei (customer): It still fails')).toBeVisible();
   });
   it('counts the unread ones on their tab', async () => {
     await render('/inbox');
