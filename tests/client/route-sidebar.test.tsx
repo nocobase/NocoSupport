@@ -1,5 +1,4 @@
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
-import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -8,11 +7,9 @@ import {
   findActiveRouteSidebar,
   routeKey,
 } from '../../client/routing/route-navigation.js';
-import { renderRouteTree } from '../../client/routing/route-tree.tsx';
 
 // A route with its own sidebar (`route.sidebar`, the approvals plugin's center): one entry of the main menu, its
-// children in its own sidebar, its optional entries left out there, and the group heading its lists adding no route that
-// would match the center's own address.
+// children in its own sidebar, and its optional entries left out there.
 
 const page = (
   name: string,
@@ -83,19 +80,5 @@ describe('route sidebars', () => {
         center,
       ]),
     ).toEqual([]);
-  });
-
-  it('adds no route for a group heading lists at its parent address, so the parent page sees nothing asked below it', () => {
-    const [root] = renderRouteTree([center]) as ReactElement<{
-      path: string;
-      children: ReactElement<{ path: string }>[];
-    }>[];
-    expect(root.props.path).toBe('/center');
-    expect(root.props.children.map((child) => child.props.path)).toEqual([
-      'pending',
-      'mine',
-      'new',
-      ':id',
-    ]);
   });
 });

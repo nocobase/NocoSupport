@@ -21,7 +21,7 @@ export interface PageHeaderProps {
   readonly mediaAlign?: 'start' | 'center';
   /**
    * A short line about the page. On a phone it shows at most two lines, so the first screen reaches the page's content
-   * (mobile.md M1.1); wider screens show all of it. Keep what the user must read elsewhere, such as an `Alert`.
+   * (ui-rules.md M1.1); wider screens show all of it. Keep what the user must read elsewhere, such as an `Alert`.
    */
   readonly description?: ReactNode;
   /**

@@ -396,6 +396,9 @@ const system: SystemResource = {
   'auth.foundation': 'Fondasi NocoBase',
   'auth.foundationDescription':
     'Data, kontrol akses, dan tata kelola yang andal.',
+  'auth.extensible': 'Dapat diperluas',
+  'auth.extensibleDescription':
+    'Sesuaikan melalui konfigurasi, titik ekstensi, plugin, atau dengan mengambil alih berkas sumber tertentu.',
   'auth.marketingFooter': 'Bebas di atas. Yakin di bawah.',
   'status.loading': 'Memuat',
   'status.refreshing': 'Memperbarui',
@@ -407,7 +410,6 @@ const system: SystemResource = {
   'status.retryFailedDescription':
     'Masih belum dapat dimuat. Memuat ulang seluruh halaman mungkin membantu; perubahan yang belum disimpan di halaman ini bisa hilang.',
   'navigation.brandHome': 'Beranda {{title}}',
-  'navigation.brandApps': 'Aplikasi NocoBase',
   'routeOverlay.close': 'Tutup',
   'routeOverlay.discardTitle': 'Buang perubahan?',
   'routeOverlay.discardDescription':
@@ -421,7 +423,7 @@ const system: SystemResource = {
   shell: {
     basedOnTemplate: 'Berdasarkan template {{name}} v{{version}}',
     brandPartnership: 'AI + <brand>NocoBase</brand>',
-    buildReliableSystems: 'Bangun sistem bisnis yang andal',
+    buildReliableSystems: 'Bangun dengan AI. Bangun di atas NocoBase.',
   },
   home: {
     platform: 'Bangun sistem bisnis yang andal dengan AI + NocoBase',
@@ -460,7 +462,16 @@ const system: SystemResource = {
       copyFailed:
         'Tidak dapat menyalin. Pilih teksnya dan salin secara manual.',
     },
+    capabilitiesDescriptionWithNotEnabled:
+      'Fitur ini disertakan dalam aplikasi, dan agen Anda memakainya kembali saat mengembangkan. Yang bertanda “Belum diaktifkan” sudah terpasang: buka salah satunya untuk melihat cara mengaktifkannya.',
+    notEnabled: 'Belum diaktifkan',
+    notEnabledLabel: '{{title}}, belum diaktifkan. Lihat cara mengaktifkannya',
     capabilities: {
+      approvals: {
+        title: 'Persetujuan',
+        description:
+          'Ajukan dan proses persetujuan, tinjau catatannya, dan kelola alur persetujuan berversi.',
+      },
       auth: {
         title: 'Autentikasi',
         description:
@@ -544,6 +555,7 @@ const system: SystemResource = {
     title: 'NocoSupport',
   },
   actions: {
+    done: 'Selesai',
     close: 'Tutup',
     save: 'Simpan',
     cancel: 'Batal',
@@ -586,7 +598,7 @@ const system: SystemResource = {
     sort: 'Urutkan',
     sortBy: 'Urutkan menurut',
     filters: 'Filter',
-    filtersApplied: 'Filter · {{count}}',
+    filtersApplied: 'Filter ({{count}})',
     selectPage: 'Pilih semua di halaman ini',
     hideColumn: 'Sembunyikan',
     view: 'Tampilan',

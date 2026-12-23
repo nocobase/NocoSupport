@@ -30,7 +30,7 @@ export function DataTableToolbar<TData, TValue>({
     conditions,
   } = options;
   const phoneSort = cards ? sortMenu(table, options) : null;
-  const actions = feedbackActions(table, state, options);
+  const actions = feedbackActions(table, state, options, phone);
   const extension = views?.renderToolbar({ phone });
   const searchNode =
     search ?? (searchBox ? <DataTableSearch {...searchBox} /> : undefined);
@@ -46,7 +46,7 @@ export function DataTableToolbar<TData, TValue>({
     phoneSort;
   if (!visible) return null;
   return (
-    // One row on every width (mobile.md M4.1): the search box takes the remaining width, then the filters (or the
+    // One row on every width (ui-rules.md T1.13): the search box takes the remaining width, then the filters (or the
     // phone's Filters button) and the phone's Sort button. Only transient actions such as Clear wrap below.
     <div
       data-slot='data-table-toolbar'
@@ -62,7 +62,15 @@ export function DataTableToolbar<TData, TValue>({
       ) : null}
       {extension?.start}
       {filters === undefined ? null : phone ? (
-        <DataTableFilterSheet count={filterCount}>
+        <DataTableFilterSheet
+          count={filterCount}
+          onClear={clearFiltersOf(table, options)}
+          showClear={
+            (options.filtered === true &&
+              options.onClearFilters !== undefined) ||
+            filterCount > 0
+          }
+        >
           {filters}
         </DataTableFilterSheet>
       ) : (
@@ -84,24 +92,42 @@ export function DataTableToolbar<TData, TValue>({
   );
 }
 
-function feedbackActions<TData, TValue>(
+/** Clears the table's own filters and the host's; undefined while there is nothing it could clear. */
+function clearFiltersOf<TData, TValue>(
   table: TableInstance<TData>,
-  state: ListState,
-  {
-    filtered = false,
-    onClearFilters,
-    onRetry,
-    loading,
-  }: DataTableProps<TData, TValue>,
-) {
-  const { columnFilters } = table.getState();
-  const clearFilters = () => {
+  { onClearFilters }: DataTableProps<TData, TValue>,
+): (() => void) | undefined {
+  if (!table.getState().columnFilters.length && !onClearFilters)
+    return undefined;
+  return () => {
     table.resetColumnFilters();
     table.setPageIndex(0);
     onClearFilters?.();
   };
-  // The host's applied search or filters keep "Clear filters" beside its controls while rows show.
-  const clearsWithResults = filtered && onClearFilters !== undefined;
+}
+
+function feedbackActions<TData, TValue>(
+  table: TableInstance<TData>,
+  state: ListState,
+  options: DataTableProps<TData, TValue>,
+  phone: boolean,
+) {
+  const {
+    filtered = false,
+    filters,
+    onClearFilters,
+    onRetry,
+    loading,
+  } = options;
+  const { columnFilters } = table.getState();
+  // The host's applied search or filters keep "Clear filters" beside its controls while rows show; on a phone the
+  // filter sheet has it instead.
+  const inSheet =
+    phone &&
+    filters !== undefined &&
+    (state === 'ready' || state === 'refresh-failed');
+  const clearsWithResults =
+    filtered && onClearFilters !== undefined && !inSheet;
   const hasStateActions =
     (state === 'no-results' &&
       (columnFilters.length > 0 || onClearFilters !== undefined)) ||
@@ -114,9 +140,7 @@ function feedbackActions<TData, TValue>(
   return hasStateActions ? (
     <ListFeedbackActions
       state={state}
-      onClear={
-        columnFilters.length > 0 || onClearFilters ? clearFilters : undefined
-      }
+      onClear={clearFiltersOf(table, options)}
       filtered={clearsWithResults}
       onRetry={onRetry}
       busy={loading}

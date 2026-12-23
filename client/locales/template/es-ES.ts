@@ -399,6 +399,9 @@ const system: SystemResource = {
   'auth.foundation': 'Base de NocoBase',
   'auth.foundationDescription':
     'Datos, control de acceso y gobernanza fiables.',
+  'auth.extensible': 'Extensible',
+  'auth.extensibleDescription':
+    'Personalice mediante configuración, puntos de extensión, plugins o tomando el control de archivos de código concretos.',
   'auth.marketingFooter': 'Libertad arriba. Confianza abajo.',
   'status.loading': 'Cargando',
   'status.refreshing': 'Actualizando',
@@ -410,7 +413,6 @@ const system: SystemResource = {
   'status.retryFailedDescription':
     'Sigue sin poder cargarse. Recargar toda la página puede ayudar; los cambios no guardados de esta página podrían perderse.',
   'navigation.brandHome': 'Inicio de {{title}}',
-  'navigation.brandApps': 'Aplicaciones de NocoBase',
   'routeOverlay.close': 'Cerrar',
   'routeOverlay.discardTitle': '¿Descartar los cambios?',
   'routeOverlay.discardDescription':
@@ -423,7 +425,7 @@ const system: SystemResource = {
   shell: {
     basedOnTemplate: 'Basado en la plantilla {{name}} v{{version}}',
     brandPartnership: 'AI + <brand>NocoBase</brand>',
-    buildReliableSystems: 'Construye sistemas de negocio fiables',
+    buildReliableSystems: 'Cree con IA. Cree sobre NocoBase.',
   },
   home: {
     platform: 'Construye sistemas de negocio fiables con AI + NocoBase',
@@ -462,7 +464,16 @@ const system: SystemResource = {
       copyFailed:
         'No se puede copiar. Selecciona el texto y cópialo manualmente.',
     },
+    capabilitiesDescriptionWithNotEnabled:
+      'Estas funciones vienen con la aplicación y su agente las reutiliza al desarrollar. Las marcadas como «No activada» están preinstaladas: abra una para ver cómo activarla.',
+    notEnabled: 'No activada',
+    notEnabledLabel: '{{title}}, no activada. Ver cómo activarla',
     capabilities: {
+      approvals: {
+        title: 'Aprobaciones',
+        description:
+          'Envíe y tramite aprobaciones, consulte sus registros y gestione flujos de aprobación con versiones.',
+      },
       auth: {
         title: 'Autenticación',
         description:
@@ -546,6 +557,7 @@ const system: SystemResource = {
     title: 'NocoSupport',
   },
   actions: {
+    done: 'Listo',
     close: 'Cerrar',
     save: 'Guardar',
     cancel: 'Cancelar',
@@ -588,7 +600,7 @@ const system: SystemResource = {
     sort: 'Ordenar',
     sortBy: 'Ordenar por',
     filters: 'Filtros',
-    filtersApplied: 'Filtros · {{count}}',
+    filtersApplied: 'Filtros ({{count}})',
     selectPage: 'Seleccionar todo en esta página',
     hideColumn: 'Ocultar',
     view: 'Vista',

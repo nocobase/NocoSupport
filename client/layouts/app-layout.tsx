@@ -50,10 +50,8 @@ import {
 import { settingsPage } from '../pages/support/settings-layout.js';
 import { AppSidebarFooter } from './components/sidebar-footer.js';
 import { SettingsBack } from './components/settings-back.js';
-import {
-  SettingsNavigation,
-  SettingsSearch,
-} from './components/settings-navigation.js';
+import { SettingsNavigation } from './components/settings-navigation.js';
+import { SettingsTop } from './components/settings-top.js';
 import {
   personalSettingsMenu,
   systemSettingsMenu,
@@ -62,8 +60,9 @@ import { brandImageSrc } from '#lib/brand-image';
 import { useShellConfig } from '#lib/shell-config';
 import { PersonalSettingsIdentity } from './components/personal-settings-identity.js';
 import {
+  RouteSidebarContent,
   RouteSidebarFooterItems,
-  RouteSidebarPrimaryAction,
+  RouteSidebarTop,
 } from './components/route-sidebar-controls.js';
 import {
   buildPersonalSettingsNavigation,
@@ -146,12 +145,15 @@ export function AppLayout({
     [inSettings, routes, pathname],
   );
   const inAlternateSidebar = inSettings || Boolean(activeSidebarRoute);
+  // A route sidebar with its own content (`sidebar.contentLoader`, the mailboxes) draws it in place of the menu of its
+  // children.
+  const sidebarContentLoader = activeSidebarRoute?.sidebar?.contentLoader;
   const sidebarItems = useMemo(
     () =>
-      activeSidebarRoute && !loading
+      activeSidebarRoute && !sidebarContentLoader && !loading
         ? buildRouteSidebarNavigation(activeSidebarRoute, denied, routes)
         : [],
-    [activeSidebarRoute, loading, denied, routes],
+    [activeSidebarRoute, sidebarContentLoader, loading, denied, routes],
   );
   const backLabel = activeSidebarRoute?.sidebar?.backLabel;
   const sidebarBackLabel =
@@ -250,26 +252,23 @@ export function AppLayout({
                   workspace={activeSidebarRoute?.id}
                   // Settings keep the way back and the search or the person's identity in view above their menu.
                   top={
-                    inSettings ? (
+                    inPersonalSettings ? (
                       <>
                         <SettingsBack />
-                        {inPersonalSettings ? (
-                          <PersonalSettingsIdentity />
-                        ) : (
-                          <SettingsSearch
-                            value={settingsQuery}
-                            onChange={setSettingsQuery}
-                          />
-                        )}
+                        <PersonalSettingsIdentity />
                       </>
+                    ) : inSettings ? (
+                      <SettingsTop
+                        query={settingsQuery}
+                        onQueryChange={setSettingsQuery}
+                      />
                     ) : activeSidebarRoute ? (
-                      // A route sidebar keeps the way back, then its primary action, above its menu.
-                      <>
-                        <SettingsBack active label={sidebarBackLabel} />
-                        <RouteSidebarPrimaryAction
-                          sidebarRoute={activeSidebarRoute}
-                        />
-                      </>
+                      // A route sidebar keeps the way back and its primary action above its menu.
+                      <RouteSidebarTop
+                        key={activeSidebarRoute.id}
+                        sidebarRoute={activeSidebarRoute}
+                        backLabel={sidebarBackLabel}
+                      />
                     ) : undefined
                   }
                   footer={
@@ -306,6 +305,12 @@ export function AppLayout({
                       selectedKey={selectedKey}
                       query={inSystemSettings ? settingsQuery : ''}
                       folds={inPersonalSettings ? personalFolds : systemFolds}
+                    />
+                  ) : activeSidebarRoute && sidebarContentLoader ? (
+                    <RouteSidebarContent
+                      key={activeSidebarRoute.id}
+                      sidebarRoute={activeSidebarRoute}
+                      contentLoader={sidebarContentLoader}
                     />
                   ) : activeSidebarRoute ? (
                     <NavigationMenu

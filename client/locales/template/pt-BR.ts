@@ -399,6 +399,9 @@ const system: SystemResource = {
   'auth.foundation': 'Base NocoBase',
   'auth.foundationDescription':
     'Dados confiáveis, controle de acesso e governança.',
+  'auth.extensible': 'Extensível',
+  'auth.extensibleDescription':
+    'Personalize por configuração, pontos de extensão, plugins ou assumindo arquivos de código específicos.',
   'auth.marketingFooter': 'Liberdade em cima. Confiança embaixo.',
   'status.loading': 'Carregando',
   'status.refreshing': 'Atualizando',
@@ -410,7 +413,6 @@ const system: SystemResource = {
   'status.retryFailedDescription':
     'Ainda não foi possível carregar. Recarregar a página inteira pode ajudar; alterações não salvas nesta página podem ser perdidas.',
   'navigation.brandHome': 'Início do {{title}}',
-  'navigation.brandApps': 'Aplicativos NocoBase',
   'routeOverlay.close': 'Fechar',
   'routeOverlay.discardTitle': 'Descartar alterações?',
   'routeOverlay.discardDescription':
@@ -423,7 +425,7 @@ const system: SystemResource = {
   shell: {
     basedOnTemplate: 'Baseado no modelo {{name}} v{{version}}',
     brandPartnership: 'AI + <brand>NocoBase</brand>',
-    buildReliableSystems: 'Construa sistemas de negócio confiáveis',
+    buildReliableSystems: 'Crie com IA. Crie sobre o NocoBase.',
   },
   home: {
     platform: 'Crie sistemas de negócios confiáveis com IA + NocoBase',
@@ -462,7 +464,16 @@ const system: SystemResource = {
       copyFailed:
         'Não foi possível copiar. Selecione o texto e copie manualmente.',
     },
+    capabilitiesDescriptionWithNotEnabled:
+      'Esses recursos acompanham o aplicativo, e seu agente os reutiliza ao desenvolver. Os marcados como “Não ativado” já vêm instalados: abra um para ver como ativá-lo.',
+    notEnabled: 'Não ativado',
+    notEnabledLabel: '{{title}}, não ativado. Veja como ativar',
     capabilities: {
+      approvals: {
+        title: 'Aprovações',
+        description:
+          'Envie e trate aprovações, consulte os registros e gerencie fluxos de aprovação com versões.',
+      },
       auth: {
         title: 'Autenticação',
         description:
@@ -546,6 +557,7 @@ const system: SystemResource = {
     title: 'NocoSupport',
   },
   actions: {
+    done: 'Concluído',
     close: 'Fechar',
     save: 'Salvar',
     cancel: 'Cancelar',
@@ -588,7 +600,7 @@ const system: SystemResource = {
     sort: 'Ordenar',
     sortBy: 'Ordenar por',
     filters: 'Filtros',
-    filtersApplied: 'Filtros · {{count}}',
+    filtersApplied: 'Filtros ({{count}})',
     selectPage: 'Selecionar tudo nesta página',
     hideColumn: 'Ocultar',
     view: 'Exibir',

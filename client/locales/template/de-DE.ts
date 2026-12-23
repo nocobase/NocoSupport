@@ -404,6 +404,9 @@ const system: SystemResource = {
   'auth.foundation': 'NocoBase-Fundament',
   'auth.foundationDescription':
     'Zuverlässige Daten, Zugriffskontrolle und Governance.',
+  'auth.extensible': 'Erweiterbar',
+  'auth.extensibleDescription':
+    'Passen Sie die Anwendung über Konfiguration, Erweiterungspunkte, Plugins oder das Übernehmen einzelner Quelldateien an.',
   'auth.marketingFooter': 'Freiheit oben. Verlässlichkeit unten.',
   'status.loading': 'Wird geladen',
   'status.refreshing': 'Wird aktualisiert',
@@ -415,7 +418,6 @@ const system: SystemResource = {
   'status.retryFailedDescription':
     'Sie konnte weiterhin nicht geladen werden. Ein Neuladen der ganzen Seite kann helfen; nicht gespeicherte Änderungen auf dieser Seite gehen dabei möglicherweise verloren.',
   'navigation.brandHome': '{{title}}-Startseite',
-  'navigation.brandApps': 'NocoBase-Anwendungen',
   'routeOverlay.close': 'Schließen',
   'routeOverlay.discardTitle': 'Änderungen verwerfen?',
   'routeOverlay.discardDescription':
@@ -428,7 +430,7 @@ const system: SystemResource = {
   shell: {
     basedOnTemplate: 'Basiert auf der Vorlage {{name}} v{{version}}',
     brandPartnership: 'AI + <brand>NocoBase</brand>',
-    buildReliableSystems: 'Zuverlässige Geschäftssysteme bauen',
+    buildReliableSystems: 'Mit KI entwickeln. Auf NocoBase aufbauen.',
   },
   home: {
     platform: 'Zuverlässige Geschäftssysteme mit AI + NocoBase bauen',
@@ -467,7 +469,16 @@ const system: SystemResource = {
       copyFailed:
         'Kopieren nicht möglich. Markieren Sie den Text und kopieren Sie ihn manuell.',
     },
+    capabilitiesDescriptionWithNotEnabled:
+      'Diese Funktionen gehören zur Anwendung, und Ihr Agent verwendet sie beim Entwickeln wieder. Als „Nicht aktiviert“ markierte sind vorinstalliert: Öffnen Sie eine, um zu sehen, wie Sie sie aktivieren.',
+    notEnabled: 'Nicht aktiviert',
+    notEnabledLabel: '{{title}}, nicht aktiviert. Aktivierung anzeigen',
     capabilities: {
+      approvals: {
+        title: 'Genehmigungen',
+        description:
+          'Genehmigungen einreichen und bearbeiten, Vorgänge einsehen und versionierte Genehmigungsabläufe verwalten.',
+      },
       auth: {
         title: 'Authentifizierung',
         description:
@@ -553,6 +564,7 @@ const system: SystemResource = {
     title: 'NocoSupport',
   },
   actions: {
+    done: 'Fertig',
     close: 'Schließen',
     save: 'Speichern',
     cancel: 'Abbrechen',
@@ -595,7 +607,7 @@ const system: SystemResource = {
     sort: 'Sortieren',
     sortBy: 'Sortieren nach',
     filters: 'Filter',
-    filtersApplied: 'Filter · {{count}}',
+    filtersApplied: 'Filter ({{count}})',
     selectPage: 'Alle auf dieser Seite auswählen',
     hideColumn: 'Ausblenden',
     view: 'Ansicht',

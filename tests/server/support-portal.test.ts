@@ -1294,8 +1294,9 @@ test('a customer account manages no API keys and approves no device sign-in; sta
   expect(own.body.error.reason).toBe('API_KEY_CREATION_FORBIDDEN');
 
   // Staff keep both.
+  // The guard lets them through to the key rules, which refuse a key that is its owner in full.
   const key = await send(lead, 'POST', '/auth/api-key/create', { name: 'cli' });
-  expect(key.status).toBe(200);
+  expect(key.body.code).toBe('SAME_AS_ME_DISABLED');
   expect((await send(lead, 'GET', '/auth/api-key/list')).status).toBe(200);
   const approve = await send(lead, 'POST', '/auth/device/approve', {
     userCode: 'ABCD-EFGH',

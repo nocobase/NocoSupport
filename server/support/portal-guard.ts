@@ -26,7 +26,8 @@ export const customerAccountCheck: {
 
 /**
  * Refuses API key management and device approval to customer portal accounts with 403
- * `PORTAL_ACCOUNT_NOT_ALLOWED`. List it before `apiKey()`, so the refusal comes before the key plugin's own hooks.
+ * `PORTAL_ACCOUNT_NOT_ALLOWED`. It runs before the `api-key` authenticator's plugin, so the
+ * refusal comes before the key plugin's own hooks.
  */
 export function portalAccountGuard(): BetterAuthPlugin {
   return {

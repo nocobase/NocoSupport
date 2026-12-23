@@ -475,7 +475,7 @@ describe('application shell', () => {
     ).toHaveAttribute('aria-pressed', 'true');
     // The footer keeps only its shield; focusing it shows the slogan, the application's name and its version.
     const footerIcon = screen.getByRole('img', {
-      name: 'AI + NocoBase · EE Build reliable business systems Default Template v0.0.0',
+      name: 'AI + NocoBase · EE Build with AI. Build on NocoBase. Default Template v0.0.0',
     });
     act(() => footerIcon.focus());
     expect(
@@ -489,7 +489,7 @@ describe('application shell', () => {
       }),
     ).toBeVisible();
     expect(
-      screen.getByText('Build reliable business systems', {
+      screen.getByText('Build with AI. Build on NocoBase.', {
         selector: '[data-slot="tooltip-content"] span',
       }),
     ).toBeVisible();

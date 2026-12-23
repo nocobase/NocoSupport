@@ -394,6 +394,9 @@ const system: SystemResource = {
   'auth.foundation': 'Nền tảng NocoBase',
   'auth.foundationDescription':
     'Dữ liệu, kiểm soát truy cập và quản trị đáng tin cậy.',
+  'auth.extensible': 'Dễ mở rộng',
+  'auth.extensibleDescription':
+    'Tùy chỉnh qua cấu hình, điểm mở rộng, plugin hoặc tiếp quản từng tệp mã nguồn.',
   'auth.marketingFooter': 'Tự do ở trên. Vững chắc bên dưới.',
   'status.loading': 'Đang tải',
   'status.refreshing': 'Đang làm mới',
@@ -405,7 +408,6 @@ const system: SystemResource = {
   'status.retryFailedDescription':
     'Vẫn không tải được. Tải lại toàn bộ trang có thể giúp ích; các thay đổi chưa lưu trên trang này có thể bị mất.',
   'navigation.brandHome': 'Trang chủ {{title}}',
-  'navigation.brandApps': 'Ứng dụng NocoBase',
   'routeOverlay.close': 'Đóng',
   'routeOverlay.discardTitle': 'Bỏ các thay đổi?',
   'routeOverlay.discardDescription': 'Các thay đổi chưa được lưu và sẽ bị mất.',
@@ -417,7 +419,7 @@ const system: SystemResource = {
   shell: {
     basedOnTemplate: 'Dựa trên mẫu {{name}} v{{version}}',
     brandPartnership: 'AI + <brand>NocoBase</brand>',
-    buildReliableSystems: 'Xây dựng hệ thống nghiệp vụ đáng tin cậy',
+    buildReliableSystems: 'Xây dựng với AI. Xây dựng trên NocoBase.',
   },
   home: {
     platform: 'Xây dựng hệ thống nghiệp vụ đáng tin cậy với AI + NocoBase',
@@ -455,7 +457,16 @@ const system: SystemResource = {
       copied: 'Đã sao chép prompt',
       copyFailed: 'Không thể sao chép. Hãy chọn văn bản và sao chép thủ công.',
     },
+    capabilitiesDescriptionWithNotEnabled:
+      'Các tính năng này đi kèm ứng dụng và agent của bạn dùng lại chúng khi phát triển. Tính năng có nhãn “Chưa bật” đã được cài sẵn: hãy mở để xem cách bật.',
+    notEnabled: 'Chưa bật',
+    notEnabledLabel: '{{title}}, chưa bật. Xem cách bật',
     capabilities: {
+      approvals: {
+        title: 'Phê duyệt',
+        description:
+          'Gửi và xử lý phê duyệt, xem hồ sơ và quản lý quy trình phê duyệt có phiên bản.',
+      },
       auth: {
         title: 'Xác thực',
         description:
@@ -538,6 +549,7 @@ const system: SystemResource = {
     title: 'NocoSupport',
   },
   actions: {
+    done: 'Xong',
     close: 'Đóng',
     save: 'Lưu',
     cancel: 'Hủy',
@@ -580,7 +592,7 @@ const system: SystemResource = {
     sort: 'Sắp xếp',
     sortBy: 'Sắp xếp theo',
     filters: 'Bộ lọc',
-    filtersApplied: 'Bộ lọc · {{count}}',
+    filtersApplied: 'Bộ lọc ({{count}})',
     selectPage: 'Chọn tất cả trên trang này',
     hideColumn: 'Ẩn',
     view: 'Hiển thị',
