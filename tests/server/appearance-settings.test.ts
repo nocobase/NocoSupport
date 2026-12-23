@@ -10,7 +10,10 @@ import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { expect } from 'vitest';
 
-import { DEFAULT_LOGO } from '../../client/lib/default-logo.js';
+import {
+  DEFAULT_FAVICON,
+  DEFAULT_LOGO,
+} from '../../client/lib/default-logo.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 
 const test = createAppTest({
@@ -41,9 +44,12 @@ async function change(session: TestSession, values: Record<string, unknown>) {
   );
 }
 
-test('the NocoSupport logo is listed as the default', async ({ app }) => {
+test('the NocoSupport logo and the tab icon are listed as the defaults', async ({
+  app,
+}) => {
   expect(app.config.get('client.app.logo')).toEqual(DEFAULT_LOGO);
-  for (const path of Object.values(DEFAULT_LOGO))
+  expect(app.config.get('client.app.favicon')).toBe(DEFAULT_FAVICON);
+  for (const path of [...Object.values(DEFAULT_LOGO), DEFAULT_FAVICON])
     expect(existsSync(`public${path}`)).toBe(true);
 });
 

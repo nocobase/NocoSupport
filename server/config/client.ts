@@ -1,5 +1,8 @@
 import { defineAppConfig } from '@nocobase/app-server/config';
-import { DEFAULT_LOGO } from '../../client/lib/default-logo.js';
+import {
+  DEFAULT_FAVICON,
+  DEFAULT_LOGO,
+} from '../../client/lib/default-logo.js';
 import {
   allowsCustomSidebarFooter,
   appEdition,
@@ -158,10 +161,10 @@ export function clientConfig(edition: ProductEdition | undefined) {
   const customFooter = allowsCustomSidebarFooter(edition);
   const declared = customFooter ? { ...fields, ...footerFields } : fields;
   return defineAppConfig<ClientSettings>({
-    // Application addition: the NocoSupport logo, the floating sidebar and the System settings entry in the header are
+    // Application addition: the NocoSupport logo, the tab icon, the floating sidebar and the System settings entry in the header are
     // defaults here, so Appearance shows them and can replace them.
     defaults: {
-      app: { logo: DEFAULT_LOGO },
+      app: { logo: DEFAULT_LOGO, favicon: DEFAULT_FAVICON },
       layout: { sidebarVariant: 'floating' },
       personalSettings: { openMode: 'page' },
       systemSettings: { entry: 'header' },
