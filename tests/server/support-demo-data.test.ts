@@ -1950,6 +1950,14 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     ])
     .execute();
 
+  const apiAccounts = (
+    await query()
+      .selectFrom('supportApiClients')
+      .select('serviceUserId')
+      .execute()
+  ).map((row) => String(row.serviceUserId));
+  expect(apiAccounts).toHaveLength(zhCN.apiClients.length + 1);
+
   await demo.clear({ actorId: lead.user.id });
   // The week citing the demo goes with it, and so does the one citing nothing left; the one citing real tickets stays.
   expect(
@@ -1965,6 +1973,14 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   ).toEqual([]);
   expect(
     await query().selectFrom('supportApiRefusals').select('id').execute(),
+  ).toEqual([]);
+  // Their service accounts go too: every import makes new ones, so they would pile up reset after reset.
+  expect(
+    await query()
+      .selectFrom('user')
+      .select('id')
+      .where('id', 'in', apiAccounts)
+      .execute(),
   ).toEqual([]);
   expect((await viaKey()).status).toBeGreaterThanOrEqual(401);
   const cleared = await demo.status(true);

@@ -9,6 +9,7 @@
 //   them or for the demo accounts (with their in-app items), are deleted.
 // - Demo accounts are disabled, not deleted: user management keeps a deleted account's username and address, and this
 //   application does not configure account deletion. The next import enables them again.
+// - The service accounts of a demo company's API access are deleted outright: the next import makes new ones.
 // It works from ids, so records edited or deleted by hand since the import are no obstacle, and it can run again
 // after a failure.
 
@@ -335,6 +336,7 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
     contacts,
     'userId',
   );
+  const apiAccounts: string[] = [];
   await database.transaction(async (connection) => {
     for (const table of [
       'supportMailDeliveries',
@@ -590,7 +592,7 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
         .where('subjectId', 'in', companies)
         .execute();
     }
-    // API access someone gave a demo company goes with it, its keys first.
+    // API access to a demo company, the story's own and any given by hand, goes with it, its keys first.
     const apiClients = companies.length
       ? await connection.query
           .selectFrom('supportApiClients')
@@ -598,8 +600,10 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
           .where('companyId', 'in', companies)
           .execute()
       : [];
-    for (const { serviceUserId } of apiClients)
+    for (const { serviceUserId } of apiClients) {
       await removeUserApiKeys(connection, String(serviceUserId), ['default']);
+      apiAccounts.push(String(serviceUserId));
+    }
     const demoClients = companies.length
       ? await connection.query
           .selectFrom('supportApiClients')
@@ -752,6 +756,22 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
       }
     }
   }
+  // The accounts those API accesses acted as: an import makes new ones, so each reset would leave two more. Removed as
+  // user management removes one, then the row it keeps for history goes too: all this account did went with its company.
+  for (const id of apiAccounts)
+    try {
+      await context.accounts.remove(id, context.actorId);
+      await root.query
+        .deleteFrom('user')
+        .where('id', '=', id)
+        .where('kind', '=', 'service')
+        .execute();
+    } catch (error) {
+      context.warn('A demo API access account could not be removed.', {
+        userId: id,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
   // An administrator the import made a supervisor goes back to what they were; one who already was is not tracked.
   for (const id of tracked.supervisorRole) {
     try {
