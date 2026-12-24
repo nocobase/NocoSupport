@@ -145,14 +145,17 @@ export function AppSidebar({
     // Application change: the right padding is the menu's actions' inset, so the brand's action lines up with them.
     <SidebarHeader
       className={cn(
-        'h-(--app-header-height) shrink-0 flex-row items-center justify-between gap-2 border-b border-sidebar-border',
-        // On a desktop the header's own padding plus Back's (px-1) puts the arrow on the menu icons' left edge: the
-        // group's 2 units and the row's 3.5 (`.app-navigation` in client/styles.css).
-        headerSlot ? (isMobile ? 'px-3' : 'pr-3 pl-4.5') : 'pr-3 pl-5',
+        'h-(--app-header-height) shrink-0 flex-row items-center justify-between border-b border-sidebar-border',
+        // Align the back arrow's left edge (px-3 + pl-1) and the compact brand mark's right edge (px-3 + 1-unit inner inset)
+        // with the sidebar's 4-unit inset shared by PersonalSettingsIdentity and AppSidebarFooter.
+        headerSlot ? 'gap-1.5 px-3' : 'gap-2 pr-3 pl-5',
         'group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0',
       )}
     >
       {headerSlot ?? <AppBrand compact={collapsedDesktop} />}
+      {headerSlot && !isMobile && !collapsedDesktop ? (
+        <AppBrand compact size='sm' />
+      ) : null}
       {action && (isMobile || state === 'expanded') ? (
         <div className='ml-auto flex items-center'>{action}</div>
       ) : null}

@@ -9,8 +9,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 
 import {
   isOpeningLocation,
+  isReloadNavigation,
   isSettingsPath,
   readSettingsReturn,
+  useSidebarReturnTarget,
 } from '../../routing/settings-shell.js';
 
 /**
@@ -22,11 +24,14 @@ export function SystemSettingsButton(): ReactElement {
   const { t } = useTranslation();
   const location = useLocation();
   const current = isSettingsPath(location.pathname);
+  const contextReturnTo = useSidebarReturnTarget();
   const to = !current
     ? SYSTEM_SETTINGS_ROUTE_PATH
-    : isOpeningLocation(location)
-      ? '/'
-      : readSettingsReturn();
+    : contextReturnTo !== undefined
+      ? contextReturnTo
+      : isOpeningLocation(location) && !isReloadNavigation()
+        ? '/'
+        : readSettingsReturn();
   const label = current
     ? t('settings.leave', { defaultValue: 'Leave system settings' })
     : t('settings.open', { defaultValue: 'Open system settings' });
