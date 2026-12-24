@@ -56,6 +56,8 @@ export interface ApprovalSummaryView {
   readonly id: string;
   readonly number: number;
   readonly status: ApprovalState;
+  /** Returned because its applicant withdrew it, not because an approver sent it back. */
+  readonly withdrawnToRevise: boolean;
   /** The item's key; null on a draft that has none yet. */
   readonly item: string | null;
   readonly ticket: {
@@ -262,7 +264,7 @@ export async function approvalRecords(
     runIds.length
       ? connection.query
           .selectFrom('approvalFlowRuns')
-          .select(['id', 'startedAt', 'endedAt'])
+          .select(['id', 'startedAt', 'endedAt', 'revisionCause'])
           .where('id', 'in', runIds)
           .execute()
       : [],
@@ -329,6 +331,8 @@ export async function approvalRecords(
     const acted = own.filter((task) => task.actedAt).at(-1);
     const waiting = own.filter((task) => task.status === 'pending');
     const decided = status === 'approved' || status === 'rejected';
+    const withdrawnToRevise =
+      status === 'returned' && run?.revisionCause === 'withdraw';
     const ticketNumber = ticketNumberOfRefKey(text(row.refKey));
     const ticket =
       ticketNumber === null ? undefined : tickets.get(ticketNumber);
@@ -342,6 +346,7 @@ export async function approvalRecords(
         id: str(row.id),
         number: Number(row.id),
         status,
+        withdrawnToRevise,
         item: text(values.item),
         ticket: ticket
           ? {
@@ -375,7 +380,9 @@ export async function approvalRecords(
       },
       description: text(values.description),
       decisionComment:
-        decided || status === 'returned' ? text(acted?.comment) : null,
+        decided || (status === 'returned' && !withdrawnToRevise)
+          ? text(acted?.comment)
+          : null,
       ticketStatus: ticket
         ? {
             status: str(ticket.status) as TicketState,

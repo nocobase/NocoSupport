@@ -35,17 +35,22 @@ import { SIDE_CARD_ACTION, SideCard } from '../tasks/side-card.js';
 import { useFocusOnReturn } from '../use-focus-on-return.js';
 import { type ApprovalFormat, useApprovalFormat } from './format.js';
 import { useApprovalPermissions } from './permissions.js';
-import type { ApprovalState, TicketApprovalRow } from './types.js';
+import type { TicketApprovalRow } from './types.js';
+import {
+  type ApprovalStatusKey,
+  approvalStatusKey,
+} from '../approval-states.js';
 import { Hint } from '#components/hint';
 import { CutHint } from '../truncated.js';
 
 export const TICKET_APPROVALS_TITLE_ID = 'ticket-approvals-title';
 
 /** A result's word in its status's colour, as the mark shows it. */
-const RESULT_TONE: Partial<Record<ApprovalState, string>> = {
+const RESULT_TONE: Partial<Record<ApprovalStatusKey, string>> = {
   approved: 'text-(--status-success)',
   rejected: 'text-destructive',
   returned: 'text-(--status-warning)',
+  withdrawnToRevise: 'text-(--status-warning)',
   withdrawn: 'text-muted-foreground',
   terminated: 'text-muted-foreground',
 };
@@ -65,7 +70,10 @@ function ApprovalPreview({
     : '';
   const decided = approval.status !== 'draft' && approval.status !== 'running';
   // Who it stands with: its applicant while a draft and once withdrawn, else who decides or decided it.
-  const own = approval.status === 'draft' || approval.status === 'withdrawn';
+  const own =
+    approval.status === 'draft' ||
+    approval.status === 'withdrawn' ||
+    approval.withdrawnToRevise;
   const people = own
     ? approval.applicant
       ? [approval.applicant]
@@ -84,7 +92,7 @@ function ApprovalPreview({
     <div className='flex flex-col gap-3'>
       <div className='flex items-start gap-2'>
         <ApprovalStatusMark
-          status={approval.status}
+          status={approvalStatusKey(approval)}
           decorative
           className='mt-0.5'
         />
@@ -95,7 +103,7 @@ function ApprovalPreview({
           }
         >
           <span className='sr-only'>
-            {t(`approvals.status.${approval.status}`)}{' '}
+            {t(`approvals.status.${approvalStatusKey(approval)}`)}{' '}
           </span>
           <span className='mr-1.5 font-normal text-muted-foreground tabular-nums'>
             {format.number(approval.number)}
@@ -137,10 +145,10 @@ function ApprovalPreview({
                   <span
                     className={cn(
                       'shrink-0 font-medium',
-                      RESULT_TONE[approval.status],
+                      RESULT_TONE[approvalStatusKey(approval)],
                     )}
                   >
-                    {t(`approvals.status.${approval.status}`)}
+                    {t(`approvals.status.${approvalStatusKey(approval)}`)}
                   </span>
                 </>
               ) : (
@@ -347,10 +355,12 @@ export function TicketApprovalsCard({
                     <TooltipTrigger
                       render={<span className='relative z-10 flex shrink-0' />}
                     >
-                      <ApprovalStatusMark status={approval.status} />
+                      <ApprovalStatusMark
+                        status={approvalStatusKey(approval)}
+                      />
                     </TooltipTrigger>
                     <TooltipContent align='start'>
-                      {t(`approvals.status.${approval.status}`)}
+                      {t(`approvals.status.${approvalStatusKey(approval)}`)}
                     </TooltipContent>
                   </Tooltip>
                   <span className='shrink-0 text-muted-foreground tabular-nums'>

@@ -2921,7 +2921,6 @@ const deDE: AppResource = {
   },
   'status.sessionExpired':
     'Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an, um fortzufahren.',
-  'status.deniedPage': 'Sie haben keine Berechtigung, diese Seite zu öffnen.',
   'auth.forgotNoMail':
     'Zum Zurücksetzen eines Passworts wird E-Mail benötigt, die noch nicht eingerichtet ist. Kunden: Wenden Sie sich an Ihren Support-Anbieter. Mitarbeitende: Bitten Sie einen Administrator, Ihr Passwort zurückzusetzen.',
   'auth.identityFailed': 'Die Anwendung konnte nicht geöffnet werden',
@@ -4054,7 +4053,7 @@ const deDE: AppResource = {
         '{{actor}} hat die Genehmigung {{number}} ({{detail}}) übermittelt',
       approvalApproved: '{{actor}} hat {{number}} ({{detail}}) genehmigt',
       approvalRejected: '{{actor}} hat {{number}} ({{detail}}) abgelehnt',
-      approvalWithdrawn: '{{actor}} hat {{number}} ({{detail}}) zurückgezogen',
+      approvalWithdrawn: '{{actor}} hat {{number}} ({{detail}}) storniert',
       approvalDetailAmount: '{{item}}, {{amount}}',
       customerActor: '{{name}} (Kunde)',
       customerResolved: '{{actor}} hat es als gelöst markiert',
@@ -4836,7 +4835,8 @@ const deDE: AppResource = {
       returned: 'Zurückgegeben',
       approved: 'Genehmigt',
       rejected: 'Abgelehnt',
-      withdrawn: 'Zurückgezogen',
+      withdrawnToRevise: 'Zurückgezogen',
+      withdrawn: 'Storniert',
       terminated: 'Abgebrochen',
     },
     items: {
@@ -4887,6 +4887,7 @@ const deDE: AppResource = {
       waiting: 'Wartet auf {{name}}',
       waitingNoApprover: 'Wartet auf eine Entscheidung',
       withdrawnLine: 'Zurückgezogen von {{name}} am {{time}}',
+      canceledLine: 'Storniert von {{name}} am {{time}}',
       history: 'Verlauf',
       info: 'Details',
       reloadFailed:
@@ -4898,6 +4899,7 @@ const deDE: AppResource = {
       approve: 'Genehmigen',
       reject: 'Ablehnen',
       withdraw: 'Zurückziehen',
+      cancel: 'Genehmigung stornieren',
       saveDraft: 'Entwurf speichern',
       return: 'Zurückgeben',
     },
@@ -4938,6 +4940,11 @@ const deDE: AppResource = {
     withdrawConfirm: {
       title: 'Genehmigung „{{number}}“ zurückziehen?',
       description:
+        'Sie kann danach nicht mehr genehmigt oder abgelehnt werden. Sie können sie ändern und erneut übermitteln oder stornieren.',
+    },
+    cancelConfirm: {
+      title: 'Genehmigung „{{number}}“ stornieren?',
+      description:
         'Sie kann danach nicht mehr genehmigt, abgelehnt oder erneut übermittelt werden. Erstellen Sie bei Bedarf eine neue Genehmigung.',
     },
     delete: {
@@ -4957,6 +4964,7 @@ const deDE: AppResource = {
       approved: '„{{number}}“ genehmigt',
       rejected: '„{{number}}“ abgelehnt',
       withdrawn: '„{{number}}“ zurückgezogen',
+      canceled: '„{{number}}“ storniert',
       changed: 'Die Genehmigung wurde gerade geändert und neu geladen.',
       linkCopied: 'Genehmigungslink kopiert',
       returned: '„{{number}}“ zurückgegeben',
@@ -5000,6 +5008,7 @@ const deDE: AppResource = {
       approve: '{{actor}} hat sie genehmigt',
       reject: '{{actor}} hat sie abgelehnt',
       withdraw: '{{actor}} hat sie zurückgezogen',
+      cancel: '{{actor}} hat sie storniert',
       itemChanged: '{{actor}} hat den Gegenstand geändert: {{from}} → {{to}}',
       descriptionChanged: '{{actor}} hat die Beschreibung geändert',
       resubmit: '{{actor}} hat sie erneut übermittelt',

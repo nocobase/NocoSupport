@@ -9,6 +9,8 @@ import locales from '../../client/locales/index.js';
 import LoginPage from '../../client/pages/auth/login.js';
 
 vi.mock('@nocobase/app-plugin-authentication/client', () => ({
+  useAuthenticatorSignInButtons: () => [],
+  useAuthenticatorSignInMethods: (methods: readonly unknown[]) => methods,
   useSignUpAvailable: () => true,
   usePasswordResetCapability: () => ({
     data: { passwordResetAvailable: true },

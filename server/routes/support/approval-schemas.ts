@@ -41,6 +41,10 @@ export const ApprovalSummary = z
     id: z.string(),
     number: z.number().int().meta({ description: 'Shown as `A-<number>`.' }),
     status: ApprovalState,
+    withdrawnToRevise: z.boolean().meta({
+      description:
+        'Whether a `returned` approval was withdrawn by its applicant rather than sent back by an approver.',
+    }),
     item: z.string().nullable().meta({
       description: "The item's key; null on a draft that has none yet.",
     }),

@@ -40,6 +40,7 @@ const row = {
   approvers: [wang, li],
   submittedAt: '2026-10-29T08:00:00.000Z',
   decidedAt: null,
+  withdrawnToRevise: false,
   statusChangedAt: '2026-10-29T08:00:00.000Z',
   createdAt: '2026-10-29T07:00:00.000Z',
   updatedAt: '2026-10-29T08:00:00.000Z',
@@ -343,7 +344,8 @@ describe('approval page', () => {
   it('edits a draft’s description in place', async () => {
     await render('/approvals/mine/12');
     await press(enUS.approvals.detail.editDescription);
-    const editor = screen.getByRole('textbox', {
+    // The rich text editor loads on first use.
+    const editor = await screen.findByRole('textbox', {
       name: enUS.approvals.detail.editDescription,
     });
     await userEvent.clear(editor);
@@ -497,6 +499,37 @@ describe('approval page', () => {
       expect(writes()).toEqual([
         [
           'POST approvalFlows/documents/12/withdraw',
+          { requestId: expect.any(String) },
+        ],
+      ]),
+    );
+  });
+
+  it('says an approval its applicant withdrew is withdrawn, and cancels it after a confirmation', async () => {
+    detail = {
+      data: {
+        ...running,
+        status: 'returned',
+        withdrawnToRevise: true,
+        task: null,
+        can: { ...none, edit: true, resubmit: true, cancel: true },
+      },
+    };
+    await render('/approvals/mine/12');
+    expect(
+      (await screen.findAllByText(enUS.approvals.status.withdrawnToRevise))
+        .length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByText(enUS.approvals.status.returned)).toBeNull();
+    await press(enUS.approvals.actions.cancel);
+    await press(
+      enUS.approvals.actions.cancel,
+      await screen.findByRole('alertdialog'),
+    );
+    await waitFor(() =>
+      expect(writes()).toEqual([
+        [
+          'POST approvalFlows/documents/12/cancel',
           { requestId: expect.any(String) },
         ],
       ]),

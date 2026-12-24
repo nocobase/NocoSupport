@@ -1,5 +1,5 @@
 diff --git a/client/settings/readable-rule-tabs.ts b/client/settings/readable-rule-tabs.ts
-index b563a0e..6da529c 100644
+index 12a8a3e..b36bf35 100644
 --- a/client/settings/readable-rule-tabs.ts
 +++ b/client/settings/readable-rule-tabs.ts
 @@ -1,5 +1,4 @@
@@ -8,7 +8,7 @@ index b563a0e..6da529c 100644
  import { useEffect, useState, useSyncExternalStore } from 'react';
  
  import type { AuthorizationOptionsResponse } from '../authorization-client.js';
-@@ -29,51 +28,7 @@ const availability = new WeakMap<
+@@ -28,51 +27,7 @@ const availability = new WeakMap<
  
  export type RuleTab = AuthorizationContentTab<AuthorizationRuleTabProps>;
  

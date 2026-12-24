@@ -7,6 +7,7 @@ import { Skeleton } from '#components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 import { cn } from 'cn';
 
+import { approvalStatusKey } from '../approval-states.js';
 import { ApprovalStatusMark } from '../badges.js';
 import { CompanyLogo } from '../companies/company-logo.js';
 import { InitialAvatar } from '../initial-avatar.js';
@@ -77,10 +78,10 @@ export function ApprovalRow({
           <TooltipTrigger
             render={<span className='relative z-10 flex shrink-0' />}
           >
-            <ApprovalStatusMark status={approval.status} />
+            <ApprovalStatusMark status={approvalStatusKey(approval)} />
           </TooltipTrigger>
           <TooltipContent>
-            {t(`approvals.status.${approval.status}`)}
+            {t(`approvals.status.${approvalStatusKey(approval)}`)}
           </TooltipContent>
         </Tooltip>
         <span className='shrink-0 text-muted-foreground tabular-nums'>

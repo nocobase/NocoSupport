@@ -2854,7 +2854,6 @@ const idID: AppResource = {
   },
   'status.sessionExpired':
     'Sesi Anda telah berakhir. Masuk lagi untuk melanjutkan.',
-  'status.deniedPage': 'Anda tidak memiliki izin untuk membuka halaman ini.',
   'auth.forgotNoMail':
     'Mengatur ulang kata sandi memerlukan email, yang belum disiapkan. Pelanggan: tanyakan kepada pihak yang memberikan dukungan kepada Anda. Staf: minta administrator mengatur ulang kata sandi Anda.',
   'auth.identityFailed': 'Aplikasi tidak dapat dibuka',
@@ -3952,7 +3951,7 @@ const idID: AppResource = {
         '{{actor}} mengajukan persetujuan {{number}} ({{detail}})',
       approvalApproved: '{{actor}} menyetujui {{number}} ({{detail}})',
       approvalRejected: '{{actor}} menolak {{number}} ({{detail}})',
-      approvalWithdrawn: '{{actor}} menarik {{number}} ({{detail}})',
+      approvalWithdrawn: '{{actor}} membatalkan {{number}} ({{detail}})',
       approvalDetailAmount: '{{item}}, {{amount}}',
       customerActor: '{{name}} (pelanggan)',
       customerResolved: '{{actor}} menandainya terselesaikan',
@@ -4707,7 +4706,8 @@ const idID: AppResource = {
       returned: 'Dikembalikan',
       approved: 'Disetujui',
       rejected: 'Ditolak',
-      withdrawn: 'Ditarik',
+      withdrawnToRevise: 'Ditarik',
+      withdrawn: 'Dibatalkan',
       terminated: 'Dihentikan',
     },
     items: {
@@ -4758,6 +4758,7 @@ const idID: AppResource = {
       waiting: 'Menunggu {{name}}',
       waitingNoApprover: 'Menunggu keputusan',
       withdrawnLine: 'Ditarik oleh {{name}} pada {{time}}',
+      canceledLine: 'Dibatalkan oleh {{name}} pada {{time}}',
       history: 'Riwayat',
       info: 'Detail',
       reloadFailed:
@@ -4769,6 +4770,7 @@ const idID: AppResource = {
       approve: 'Setujui',
       reject: 'Tolak',
       withdraw: 'Tarik',
+      cancel: 'Batalkan persetujuan',
       saveDraft: 'Simpan draf',
       return: 'Kembalikan',
     },
@@ -4807,6 +4809,11 @@ const idID: AppResource = {
     withdrawConfirm: {
       title: 'Tarik persetujuan "{{number}}"?',
       description:
+        'Persetujuan ini tidak dapat lagi disetujui atau ditolak. Anda dapat mengubah dan mengajukannya ulang, atau membatalkannya.',
+    },
+    cancelConfirm: {
+      title: 'Batalkan persetujuan "{{number}}"?',
+      description:
         'Persetujuan ini tidak dapat lagi disetujui, ditolak, atau diajukan ulang. Buat persetujuan baru jika masih diperlukan.',
     },
     delete: {
@@ -4824,6 +4831,7 @@ const idID: AppResource = {
       approved: '"{{number}}" disetujui',
       rejected: '"{{number}}" ditolak',
       withdrawn: '"{{number}}" ditarik',
+      canceled: '"{{number}}" dibatalkan',
       changed: 'Persetujuan baru saja berubah; sudah dimuat ulang.',
       linkCopied: 'Tautan persetujuan disalin',
       returned: '"{{number}}" dikembalikan ke pemohon',
@@ -4864,6 +4872,7 @@ const idID: AppResource = {
       approve: '{{actor}} menyetujuinya',
       reject: '{{actor}} menolaknya',
       withdraw: '{{actor}} menariknya',
+      cancel: '{{actor}} membatalkannya',
       itemChanged: '{{actor}} mengubah item: {{from}} → {{to}}',
       descriptionChanged: '{{actor}} mengubah deskripsi',
       resubmit: '{{actor}} mengajukannya lagi',

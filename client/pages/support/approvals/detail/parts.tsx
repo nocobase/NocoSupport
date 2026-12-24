@@ -6,6 +6,7 @@ import { Markdown } from '#components/message-markdown';
 
 import { EmptyValue } from '../../empty-value.js';
 
+import { approvalStatusKey } from '../../approval-states.js';
 import { ApprovalStatusMark } from '../../badges.js';
 import { useApprovalFormat } from '../format.js';
 import type { ApprovalDetail, ApprovalHistoryEntry } from '../types.js';
@@ -82,7 +83,7 @@ export function ApproversValue({
 const isStep = (entry: ApprovalHistoryEntry): boolean =>
   entry.action !== 'create' && entry.action !== 'comment';
 
-/** Decision: waiting, decided or returned with the comment, withdrawn or ended; nothing for a draft. */
+/** Decision: waiting, decided or returned with the comment, withdrawn, canceled or ended; nothing for a draft. */
 export function Result({
   approval,
   framed,
@@ -111,19 +112,20 @@ export function Result({
         )}
       </p>
     );
-  else if (approval.status === 'withdrawn') {
+  else if (approval.withdrawnToRevise || approval.status === 'withdrawn') {
     const time = format.dateTime(at);
+    const line = approval.withdrawnToRevise
+      ? 'approvals.detail.withdrawnLine'
+      : 'approvals.detail.canceledLine';
     content = (
       <p className='text-sm'>
         {actor ? (
           <WithPeople
             people={[actor]}
-            sentence={(name) =>
-              t('approvals.detail.withdrawnLine', { name, time })
-            }
+            sentence={(name) => t(line, { name, time })}
           />
         ) : (
-          t('approvals.detail.withdrawnLine', {
+          t(line, {
             name: t('approvals.detail.someone'),
             time,
           })
@@ -140,8 +142,11 @@ export function Result({
           </span>
           {/* Its status as the side column shows it: the mark, then the word. */}
           <span className='inline-flex items-center gap-1.5'>
-            <ApprovalStatusMark status={approval.status} decorative />
-            {t(`approvals.status.${approval.status}`)}
+            <ApprovalStatusMark
+              status={approvalStatusKey(approval)}
+              decorative
+            />
+            {t(`approvals.status.${approvalStatusKey(approval)}`)}
           </span>
           <Hint
             text={format.fullDateTime(at)}
@@ -179,7 +184,7 @@ const STEP_SENTENCES: Readonly<Record<string, string>> = {
   reject: 'reject',
   return: 'return',
   withdraw: 'withdraw',
-  cancel: 'withdraw',
+  cancel: 'cancel',
   terminate: 'terminate',
 };
 /** The steps whose comment the result above shows while they are the latest. */

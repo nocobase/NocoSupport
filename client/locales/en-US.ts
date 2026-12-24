@@ -2875,7 +2875,6 @@ const enUS = {
     refresh: 'Refresh',
   },
   'status.sessionExpired': 'Your session has ended. Sign in again to continue.',
-  'status.deniedPage': "You don't have permission to open this page.",
   'auth.forgotNoMail':
     'Resetting a password needs email, which is not set up yet. Customers: ask the people who provide your support. Staff: ask an administrator to reset your password.',
   'auth.identityFailed': 'Could not open the application',
@@ -3971,7 +3970,7 @@ const enUS = {
         '{{actor}} submitted approval {{number}} ({{detail}})',
       approvalApproved: '{{actor}} approved {{number}} ({{detail}})',
       approvalRejected: '{{actor}} rejected {{number}} ({{detail}})',
-      approvalWithdrawn: '{{actor}} withdrew {{number}} ({{detail}})',
+      approvalWithdrawn: '{{actor}} canceled {{number}} ({{detail}})',
       approvalDetailAmount: '{{item}}, {{amount}}',
       customerActor: '{{name}} (customer)',
       customerResolved: '{{actor}} marked it as resolved',
@@ -4711,7 +4710,8 @@ const enUS = {
       returned: 'Returned',
       approved: 'Approved',
       rejected: 'Rejected',
-      withdrawn: 'Withdrawn',
+      withdrawnToRevise: 'Withdrawn',
+      withdrawn: 'Canceled',
       terminated: 'Terminated',
     },
     items: {
@@ -4759,6 +4759,7 @@ const enUS = {
       waiting: 'Waiting for {{name}}',
       waitingNoApprover: 'Waiting for a decision',
       withdrawnLine: 'Withdrawn by {{name}} on {{time}}',
+      canceledLine: 'Canceled by {{name}} on {{time}}',
       history: 'History',
       info: 'Details',
       reloadFailed: 'Could not refresh; what you see may be out of date.',
@@ -4769,6 +4770,7 @@ const enUS = {
       approve: 'Approve',
       reject: 'Reject',
       withdraw: 'Withdraw',
+      cancel: 'Cancel approval',
       saveDraft: 'Save draft',
       return: 'Return',
     },
@@ -4806,6 +4808,11 @@ const enUS = {
     withdrawConfirm: {
       title: 'Withdraw approval "{{number}}"?',
       description:
+        'The approver can no longer approve or reject it. You can change it and submit it again, or cancel it.',
+    },
+    cancelConfirm: {
+      title: 'Cancel approval "{{number}}"?',
+      description:
         'The approver can no longer approve or reject it, and it cannot be submitted again. Create a new approval if you still need one.',
     },
     delete: {
@@ -4823,6 +4830,7 @@ const enUS = {
       approved: 'Approved "{{number}}"',
       rejected: 'Rejected "{{number}}"',
       withdrawn: 'Withdrew "{{number}}"',
+      canceled: 'Canceled "{{number}}"',
       changed: 'The approval just changed; it has been refreshed.',
       linkCopied: 'Approval link copied',
       returned: 'Returned "{{number}}" to the applicant',
@@ -4861,6 +4869,7 @@ const enUS = {
       approve: '{{actor}} approved it',
       reject: '{{actor}} rejected it',
       withdraw: '{{actor}} withdrew it',
+      cancel: '{{actor}} canceled it',
       itemChanged: '{{actor}} changed the item: {{from}} → {{to}}',
       descriptionChanged: '{{actor}} changed the description',
       resubmit: '{{actor}} submitted it again',

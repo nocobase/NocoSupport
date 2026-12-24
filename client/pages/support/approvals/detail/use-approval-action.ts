@@ -9,9 +9,9 @@ import {
 import { type ApprovalDetail, isApplicantState } from '../types.js';
 import { readApproval } from '../use-approval-save.js';
 
-/** What a person does to an approval: its applicant submits or withdraws it, an approver decides it. */
+/** What a person does to an approval: its applicant submits, withdraws or cancels it, an approver decides it. */
 export type ApprovalAction =
-  'submit' | 'approve' | 'reject' | 'return' | 'withdraw';
+  'submit' | 'approve' | 'reject' | 'return' | 'withdraw' | 'cancel';
 
 /** An action with everything it sends, so repeating one whose result is unknown sends exactly the same. */
 export type ActionInput =
@@ -29,12 +29,12 @@ export type ActionInput =
       readonly revision: number;
       readonly comment?: string;
     }
-  | { readonly action: 'withdraw'; readonly returned: boolean };
+  | { readonly action: 'withdraw' | 'cancel' };
 
 /** Where each action leaves the approval: a check after an unknown result looks for it. */
 const reached = (
   action: ApprovalAction,
-  { status }: ApprovalDetail,
+  { status, withdrawnToRevise }: ApprovalDetail,
 ): boolean => {
   switch (action) {
     case 'submit':
@@ -44,8 +44,10 @@ const reached = (
     case 'reject':
       return status === 'rejected';
     case 'return':
-      return status === 'returned';
+      return status === 'returned' && !withdrawnToRevise;
     case 'withdraw':
+      return withdrawnToRevise;
+    case 'cancel':
       return status === 'withdrawn';
   }
 };
@@ -76,12 +78,10 @@ export function useApprovalAction(approval: ApprovalDetail): {
           { ...input.version, requestId },
         );
       case 'withdraw':
-        return approvals.documentAction(
-          approval.id,
-          // One returned has no step running to take back: the plugin cancels it, which leaves it withdrawn too.
-          input.returned ? 'cancel' : 'withdraw',
-          { requestId },
-        );
+      case 'cancel':
+        return approvals.documentAction(approval.id, input.action, {
+          requestId,
+        });
       default:
         return approvals.taskAction(input.taskId, input.action, {
           requestId,
