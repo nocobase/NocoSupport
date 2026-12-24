@@ -73,6 +73,7 @@ const draft = {
   files: [],
   isApplicant: true,
   task: null,
+  returnedRun: null,
   can: { ...none, edit: true, delete: true, submit: true },
   history: [entry('create', 'create')],
 };
@@ -99,6 +100,7 @@ const returned = {
   approvers: [wang],
   submittedAt: row.submittedAt,
   decisionComment: 'Add the order number.',
+  returnedRun: { runId: 'run-2', revision: 6 },
   can: { ...none, edit: true, resubmit: true, cancel: true },
   history: [
     ...running.history,
@@ -252,6 +254,16 @@ describe('approvals list', () => {
     await render('/approvals/12');
     await waitFor(() =>
       expect(location()).toHaveTextContent(/^\/approvals\/\w+\/12$/u),
+    );
+    expect(await screen.findByText('Refund the March fee.')).toBeVisible();
+  });
+
+  it('opens an approval shared from a view the reader does not have over the one they do', async () => {
+    await render('/approvals/all/12?from=chat', {});
+    await waitFor(() =>
+      expect(location()).toHaveTextContent(
+        /^\/approvals\/(approver|mine)\/12/u,
+      ),
     );
     expect(await screen.findByText('Refund the March fee.')).toBeVisible();
   });
@@ -480,6 +492,8 @@ describe('approval page', () => {
     await waitFor(() => expect(writes()).toHaveLength(1));
     const [target, body] = writes()[0]!;
     expect(target).toBe('POST approvalFlows/documents/12/resubmit');
+    // The round that came back, without which one returned a second time is refused.
+    expect(body).toMatchObject({ runId: 'run-2', revision: 6 });
     expect(Object.keys((body as { values: object }).values)).toEqual([
       'amount',
     ]);

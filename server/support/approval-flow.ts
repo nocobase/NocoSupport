@@ -52,7 +52,8 @@ export async function approvalTicket(
 
 /**
  * Before a business approval is created, outside its transaction (`server/overrides/@nocobase/app-plugin-approvals/
- * routes/center/create-document.ts`): its `refKey` names a ticket the creator may view and that was not merged. The
+ * routes/center/create-document.ts`): its `refKey` names a ticket the creator may handle and that was not merged:
+ * the approval is work on the ticket, which makes them one of its participants. The
  * plugin's start page sets no `refKey`; the `beforeStart` hook refuses such a document when it is submitted.
  */
 export async function assertApprovalTicket(
@@ -62,12 +63,12 @@ export async function assertApprovalTicket(
 ): Promise<void> {
   if (refKey === undefined) return;
   const ticket = await approvalTicket(database, refKey);
-  if (!ticket || !(await reachesTicket(database, authz, 'view', ticket.id)))
+  if (!ticket || !(await reachesTicket(database, authz, 'handle', ticket.id)))
     throw new ApiError({
       status: 'NOT_FOUND',
       reason: 'TICKET_NOT_FOUND',
       domain: SUPPORT_DOMAIN,
-      message: 'The approval names no ticket you may view.',
+      message: 'The approval names no ticket you may handle.',
     });
   if (ticket.merged)
     throw new ApiError({

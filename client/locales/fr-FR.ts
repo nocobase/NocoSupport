@@ -614,6 +614,8 @@ const frFR: AppResource = {
     adviseAgain: 'Redemander',
     retry: 'Réessayer',
     noAdvice: 'Personne n’a encore demandé de suggestion.',
+    ticketHidden:
+      'La suggestion repose sur un ticket que vous ne pouvez pas consulter.',
     refusals: {
       AGENT_OFF:
         'Les Agents sont désactivés : il n’y a donc pas de suggestion.',

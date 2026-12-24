@@ -14,6 +14,7 @@ import {
   GapAdviceSchema,
 } from '../../providers/support-agents/gap-advice.js';
 import { GapAdviceFailed } from '../../providers/support-agents/service.js';
+import type { AuthorizationContext } from '@nocobase/app-plugin-authorization/server';
 import { byIds, userNames } from '../../support/records.js';
 import { parseJson, toDate } from '../../support/ticket-rows.js';
 import { type AgentContext, Id, tags } from './agent-context.js';
@@ -26,6 +27,7 @@ import {
   type SupportEnv,
   userIdOf,
 } from './shared.js';
+import { denied, ticketPolicy } from './ticket-access.js';
 export function registerKnowledge({
   routes,
   root,
@@ -41,6 +43,10 @@ export function registerKnowledge({
       ticket: z
         .object({ id: z.string(), number: z.number(), title: z.string() })
         .nullable(),
+      ticketHidden: z.boolean().meta({
+        description:
+          'Whether it came from a ticket the caller may not view: `ticket` and `advice`, which is written from the ticket, are then null, and no advice can be asked for.',
+      }),
       createdAt: z.iso.datetime(),
       advice: GapAdviceSchema.nullable(),
       advisedAt: z.iso.datetime().nullable(),
@@ -53,25 +59,46 @@ export function registerKnowledge({
     row: Record<string, unknown>,
     ticket: Record<string, unknown> | undefined,
     people: ReadonlyMap<string, { id: string; name: string }>,
-  ) => ({
-    id: str(row.id),
-    question: str(row.question),
-    status: str(row.status) === 'resolved' ? 'resolved' : 'open',
-    ticket: ticket
-      ? {
-          id: str(ticket.id),
-          number: Number(ticket.number),
-          title: str(ticket.title),
-        }
-      : null,
-    createdAt: toDate(row.createdAt)!.toISOString(),
-    advice: parseJson<GapAdvice>(row.advice) ?? null,
-    advisedAt: toDate(row.advisedAt)?.toISOString() ?? null,
-    resolvedAt: toDate(row.resolvedAt)?.toISOString() ?? null,
-    resolvedBy: row.resolvedById
-      ? (people.get(str(row.resolvedById)) ?? null)
-      : null,
-  });
+    visible: ReadonlySet<string>,
+  ) => {
+    const ticketHidden = ticket !== undefined && !visible.has(str(ticket.id));
+    return {
+      id: str(row.id),
+      question: str(row.question),
+      status: str(row.status) === 'resolved' ? 'resolved' : 'open',
+      ticket:
+        ticket && !ticketHidden
+          ? {
+              id: str(ticket.id),
+              number: Number(ticket.number),
+              title: str(ticket.title),
+            }
+          : null,
+      ticketHidden,
+      createdAt: toDate(row.createdAt)!.toISOString(),
+      advice: ticketHidden ? null : (parseJson<GapAdvice>(row.advice) ?? null),
+      advisedAt: ticketHidden
+        ? null
+        : (toDate(row.advisedAt)?.toISOString() ?? null),
+      resolvedAt: toDate(row.resolvedAt)?.toISOString() ?? null,
+      resolvedBy: row.resolvedById
+        ? (people.get(str(row.resolvedById)) ?? null)
+        : null,
+    };
+  };
+  /** Which of these tickets the caller may view (`support.tickets` `view`): the knowledge base's grants say nothing of it. */
+  const visibleTickets = async (
+    authz: AuthorizationContext,
+    ids: readonly string[],
+  ): Promise<ReadonlySet<string>> => {
+    const policy = ids.length ? await ticketPolicy(authz, 'view') : undefined;
+    if (!policy) return new Set();
+    const rows = await root()
+      .repository('tickets')
+      .withPolicy(policy)
+      .findMany({ filter: (f) => f.string('id').in([...ids]) });
+    return new Set(rows.map((row) => str(row.id)));
+  };
   const knowledgeCan =
     (level: 'read' | 'edit'): MiddlewareHandler<SupportEnv> =>
     async (c, next) => {
@@ -155,16 +182,17 @@ export function registerKnowledge({
           rows.map((row) => str(row.resolvedById)).filter(Boolean),
         ),
       ]);
+      const visible = await visibleTickets(c.get('authz'), [...tickets.keys()]);
       return c.json({
         data: rows.map((row) =>
-          gapOf(row, tickets.get(str(row.ticketId)), people),
+          gapOf(row, tickets.get(str(row.ticketId)), people, visible),
         ),
         meta: { total, page, pageSize, counts: { open, resolved } },
       });
     },
   );
 
-  const readGap = async (gapId: string) => {
+  const readGap = async (gapId: string, authz: AuthorizationContext) => {
     const row = await root()
       .repository('supportKnowledgeGaps')
       .findOne({ filter: { id: gapId } });
@@ -179,7 +207,8 @@ export function registerKnowledge({
       byIds(root(), 'tickets', ['id', 'number', 'title'], [str(row.ticketId)]),
       userNames(root(), [row.resolvedById]),
     ]);
-    return gapOf(row, tickets.get(str(row.ticketId)), people);
+    const visible = await visibleTickets(authz, [...tickets.keys()]);
+    return gapOf(row, tickets.get(str(row.ticketId)), people, visible);
   };
 
   routes.get(
@@ -201,7 +230,10 @@ export function registerKnowledge({
       },
     }),
     apiValidator('param', z.object({ gapId: Id })),
-    async (c) => c.json({ data: await readGap(c.req.valid('param').gapId) }),
+    async (c) =>
+      c.json({
+        data: await readGap(c.req.valid('param').gapId, c.get('authz')),
+      }),
   );
 
   routes.post(
@@ -214,7 +246,7 @@ export function registerKnowledge({
       summary: 'Ask where a knowledge gap belongs and what to write',
       operationId: 'adviseSupportKnowledgeGap',
       description:
-        'Searches the knowledge base as the caller, asks the model once to choose an article, an external page or a new article, and keeps the advice on the gap, replacing any earlier one. Text to paste is given only when the ticket establishes the answer. Requires `kb.knowledge` `edit.all`; the agents must be on with a model chosen and gap advice switched on (`FAILED_PRECONDITION`, `AGENT_OFF`, `AGENT_MODEL_REQUIRED` or `AGENT_GAP_ADVICE_OFF`). A gap already filled is `FAILED_PRECONDITION` `KNOWLEDGE_GAP_RESOLVED`.',
+        'Searches the knowledge base as the caller, asks the model once to choose an article, an external page or a new article, and keeps the advice on the gap, replacing any earlier one. Text to paste is given only when the ticket establishes the answer. Requires `kb.knowledge` `edit.all` and `support.tickets` `view` of the ticket it came from (`TICKET_VIEW_DENIED`); the agents must be on with a model chosen and gap advice switched on (`FAILED_PRECONDITION`, `AGENT_OFF`, `AGENT_MODEL_REQUIRED` or `AGENT_GAP_ADVICE_OFF`). A gap already filled is `FAILED_PRECONDITION` `KNOWLEDGE_GAP_RESOLVED`.',
       responses: {
         '200': dataResponse(KnowledgeGap),
         ...apiErrorResponses,
@@ -223,7 +255,12 @@ export function registerKnowledge({
     apiValidator('param', z.object({ gapId: Id })),
     async (c) => {
       const { gapId } = c.req.valid('param');
-      const gap = await readGap(gapId);
+      const gap = await readGap(gapId, c.get('authz'));
+      if (gap.ticketHidden)
+        throw denied(
+          'TICKET_VIEW_DENIED',
+          'The advice is written from a ticket you may not view.',
+        );
       if (gap.status !== 'open')
         throw new ApiError({
           status: 'FAILED_PRECONDITION',
@@ -257,7 +294,7 @@ export function registerKnowledge({
           message: 'No advice could be had; asking again may do.',
         });
       }
-      return c.json({ data: await readGap(gapId) });
+      return c.json({ data: await readGap(gapId, c.get('authz')) });
     },
   );
 

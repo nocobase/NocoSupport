@@ -601,6 +601,7 @@ const enUS = {
     adviseAgain: 'Ask again',
     retry: 'Try again',
     noAdvice: 'Nobody has asked for a suggestion yet.',
+    ticketHidden: 'The suggestion is based on a ticket you cannot view.',
     refusals: {
       AGENT_OFF: 'The agents are off, so there is no suggestion.',
       AGENT_GAP_ADVICE_OFF:

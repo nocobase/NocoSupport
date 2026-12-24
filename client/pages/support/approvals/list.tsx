@@ -130,18 +130,21 @@ export default function ApprovalListPage(): ReactElement {
   const totals = useApprovalCounts(views, active && !pending);
   const allowed =
     isOneOfValues(APPROVAL_VIEWS, viewParam) && views.includes(viewParam);
-  const fallback = useDefaultView(active && !pending && !allowed);
+  // Also with an approval open over it: a link to one in a view the reader does not have, such as All, opens it over
+  // the view they do.
+  const listPath = useResolvedPath('.').pathname.replace(/\/$/u, '');
+  const here = `${location.pathname}/`.startsWith(`${listPath}/`);
+  const fallback = useDefaultView(here && !pending && !allowed);
   if (pending || (!allowed && !fallback)) return <TableSkeleton />;
   if (!allowed)
     // `/approvals/<number>` is how the plugin's notifications name an approval: it opens over a view.
     return (
       <Navigate
         replace
-        relative='path'
         to={{
-          pathname: /^\d+$/u.test(viewParam)
-            ? `../${fallback}/${viewParam}`
-            : `../${fallback}`,
+          pathname: `${listPath.slice(0, listPath.lastIndexOf('/'))}/${fallback}${
+            /^\d+$/u.test(viewParam) ? `/${viewParam}` : ''
+          }${location.pathname.slice(listPath.length)}`,
           search: location.search,
         }}
       />

@@ -561,6 +561,7 @@ const zhTW: AppResource = {
     adviseAgain: '重新產生',
     retry: '重試',
     noAdvice: '還沒有人產生補充建議。',
+    ticketHidden: '補充建議根據來源工單產生，你沒有檢視這張工單的權限。',
     refusals: {
       AGENT_OFF: 'Agent 未開啟，無法產生建議。',
       AGENT_GAP_ADVICE_OFF: '知識缺口補充建議已在 Agent 頁面關閉。',

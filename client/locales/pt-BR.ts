@@ -608,6 +608,7 @@ const ptBR: AppResource = {
     adviseAgain: 'Perguntar de novo',
     retry: 'Tentar novamente',
     noAdvice: 'Ninguém pediu uma sugestão ainda.',
+    ticketHidden: 'A sugestão se baseia em um ticket que você não pode ver.',
     refusals: {
       AGENT_OFF: 'Os Agents estão desligados, então não há sugestão.',
       AGENT_GAP_ADVICE_OFF:

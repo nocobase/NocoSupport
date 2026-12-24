@@ -609,6 +609,7 @@ const jaJP: AppResource = {
     adviseAgain: '再度依頼',
     retry: '再試行',
     noAdvice: 'まだ誰も提案を依頼していません。',
+    ticketHidden: '提案は、閲覧権限のないチケットに基づいています。',
     refusals: {
       AGENT_OFF: 'エージェントがオフのため、提案はありません。',
       AGENT_GAP_ADVICE_OFF:

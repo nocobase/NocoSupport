@@ -559,6 +559,7 @@ const zhCN: AppResource = {
     adviseAgain: '重新生成',
     retry: '重试',
     noAdvice: '还没有人生成补充建议。',
+    ticketHidden: '补充建议根据来源工单生成，你没有查看这张工单的权限。',
     refusals: {
       AGENT_OFF: 'Agent 未开启，无法生成建议。',
       AGENT_GAP_ADVICE_OFF: '知识缺口补充建议已在 Agent 页关闭。',

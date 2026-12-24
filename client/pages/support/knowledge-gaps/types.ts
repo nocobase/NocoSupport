@@ -31,6 +31,8 @@ export interface KnowledgeGap {
     readonly number: number;
     readonly title: string;
   } | null;
+  /** It came from a ticket the reader may not view, so neither the ticket nor its advice is given. */
+  readonly ticketHidden?: boolean;
   readonly createdAt: string;
   readonly advice: GapAdvice | null;
   readonly advisedAt: string | null;

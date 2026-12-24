@@ -610,6 +610,7 @@ const esES: AppResource = {
     adviseAgain: 'Volver a preguntar',
     retry: 'Volver a intentar',
     noAdvice: 'Nadie ha pedido todavía una sugerencia.',
+    ticketHidden: 'La sugerencia se basa en un ticket que no puede ver.',
     refusals: {
       AGENT_OFF: 'Los agentes están desactivados, así que no hay sugerencia.',
       AGENT_GAP_ADVICE_OFF:

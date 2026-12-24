@@ -116,6 +116,13 @@ export const ApprovalDetail = ApprovalSummary.extend({
       description:
         "The caller's task to decide it: send `revision` with the decision to `/approvalFlows/tasks/{id}/{approve|reject|return}`.",
     }),
+  returnedRun: z
+    .object({ runId: z.string(), revision: z.number().int() })
+    .nullable()
+    .meta({
+      description:
+        'The round that came back to the caller: send both with `/approvalFlows/documents/{id}/resubmit`, which refuses a later return without them.',
+    }),
   can: z
     .object({
       edit: z.boolean(),

@@ -597,6 +597,7 @@ const koKR: AppResource = {
     adviseAgain: '다시 요청',
     retry: '다시 시도',
     noAdvice: '아직 아무도 제안을 요청하지 않았습니다.',
+    ticketHidden: '제안은 볼 수 없는 티켓을 바탕으로 합니다.',
     refusals: {
       AGENT_OFF: 'Agent가 꺼져 있어 제안이 없습니다.',
       AGENT_GAP_ADVICE_OFF: 'Agent 설정에서 지식 공백 제안이 꺼져 있습니다.',

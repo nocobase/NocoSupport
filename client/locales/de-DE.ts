@@ -612,6 +612,8 @@ const deDE: AppResource = {
     adviseAgain: 'Erneut fragen',
     retry: 'Erneut versuchen',
     noAdvice: 'Bisher hat niemand einen Vorschlag angefragt.',
+    ticketHidden:
+      'Der Vorschlag beruht auf einem Ticket, das Sie nicht ansehen dürfen.',
     refusals: {
       AGENT_OFF:
         'Die Agenten sind ausgeschaltet, daher gibt es keinen Vorschlag.',

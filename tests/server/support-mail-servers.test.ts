@@ -144,8 +144,40 @@ test('a server works at once, as Mail reads it, and changes apply without a rest
   expect(providers()[key]?.imap?.host).toBe('imap2.example.test');
   expect(providers()[key]?.sentCopyMode).toBe('server');
 
-  // In use: refused, and it keeps working.
+  // In use: its address stays, since Mail would sign in at the new one with the saved passwords; the rest may change.
   const managed = vi.spyOn(mail, 'listManagedAccounts');
+  const now = {
+    ...input,
+    imapHost: 'imap2.example.test',
+    sentCopyMode: 'server',
+  };
+  managed.mockResolvedValue([{ provider: { name: key } }] as never);
+  for (const change of [
+    { imapHost: 'elsewhere.example.test' },
+    { imapPort: 1993 },
+    { imapSecure: false },
+    { smtpHost: 'elsewhere.example.test' },
+    { smtpPort: 1465 },
+    { smtpSecure: false },
+  ]) {
+    const moved = await send(admin, 'PUT', `/supportMailServers/${id}`, {
+      ...now,
+      ...change,
+    });
+    expect(moved.status).toBe(400);
+    expect(JSON.stringify(moved.body)).toContain('MAIL_SERVER_IN_USE');
+  }
+  expect(providers()[key]?.imap?.host).toBe('imap2.example.test');
+  const renamed = await send(admin, 'PUT', `/supportMailServers/${id}`, {
+    ...now,
+    name: 'Renamed Mail',
+    sentCopyMode: 'client',
+  });
+  expect(renamed.status).toBe(200);
+  expect(providers()[key]?.sentCopyMode).toBe('client');
+  managed.mockReset();
+
+  // In use: refused, and it keeps working.
   managed.mockResolvedValueOnce([{ provider: { name: key } }] as never);
   const refused = await remove(admin, id);
   expect(refused.status).toBe(400);

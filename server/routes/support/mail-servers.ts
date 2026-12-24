@@ -49,6 +49,15 @@ export const MailServerSchema = z.object({
   sentCopyMode: z.enum(['server', 'client']),
 });
 const ServerView = MailServerSchema.extend({ id: Id, key: z.string() });
+/** Where a saved password goes, and how: changing any of it needs the mailboxes to connect again. */
+const ENDPOINT = [
+  'imapHost',
+  'imapPort',
+  'imapSecure',
+  'smtpHost',
+  'smtpPort',
+  'smtpSecure',
+] as const;
 const tags = ['Support mail'];
 
 /** The IMAP/SMTP servers mailboxes connect through; connecting a mailbox needs the same permission. */
@@ -70,6 +79,13 @@ export const supportMailServerRoutes: AppApiRouteContribution<Application> =
         return next();
       });
     const notFound = () => mailError('MAIL_SERVER_NOT_FOUND', 'NOT_FOUND');
+    /** Whether a mailbox is connected through this server, whose saved password Mail signs in with there. */
+    const inUse = async (key: string, actorId: string) =>
+      (
+        await app.container
+          .resolve(mailServiceToken)
+          .listManagedAccounts({ actorId })
+      ).some((account) => account.provider.name === key);
     const principal = (userId: string) => `${app.appName}:${userId}`;
 
     routes.get(
@@ -136,6 +152,8 @@ export const supportMailServerRoutes: AppApiRouteContribution<Application> =
       describeRoute({
         tags,
         summary: 'Change a mail server',
+        description:
+          'Its hosts, ports and encryption stay as they are while a mailbox is connected through it (`MAIL_SERVER_IN_USE`); its name and where sent mail is kept can always change.',
         operationId: 'updateSupportMailServer',
         responses: {
           '200': dataResponse(ServerView),
@@ -151,6 +169,19 @@ export const supportMailServerRoutes: AppApiRouteContribution<Application> =
         const input = c.req.valid('json');
         await servers().validateTargets(input);
         const { id } = c.req.valid('param');
+        const current = (await servers().list()).find((s) => s.id === id);
+        if (!current) throw notFound();
+        // Mail would send the saved passwords of its mailboxes to the new address: they are disconnected first, and
+        // connected again by whoever knows the password.
+        if (
+          ENDPOINT.some((field) =>
+            typeof input[field] === 'boolean'
+              ? Boolean(current[field]) !== input[field]
+              : current[field] !== input[field],
+          ) &&
+          (await inUse(current.key, userIdOf(c)))
+        )
+          throw mailError('MAIL_SERVER_IN_USE');
         const result = await executeIdempotentMutation({
           connection: root(),
           key: c.req.valid('header')['idempotency-key'],
@@ -197,10 +228,7 @@ export const supportMailServerRoutes: AppApiRouteContribution<Application> =
         const { id } = c.req.valid('param');
         const row = (await servers().list()).find((s) => s.id === id);
         if (!row) throw notFound();
-        const accounts = await app.container
-          .resolve(mailServiceToken)
-          .listManagedAccounts({ actorId: userIdOf(c) });
-        if (accounts.some((a) => a.provider.name === row.key))
+        if (await inUse(row.key, userIdOf(c)))
           throw mailError('MAIL_SERVER_IN_USE');
         const removed = await root()
           .query.deleteFrom('supportMailServers')

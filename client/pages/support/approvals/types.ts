@@ -86,6 +86,11 @@ export interface ApprovalHistoryEntry {
 
 export type ApprovalDecision = 'approve' | 'reject' | 'return';
 
+export interface ReturnedRun {
+  readonly runId: string;
+  readonly revision: number;
+}
+
 export interface ApprovalDetail extends Omit<ApprovalSummary, 'ticket'> {
   readonly files: readonly AttachedFile[];
   readonly ticket: {
@@ -111,6 +116,8 @@ export interface ApprovalDetail extends Omit<ApprovalSummary, 'ticket'> {
       } & Readonly<Record<ApprovalDecision, boolean>>)
     | null;
   /** What the plugin lets the viewer do now. */
+  /** The round that came back to the applicant, sent with a resubmission; null when there is none to resubmit. */
+  readonly returnedRun: ReturnedRun | null;
   readonly can: {
     readonly edit: boolean;
     readonly delete: boolean;

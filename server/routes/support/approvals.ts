@@ -207,6 +207,10 @@ export function approvalRoutes(app: AppPluginApplication): Hono {
                   },
                 }
               : null,
+          returnedRun:
+            actions.resubmit && document.run
+              ? { runId: document.run.id, revision: document.run.revision }
+              : null,
           can: {
             edit: actions.edit,
             delete: actions.delete,

@@ -307,6 +307,40 @@ test('an approval says what happened to it and what the reader may do, to those 
   expect((await get(lead, '/approvals/new')).status).toBe(400);
 });
 
+test('one returned again and again is submitted again each time, by the round that came back', async ({
+  testApp,
+}) => {
+  const { agent, lead, start, decide } = await world(testApp);
+  const id = await start(refund, true);
+  let first: Body | undefined;
+  for (const amount of [900, 800, 700]) {
+    await decide(id, 'return', 'Not yet.');
+    const { returnedRun } = (await get(agent, `/approvals/${id}`)).body
+      .data as Body;
+    expect(returnedRun).toEqual({
+      runId: expect.any(String),
+      revision: expect.any(Number),
+    });
+    // Only its applicant has something to submit again.
+    expect(
+      ((await get(lead, `/approvals/${id}`)).body.data as Body).returnedRun,
+    ).toBeNull();
+    const again = (round: Body) =>
+      send(agent, 'POST', `/approvalFlows/documents/${id}/resubmit`, {
+        ...round,
+        requestId: randomUUID(),
+        values: { ...refund, amount },
+      });
+    if (first) expect((await again(first)).status).toBe(409);
+    expect((await again(returnedRun)).status).toBeLessThan(300);
+    first ??= returnedRun;
+    expect((await get(agent, `/approvals/${id}`)).body.data).toMatchObject({
+      status: 'running',
+      returnedRun: null,
+    });
+  }
+});
+
 test('one withdrawn is its applicant’s to change, submit again or cancel for good', async ({
   testApp,
 }) => {

@@ -121,7 +121,9 @@ export default function KnowledgeGapsPage(): ReactElement {
           <span className='whitespace-normal'>
             <AdviceSummary advice={row.original.advice} />
           </span>
-        ) : edit.can && row.original.status === 'open' ? (
+        ) : edit.can &&
+          row.original.status === 'open' &&
+          !row.original.ticketHidden ? (
           // Asked for here, on the row, by whoever may act on it; nothing asks by itself (decided 2026-11-30).
           advising.has(row.original.id) ? (
             <span className='flex items-center gap-1.5 text-muted-foreground'>

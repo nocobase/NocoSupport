@@ -278,7 +278,16 @@ export function SubmitConfirm({
             <Button
               disabled={readState !== 'ready' || Boolean(refusal) || busy}
               focusableWhenDisabled
-              onClick={() => void run({ action: 'submit', version })}
+              onClick={() =>
+                void run({
+                  action: 'submit',
+                  ...(version
+                    ? { version }
+                    : approval.returnedRun
+                      ? { returnedRun: approval.returnedRun }
+                      : {}),
+                })
+              }
             >
               {busy ? <Spinner data-icon='inline-start' /> : null}
               {t('approvals.submitConfirm.confirm')}

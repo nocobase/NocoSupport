@@ -99,6 +99,8 @@ export default function KnowledgeGapDrawer(): ReactElement {
   };
 
   const canAct = edit.can && gap?.status === 'open';
+  // The advice is written from the ticket, so whoever may not view the ticket neither reads nor asks for it.
+  const canAdvise = canAct && !gap?.ticketHidden;
   return (
     <RouteDrawer
       title={t('knowledgeGaps.adviceTitle')}
@@ -190,11 +192,7 @@ export default function KnowledgeGapDrawer(): ReactElement {
             ) : null}
             {/* Asked for on the button, by whoever may act on it: opening the gap asks the model for nothing (decided
                 2026-11-30), since a gap is often looked at only to be resolved. */}
-            {!gap.advice &&
-            !advising &&
-            !refusal &&
-            gap.status === 'open' &&
-            edit.can ? (
+            {!gap.advice && !advising && !refusal && canAdvise ? (
               <div className='flex flex-col items-start gap-2'>
                 <p className='text-muted-foreground'>
                   {t('knowledgeGaps.noAdviceYet')}
@@ -209,9 +207,13 @@ export default function KnowledgeGapDrawer(): ReactElement {
             !advising &&
             !refusal &&
             gap.status === 'open' &&
-            !edit.can ? (
+            !canAdvise ? (
               <p className='text-muted-foreground'>
-                {t('knowledgeGaps.noAdvice')}
+                {t(
+                  gap.ticketHidden
+                    ? 'knowledgeGaps.ticketHidden'
+                    : 'knowledgeGaps.noAdvice',
+                )}
               </p>
             ) : null}
             {gap.advice ? (

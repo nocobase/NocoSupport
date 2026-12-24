@@ -229,17 +229,17 @@ test('uses a newer version imported from the repository at startup, and leaves s
   }
 });
 
-test('an approval starts from a ticket the applicant may view, keeps its number and title, and is decided on its timeline', async ({
+test('an approval starts from a ticket the applicant may handle, keeps its number and title, and is decided on its timeline', async ({
   app,
   testApp,
 }) => {
-  const { agent, lead, ticket } = await world(testApp);
+  const { admin, agent, lead, ticket } = await world(testApp);
   const open = await ticket();
   const form = (
     await send(agent, 'GET', `/approvalFlows/${SUPPORT_APPROVAL_KEY}/startForm`)
   ).body.data as Body;
-  const start = (refKey: string | undefined, submit = true) =>
-    send(agent, 'POST', `/approvalFlows/${SUPPORT_APPROVAL_KEY}/documents`, {
+  const start = (refKey: string | undefined, submit = true, by = agent) =>
+    send(by, 'POST', `/approvalFlows/${SUPPORT_APPROVAL_KEY}/documents`, {
       versionId: form.versionId,
       revision: form.revision,
       values: {
@@ -258,6 +258,29 @@ test('an approval starts from a ticket the applicant may view, keeps its number 
     expect(refused.status).toBe(404);
     expect(refused.body.error.reason).toBe('TICKET_NOT_FOUND');
   }
+  // One they may only look at: submitting it would make them a participant.
+  const viewerSet = `ticket-viewer-${worlds}`;
+  const set = await send(admin, 'POST', '/authorization/permissionSets', {
+    key: viewerSet,
+    title: 'Ticket viewer',
+    grants: [
+      {
+        resource: { type: 'resource', id: 'support.tickets' },
+        actions: [
+          {
+            action: 'view',
+            policy: { type: 'composite', scopes: { tickets: 'allRecords' } },
+          },
+        ],
+      },
+    ],
+  });
+  expect(set.status).toBe(201);
+  const viewer = await person(testApp, admin, `looker${worlds}`, [viewerSet]);
+  expect((await send(viewer, 'GET', `/tickets/${open.id}`)).status).toBe(200);
+  const looked = await start(`ticket:${open.number}`, true, viewer);
+  expect(looked.status).toBe(404);
+  expect(looked.body.error.reason).toBe('TICKET_NOT_FOUND');
   // A merged ticket.
   const merged = await ticket('Second report of the double charge');
   await connectionOf(app)

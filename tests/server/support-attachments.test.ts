@@ -273,6 +273,39 @@ test('portal uploads share the live count and byte limits and refuse a whole bat
   expect((await uploadMany(customer, 10)).status).toBe(201);
 });
 
+test('a customer uploads as a browser does, with the length of the request declared', async ({
+  testApp,
+}) => {
+  const { lead, company } = await world(testApp);
+  const customer = await customerOf(testApp, lead, company, 'Browser');
+  for (const [action, names] of [
+    ['uploadOne', ['photo.png']],
+    ['uploadMany', ['one.png', 'two.png']],
+  ] as const) {
+    const form = new FormData();
+    for (const name of names)
+      form.append('file', new File([PNG], name, { type: 'image/png' }));
+    const encoded = new Response(form);
+    const body = await encoded.arrayBuffer();
+    const response = await customer.fetch(`/supportFiles/${action}`, {
+      method: 'POST',
+      headers: {
+        origin: 'http://localhost',
+        'content-type': encoded.headers.get('content-type')!,
+        'content-length': String(body.byteLength),
+      },
+      body,
+    });
+    expect(response.status).toBe(201);
+    expect(await uploadedNames(response)).toEqual(names);
+  }
+});
+
+const uploadedNames = async (response: Response): Promise<string[]> => {
+  const { data } = (await response.json()) as Body;
+  return (data.records ?? [data.record]).map((row: Body) => row.filename);
+};
+
 test('one rate window covers both portal upload actions before body parsing', async ({
   testApp,
 }) => {

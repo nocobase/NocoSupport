@@ -604,6 +604,8 @@ const idID: AppResource = {
     adviseAgain: 'Minta lagi',
     retry: 'Coba lagi',
     noAdvice: 'Belum ada yang meminta saran.',
+    ticketHidden:
+      'Saran ini didasarkan pada tiket yang tidak dapat Anda lihat.',
     refusals: {
       AGENT_OFF: 'Agent dinonaktifkan, jadi tidak ada saran.',
       AGENT_GAP_ADVICE_OFF:

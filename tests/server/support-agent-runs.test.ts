@@ -2115,7 +2115,7 @@ test('a person who keeps the knowledge base asks where a gap belongs and what to
   testApp,
   request,
 }) => {
-  const { lead, agent, newTicket, turn } = await world(testApp);
+  const { admin, lead, agent, newTicket, turn } = await world(testApp);
   await turn(true);
   const ticketId = await newTicket();
   const service = app.container.resolve(supportAgentsToken);
@@ -2205,6 +2205,45 @@ test('a person who keeps the knowledge base asks where a gap belongs and what to
   const again = await send(lead, 'GET', `/supportKnowledgeGaps/${gap.id}`);
   expect(again.body.data.advice.target.docId).toBe(doc.id);
   expect(again.body.data.advisedAt).not.toBeNull();
+
+  // Someone who keeps the knowledge base but may not view the ticket: the question alone, and no advice either way.
+  const keeperSet = `knowledge-keeper-${worlds}`;
+  expect(
+    (
+      await send(admin, 'POST', '/authorization/permissionSets', {
+        key: keeperSet,
+        title: 'Knowledge keeper',
+        grants: [
+          {
+            resource: { type: 'resource', id: 'kb.knowledge' },
+            actions: [{ action: 'read.all' }, { action: 'edit.all' }],
+          },
+        ],
+      })
+    ).status,
+  ).toBe(201);
+  const keeper = await person(testApp, admin, `keeper${worlds}`, [keeperSet]);
+  const hidden = {
+    question,
+    ticket: null,
+    ticketHidden: true,
+    advice: null,
+    advisedAt: null,
+  };
+  const theirs = await send(keeper, 'GET', '/supportKnowledgeGaps?pageSize=50');
+  expect(
+    theirs.body.data.find((item: Body) => item.id === gap.id),
+  ).toMatchObject(hidden);
+  expect(
+    (await send(keeper, 'GET', `/supportKnowledgeGaps/${gap.id}`)).body.data,
+  ).toMatchObject(hidden);
+  const before = model.requests.length;
+  const denied = await send(keeper, 'POST', path);
+  expect([denied.status, denied.body.error.reason]).toEqual([
+    403,
+    'TICKET_VIEW_DENIED',
+  ]);
+  expect(model.requests).toHaveLength(before);
 
   // A source the answer names that was never found is no place: a new article is suggested instead.
   const { promise: hold, resolve: release } = Promise.withResolvers<void>();

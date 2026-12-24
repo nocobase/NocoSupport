@@ -604,6 +604,7 @@ const ruRU: AppResource = {
     adviseAgain: 'Спросить снова',
     retry: 'Повторить',
     noAdvice: 'Предложение ещё никто не запрашивал.',
+    ticketHidden: 'Предложение основано на тикете, который вам недоступен.',
     refusals: {
       AGENT_OFF: 'Agent выключены, поэтому предложения нет.',
       AGENT_GAP_ADVICE_OFF:

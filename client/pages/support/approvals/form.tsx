@@ -67,6 +67,7 @@ import {
   type ApprovalDetail,
   type ApprovalSummary,
   isApplicantState,
+  type ReturnedRun,
   SUPPORT_APPROVAL_KEY,
   ticketRefKey,
 } from './types.js';
@@ -148,6 +149,8 @@ interface UpdateInput {
   readonly kind: 'update';
   /** A draft's submission names the definition; one returned keeps the one it was submitted to. */
   readonly version?: Version;
+  /** The round a returned one came back from: a resubmission names it. */
+  readonly returnedRun?: ReturnedRun;
   readonly values: Readonly<Record<string, unknown>>;
   readonly submit: boolean;
 }
@@ -611,6 +614,9 @@ function ApprovalForm({
       await send({
         kind: 'update',
         ...(version ? { version } : {}),
+        ...(!version && base.returnedRun
+          ? { returnedRun: base.returnedRun }
+          : {}),
         values: valuesToSend(),
         submit: asSubmit,
       });
@@ -658,7 +664,11 @@ function ApprovalForm({
       await approvals.documentAction(
         id,
         input.version ? 'submit' : 'resubmit',
-        { ...input.version, values: input.values, requestId },
+        {
+          ...(input.version ?? input.returnedRun),
+          values: input.values,
+          requestId,
+        },
       );
     else if (Object.keys(input.values).length)
       await approvals.updateDocument(id, input.values);
@@ -675,7 +685,12 @@ function ApprovalForm({
       reason === 'TICKET_MERGED'
     )
       setFailure('ticketDenied');
-    else if (reason === 'INVALID_DOCUMENT_STATE') setFailure('notDraft');
+    else if (
+      reason === 'INVALID_DOCUMENT_STATE' ||
+      // Returned again, or taken back, since this form read it: only the approval as it is now can be sent.
+      (reason === 'DOCUMENT_CHANGED' && base?.status === 'returned')
+    )
+      setFailure('notDraft');
     else if (reason === 'NO_ASSIGNEE' || reason === 'ASSIGNEE_UNAVAILABLE')
       setFailure('noApprover');
     else if (

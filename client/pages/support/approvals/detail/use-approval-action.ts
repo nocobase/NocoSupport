@@ -6,7 +6,11 @@ import {
   type PendingOutcome,
   usePendingOutcome,
 } from '../../use-pending-outcome.js';
-import { type ApprovalDetail, isApplicantState } from '../types.js';
+import {
+  type ApprovalDetail,
+  isApplicantState,
+  type ReturnedRun,
+} from '../types.js';
 import { readApproval } from '../use-approval-save.js';
 
 /** What a person does to an approval: its applicant submits, withdraws or cancels it, an approver decides it. */
@@ -22,6 +26,8 @@ export type ActionInput =
         readonly versionId: string;
         readonly revision: number;
       };
+      /** The round a returned one came back from: a resubmission names it. */
+      readonly returnedRun?: ReturnedRun;
     }
   | {
       readonly action: 'approve' | 'reject' | 'return';
@@ -75,7 +81,7 @@ export function useApprovalAction(approval: ApprovalDetail): {
         return approvals.documentAction(
           approval.id,
           input.version ? 'submit' : 'resubmit',
-          { ...input.version, requestId },
+          { ...(input.version ?? input.returnedRun), requestId },
         );
       case 'withdraw':
       case 'cancel':

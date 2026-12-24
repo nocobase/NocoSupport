@@ -1,5 +1,5 @@
 // Ejected from @nocobase/app-plugin-approvals@3.0.0-beta.1: server/routes/center/create-document.ts (sha256:06cb00866214) units: approvalFlowsCreateDocument
-// Application change: a document's `refKey` must name a ticket the creator may view and that was not merged
+// Application change: a document's `refKey` must name a ticket the creator may handle and that was not merged
 // (`assertApprovalTicket`). The plugin has no guard before its transaction, and the `beforeStart` hook cannot read the
 // grants inside it on SQLite, whose one connection the transaction holds (.agents/rules/approvals.md).
 import { Hono } from 'hono';

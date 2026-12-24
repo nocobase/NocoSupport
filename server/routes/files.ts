@@ -192,10 +192,9 @@ async function checkPortalUpload(
     if (files.length > remainingFiles || bytes > remainingBytes)
       throw pendingUploadsFull();
 
-    // Hono caches the parsed form for the repository. Its body limiter also needs a readable raw stream
-    // when there is no trusted length, so replay the bounded bytes from that same cache.
-    if (!c.req.header('content-length') || c.req.header('transfer-encoding'))
-      c.req.raw = await cloneRawRequest(c.req);
+    // The upload route reads the raw stream itself, which parsing has used up: replay the bounded bytes from the form
+    // Hono keeps, whether or not the request declared its length, as every browser does.
+    c.req.raw = await cloneRawRequest(c.req);
   });
 }
 

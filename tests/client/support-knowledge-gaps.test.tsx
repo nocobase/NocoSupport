@@ -43,12 +43,13 @@ function page(
   route: string,
   advised: boolean,
   given: object = advice,
+  shown: object = gap(advised, given),
 ) {
   const api = vi.fn((call: ApiCall) => {
     if (call.method === 'GET' && call.path === 'supportKnowledgeGaps')
-      return { data: [gap(advised, given)], meta: { total: 1 } };
+      return { data: [shown], meta: { total: 1 } };
     if (call.method === 'GET' && call.path === 'supportKnowledgeGaps/g-1')
-      return { data: gap(advised, given) };
+      return { data: shown };
     if (
       call.method === 'POST' &&
       call.path === 'supportKnowledgeGaps/g-1/advice'
@@ -217,6 +218,15 @@ it('lists the resolved gaps on a tab of their own, saying who resolved each and 
       ),
     ).toBe(true),
   );
+});
+
+it('offers no advice on a gap from a ticket the reader may not view, and says why', async () => {
+  const hidden = {
+    data: { ...gap(false), ticket: null, ticketHidden: true },
+  };
+  page(manager, '/knowledge-gaps/g-1', false, advice, hidden.data);
+  expect(await screen.findByText(copy.ticketHidden)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: copy.advise })).toBeNull();
 });
 
 it('gets a gap advice from its row for someone who may edit the knowledge base, and says only that there is none to a reader', async () => {

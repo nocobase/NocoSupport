@@ -599,6 +599,7 @@ const viVN: AppResource = {
     adviseAgain: 'Hỏi lại',
     retry: 'Thử lại',
     noAdvice: 'Chưa ai xin gợi ý.',
+    ticketHidden: 'Gợi ý dựa trên một ticket mà bạn không được xem.',
     refusals: {
       AGENT_OFF: 'Các Agent đang tắt, nên không có gợi ý.',
       AGENT_GAP_ADVICE_OFF:
