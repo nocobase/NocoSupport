@@ -4737,6 +4737,7 @@ const zhCN: AppResource = {
       agentRunFailed: 'Agent 处理失败',
       agentHandoff: 'Agent 转人工',
       knowledgeSyncFailed: '文档同步失败',
+      approvalCommented: '审批有新评论',
       channelGroupUnbound: '群聊待绑定',
     },
     trigger: {
@@ -4753,6 +4754,7 @@ const zhCN: AppResource = {
       agentRunFailed: 'Agent 没能处理你负责的工单，或者调用不了模型时',
       agentHandoff: 'Agent 认为你负责的工单该由人处理时',
       knowledgeSyncFailed: '你最后保存的外部文档来源完全同步不了时',
+      approvalCommented: '有人在你申请、待你审批或你审批过的审批里评论时',
       channelGroupUnbound: '你管理的群聊渠道有新群等待绑定公司时',
     },
     recipients: {
@@ -4769,6 +4771,7 @@ const zhCN: AppResource = {
       agentRunFailed: '工单的负责人',
       agentHandoff: '工单的负责人',
       knowledgeSyncFailed: '最后保存该来源的人',
+      approvalCommented: '申请人和审批人',
       channelGroupUnbound: '渠道的管理员',
     },
   },
@@ -4797,6 +4800,7 @@ const zhCN: AppResource = {
     },
     channelGroup: { channel: '渠道', group: '群' },
     open: {
+      approval: '打开审批',
       ticket: '打开工单',
       task: '打开任务',
       company: '打开公司',
@@ -4812,6 +4816,11 @@ const zhCN: AppResource = {
       day: '{{date}}',
     },
     types: {
+      approvalCommented: {
+        label: '审批评论',
+        sentence: '{{actor}}评论：{{excerpt}}',
+        comment: '评论',
+      },
       channelGroupUnbound: {
         label: '群等待绑定公司',
         sentence: '有人在群里 @了机器人。绑定公司后，消息会建成工单。',

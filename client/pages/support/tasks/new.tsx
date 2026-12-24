@@ -230,7 +230,7 @@ function NewTaskForm({
   const canLinkTickets = useCan({
     resource: { type: 'resource', id: 'support.tickets' },
     action: 'handle',
-  });
+  }).can;
   // Everyone starts as the owner of what they create (design §3.3); any enabled person may own a task. Until someone
   // picks, the owner is "me", which also covers a dialog opened by its URL before the session has answered.
   const [picked, setPicked] = useState<{ readonly owner: Named | null }>();

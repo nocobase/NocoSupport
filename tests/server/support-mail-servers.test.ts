@@ -425,6 +425,34 @@ test('rejects restricted addresses before writing any server, including inline s
   await remove(admin, id);
 });
 
+test('a provider that is not set up, and an account Mail does not have, are said rather than a server error', async ({
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const user = await send(admin, 'POST', '/supportMailboxes/serviceUsers', {
+    name: `Mail ${randomUUID().slice(0, 6)}`,
+  });
+  const serviceUserId = user.body.data.id;
+  const authorized = await send(admin, 'POST', '/supportMailboxes/authorize', {
+    serviceUserId,
+    provider: { type: 'gmail', name: 'gmail' },
+  });
+  expect(authorized).toMatchObject({
+    status: 400,
+    body: { error: { reason: 'MAIL_PROVIDER_UNAVAILABLE' } },
+  });
+  const saved = await send(admin, 'POST', '/supportMailboxes', {
+    serviceUserId,
+    accountId: 'gone',
+    identityId: 'gone',
+    displayName: 'Support',
+  });
+  expect(saved).toMatchObject({
+    status: 400,
+    body: { error: { reason: 'MAIL_ACCOUNT_INVALID' } },
+  });
+});
+
 // Mail checks the address as the socket resolves it, so a refused one is never dialed. The handshakes are stubbed only
 // for the endpoint a case is not about, leaving Mail's own check, provider resolution and error mapping in the test.
 test('refuses either effective endpoint as it is dialed and preserves public TLS names and diagnostics', async ({

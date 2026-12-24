@@ -4978,6 +4978,7 @@ const viVN: AppResource = {
       agentRunFailed: 'Agent không thể làm việc',
       agentHandoff: 'Agent chuyển giao',
       knowledgeSyncFailed: 'Đồng bộ tài liệu thất bại',
+      approvalCommented: 'Bình luận mới trong phê duyệt',
       channelGroupUnbound: 'Nhóm đang chờ được liên kết',
     },
     trigger: {
@@ -5003,6 +5004,8 @@ const viVN: AppResource = {
         'Khi Agent cho rằng một người nên tiếp nhận ticket bạn phụ trách',
       knowledgeSyncFailed:
         'Khi nguồn tài liệu bên ngoài do bạn lưu gần nhất hoàn toàn không đồng bộ được',
+      approvalCommented:
+        'Khi người khác bình luận về phê duyệt bạn đã yêu cầu, đang duyệt hoặc đã duyệt',
       channelGroupUnbound:
         'Khi một nhóm trong kênh bạn quản lý đang chờ được liên kết với công ty',
     },
@@ -5020,6 +5023,7 @@ const viVN: AppResource = {
       agentRunFailed: 'Người phụ trách ticket',
       agentHandoff: 'Người phụ trách ticket',
       knowledgeSyncFailed: 'Người lưu nguồn gần nhất',
+      approvalCommented: 'Người yêu cầu và người phê duyệt',
       channelGroupUnbound: 'Người quản lý kênh',
     },
   },
@@ -5048,6 +5052,7 @@ const viVN: AppResource = {
     },
     channelGroup: { channel: 'Kênh', group: 'Nhóm' },
     open: {
+      approval: 'Mở phê duyệt',
       ticket: 'Mở ticket',
       task: 'Mở công việc',
       company: 'Mở công ty',
@@ -5063,6 +5068,11 @@ const viVN: AppResource = {
       day: 'ngày {{date}}',
     },
     types: {
+      approvalCommented: {
+        label: 'Bình luận phê duyệt',
+        sentence: '{{actor}} đã bình luận: {{excerpt}}',
+        comment: 'Bình luận',
+      },
       channelGroupUnbound: {
         label: 'Nhóm đang chờ liên kết công ty',
         sentence:

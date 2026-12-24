@@ -47,6 +47,10 @@ const zhTW: AppServerResource = {
       title: '外部文件「{{label}}」同步失敗',
       body: '{{error}}',
     },
+    approvalCommented: {
+      title: '{{actor}} 評論了審批 {{label}}',
+      body: '{{excerpt}}',
+    },
     channelGroupUnbound: {
       title: '群組「{{label}}」等待綁定公司',
       body: '有人在群組裡 @了機器人。綁定公司後，訊息會建立成工單。',

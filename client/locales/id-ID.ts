@@ -5019,6 +5019,7 @@ const idID: AppResource = {
       agentRunFailed: 'Agent tidak dapat bekerja',
       agentHandoff: 'Agent mengalihkan',
       knowledgeSyncFailed: 'Sinkronisasi dokumen gagal',
+      approvalCommented: 'Komentar baru pada persetujuan',
       channelGroupUnbound: 'Grup menunggu dikaitkan',
     },
     trigger: {
@@ -5044,6 +5045,8 @@ const idID: AppResource = {
         'Saat Agent menilai seseorang perlu mengambil tiket yang Anda tangani',
       knowledgeSyncFailed:
         'Saat sumber dokumen eksternal yang terakhir Anda simpan sama sekali tidak dapat disinkronkan',
+      approvalCommented:
+        'Saat orang lain mengomentari persetujuan yang Anda ajukan, yang Anda putuskan, atau yang sudah Anda putuskan',
       channelGroupUnbound:
         'Saat grup di saluran yang Anda kelola menunggu dikaitkan dengan perusahaan',
     },
@@ -5061,6 +5064,7 @@ const idID: AppResource = {
       agentRunFailed: 'Penanggung jawab tiket',
       agentHandoff: 'Penanggung jawab tiket',
       knowledgeSyncFailed: 'Orang yang terakhir menyimpan sumber',
+      approvalCommented: 'Pemohon dan para penyetuju',
       channelGroupUnbound: 'Pengelola saluran',
     },
   },
@@ -5089,6 +5093,7 @@ const idID: AppResource = {
     },
     channelGroup: { channel: 'Saluran', group: 'Grup' },
     open: {
+      approval: 'Buka persetujuan',
       ticket: 'Buka tiket',
       task: 'Buka tugas',
       company: 'Buka perusahaan',
@@ -5104,6 +5109,11 @@ const idID: AppResource = {
       day: 'pada {{date}}',
     },
     types: {
+      approvalCommented: {
+        label: 'Komentar persetujuan',
+        sentence: '{{actor}} berkomentar: {{excerpt}}',
+        comment: 'Komentar',
+      },
       channelGroupUnbound: {
         label: 'Grup menunggu perusahaan',
         sentence:

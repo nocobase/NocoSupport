@@ -384,10 +384,12 @@ export function configureAssistant(
           return database.transaction(async (tx) => {
             const ticket = await tx.query
               .selectFrom('tickets')
-              .select(['lifecycleVersion'])
+              .select(['lifecycleVersion', 'mergedIntoId'])
               .where('id', '=', ticketId)
               .executeTakeFirst();
             if (!ticket) return asJson({ error: 'NOT_FOUND' });
+            // A merged ticket is read-only but for notes, as `PATCH /tickets/:ticketId` holds it.
+            if (ticket.mergedIntoId) return asJson({ error: 'TICKET_MERGED' });
             const [known, has] = await Promise.all([
               tx.query
                 .selectFrom('tags')

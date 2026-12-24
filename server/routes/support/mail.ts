@@ -784,9 +784,10 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
             ).href;
         // The callback completes only in the browser that started here, which presents this cookie.
         const browserBinding = createMailOAuthBrowserBinding();
-        const started = await app.container
-          .resolve(mailServiceToken)
-          .startAuthorization(
+        const mail = app.container.resolve(mailServiceToken);
+        let started: Awaited<ReturnType<typeof mail.startAuthorization>>;
+        try {
+          started = await mail.startAuthorization(
             { actorId },
             {
               provider,
@@ -795,6 +796,11 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
               browserBinding,
             },
           );
+        } catch (error) {
+          // A provider that is not configured or turned off: said as connecting with a password says it.
+          if (error instanceof Error) return handleMailApiError(error, c);
+          throw error;
+        }
         setMailOAuthBrowserBindingCookie(c, started.state, browserBinding, {
           callbackUrl: redirectUri,
           secure: isHttpsOrigin(origin),

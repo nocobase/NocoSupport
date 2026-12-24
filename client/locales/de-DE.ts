@@ -5158,6 +5158,7 @@ const deDE: AppResource = {
       agentRunFailed: 'Agent konnte nicht arbeiten',
       agentHandoff: 'Agent übergibt',
       knowledgeSyncFailed: 'Dokumentsynchronisierung fehlgeschlagen',
+      approvalCommented: 'Neuer Kommentar zu einer Genehmigung',
       channelGroupUnbound: 'Gruppe wartet auf Zuordnung',
     },
     trigger: {
@@ -5186,6 +5187,8 @@ const deDE: AppResource = {
         'Wenn der Agent meint, eine Person sollte ein Ticket übernehmen, für das Sie verantwortlich sind',
       knowledgeSyncFailed:
         'Wenn eine externe Dokumentquelle, die Sie zuletzt gespeichert haben, überhaupt nicht synchronisiert werden konnte',
+      approvalCommented:
+        'Wenn jemand anderes eine Genehmigung kommentiert, die Sie beantragt haben, entscheiden oder entschieden haben',
       channelGroupUnbound:
         'Wenn eine Gruppe in einem von Ihnen verwalteten Kanal darauf wartet, einem Unternehmen zugeordnet zu werden',
     },
@@ -5203,6 +5206,7 @@ const deDE: AppResource = {
       agentRunFailed: 'Der Verantwortliche des Tickets',
       agentHandoff: 'Der Verantwortliche des Tickets',
       knowledgeSyncFailed: 'Wer die Quelle zuletzt gespeichert hat',
+      approvalCommented: 'Der Antragsteller und die Genehmigenden',
       channelGroupUnbound: 'Die Verwalter des Kanals',
     },
   },
@@ -5231,6 +5235,7 @@ const deDE: AppResource = {
     },
     channelGroup: { channel: 'Kanal', group: 'Gruppe' },
     open: {
+      approval: 'Genehmigung öffnen',
       ticket: 'Ticket öffnen',
       task: 'Aufgabe öffnen',
       company: 'Unternehmen öffnen',
@@ -5246,6 +5251,11 @@ const deDE: AppResource = {
       day: 'am {{date}}',
     },
     types: {
+      approvalCommented: {
+        label: 'Kommentar zur Genehmigung',
+        sentence: '{{actor}} hat kommentiert: {{excerpt}}',
+        comment: 'Kommentar',
+      },
       channelGroupUnbound: {
         label: 'Gruppe wartet auf ein Unternehmen',
         sentence:

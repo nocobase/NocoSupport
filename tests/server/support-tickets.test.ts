@@ -1887,4 +1887,49 @@ test('company and contact pickers enforce access and filter the choices', async 
     (await send(lead, 'GET', contacts + '&q=unmatched')).body.data,
   ).toEqual([]);
   expect((await send(lead, 'GET', '/ticketOptions/contacts')).status).toBe(400);
+  // How to reach a contact is for whoever may view them; handling tickets alone gives the name to choose by.
+  const reachable = await send(lead, 'POST', '/contacts', {
+    name: 'Reachable',
+    companyId: other.id,
+    email: 'reachable@customer.test',
+    jobTitle: 'Buyer',
+  });
+  expect(reachable.status).toBe(201);
+  const role = `ticketsonly${randomUUID().slice(0, 8)}`;
+  expect(
+    (
+      await send(admin, 'POST', '/authorization/permissionSets', {
+        key: role,
+        title: 'Tickets only',
+        grants: [
+          {
+            resource: { type: 'resource', id: 'support.tickets' },
+            actions: [
+              {
+                action: 'view',
+                policy: {
+                  type: 'composite',
+                  scopes: { tickets: 'allRecords' },
+                },
+              },
+            ],
+          },
+        ],
+      })
+    ).status,
+  ).toBe(201);
+  const reader = await person(testApp, admin, role, [role]);
+  const choices = `/ticketOptions/contacts?companyId=${other.id}&q=reach`;
+  expect((await send(lead, 'GET', choices)).body.data).toMatchObject([
+    { email: 'reachable@customer.test', jobTitle: 'Buyer' },
+  ]);
+  expect((await send(reader, 'GET', choices)).body.data).toEqual([
+    {
+      id: reachable.body.data.id,
+      name: 'Reachable',
+      email: null,
+      phone: null,
+      jobTitle: null,
+    },
+  ]);
 });

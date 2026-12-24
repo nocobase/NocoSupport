@@ -46,6 +46,10 @@ const zhCN: AppServerResource = {
       title: '外部文档“{{label}}”同步失败',
       body: '{{error}}',
     },
+    approvalCommented: {
+      title: '{{actor}} 评论了审批 {{label}}',
+      body: '{{excerpt}}',
+    },
     channelGroupUnbound: {
       title: '群“{{label}}”等待绑定公司',
       body: '有人在群里 @了机器人。绑定公司后，消息会建成工单。',

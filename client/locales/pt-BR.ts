@@ -5054,6 +5054,7 @@ const ptBR: AppResource = {
       agentRunFailed: 'O Agent não conseguiu trabalhar',
       agentHandoff: 'O Agent repassa',
       knowledgeSyncFailed: 'Falha na sincronização de documentos',
+      approvalCommented: 'Novo comentário em uma aprovação',
       channelGroupUnbound: 'Grupo aguardando vínculo',
     },
     trigger: {
@@ -5083,6 +5084,8 @@ const ptBR: AppResource = {
         'Quando o Agent acha que uma pessoa deve assumir um ticket de que você é responsável',
       knowledgeSyncFailed:
         'Quando uma fonte de documentos externos que você salvou por último não pôde ser sincronizada',
+      approvalCommented:
+        'Quando outra pessoa comenta uma aprovação que você solicitou, decide ou decidiu',
       channelGroupUnbound:
         'Quando um grupo de um canal que você gerencia aguarda vínculo a uma empresa',
     },
@@ -5100,6 +5103,7 @@ const ptBR: AppResource = {
       agentRunFailed: 'O responsável pelo ticket',
       agentHandoff: 'O responsável pelo ticket',
       knowledgeSyncFailed: 'Quem salvou a fonte por último',
+      approvalCommented: 'O solicitante e os aprovadores',
       channelGroupUnbound: 'Os gestores do canal',
     },
   },
@@ -5128,6 +5132,7 @@ const ptBR: AppResource = {
     },
     channelGroup: { channel: 'Canal', group: 'Grupo' },
     open: {
+      approval: 'Abrir aprovação',
       ticket: 'Abrir ticket',
       task: 'Abrir tarefa',
       company: 'Abrir empresa',
@@ -5143,6 +5148,11 @@ const ptBR: AppResource = {
       day: 'em {{date}}',
     },
     types: {
+      approvalCommented: {
+        label: 'Comentário em aprovação',
+        sentence: '{{actor}} comentou: {{excerpt}}',
+        comment: 'Comentário',
+      },
       channelGroupUnbound: {
         label: 'Grupo aguardando uma empresa',
         sentence:

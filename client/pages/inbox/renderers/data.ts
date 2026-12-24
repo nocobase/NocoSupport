@@ -29,6 +29,7 @@ export const NOTICE_TYPES = [
   'customerSpike',
   'knowledgeSyncFailed',
   'channelGroupUnbound',
+  'approvalCommented',
 ] as const;
 export type NoticeType = (typeof NOTICE_TYPES)[number];
 

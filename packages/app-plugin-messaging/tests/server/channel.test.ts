@@ -472,3 +472,35 @@ test('removes a chat with what is pending in it, and prunes what is old', async 
   expect(removed).toEqual(['chat-1']);
   await expect(channel.isBoundThread('m-1')).resolves.toBe(false);
 });
+
+test('an expired claim is taken over by one process, however many read it', async ({
+  database,
+}) => {
+  const handler: MessagingHandler = {
+    subjectType: 'ticket',
+    onMessage: () =>
+      Promise.resolve({
+        subject: { type: 'ticket', id: 't-1' },
+        resultId: null,
+      }),
+  };
+  const { channel: first } = setup(database, handler);
+  const { channel: second } = setup(database, handler);
+  await first.receiveText('m-1', 'Help');
+  // Receiving starts its own handling: that is over before the row is put back as a stopped process leaves it.
+  await first.drain();
+  await database
+    .connection()
+    .query.updateTable('messagingInbound')
+    .set({ state: 'processing', claimedUntil: new Date(Date.now() - 1000) })
+    .where('messageId', '=', 'm-1')
+    .execute();
+  // Both have read the expired claim before either takes it over.
+  const [expired] = await inbound(database);
+  const now = new Date();
+  const claims = [
+    await first['claim']('messagingInbound', expired, now),
+    await second['claim']('messagingInbound', expired, now),
+  ];
+  expect(claims).toEqual([true, false]);
+});

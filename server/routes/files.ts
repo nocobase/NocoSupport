@@ -69,7 +69,7 @@ import {
   userIdOf,
   type SupportEnv,
 } from './support/shared.js';
-import { reachesTask } from './support/task-access.js';
+import { seesTask } from './support/task-access.js';
 import { reachesTicket } from './support/ticket-access.js';
 
 // Attachments' routes. The File Repository (`@nocobase/app-plugin-file`) serves the `supportFiles` exposure: uploads
@@ -275,16 +275,14 @@ export async function mayReadFile(
         : false;
     }
     case 'task':
-      return reachesTask(database, authz, 'view', ownerId);
+      return seesTask(database, authz, ownerId);
     case 'taskEntry': {
       const entry = await connection.query
         .selectFrom('taskEntries')
         .select('taskId')
         .where('id', '=', ownerId)
         .executeTakeFirst();
-      return entry
-        ? reachesTask(database, authz, 'view', str(entry.taskId))
-        : false;
+      return entry ? seesTask(database, authz, str(entry.taskId)) : false;
     }
     // A company's attachments and its logo: whoever may view the company.
     case 'company':

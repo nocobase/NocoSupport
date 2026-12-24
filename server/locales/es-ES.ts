@@ -49,6 +49,10 @@ const esES: AppServerResource = {
       title: 'No se pudieron sincronizar los documentos externos de {{label}}',
       body: '{{error}}',
     },
+    approvalCommented: {
+      title: '{{actor}} comentó la aprobación {{label}}',
+      body: '{{excerpt}}',
+    },
     channelGroupUnbound: {
       title: 'El grupo {{label}} está pendiente de vincularse a una empresa',
       body: 'Alguien mencionó al bot allí. Cuando esté vinculado, sus mensajes se convertirán en tickets.',

@@ -48,6 +48,10 @@ const koKR: AppServerResource = {
       title: '{{label}}의 외부 문서를 동기화하지 못했습니다',
       body: '{{error}}',
     },
+    approvalCommented: {
+      title: '{{actor}}님이 승인 {{label}}에 댓글을 남겼습니다',
+      body: '{{excerpt}}',
+    },
     channelGroupUnbound: {
       title: '그룹 {{label}}이(가) 회사 연결을 기다리고 있습니다',
       body: '누군가 그 그룹에서 봇을 멘션했습니다. 회사에 연결하면 그룹의 메시지가 티켓이 됩니다.',

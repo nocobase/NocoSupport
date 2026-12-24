@@ -5112,6 +5112,7 @@ const frFR: AppResource = {
       agentRunFailed: 'L’Agent n’a pas pu travailler',
       agentHandoff: 'L’Agent passe la main',
       knowledgeSyncFailed: 'Échec de la synchronisation des documents',
+      approvalCommented: 'Nouveau commentaire sur une approbation',
       channelGroupUnbound: 'Groupe en attente de liaison',
     },
     trigger: {
@@ -5141,6 +5142,8 @@ const frFR: AppResource = {
         'Quand l’Agent estime qu’une personne doit prendre en charge un ticket dont vous êtes responsable',
       knowledgeSyncFailed:
         'Quand une source de documents externes que vous avez enregistrée en dernier n’a pas pu être synchronisée du tout',
+      approvalCommented:
+        'Lorsqu’une autre personne commente une approbation que vous avez demandée, que vous traitez ou avez traitée',
       channelGroupUnbound:
         'Quand un groupe d’un canal que vous gérez attend d’être lié à une entreprise',
     },
@@ -5158,6 +5161,7 @@ const frFR: AppResource = {
       agentRunFailed: 'Le responsable du ticket',
       agentHandoff: 'Le responsable du ticket',
       knowledgeSyncFailed: 'La dernière personne à avoir enregistré la source',
+      approvalCommented: 'Le demandeur et les approbateurs',
       channelGroupUnbound: 'Les gestionnaires du canal',
     },
   },
@@ -5186,6 +5190,7 @@ const frFR: AppResource = {
     },
     channelGroup: { channel: 'Canal', group: 'Groupe' },
     open: {
+      approval: 'Ouvrir l’approbation',
       ticket: 'Ouvrir le ticket',
       task: 'Ouvrir la tâche',
       company: 'Ouvrir l’entreprise',
@@ -5201,6 +5206,11 @@ const frFR: AppResource = {
       day: 'le {{date}}',
     },
     types: {
+      approvalCommented: {
+        label: 'Commentaire sur une approbation',
+        sentence: '{{actor}} a commenté : {{excerpt}}',
+        comment: 'Commentaire',
+      },
       channelGroupUnbound: {
         label: 'Groupe en attente d’une entreprise',
         sentence:

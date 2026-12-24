@@ -5070,6 +5070,7 @@ const esES: AppResource = {
       agentRunFailed: 'El agente no pudo trabajar',
       agentHandoff: 'El agente traspasa el ticket',
       knowledgeSyncFailed: 'Falló la sincronización de documentos',
+      approvalCommented: 'Nuevo comentario en una aprobación',
       channelGroupUnbound: 'Grupo pendiente de vincular',
     },
     trigger: {
@@ -5098,6 +5099,8 @@ const esES: AppResource = {
         'Cuando el agente cree que una persona debería encargarse de un ticket del que eres responsable',
       knowledgeSyncFailed:
         'Cuando una fuente de documentos externa que guardaste por última vez no se pudo sincronizar en absoluto',
+      approvalCommented:
+        'Cuando otra persona comenta una aprobación que solicitaste, que decides o que decidiste',
       channelGroupUnbound:
         'Cuando un grupo de un canal que gestionas está pendiente de vincularse a una empresa',
     },
@@ -5115,6 +5118,7 @@ const esES: AppResource = {
       agentRunFailed: 'El responsable del ticket',
       agentHandoff: 'El responsable del ticket',
       knowledgeSyncFailed: 'Quien guardó la fuente por última vez',
+      approvalCommented: 'El solicitante y los aprobadores',
       channelGroupUnbound: 'Los gestores del canal',
     },
   },
@@ -5143,6 +5147,7 @@ const esES: AppResource = {
     },
     channelGroup: { channel: 'Canal', group: 'Grupo' },
     open: {
+      approval: 'Abrir aprobación',
       ticket: 'Abrir ticket',
       task: 'Abrir tarea',
       company: 'Abrir empresa',
@@ -5158,6 +5163,11 @@ const esES: AppResource = {
       day: 'el {{date}}',
     },
     types: {
+      approvalCommented: {
+        label: 'Comentario en una aprobación',
+        sentence: '{{actor}} comentó: {{excerpt}}',
+        comment: 'Comentario',
+      },
       channelGroupUnbound: {
         label: 'Grupo pendiente de empresa',
         sentence:

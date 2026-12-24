@@ -48,6 +48,10 @@ const ruRU: AppServerResource = {
       title: 'Не удалось синхронизировать внешние документы из {{label}}',
       body: '{{error}}',
     },
+    approvalCommented: {
+      title: '{{actor}}: комментарий к согласованию {{label}}',
+      body: '{{excerpt}}',
+    },
     channelGroupUnbound: {
       title: 'Группа {{label}} ждёт привязки к компании',
       body: 'Там упомянули бота. Когда группа будет привязана, сообщения из неё станут тикетами.',

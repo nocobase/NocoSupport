@@ -4922,6 +4922,7 @@ const koKR: AppResource = {
       agentRunFailed: 'Agent 작업 실패',
       agentHandoff: 'Agent 인계',
       knowledgeSyncFailed: '문서 동기화 실패',
+      approvalCommented: '승인에 새 댓글',
       channelGroupUnbound: '연결 대기 중인 그룹',
     },
     trigger: {
@@ -4942,6 +4943,8 @@ const koKR: AppResource = {
       agentHandoff: 'Agent가 내가 담당한 티켓을 사람이 맡아야 한다고 판단할 때',
       knowledgeSyncFailed:
         '내가 마지막으로 저장한 외부 문서 소스를 전혀 동기화하지 못했을 때',
+      approvalCommented:
+        '내가 신청했거나 승인할, 또는 승인한 건에 다른 사람이 댓글을 달 때',
       channelGroupUnbound: '내가 관리하는 채널의 그룹이 회사 연결을 기다릴 때',
     },
     recipients: {
@@ -4958,6 +4961,7 @@ const koKR: AppResource = {
       agentRunFailed: '티켓의 담당자',
       agentHandoff: '티켓의 담당자',
       knowledgeSyncFailed: '소스를 마지막으로 저장한 사람',
+      approvalCommented: '신청자와 승인자',
       channelGroupUnbound: '채널 관리자',
     },
   },
@@ -4986,6 +4990,7 @@ const koKR: AppResource = {
     },
     channelGroup: { channel: '채널', group: '그룹' },
     open: {
+      approval: '승인 열기',
       ticket: '티켓 열기',
       task: '작업 열기',
       company: '회사 열기',
@@ -5001,6 +5006,11 @@ const koKR: AppResource = {
       day: '{{date}}',
     },
     types: {
+      approvalCommented: {
+        label: '승인 댓글',
+        sentence: '{{actor}}님의 댓글: {{excerpt}}',
+        comment: '댓글',
+      },
       channelGroupUnbound: {
         label: '회사를 기다리는 그룹',
         sentence:

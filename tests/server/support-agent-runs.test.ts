@@ -2618,6 +2618,24 @@ test('the assistant writes notes and tags as the person, on this ticket only, an
     elsewhere.body.data.filter((entry: Body) => entry.type === 'note'),
   ).toEqual([]);
 
+  // A merged ticket takes no tags from it either.
+  const merged = await newTicket();
+  expect(
+    (await send(agent, 'POST', `/tickets/${merged}/merge`, { targetId: other }))
+      .status,
+  ).toBe(200);
+  model.script = [
+    { tool: 'support_add_tags', args: { tagIds: [tag.id] } },
+    { text: '工单已合并。' },
+  ];
+  await send(agent, 'POST', `/tickets/${merged}/assistant/messages`, {
+    text: '打标签',
+  });
+  await waitForAnswer(agent, merged);
+  expect(
+    (await send(agent, 'GET', `/tickets/${merged}`)).body.data.tags,
+  ).toEqual([]);
+
   // Someone who may only see it can ask, but what the tool writes is refused as them: every agent handles every
   // ticket, so the viewer holds a set of their own that only reads tickets.
   const viewerSet = `ticket-viewer-${worlds}`;

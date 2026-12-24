@@ -51,6 +51,10 @@ const enUS = {
       title: 'External documents from {{label}} could not be synced',
       body: '{{error}}',
     },
+    approvalCommented: {
+      title: '{{actor}} commented on approval {{label}}',
+      body: '{{excerpt}}',
+    },
     channelGroupUnbound: {
       title: 'The group {{label}} waits to be bound to a company',
       body: 'Someone mentioned the bot there. Once it is bound, their messages become tickets.',

@@ -122,6 +122,13 @@ export const KIND_TEXT: Readonly<Record<NotificationType, KindText>> = {
       'When a group in a channel you manage waits to be bound to a company',
     recipients: 'The channel’s managers',
   },
+  approvalCommented: {
+    category: 'tickets',
+    name: 'New comment on an approval',
+    trigger:
+      'When someone else comments on an approval you applied for, decide or decided',
+    recipients: 'The applicant and the approvers',
+  },
 };
 
 export const KIND_SHARED_TEXT = {

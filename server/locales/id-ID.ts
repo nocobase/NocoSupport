@@ -49,6 +49,10 @@ const idID: AppServerResource = {
       title: 'Dokumen eksternal dari {{label}} tidak dapat disinkronkan',
       body: '{{error}}',
     },
+    approvalCommented: {
+      title: '{{actor}} mengomentari persetujuan {{label}}',
+      body: '{{excerpt}}',
+    },
     channelGroupUnbound: {
       title: 'Grup {{label}} menunggu dikaitkan dengan perusahaan',
       body: 'Seseorang menyebut bot di sana. Setelah dikaitkan, pesan mereka menjadi tiket.',

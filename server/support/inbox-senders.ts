@@ -15,7 +15,13 @@ import {
   type NoticeFact,
   type NoticeJson,
 } from './inbox.js';
-import { myTicketPath, allTicketsPath, taskPath } from './paths.js';
+import { ticketNumberOfRefKey } from './approval-ref.js';
+import {
+  allTicketsPath,
+  approvalPath,
+  myTicketPath,
+  taskPath,
+} from './paths.js';
 import { slaView } from './sla.js';
 import { activeUsers } from './records.js';
 import {
@@ -301,6 +307,81 @@ async function taskMentionNotices(
       },
     })),
     [entry.actorId],
+  );
+}
+
+/** A comment on an approval as the notice carries it: enough to read it without opening the approval. */
+const APPROVAL_COMMENT_LENGTH = 500;
+
+/**
+ * Tells an approval's applicant, whoever it waits on and whoever acted on it that someone commented: the approvals
+ * plugin keeps a comment on its timeline and notifies nobody. `requestId` is the comment's operation key, so sending
+ * the same one again tells nobody twice.
+ */
+export async function approvalCommentNotices(
+  connection: DatabaseConnection,
+  comment: {
+    readonly documentId: string;
+    readonly requestId: string;
+    readonly actorId: string;
+    readonly content: string;
+  },
+): Promise<void> {
+  const document = await connection.query
+    .selectFrom('approvalFlowDocuments')
+    .select(['id', 'applicantId', 'runId', 'refKey'])
+    .where('id', '=', Number(comment.documentId))
+    .executeTakeFirst();
+  if (!document?.runId) return;
+  const tasks = await connection.query
+    .selectFrom('approvalFlowTasks')
+    .select(['assigneeId', 'status', 'actedAt'])
+    .where('runId', '=', Number(document.runId))
+    .where('kind', '!=', 'cc')
+    .execute();
+  const people = [
+    ...new Set([
+      str(document.applicantId),
+      ...tasks
+        .filter((task) => task.status === 'pending' || task.actedAt)
+        .map((task) => str(task.assigneeId)),
+    ]),
+  ].filter((id) => id && id !== comment.actorId);
+  const staff = await activeUsers(connection, people);
+  const recipients = people.filter((id) => staff.has(id));
+  if (!recipients.length) return;
+  const number = ticketNumberOfRefKey(str(document.refKey) || null);
+  const ticket =
+    number === null
+      ? undefined
+      : await connection.query
+          .selectFrom('tickets')
+          .select('title')
+          .where('number', '=', number)
+          .executeTakeFirst();
+  const actor = await nameOf(connection, comment.actorId);
+  const id = str(document.id);
+  const words = excerpt(comment.content, APPROVAL_COMMENT_LENGTH);
+  await recordNotices(
+    connection,
+    recipients.map((userId) => ({
+      key: `approvalCommented:${id}:${comment.requestId}:${userId}`,
+      userId,
+      type: 'approvalCommented' as const,
+      subject: null,
+      data: {
+        actor: person(actor),
+        approval: { id, number: Number(id), title: str(ticket?.title) || null },
+        excerpt: words,
+      },
+      targetPath: approvalPath(id),
+      params: {
+        label: `A-${id}`,
+        actor: actor?.name ?? '',
+        excerpt: words,
+      },
+    })),
+    [comment.actorId],
   );
 }
 

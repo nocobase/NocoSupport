@@ -28,6 +28,7 @@ import {
   TicketOptions,
 } from './ticket-schemas.js';
 import {
+  authorizeAction,
   requireAction,
   requireActionOrSettings,
   str,
@@ -44,7 +45,7 @@ const ticketActions = (['view', 'create', 'handle'] as const).map((action) => ({
 /**
  * What ticket forms and filters choose from: enabled tags and sub-statuses, companies, a company's employed
  * contacts and the services. Anyone who may view tickets reads them, without the customers feature's permissions;
- * they disclose names only.
+ * they disclose names only, and a contact's address, phone and job title to whoever may view that contact.
  */
 export function ticketOptionRoutes(
   database: DatabaseManager,
@@ -270,7 +271,7 @@ export function ticketOptionRoutes(
       tags,
       summary: 'List a company’s contacts for ticket forms',
       operationId: 'listTicketContactOptions',
-      description: `${description} The company’s employed contacts by name.`,
+      description: `${description} The company’s employed contacts by name; \`email\`, \`phone\` and \`jobTitle\` are null for a contact the caller may not view under \`support.contacts\`.`,
       responses: {
         '200': dataResponse(ContactOption.array()),
         ...apiErrorResponses,
@@ -289,14 +290,38 @@ export function ticketOptionRoutes(
           eb(eb.fn.lower('name'), 'like', `%${q.toLowerCase()}%`),
         );
       const result = await rows.orderBy('name', 'asc').limit(limit).execute();
+      // Choosing a contact needs their name alone: how to reach them is for whoever may view that contact.
+      const { policies } = await authorizeAction(
+        c.get('authz'),
+        { resource: 'support.contacts', action: 'view' },
+        ['contacts'],
+      );
+      const viewable = new Set(
+        policies && result.length
+          ? (
+              await database
+                .repository('contacts')
+                .withPolicy(policies.contacts)
+                .findMany({
+                  filter: (f) =>
+                    f.string('id').in(result.map((row) => str(row.id))),
+                  select: (s) => s.fields('id'),
+                  limit: result.length,
+                })
+            ).map((row) => str(row.id))
+          : [],
+      );
       return c.json({
-        data: result.map((row) => ({
-          id: str(row.id),
-          name: str(row.name),
-          email: text(row.email),
-          phone: text(row.phone),
-          jobTitle: text(row.jobTitle),
-        })),
+        data: result.map((row) => {
+          const shown = viewable.has(str(row.id));
+          return {
+            id: str(row.id),
+            name: str(row.name),
+            email: shown ? text(row.email) : null,
+            phone: shown ? text(row.phone) : null,
+            jobTitle: shown ? text(row.jobTitle) : null,
+          };
+        }),
       });
     },
   );

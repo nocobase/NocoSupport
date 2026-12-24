@@ -5135,6 +5135,7 @@ const ruRU: AppResource = {
       agentRunFailed: 'Agent не смог поработать',
       agentHandoff: 'Agent передаёт работу',
       knowledgeSyncFailed: 'Ошибка синхронизации документов',
+      approvalCommented: 'Новый комментарий к согласованию',
       channelGroupUnbound: 'Группа ждёт привязки',
     },
     trigger: {
@@ -5162,6 +5163,8 @@ const ruRU: AppResource = {
         'Когда Agent считает, что тикет, за который вы отвечаете, должен взять человек',
       knowledgeSyncFailed:
         'Когда источник внешних документов, который вы сохраняли последним, совсем не удалось синхронизировать',
+      approvalCommented:
+        'Когда кто-то другой комментирует согласование, которое вы запросили, рассматриваете или рассмотрели',
       channelGroupUnbound:
         'Когда группа в канале, которым вы управляете, ждёт привязки к компании',
     },
@@ -5179,6 +5182,7 @@ const ruRU: AppResource = {
       agentRunFailed: 'Ответственный за тикет',
       agentHandoff: 'Ответственный за тикет',
       knowledgeSyncFailed: 'Тот, кто последним сохранял источник',
+      approvalCommented: 'Заявитель и согласующие',
       channelGroupUnbound: 'Управляющие каналом',
     },
   },
@@ -5211,6 +5215,7 @@ const ruRU: AppResource = {
     },
     channelGroup: { channel: 'Канал', group: 'Группа' },
     open: {
+      approval: 'Открыть согласование',
       ticket: 'Открыть тикет',
       task: 'Открыть задачу',
       company: 'Открыть компанию',
@@ -5226,6 +5231,11 @@ const ruRU: AppResource = {
       day: '{{date}}',
     },
     types: {
+      approvalCommented: {
+        label: 'Комментарий к согласованию',
+        sentence: '{{actor}}: {{excerpt}}',
+        comment: 'Комментарий',
+      },
       channelGroupUnbound: {
         label: 'Группа ждёт компанию',
         sentence:

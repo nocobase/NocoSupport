@@ -4682,6 +4682,7 @@ const zhTW: AppResource = {
       agentRunFailed: 'Agent 處理失敗',
       agentHandoff: 'Agent 轉真人',
       knowledgeSyncFailed: '文件同步失敗',
+      approvalCommented: '審批有新評論',
       channelGroupUnbound: '群組聊天待綁定',
     },
     trigger: {
@@ -4698,6 +4699,7 @@ const zhTW: AppResource = {
       agentRunFailed: 'Agent 無法處理你負責的工單，或者無法呼叫模型時',
       agentHandoff: 'Agent 認為你負責的工單該由人處理時',
       knowledgeSyncFailed: '你最後儲存的外部文件來源完全無法同步時',
+      approvalCommented: '有人在你申請、待你審批或你審批過的審批裡評論時',
       channelGroupUnbound: '你管理的群組聊天管道有新群組等待綁定公司時',
     },
     recipients: {
@@ -4714,6 +4716,7 @@ const zhTW: AppResource = {
       agentRunFailed: '工單的負責人',
       agentHandoff: '工單的負責人',
       knowledgeSyncFailed: '最後儲存該來源的人',
+      approvalCommented: '申請人和審批人',
       channelGroupUnbound: '管道的管理員',
     },
   },
@@ -4742,6 +4745,7 @@ const zhTW: AppResource = {
     },
     channelGroup: { channel: '管道', group: '群組' },
     open: {
+      approval: '開啟審批',
       ticket: '開啟工單',
       task: '開啟任務',
       company: '開啟公司',
@@ -4757,6 +4761,11 @@ const zhTW: AppResource = {
       day: '{{date}}',
     },
     types: {
+      approvalCommented: {
+        label: '審批評論',
+        sentence: '{{actor}}評論：{{excerpt}}',
+        comment: '評論',
+      },
       channelGroupUnbound: {
         label: '群組等待綁定公司',
         sentence: '有人在群組裡 @了機器人。綁定公司後，訊息會建立成工單。',

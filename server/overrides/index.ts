@@ -2,12 +2,14 @@
 import type { Application } from '@nocobase/app-server/application';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 
+import approvalFlowsCommentDocument from './@nocobase/app-plugin-approvals/routes/center/comment-document.js';
 import approvalFlowsCreateDocument from './@nocobase/app-plugin-approvals/routes/center/create-document.js';
 import mailConnectAccount from './@nocobase/app-plugin-mail/routes/accounts/connect-account.js';
 import mailCreateAuthorization from './@nocobase/app-plugin-mail/routes/authorizations/create-authorization.js';
 import mailSaveDraft from './@nocobase/app-plugin-mail/routes/messages/save-draft.js';
 
 const apiRouteOverrides: readonly AppApiRouteContribution<Application>[] = [
+  approvalFlowsCommentDocument,
   approvalFlowsCreateDocument,
   mailConnectAccount,
   mailCreateAuthorization,

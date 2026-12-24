@@ -282,8 +282,9 @@ export class WechatGateway {
   /** A file a customer sent. WeCom keeps it for three days. */
   async media(
     mediaId: string,
+    retried = false,
   ): Promise<{ data: ArrayBuffer; mimeType: string; filename: string | null }> {
-    const token = await this.signIn();
+    const token = await this.signIn(retried);
     const query = new URLSearchParams({
       access_token: token,
       media_id: mediaId,
@@ -297,6 +298,8 @@ export class WechatGateway {
     // A refusal comes as JSON where the file would be.
     if (!response.ok || mimeType === 'application/json') {
       const answer = await WechatGateway.read<WechatAnswer>(response);
+      if (answer.errcode && TOKEN_CODES.includes(answer.errcode) && !retried)
+        return this.media(mediaId, true);
       throw new WechatApiError(
         String(answer.errcode ?? 'MEDIA_FAILED'),
         answer.errmsg ?? 'The file could not be read.',

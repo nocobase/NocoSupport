@@ -10,8 +10,14 @@ import {
   reportSince,
   type ReportGranularity,
 } from '../support/report.js';
+import { tracksAny } from '../support/sla.js';
 import { taskExternals, type TaskExternalView } from '../support/tasks.js';
-import { aggregateInstant, parseJson, toDate } from '../support/ticket-rows.js';
+import {
+  aggregateInstant,
+  parseJson,
+  slaPolicyOfRow,
+  toDate,
+} from '../support/ticket-rows.js';
 import { derived } from './support-query.js';
 
 /** The issue a task follows, as the insights name it. */
@@ -57,7 +63,9 @@ export async function supportReport(
   const client = await db.client<Knex>();
   const overdue = open
     .select(['id', 'number as num', 'title', 'slaDueAt as due'])
-    .where('slaBreached', '=', true);
+    // What is overdue now, as the ticket list has it: a reply given late is over, and `slaBreached` is not yet set on
+    // a ticket nobody has answered.
+    .where('slaDueAt', '<=', now);
   const breached: { id: string; num: number; title: string; due: unknown }[] =
     await client
       .from(derived(client, overdue, 'overdue'))
@@ -137,7 +145,7 @@ export async function supportReport(
       createdAt: toDate(row.createdAt)!,
       firstRespondedAt: toDate(row.firstRespondedAt),
       completedAt: toDate(row.completedAt),
-      slaPolicy: Boolean(row.slaPolicy),
+      slaPolicy: tracksAny(slaPolicyOfRow(row)),
       slaBreached: Boolean(row.slaBreached),
       slaDueAt: toDate(row.slaDueAt),
       pausedMinutes: Number(row.pausedMinutes ?? 0),

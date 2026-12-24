@@ -5019,6 +5019,7 @@ const enUS = {
       agentRunFailed: 'Agent could not work',
       agentHandoff: 'Agent hands over',
       knowledgeSyncFailed: 'Document sync failed',
+      approvalCommented: 'New comment on an approval',
       channelGroupUnbound: 'Group waits to be bound',
     },
     trigger: {
@@ -5043,6 +5044,8 @@ const enUS = {
         'When the agent thinks a person should take a ticket you own',
       knowledgeSyncFailed:
         'When an external document source you saved last could not be synced at all',
+      approvalCommented:
+        'When someone else comments on an approval you applied for, decide or decided',
       channelGroupUnbound:
         'When a group in a channel you manage waits to be bound to a company',
     },
@@ -5060,6 +5063,7 @@ const enUS = {
       agentRunFailed: 'The ticket’s owner',
       agentHandoff: 'The ticket’s owner',
       knowledgeSyncFailed: 'Who saved the source last',
+      approvalCommented: 'The applicant and the approvers',
       channelGroupUnbound: 'The channel’s managers',
     },
   },
@@ -5088,6 +5092,7 @@ const enUS = {
     },
     channelGroup: { channel: 'Channel', group: 'Group' },
     open: {
+      approval: 'Open approval',
       ticket: 'Open ticket',
       task: 'Open task',
       company: 'Open company',
@@ -5103,6 +5108,11 @@ const enUS = {
       day: 'on {{date}}',
     },
     types: {
+      approvalCommented: {
+        label: 'Approval comment',
+        sentence: '{{actor}} commented: {{excerpt}}',
+        comment: 'Comment',
+      },
       channelGroupUnbound: {
         label: 'Group waiting for a company',
         sentence:

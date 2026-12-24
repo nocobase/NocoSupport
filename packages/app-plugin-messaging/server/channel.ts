@@ -320,7 +320,7 @@ export abstract class MessagingChannel {
     row: MessagingRow,
     now: Date,
   ): Promise<boolean> {
-    const result = await this.root()
+    let update = this.root()
       .query.updateTable(table)
       .set({
         state: 'processing',
@@ -328,8 +328,11 @@ export abstract class MessagingChannel {
       })
       .where('id', '=', str(row.id))
       .where('state', '=', str(row.state))
-      .where('attempts', '=', Number(row.attempts))
-      .execute();
+      .where('attempts', '=', Number(row.attempts));
+    // Taking over an expired claim changes neither: the time tells whether another process took it over first.
+    if (row.state === 'processing')
+      update = update.where('claimedUntil', '<=', now);
+    const result = await update.execute();
     return result.updatedCount === 1;
   }
 

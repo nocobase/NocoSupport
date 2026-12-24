@@ -448,7 +448,7 @@ test('every type is a notification kind, always delivered in the inbox', async (
     (await send(agent, 'GET', '/notifications/preferences')).body.data
       .kinds as Body[]
   ).filter((kind) => String(kind.id).startsWith('support.'));
-  expect(kinds).toHaveLength(14);
+  expect(kinds).toHaveLength(15);
   expect(
     kinds.find((kind) => kind.id === 'support.ticketAssigned'),
   ).toMatchObject({

@@ -112,9 +112,18 @@ export function median(values: readonly number[]): number | null {
 const minutesBetween = (from: Date, to: Date | null): number | null =>
   to && to >= from ? (to.getTime() - from.getTime()) / MINUTE : null;
 
-function figuresOf(tickets: readonly ReportTicket[]): ReportFigures {
+/** Not finished, and past what it owes now. */
+const isOverdue = (ticket: ReportTicket, now: Date): boolean =>
+  ticket.status !== FINISHED &&
+  ticket.slaDueAt !== null &&
+  ticket.slaDueAt <= now;
+
+function figuresOf(tickets: readonly ReportTicket[], now: Date): ReportFigures {
   const withSla = tickets.filter((ticket) => ticket.slaPolicy);
-  const breached = withSla.filter((ticket) => ticket.slaBreached).length;
+  // `slaBreached` records a target missed once the reply or the completion came; one still owed is missed already.
+  const breached = withSla.filter(
+    (ticket) => ticket.slaBreached || isOverdue(ticket, now),
+  ).length;
   return {
     tickets: tickets.length,
     firstResponse: median(
@@ -240,7 +249,7 @@ export function buildReport(input: {
   const series = starts.map((start) => {
     const of = (at: Date | null) => at && bucketOf(local(at).day) === start;
     const cameHere = came.filter((ticket) => of(ticket.createdAt));
-    const figures = figuresOf(cameHere);
+    const figures = figuresOf(cameHere, now);
     return {
       start,
       created: cameHere.length,
@@ -277,7 +286,7 @@ export function buildReport(input: {
       return [
         dimension,
         [...groups.entries()]
-          .map(([key, members]) => ({ key, ...figuresOf(members) }))
+          .map(([key, members]) => ({ key, ...figuresOf(members, now) }))
           .sort((a, b) => b.tickets - a.tickets || a.key.localeCompare(b.key))
           .slice(0, MOST_PER_DIMENSION),
       ];
@@ -285,7 +294,7 @@ export function buildReport(input: {
   ) as unknown as Report['breakdowns'];
 
   const breached = tickets
-    .filter((ticket) => ticket.status !== FINISHED && ticket.slaBreached)
+    .filter((ticket) => isOverdue(ticket, now))
     .sort(
       (a, b) =>
         (a.slaDueAt?.getTime() ?? Infinity) -
@@ -303,7 +312,7 @@ export function buildReport(input: {
     from: first,
     to: today,
     open: tickets.filter((ticket) => ticket.status !== FINISHED).length,
-    overall: figuresOf(came),
+    overall: figuresOf(came, now),
     done: finished.length,
     reopened: reopens.length,
     series,

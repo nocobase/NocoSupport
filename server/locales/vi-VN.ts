@@ -48,6 +48,10 @@ const viVN: AppServerResource = {
       title: 'Không thể đồng bộ tài liệu bên ngoài từ {{label}}',
       body: '{{error}}',
     },
+    approvalCommented: {
+      title: '{{actor}} đã bình luận về phê duyệt {{label}}',
+      body: '{{excerpt}}',
+    },
     channelGroupUnbound: {
       title: 'Nhóm {{label}} đang chờ được liên kết với một công ty',
       body: 'Có người đã nhắc đến bot trong nhóm. Sau khi liên kết, tin nhắn của họ sẽ trở thành ticket.',

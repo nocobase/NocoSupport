@@ -50,6 +50,10 @@ const deDE: AppServerResource = {
         'Externe Dokumente aus {{label}} konnten nicht synchronisiert werden',
       body: '{{error}}',
     },
+    approvalCommented: {
+      title: '{{actor}} hat die Genehmigung {{label}} kommentiert',
+      body: '{{excerpt}}',
+    },
     channelGroupUnbound: {
       title:
         'Die Gruppe {{label}} wartet darauf, einem Unternehmen zugeordnet zu werden',

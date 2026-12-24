@@ -45,6 +45,7 @@ const mediaUploads: string[] = [];
 const syncCalls: { cursor?: string; token?: string; open_kfid: string }[] = [];
 let tokensIssued = 0;
 let expireNextCall = false;
+let expireNextMedia = false;
 
 beforeAll(async () => {
   wecom = createServer((request, response) => {
@@ -145,6 +146,11 @@ beforeAll(async () => {
         return;
       }
       if (path === '/media/get') {
+        if (expireNextMedia) {
+          expireNextMedia = false;
+          answer({ errcode: 42001, errmsg: 'access_token expired' });
+          return;
+        }
         if (url.searchParams.get('media_id') === 'gone') {
           answer({ errcode: 40007, errmsg: 'invalid media_id' });
           return;
@@ -355,6 +361,7 @@ async function world(testApp: TestApp, app: { container: any }) {
         'state',
         'reason',
         'chatId',
+        'refusedFiles',
       ])
       .where('messageId', '=', msgid)
       .executeTakeFirstOrThrow()) as Body;
@@ -607,7 +614,10 @@ test('a customer waits for a binding, then a ticket opens, continues and is answ
     text: undefined,
     image: { media_id: 'photo-1' },
   });
+  // The access token expires just before the photo is read: it is asked for anew, and the photo kept.
+  expireNextMedia = true;
   await w.deliver(w.textMessage('here is a photo'), photo);
+  expect(expireNextMedia).toBe(false);
   const entries = (
     await send(w.lead, 'GET', `/tickets/${ticketId as string}/entries`)
   ).body.data as Body[];
@@ -630,8 +640,10 @@ test('a customer waits for a binding, then a ticket opens, continues and is answ
     file: { media_id: 'gone' },
   });
   await w.deliver(gone);
-  // Nothing came of it, so nothing is recorded but that it said nothing.
-  expect((await w.row(connection, gone.msgid)).state).toBe('ignored');
+  // The ticket says a file came that could not be fetched, rather than nothing at all.
+  const missed = await w.row(connection, gone.msgid);
+  expect(missed).toMatchObject({ state: 'handled', ticketId });
+  expect(JSON.stringify(missed.refusedFiles)).toContain('FILE_NOT_FETCHED');
   await send(w.lead, 'POST', `/tickets/${ticketId as string}/entries`, {
     type: 'reply',
     content: '**please** see [the guide](https://e.test)',

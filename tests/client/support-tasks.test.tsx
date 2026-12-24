@@ -1555,6 +1555,19 @@ describe('new task', () => {
     expect(due).toHaveTextContent('10:30');
   });
 
+  it('offers no ticket to link to someone who handles none', async () => {
+    await render('/tasks/mine/new');
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).queryByRole('combobox', {
+        name: enUS.tasks.form.linkedTicket,
+      }),
+    ).toBeNull();
+    expect(api).not.toHaveBeenCalledWith(
+      expect.objectContaining({ path: 'taskTicketOptions' }),
+    );
+  });
+
   it('links several tickets when created, and says which one it could not', async () => {
     let sent: { ticketIds?: string[] } | undefined;
     createTask = (call) => {
@@ -1563,7 +1576,10 @@ describe('new task', () => {
         metadata: { ticketIds: ['t-2'] },
       });
     };
-    await render('/tasks/mine/new');
+    await render('/tasks/mine/new', {
+      ...handler,
+      'resource:support.tickets': ['handle'],
+    });
     const dialog = await screen.findByRole('dialog');
     const picker = within(dialog).getByRole('combobox', {
       name: enUS.tasks.form.linkedTicket,

@@ -13,6 +13,7 @@ import { type ReactElement, useContext } from 'react';
 import { Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import enUS from '../../client/locales/en-US.js';
 import { TooltipProvider } from '../../client/components/ui/tooltip';
 import { AppNavigationBadgesContext } from '../../client/layouts/app-navigation-badges.js';
 import { InboxNavigationBadges } from '../../client/pages/inbox/badge.js';
@@ -373,6 +374,56 @@ describe('inbox: 通知', () => {
       (await screen.findAllByText(/Wang Fang mentioned you in a comment/u))[0],
     ).toBeVisible();
     expect(screen.getAllByText('Plan the integration')[0]).toBeVisible();
+  });
+
+  it('says who commented on an approval and what, and offers to open it', async () => {
+    messagesAnswer = () => ({
+      data: [
+        {
+          id: 'm-10',
+          deliveryId: 'd-10',
+          notificationId: 'n-10',
+          title: 'Wang Fang commented on approval A-12',
+          body: 'Which invoice is it?',
+          target: { type: 'route', path: '/approvals/12' },
+          createdAt: '2026-10-30T08:00:00.000Z',
+        },
+      ],
+      meta: {},
+    });
+    noticesAnswer = () => ({
+      data: [
+        {
+          notificationId: 'n-10',
+          source: 'support',
+          kind: 'info',
+          type: 'approvalCommented',
+          subject: null,
+          decisionKey: null,
+          data: {
+            actor: wang,
+            approval: { id: '12', number: 12, title: 'Charged twice' },
+            excerpt: 'Which invoice is it?',
+          },
+          count: 1,
+          resolvedAt: null,
+          outcome: null,
+        },
+      ],
+    });
+    await render('/inbox', {});
+    expect(
+      (
+        await screen.findAllByText(/Wang Fang commented: Which invoice is it/u)
+      )[0],
+    ).toBeVisible();
+    await userEvent.click(screen.getAllByText('A-12 · Charged twice')[0]!);
+    expect(await screen.findByText('Which invoice is it?')).toBeVisible();
+    expect(
+      screen.getAllByRole('button', {
+        name: enUS.supportInbox.open.approval,
+      })[0],
+    ).toBeVisible();
   });
 
   it('words them in Chinese for a Chinese viewer', async () => {

@@ -127,6 +127,29 @@ test('the report counts tickets by the day they came in where the reader is, and
   ]);
 });
 
+test('an open ticket past what it owes is overdue before anyone answers, and one whose late reply was given is not', () => {
+  const now = at('2026-11-25T08:00:00Z');
+  const owed = { createdAt: at('2026-11-24T02:00:00Z'), slaPolicy: true };
+  const report = buildReport({
+    now,
+    days: 7,
+    granularity: 'day',
+    timeZone: 'UTC',
+    tickets: [
+      ticket({ ...owed, id: 'silent', slaDueAt: at('2026-11-25T07:00:00Z') }),
+      ticket({
+        ...owed,
+        id: 'late',
+        slaBreached: true,
+        slaDueAt: at('2026-11-26T08:00:00Z'),
+      }),
+      ticket({ ...owed, id: 'fine', slaDueAt: at('2026-11-26T08:00:00Z') }),
+    ],
+  });
+  expect(report.overall).toMatchObject({ slaMet: 1, slaBreached: 2 });
+  expect(report.breached.map(({ id }) => id)).toEqual(['silent']);
+});
+
 test('by week, the buckets start on Mondays and hold the days of the period in them', () => {
   const report = buildReport({
     now: at('2026-11-25T08:00:00Z'),

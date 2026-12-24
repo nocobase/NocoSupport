@@ -3,6 +3,7 @@ import {
   MessagingChannel,
   type MessagingChatDetails,
   type MessagingLogger,
+  type MessagingRefusedFile,
   type MessagingRow,
   type MessagingSendTarget,
 } from '@nocobase/app-plugin-messaging/server';
@@ -119,6 +120,11 @@ export class WechatChannel extends MessagingChannel {
   private readonly syncing = new Map<
     string,
     { run: Promise<void>; again: string | undefined | false }
+  >();
+  /** The file a message brought that WeCom does not hand over, until the message's change records it. */
+  private readonly notDownloaded = new WeakMap<
+    MessagingRow,
+    readonly MessagingRefusedFile[]
   >();
 
   constructor(
@@ -578,12 +584,16 @@ export class WechatChannel extends MessagingChannel {
     return error instanceof WechatApiError && !error.transient;
   }
 
-  /** A file WeCom no longer has says it existed in the words; anything else is tried again. */
+  /**
+   * A file WeCom no longer has is recorded as not fetched, so a message that is only a file still reaches the ticket;
+   * a passing failure is tried again with the message.
+   */
   protected override async fetchFiles(
     app: MessagingRow,
     message: MessagingRow,
   ): Promise<readonly File[]> {
     const { mediaId, type } = this.contentOf(message);
+    this.notDownloaded.delete(message);
     if (!mediaId) return [];
     let found: Awaited<ReturnType<WechatGateway['media']>>;
     try {
@@ -594,6 +604,12 @@ export class WechatChannel extends MessagingChannel {
           { code: error.code },
           'A WeChat file could not be kept.',
         );
+        this.notDownloaded.set(message, [
+          {
+            name: `${type}-${str(message.messageId).slice(-8)}`,
+            reason: 'FILE_NOT_FETCHED',
+          },
+        ]);
         return [];
       }
       throw error;
@@ -604,6 +620,12 @@ export class WechatChannel extends MessagingChannel {
     return [
       new File([Buffer.from(found.data)], filename, { type: found.mimeType }),
     ];
+  }
+
+  protected override refusedOf(
+    message: MessagingRow,
+  ): readonly MessagingRefusedFile[] {
+    return this.notDownloaded.get(message) ?? [];
   }
 }
 

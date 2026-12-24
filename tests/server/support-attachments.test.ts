@@ -748,7 +748,7 @@ test('the upload policy: size, count, blocked and mislabelled types, never retry
 test('task notes and companies keep their own files, read through their records', async ({
   testApp,
 }) => {
-  const { agent, other, lead, nobody, company } = await world(testApp);
+  const { admin, agent, other, lead, nobody, company } = await world(testApp);
   // A task note.
   const task = (
     await send(agent, 'POST', '/tasks', {
@@ -798,6 +798,46 @@ test('task notes and companies keep their own files, read through their records'
   ).toBe(200);
   expect(
     (await download(testApp, descriptionFiles[0]!.contentUrl, nobody)).status,
+  ).toBe(404);
+  // Someone who may only handle their own tasks opens these pages, so their files too; another's stay closed.
+  const role = `owntasks${randomUUID().slice(0, 8)}`;
+  expect(
+    (
+      await send(admin, 'POST', '/authorization/permissionSets', {
+        key: role,
+        title: 'Own tasks',
+        grants: [
+          {
+            resource: { type: 'resource', id: 'support.tasks' },
+            actions: [
+              {
+                action: 'handle',
+                policy: {
+                  type: 'composite',
+                  scopes: { tasks: 'support.tasksInvolved' },
+                },
+              },
+            ],
+          },
+        ],
+      })
+    ).status,
+  ).toBe(201);
+  const handler = await person(testApp, admin, role, [role]);
+  const given = await upload(agent, '交接.png');
+  const theirs = await send(agent, 'POST', '/tasks', {
+    title: '交接图片',
+    ownerId: handler.user.id,
+    fileIds: [given.record.id],
+    description: `![交接](attachment://${given.record.id})`,
+  });
+  expect(theirs.status).toBe(201);
+  const [handed] = theirs.body.data.descriptionFiles as Body[];
+  expect((await download(testApp, handed!.contentUrl, handler)).status).toBe(
+    200,
+  );
+  expect(
+    (await download(testApp, descriptionFiles[0]!.contentUrl, handler)).status,
   ).toBe(404);
   // Another person's upload cannot be taken along.
   const othersUpload = await upload(other, '别人的.png');

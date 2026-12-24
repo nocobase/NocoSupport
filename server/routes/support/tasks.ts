@@ -59,6 +59,7 @@ import {
   taskHandleDenied,
   taskNotFound,
   taskPolicy,
+  visibleTaskPolicy,
 } from './task-access.js';
 import {
   CreatedTaskEntries,
@@ -231,9 +232,7 @@ async function visibleTask(
   database: DatabaseManager,
   taskId: string,
 ): Promise<Row> {
-  const authz = c.get('authz');
-  const policy =
-    (await taskPolicy(authz, 'view')) ?? (await taskPolicy(authz, 'handle'));
+  const policy = await visibleTaskPolicy(c.get('authz'));
   if (!policy)
     throw denied('TASK_VIEW_DENIED', 'Viewing tasks is not allowed.');
   const row = await database

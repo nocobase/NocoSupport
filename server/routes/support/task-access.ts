@@ -21,6 +21,28 @@ export async function taskPolicy(
   return result.policies?.tasks;
 }
 
+/** What the caller may see of `tasks`: `view` or, without it, `handle`, so an owner or creator always reaches their own. */
+export async function visibleTaskPolicy(
+  authz: AuthorizationContext,
+): Promise<RepositoryPolicy | undefined> {
+  return (await taskPolicy(authz, 'view')) ?? taskPolicy(authz, 'handle');
+}
+
+/** Whether the caller sees this task, as its page decides it. */
+export async function seesTask(
+  database: DatabaseManager,
+  authz: AuthorizationContext,
+  taskId: string,
+): Promise<boolean> {
+  const policy = await visibleTaskPolicy(authz);
+  return policy
+    ? database
+        .repository('tasks')
+        .withPolicy(policy)
+        .exists({ filter: { id: taskId } })
+    : false;
+}
+
 /** Whether `action` reaches this task under the caller's grants and their data scope. */
 export async function reachesTask(
   database: DatabaseManager,

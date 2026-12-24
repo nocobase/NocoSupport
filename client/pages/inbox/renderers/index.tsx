@@ -2,6 +2,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import {
   AtSignIcon,
   BookOpenIcon,
+  StampIcon,
   UsersRoundIcon,
   HourglassIcon,
   ListChecksIcon,
@@ -27,6 +28,7 @@ import {
 
 import { useWhen, useCalendarDate } from '../when.js';
 import {
+  ApprovalCommentBody,
   CustomerSpikeBody,
   ChannelGroupBody,
   KnowledgeSyncBody,
@@ -61,7 +63,8 @@ interface Wording {
 /** What one type says, from the notice's `data` in the viewer's language (inbox design §6.1). */
 interface TypeSpec {
   readonly icon: LucideIcon;
-  readonly open: 'ticket' | 'task' | 'company' | 'sources' | 'channel';
+  readonly open:
+    'approval' | 'ticket' | 'task' | 'company' | 'sources' | 'channel';
   readonly Body: ComponentType<InboxPartProps<null>>;
   readonly text: (entry: InboxEntry, words: Wording) => EntryText | null;
 }
@@ -336,6 +339,26 @@ const TYPES: Readonly<Record<NoticeType, TypeSpec>> = {
       };
     },
   },
+  approvalCommented: {
+    icon: StampIcon,
+    open: 'approval',
+    Body: ApprovalCommentBody,
+    text: (entry, { t, someone }) => {
+      const data = dataOf(entry);
+      const approval = objectAt(data, 'approval');
+      const number = numberAt(approval, 'number');
+      if (number === null) return null;
+      const label = t('approvals.numberLabel', { number });
+      const title = textAt(approval, 'title');
+      return {
+        title: title ? `${label} · ${title}` : label,
+        sentence: t('supportInbox.types.approvalCommented.sentence', {
+          actor: nameAt(data, 'actor') ?? someone,
+          excerpt: textAt(data, 'excerpt') ?? '',
+        }),
+      };
+    },
+  },
   channelGroupUnbound: {
     icon: UsersRoundIcon,
     open: 'channel',
@@ -386,6 +409,7 @@ const TYPES: Readonly<Record<NoticeType, TypeSpec>> = {
 const APP_NAMESPACE = 'nocosupport';
 
 const OPEN_LABEL = {
+  approval: 'supportInbox.open.approval',
   ticket: 'supportInbox.open.ticket',
   task: 'supportInbox.open.task',
   company: 'supportInbox.open.company',

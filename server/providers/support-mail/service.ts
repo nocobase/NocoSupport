@@ -416,9 +416,12 @@ export class SupportMailService {
     const account = (await this.mail.listAccounts(ctx)).find(
       (a) => a.id === input.accountId,
     );
-    const identity = (
-      await this.mail.listIdentities(ctx, input.accountId)
-    ).find((i) => i.id === input.identityId && i.canSend);
+    // Mail refuses to list the identities of an account that is not there with a bare error.
+    const identity = account
+      ? (await this.mail.listIdentities(ctx, input.accountId)).find(
+          (i) => i.id === input.identityId && i.canSend,
+        )
+      : undefined;
     if (
       !account ||
       account.userId !== input.serviceUserId ||

@@ -433,3 +433,53 @@ test('offers the tickets the reader handles for a new approval', async ({
   ).toContain(ticket.id);
   expect((await get(nobody, '/approvalTicketOptions')).body.data).toEqual([]);
 });
+
+test('a comment is told to the applicant and the approvers once, never to its writer', async ({
+  testApp,
+  connection,
+}) => {
+  const { agent, other, lead, ticket, start } = await world(testApp);
+  const id = await start(refund, true);
+  const comment = (session: typeof agent, requestId: string, words: string) =>
+    send(session, 'POST', `/approvalFlows/documents/${id}/comment`, {
+      requestId,
+      comment: words,
+    });
+  const told = async (userId: string) =>
+    await connection.query
+      .selectFrom('supportNotices')
+      .select(['data', 'targetPath'])
+      .where('type', '=', 'approvalCommented')
+      .where('userId', '=', userId)
+      .execute();
+
+  const requestId = randomUUID();
+  expect((await comment(agent, requestId, 'The order is A-77.')).status).toBe(
+    200,
+  );
+  // Sent again after an unknown answer.
+  await comment(agent, requestId, 'The order is A-77.');
+  const waiting = await told(lead.user.id);
+  expect(waiting).toHaveLength(1);
+  expect(waiting[0]!.targetPath).toBe(`/approvals/${id}`);
+  let data: unknown = waiting[0]!.data;
+  while (typeof data === 'string') data = JSON.parse(data);
+  expect(data).toMatchObject({
+    actor: { id: agent.user.id },
+    approval: { number: Number(id), title: ticket.title },
+    excerpt: 'The order is A-77.',
+  });
+  expect(await told(agent.user.id)).toEqual([]);
+
+  expect((await comment(lead, randomUUID(), 'Which invoice?')).status).toBe(
+    200,
+  );
+  expect(await told(agent.user.id)).toHaveLength(1);
+  expect(await told(lead.user.id)).toHaveLength(1);
+
+  // Refused, so nobody hears of it.
+  expect(
+    (await comment(other, randomUUID(), 'Not mine.')).status,
+  ).toBeGreaterThanOrEqual(400);
+  expect(await told(lead.user.id)).toHaveLength(1);
+});

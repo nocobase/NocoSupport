@@ -501,6 +501,24 @@ export function ChannelGroupBody({
 }
 
 /** An external document source could not be synced: which one, and the way to its settings. */
+/** What was written on an approval; the approval itself opens on its own page. */
+export function ApprovalCommentBody({
+  entry,
+  onOpen,
+}: InboxPartProps<null>): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <div className='flex flex-col gap-4'>
+      <Section title={t('supportInbox.types.approvalCommented.comment')}>
+        <p className='text-sm break-words whitespace-pre-wrap'>
+          {textAt(dataOf(entry), 'excerpt') ?? <EmptyValue />}
+        </p>
+      </Section>
+      <OpenButton onOpen={onOpen} label={t('supportInbox.open.approval')} />
+    </div>
+  );
+}
+
 export function KnowledgeSyncBody({
   entry,
   onOpen,

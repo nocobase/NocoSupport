@@ -47,6 +47,10 @@ const jaJP: AppServerResource = {
       title: '{{label}} の外部ドキュメントを同期できませんでした',
       body: '{{error}}',
     },
+    approvalCommented: {
+      title: '{{actor}} が承認 {{label}} にコメントしました',
+      body: '{{excerpt}}',
+    },
     channelGroupUnbound: {
       title: 'グループ {{label}} は会社への紐付け待ちです',
       body: 'グループでボットがメンションされました。紐付けると、メッセージがチケットになります。',

@@ -4999,6 +4999,7 @@ const jaJP: AppResource = {
       agentRunFailed: 'エージェントが処理できなかった',
       agentHandoff: 'エージェントによる引き継ぎ',
       knowledgeSyncFailed: 'ドキュメントの同期に失敗',
+      approvalCommented: '承認に新しいコメント',
       channelGroupUnbound: 'グループが紐付け待ち',
     },
     trigger: {
@@ -5025,6 +5026,8 @@ const jaJP: AppResource = {
         'あなたが担当するチケットを人が対応すべきだとエージェントが判断したとき',
       knowledgeSyncFailed:
         'あなたが最後に保存した外部ドキュメントのソースがまったく同期できなかったとき',
+      approvalCommented:
+        '自分が申請した、または自分が承認する・承認した申請に他の人がコメントしたとき',
       channelGroupUnbound:
         'あなたが管理するチャネルのグループが会社への紐付けを待っているとき',
     },
@@ -5042,6 +5045,7 @@ const jaJP: AppResource = {
       agentRunFailed: 'チケットの担当者',
       agentHandoff: 'チケットの担当者',
       knowledgeSyncFailed: 'ソースを最後に保存した人',
+      approvalCommented: '申請者と承認者',
       channelGroupUnbound: 'チャネルの管理者',
     },
   },
@@ -5070,6 +5074,7 @@ const jaJP: AppResource = {
     },
     channelGroup: { channel: 'チャネル', group: 'グループ' },
     open: {
+      approval: '承認を開く',
       ticket: 'チケットを開く',
       task: 'タスクを開く',
       company: '会社を開く',
@@ -5085,6 +5090,11 @@ const jaJP: AppResource = {
       day: '{{date}}',
     },
     types: {
+      approvalCommented: {
+        label: '承認へのコメント',
+        sentence: '{{actor}} のコメント：{{excerpt}}',
+        comment: 'コメント',
+      },
       channelGroupUnbound: {
         label: '会社への紐付け待ちのグループ',
         sentence:
