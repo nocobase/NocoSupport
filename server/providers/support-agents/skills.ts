@@ -1,10 +1,8 @@
 // The agents' methods as documents people can read and change. Each ships as ai/skills/<name>/SKILL.md (copied into dist
-// by the build) and is put once into the Agents plugin's skill library, where people read and edit it; a run follows the
-// library's current version, and the shipped file only when the library has none. A skill says how to do the work; what
-// an agent may not do is enforced in code. Each run records the version it followed.
-//
-// @temporary(nocobase-official): an application cannot ship skills into the library, so they are put there from code
-// at start (`provisionSkills`), as NocoITAM does. Replace with the plugin's own mechanism when it has one.
+// by the build) and is declared to the Agents plugin at start (`shipSkills`), which keeps it in its skill library, where
+// people read and edit it; a run follows the library's current version, and the shipped file only when the library has
+// none. A skill says how to do the work; what an agent may not do is enforced in code. Each run records the version it
+// followed.
 
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -12,7 +10,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { Agents } from '@nocobase/app-plugin-agents/server/tokens';
-import type { DatabaseConnection } from '@nocobase/db';
+import {
+  type DatabaseConnection,
+  isUniqueConstraintViolation,
+} from '@nocobase/db';
+
+import manifest from '../../../package.json' with { type: 'json' };
 
 const SKILLS_DIR = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -41,8 +44,9 @@ export const SHIPPED_SKILLS = [
 export type ShippedSkill = (typeof SHIPPED_SKILLS)[number];
 
 /**
- * Skills NocoSupport shipped once and no longer does, by the slug they were put into the library under. Nothing follows
- * one any more, so `provisionSkills` takes it out of the library, where it would read as a method still in use.
+ * Skills NocoSupport shipped once and no longer does, by the name they were in the library under. The plugin takes one
+ * nobody changed out of the library, where it would read as a method still in use, and leaves one somebody changed as
+ * theirs.
  * `ticket-summary`: a ticket's summary is written with its next step, by `ticket-brief`. `follow-up`: what a done task
  * or a decided approval means for the customer is written by `reply-draft`, as one more thing a draft is written on.
  * `reply-translation`: what the team writes to a customer is translated by `translation`, with what a customer wrote
@@ -58,8 +62,10 @@ export const RETIRED_SKILLS = [
 ] as const;
 
 /**
- * Skills that changed their name, old to new. `provisionSkills` renames the one in the library where it is, so it keeps
- * its versions, what it is attached to and whatever people changed in it, and runs go on following the same skill.
+ * Skills that changed their name before the plugin kept the shipped ones (2026-12-24), old to new, for an installation
+ * upgrading from a release that put them there itself: the library's skill is handed to the plugin under its new name,
+ * so it keeps its versions, what it is attached to and whatever people changed in it. Add none: the plugin has no
+ * renaming, so a skill renamed from now on is a new one, with its old name in `RETIRED_SKILLS`.
  * `next-step` became `ticket-brief` when it began to write the ticket's summary too, and `group-description` became
  * `group-brief` when it began to judge the group's name with what its tickets share. `customer-reply` became
  * `auto-reply` to be named as its card is, Automatic reply (2026-11-30). `message-translation` became `translation`
@@ -72,10 +78,11 @@ export const RENAMED_SKILLS: Readonly<Record<string, ShippedSkill>> = {
   'message-translation': 'translation',
 };
 
-export type SkillLibrary = Pick<
-  Agents['skills'],
-  'list' | 'get' | 'create' | 'save' | 'remove'
->;
+type ShippedSkillResult = Awaited<
+  ReturnType<Agents['skills']['declareShipped']>
+>[number];
+
+export type SkillLibrary = Pick<Agents['skills'], 'list' | 'get'>;
 
 export interface Skill {
   readonly text: string;
@@ -104,19 +111,6 @@ const sha256 = (text: string): string =>
 /** Without its front matter, which names and describes it for the library. */
 const bodyOf = (markdown: string): string =>
   markdown.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/u, '').trim();
-
-/** The same document under another name: only the `name` of its front matter changes. */
-const renamed = (markdown: string, from: string, to: string): string =>
-  markdown.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/u, (front) =>
-    front
-      .split('\n')
-      .map((line) =>
-        line.replace(/^name:\s*(['"]?)(.+?)\1\s*$/u, (whole, _quote, name) =>
-          name === from ? `name: ${to}` : whole,
-        ),
-      )
-      .join('\n'),
-  );
 
 const shipped = new Map<string, { content: string; hash: string }>();
 
@@ -306,172 +300,107 @@ export async function shippedVersion(
 }
 
 /**
- * Puts each shipped skill into the library once, and brings one nobody has edited up to what this release ships. A
- * skill somebody edited, or added under the same name before, stays theirs; one deleted from the library stays deleted.
- * Each skill on its own: one that fails is left for the next start, and nothing here stops the application starting.
+ * Declares the shipped skills to the Agents plugin, which adds the new ones, brings one nobody changed up to this
+ * release, and leaves one somebody changed, renamed or deleted, offering them the newer version on the Skills page.
+ * `supportAgentSkills` keeps which library skill each name is, which a run reads its method by.
+ *
+ * A row with a `shippedHash` is a skill an earlier release put in the library itself: its id is handed over, which the
+ * plugin reads only the first time a name is declared. One without is somebody's own under the same name, which stays
+ * theirs and is followed all the same, or a skill the plugin put there.
  */
-export async function provisionSkills(
-  library: SkillLibrary,
+export async function shipSkills(
+  library: Pick<Agents['skills'], 'list' | 'declareShipped'>,
   connection: DatabaseConnection,
-  warn: (message: string, details: Record<string, unknown>) => void,
-  now: () => Date = () => new Date(),
-): Promise<void> {
-  let listed: Awaited<ReturnType<SkillLibrary['list']>> | undefined;
-  const bySlug = async (slug: string) => {
-    listed ??= await library.list();
-    return listed.find((skill) => skill.slug === slug);
-  };
-  const rowOf = (slug: string) =>
-    connection.query
-      .selectFrom('supportAgentSkills')
-      .selectAll()
-      .where('slug', '=', slug)
-      .executeTakeFirst();
-  /** Takes what this application put in the library under `slug` out of it, with its record. */
-  const retire = async (slug: string): Promise<void> => {
-    const row = await rowOf(slug);
-    // Never put there by this application, or taken out already: nothing of ours to remove.
-    if (!row) return;
-    // The one this application put there, as it is now: with its versions and what it was attached to. A skill of
-    // somebody's own that only shared the name (no shipped hash was ever recorded for it) stays theirs.
-    if (typeof row.shippedHash === 'string') {
-      const there = await library
-        .get(String(row.skillId))
-        .then(() => true)
-        .catch(() => false);
-      if (there) await library.remove(String(row.skillId));
+  {
+    version = manifest.version,
+    directory = SKILLS_DIR,
+    now = () => new Date(),
+  }: {
+    readonly version?: string;
+    readonly directory?: string;
+    readonly now?: () => Date;
+  } = {},
+): Promise<ShippedSkillResult[]> {
+  const rows = new Map(
+    (
+      await connection.query
+        .selectFrom('supportAgentSkills')
+        .select(['slug', 'skillId', 'shippedHash'])
+        .execute()
+    ).map((row) => [String(row.slug), row]),
+  );
+  const retired: string[] = [...RETIRED_SKILLS];
+  for (const [from, to] of Object.entries(RENAMED_SKILLS)) {
+    const row = rows.get(from);
+    if (!row) continue;
+    if (rows.has(to)) {
+      // There under its new name already, as when an earlier start could not rename it: the old one is spent.
+      retired.push(from);
+      continue;
     }
     await connection.query
-      .deleteFrom('supportAgentSkills')
-      .where('slug', '=', slug)
+      .updateTable('supportAgentSkills')
+      .set({ slug: to, updatedAt: now() })
+      .where('slug', '=', from)
       .execute();
-    listed = undefined;
-  };
-  // Before anything is put there: a renamed skill must be found under its new name, not put there a second time.
-  for (const [from, to] of Object.entries(RENAMED_SKILLS))
-    try {
-      const row = await rowOf(from);
-      if (!row) continue;
-      if (await rowOf(to)) {
-        // Already there under its new name, as when an earlier start could not rename it: the old one is spent.
-        await retire(from);
-        continue;
-      }
-      const current = await library.get(String(row.skillId)).catch(() => null);
-      let shippedHash = row.shippedHash;
-      // Deleted from the library: left so, and its record moves to the new name so it is not put back.
-      if (current) {
-        const file = await shippedSkill(to);
-        const unedited =
-          typeof row.shippedHash === 'string' &&
-          sha256(current.content) === row.shippedHash &&
-          current.files.length === 0;
-        // Nobody's version: what ships now. Somebody's: theirs, under the new name.
-        const content = unedited
-          ? file.content
-          : renamed(current.content, from, to);
-        if (content !== current.content)
-          await library.save(String(row.skillId), null, {
-            content,
-            files: unedited
-              ? []
-              : current.files.map((one) => ({
-                  path: one.path,
-                  hash: one.hash,
-                })),
-            note: `Renamed from ${from} to ${to}`,
-            expectedRevision: current.version,
-          });
-        if (unedited) shippedHash = file.hash;
-      }
-      await connection.query
-        .updateTable('supportAgentSkills')
-        .set({ slug: to, shippedHash, updatedAt: now() })
-        .where('slug', '=', from)
-        .execute();
-      listed = undefined;
-    } catch (error) {
-      warn('A support skill could not be renamed in the skill library.', {
-        from,
-        to,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
-  for (const slug of SHIPPED_SKILLS)
-    try {
-      const file = await shippedSkill(slug);
-      const row = await connection.query
-        .selectFrom('supportAgentSkills')
-        .selectAll()
-        .where('slug', '=', slug)
-        .executeTakeFirst();
-      if (!row) {
-        const existing = await bySlug(slug);
-        let skillId: string;
-        let ours: boolean;
-        if (existing) {
-          // Someone's own under the same name, or another process's a moment ago: ours only if it is what ships.
-          const current = await library.get(existing.id);
-          skillId = existing.id;
-          ours = sha256(current.content) === file.hash;
-        } else {
-          skillId = (await library.create(null, { content: file.content })).id;
-          ours = true;
-        }
+    rows.delete(from);
+    rows.set(to, { ...row, slug: to });
+  }
+  const results = await library.declareShipped({
+    app: { id: 'nocosupport', name: 'NocoSupport' },
+    version,
+    directory,
+    names: SHIPPED_SKILLS,
+    previousIds: Object.fromEntries(
+      [...rows].flatMap(([slug, row]) =>
+        typeof row.shippedHash === 'string'
+          ? [[slug, String(row.skillId)]]
+          : [],
+      ),
+    ),
+    retired,
+  });
+  let listed: Awaited<ReturnType<SkillLibrary['list']>> | undefined;
+  for (const { name, outcome, skillId } of results) {
+    const row = rows.get(name);
+    if (retired.includes(name)) {
+      // Nothing follows it any more, whether it left the library or stayed as somebody's own.
+      if (row && outcome !== 'skipped')
         await connection.query
-          .insertInto('supportAgentSkills')
-          .values({
-            slug,
-            skillId,
-            shippedHash: ours ? file.hash : null,
-            createdAt: now(),
-            updatedAt: now(),
-          })
-          .execute()
-          // Another process recorded it first: its row stands.
-          .catch(() => undefined);
-        continue;
-      }
-      let current: Awaited<ReturnType<SkillLibrary['get']>>;
-      try {
-        current = await library.get(String(row.skillId));
-      } catch {
-        continue; // Deleted from the library: left so.
-      }
-      if (row.shippedHash === file.hash) continue;
-      const unedited =
-        typeof row.shippedHash === 'string' &&
-        sha256(current.content) === row.shippedHash &&
-        current.files.length === 0;
-      if (current.content !== file.content) {
-        if (!unedited) continue; // Somebody's version: theirs.
-        await library.save(String(row.skillId), null, {
-          content: file.content,
-          files: [],
-          note: 'Updated to the version NocoSupport ships',
-          expectedRevision: current.version,
-        });
-      }
-      await connection.query
-        .updateTable('supportAgentSkills')
-        .set({ shippedHash: file.hash, updatedAt: now() })
-        .where('slug', '=', slug)
-        .execute();
-    } catch (error) {
-      warn('A support skill could not be put into the skill library.', {
-        slug,
-        error: error instanceof Error ? error.message : String(error),
-      });
+          .deleteFrom('supportAgentSkills')
+          .where('slug', '=', name)
+          .execute();
+      continue;
     }
-  for (const slug of RETIRED_SKILLS)
-    try {
-      await retire(slug);
-    } catch (error) {
-      warn('A retired support skill could not be taken out of the library.', {
-        slug,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
+    // Somebody's own under the name is followed too, from the first start that finds it.
+    const id =
+      outcome === 'nameTaken' && !row
+        ? (listed ??= await library.list()).find((one) => one.slug === name)?.id
+        : skillId;
+    if (!id || id === row?.skillId) continue;
+    await (
+      row
+        ? connection.query
+            .updateTable('supportAgentSkills')
+            .set({ skillId: id, shippedHash: null, updatedAt: now() })
+            .where('slug', '=', name)
+            .execute()
+        : connection.query
+            .insertInto('supportAgentSkills')
+            .values({
+              slug: name,
+              skillId: id,
+              shippedHash: null,
+              createdAt: now(),
+              updatedAt: now(),
+            })
+            .execute()
+    ).catch((error: unknown) => {
+      // Another process starting beside this one recorded it first: its row stands.
+      if (!isUniqueConstraintViolation(error)) throw error;
+    });
+  }
+  return results;
 }
 
 /** `readSkills` through the library's own reads: ids and versions in one query each, the text of a version not read before. */

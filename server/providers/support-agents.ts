@@ -23,7 +23,7 @@ import { supportMailToken } from './support-mail.js';
 import { languageImAcknowledgementsWith } from './support-im/ticket-handler.js';
 import { SupportAgentService } from './support-agents/service.js';
 import { EvalJobs } from './support-agents/eval-jobs.js';
-import { provisionSkills } from './support-agents/skills.js';
+import { shipSkills } from './support-agents/skills.js';
 
 export const supportAgentsToken =
   createServiceToken<SupportAgentService>('app/support-agents');
@@ -110,10 +110,9 @@ export default class SupportAgentsProvider extends ServiceProvider<Application> 
     const logger = this.app.container
       .resolve(loggingToken)
       .getLogger('support-agents');
-    await provisionSkills(
+    await shipSkills(
       this.app.container.resolve(agentsToken).skills,
       this.app.container.resolve(databaseManagerToken).connection(),
-      (message, details) => logger.warn(details, message),
     ).catch((error: unknown) =>
       logger.warn(
         { error: error instanceof Error ? error.message : String(error) },

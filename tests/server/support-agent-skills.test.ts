@@ -1,5 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 import {
@@ -8,16 +11,17 @@ import {
 } from '@nocobase/app-plugin-authentication/testing';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
-import { afterAll, beforeAll, expect, vi } from 'vitest';
+import { afterAll, beforeAll, expect, onTestFinished, vi } from 'vitest';
 
+import manifest from '../../package.json' with { type: 'json' };
 import { supportAgentsToken } from '../../server/providers/support-agents.js';
 import {
-  provisionSkills,
   evaluatedVersion,
   readSkill,
   readSkills,
   shippedVersion,
   SHIPPED_SKILLS,
+  shipSkills,
 } from '../../server/providers/support-agents/skills.js';
 import { createSupportTestServer } from '../helpers/support-test-server.js';
 import { FakeModel } from './fixtures/fake-model.js';
@@ -112,6 +116,37 @@ const rowOf = (app: any, slug: string): Promise<Body | undefined> =>
     .where('slug', '=', slug)
     .executeTakeFirst();
 
+/** What a later release ships: the skills of this one, those named with another method. */
+async function release(bodies: Record<string, string>): Promise<string> {
+  const directory = await mkdtemp(join(tmpdir(), 'support-skills-'));
+  onTestFinished(() => rm(directory, { recursive: true, force: true }));
+  await cp(
+    fileURLToPath(new URL('../../ai/skills', import.meta.url)),
+    directory,
+    { recursive: true },
+  );
+  for (const [slug, body] of Object.entries(bodies))
+    await writeFile(
+      join(directory, slug, 'SKILL.md'),
+      rewritten(await shippedOf(slug), body),
+    );
+  return directory;
+}
+
+/** The library as a release before the plugin kept the shipped skills left it: ours by `supportAgentSkills` alone. */
+const beforeThePlugin = (app: any, slug: string, set: Body) =>
+  app.container.resolve(databaseManagerToken).transaction(async (db: any) => {
+    await db.query
+      .deleteFrom('agShippedSkills')
+      .where('name', '=', slug)
+      .execute();
+    await db.query
+      .updateTable('supportAgentSkills')
+      .set(set)
+      .where('slug', '=', slug)
+      .execute();
+  });
+
 /** Past any retry's wait. */
 const later = (minutes: number) => new Date(Date.now() + minutes * 60_000);
 
@@ -128,7 +163,13 @@ test('the shipped skills are in the library from the start, and a run follows th
     expect(skill?.slug).toBe(slug);
     const shipped = await shippedOf(slug);
     expect((await library.get(skill!.id)).content).toBe(shipped);
-    expect(row?.shippedHash).toBe(sha256(shipped));
+    // The library says where it is from, and that nobody changed it.
+    expect(skill?.shipped).toMatchObject({
+      app: { name: 'NocoSupport' },
+      version: manifest.version,
+      modified: false,
+      update: null,
+    });
   }
 
   // Unedited, a skill runs as shipped: what was recorded from the shipped skill is as of the library's version.
@@ -257,206 +298,227 @@ test('a later release brings up a skill nobody edited, and leaves an edited or d
 }) => {
   const library = app.container.resolve(agentsToken).skills;
   const connection = app.container.resolve(databaseManagerToken).connection();
-  const warnings: unknown[] = [];
-  const warn = (message: string) => warnings.push(message);
-
-  // Unedited: what is in the library is what an earlier release put there.
-  const skill = (await rowOf(app, 'ticket-brief'))!;
-  const before = await library.get(skill.skillId);
-  const older = rewritten(before.content, 'An earlier release’s method.');
-  await library.save(skill.skillId, null, {
-    content: older,
-    files: [],
-    expectedRevision: before.version,
-  });
-  await connection.query
-    .updateTable('supportAgentSkills')
-    .set({ shippedHash: sha256(older) })
-    .where('slug', '=', 'ticket-brief')
-    .execute();
-
-  // Edited: someone changed it from what an earlier release put there.
-  const draft = (await rowOf(app, 'reply-draft'))!;
-  const draftNow = await library.get(draft.skillId);
+  const from = { library, connection };
+  const idOf = async (slug: string) => (await rowOf(app, slug))!.skillId;
+  const [brief, draft, insight] = await Promise.all(
+    ['ticket-brief', 'reply-draft', 'weekly-insight'].map(idOf),
+  );
+  // Edited: someone changed it. Deleted: an administrator removed it from the library.
+  const draftNow = await library.get(draft);
   const edited = rewritten(draftNow.content, 'Our own way of drafting.');
-  await library.save(draft.skillId, null, {
+  await library.save(draft, null, {
     content: edited,
     files: [],
     expectedRevision: draftNow.version,
   });
-  await connection.query
-    .updateTable('supportAgentSkills')
-    .set({ shippedHash: sha256('what an earlier release shipped') })
-    .where('slug', '=', 'reply-draft')
-    .execute();
+  await library.remove(insight);
 
-  // Deleted: an administrator removed it from the library.
-  const insight = (await rowOf(app, 'weekly-insight'))!;
-  await library.remove(insight.skillId);
+  const directory = await release({
+    'ticket-brief': 'A newer way of summing up.',
+    'reply-draft': 'A newer way of drafting.',
+    'weekly-insight': 'A newer way of looking back.',
+  });
+  const results = await shipSkills(library, connection, {
+    version: '90.0.0',
+    directory,
+  });
+  const outcome = (slug: string) =>
+    results.find(({ name }) => name === slug)?.outcome;
+  expect(outcome('ticket-brief')).toBe('updated');
+  expect(outcome('reply-draft')).toBe('kept');
+  expect(outcome('weekly-insight')).toBe('deleted');
+  expect(outcome('group-brief')).toBe('unchanged');
 
-  await provisionSkills(library, connection, warn);
-
-  expect(warnings).toEqual([]);
-  const shippedText = await shippedOf('ticket-brief');
-  expect((await library.get(skill.skillId)).content).toBe(shippedText);
-  expect((await rowOf(app, 'ticket-brief'))?.shippedHash).toBe(
-    sha256(shippedText),
+  // The same skill with one more version, which a run follows.
+  expect(await idOf('ticket-brief')).toBe(brief);
+  expect((await readSkill('ticket-brief', from)).text).toBe(
+    'A newer way of summing up.',
   );
-  expect((await library.get(draft.skillId)).content).toBe(edited);
+  expect((await library.get(draft)).content).toBe(edited);
+  // Whoever changed it is offered the newer one, to take or not.
+  expect((await library.get(draft)).shipped).toMatchObject({
+    modified: true,
+    update: { version: '90.0.0' },
+  });
   expect(
     (await library.list()).some((skill) => skill.slug === 'weekly-insight'),
   ).toBe(false);
   // A deleted skill's capability follows what shipped.
-  const fallback = await readSkill('weekly-insight', { library, connection });
-  expect(fallback.version).toBe(
+  expect((await readSkill('weekly-insight', from)).version).toBe(
     sha256(await shippedOf('weekly-insight')).slice(0, 12),
+  );
+
+  // An instance of the older release starting again undoes none of it.
+  const older = await shipSkills(library, connection);
+  expect(new Set(older.map((result) => result.outcome))).toEqual(
+    new Set(['skipped']),
+  );
+  expect((await readSkill('ticket-brief', from)).text).toBe(
+    'A newer way of summing up.',
   );
 });
 
-test('a skill this application no longer ships leaves the library, with its record; another of the same name that was never ours stays', async ({
+test('skills an earlier release put in the library itself are taken over where they are, under the name they have now', async ({
   app,
 }) => {
   const library = app.container.resolve(agentsToken).skills;
   const connection = app.container.resolve(databaseManagerToken).connection();
-  const warnings: unknown[] = [];
-  const warn = (message: string) => warnings.push(message);
-  const retired = (content: string) =>
+  const admin = await connection.query
+    .selectFrom('user')
+    .select('id')
+    .executeTakeFirstOrThrow();
+  const from = { library, connection };
+  const save = async (id: string, content: string, by: string | null) =>
+    library.save(id, by, {
+      content,
+      files: [],
+      expectedRevision: (await library.get(id)).version,
+    });
+  const old = (name: string, body: string) =>
+    `---\nname: ${name}\ndescription: As an earlier release had it.\n---\n\n${body}\n`;
+  const names = [
+    'ticket-triage',
+    'ticket-grouping',
+    'ticket-brief',
+    'translation',
+  ];
+  const ids = Object.fromEntries(
+    await Promise.all(
+      names.map(async (name) => [name, (await rowOf(app, name))!.skillId]),
+    ),
+  ) as Record<string, string>;
+
+  // Nobody edited it, somebody did, and the same two under the names they had then.
+  await save(ids['ticket-triage'], old('ticket-triage', 'Old triage.'), null);
+  await save(ids['ticket-grouping'], old('ticket-grouping', 'Old.'), null);
+  await save(
+    ids['ticket-grouping'],
+    old('ticket-grouping', 'Our own grouping.'),
+    String(admin.id),
+  );
+  await save(ids['ticket-brief'], old('next-step', 'Old next step.'), null);
+  await save(ids.translation, old('message-translation', 'Old.'), null);
+  await save(
+    ids.translation,
+    old('message-translation', 'Our own translation.'),
+    String(admin.id),
+  );
+  const shippedHash = sha256('what that release shipped');
+  for (const [name, slug] of [
+    ['ticket-triage', 'ticket-triage'],
+    ['ticket-grouping', 'ticket-grouping'],
+    ['ticket-brief', 'next-step'],
+    ['translation', 'message-translation'],
+  ])
+    await beforeThePlugin(app, name, { slug, shippedHash });
+  // Somebody's own under a shipped name, which that release only found there.
+  const theirs = (await rowOf(app, 'group-brief'))!.skillId;
+  await save(theirs, old('group-brief', 'Entirely theirs.'), String(admin.id));
+  await beforeThePlugin(app, 'group-brief', { shippedHash: null });
+
+  const results = await shipSkills(library, connection, { version: '91.0.0' });
+  const outcome = (slug: string) =>
+    results.find(({ name }) => name === slug)?.outcome;
+  expect(outcome('ticket-triage')).toBe('updated');
+  expect(outcome('ticket-brief')).toBe('updated');
+  expect(outcome('ticket-grouping')).toBe('kept');
+  expect(outcome('translation')).toBe('kept');
+  expect(outcome('group-brief')).toBe('nameTaken');
+
+  // Each is the skill it was, not a second one beside it.
+  for (const name of names)
+    expect((await rowOf(app, name))?.skillId).toBe(ids[name]);
+  for (const name of ['next-step', 'message-translation'])
+    expect(await rowOf(app, name)).toBeUndefined();
+  for (const name of ['ticket-triage', 'ticket-brief']) {
+    const now = await library.get(ids[name]);
+    expect(now.slug).toBe(name);
+    expect(now.content).toBe(await shippedOf(name));
+  }
+  // People's own words are what runs go on following.
+  expect((await readSkill('ticket-grouping', from)).text).toBe(
+    'Our own grouping.',
+  );
+  expect((await readSkill('translation', from)).text).toBe(
+    'Our own translation.',
+  );
+  expect((await readSkill('group-brief', from)).text).toBe('Entirely theirs.');
+  expect((await library.get(ids.translation)).shipped?.update).toMatchObject({
+    version: '91.0.0',
+  });
+
+  // Starting again changes nothing.
+  const versions = await library.list();
+  await shipSkills(library, connection, { version: '91.0.0' });
+  expect(await library.list()).toEqual(versions);
+
+  // Taking the newer version offered also takes the name it has now.
+  const offered = await library.get(ids.translation);
+  await library.applyShippedUpdate(ids.translation, String(admin.id), {
+    hash: offered.shipped!.update!.hash,
+    expectedRevision: offered.version,
+  });
+  const taken = await library.get(ids.translation);
+  expect(taken.slug).toBe('translation');
+  expect(taken.content).toBe(await shippedOf('translation'));
+  expect(taken.shipped).toMatchObject({ modified: false, update: null });
+});
+
+test('a skill this application no longer ships leaves the library with its record, and one somebody changed or made stays', async ({
+  app,
+}) => {
+  const library = app.container.resolve(agentsToken).skills;
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  const admin = await connection.query
+    .selectFrom('user')
+    .select('id')
+    .executeTakeFirstOrThrow();
+  const markdown = (name: string) =>
+    `---\nname: ${name}\ndescription: Summarise a ticket for the team.\n---\n\nSay what it is about.\n`;
+  const record = (slug: string, skillId: string, shippedHash: string | null) =>
     connection.query
       .insertInto('supportAgentSkills')
       .values({
-        slug: 'ticket-summary',
-        skillId: content,
-        shippedHash: null,
+        slug,
+        skillId,
+        shippedHash,
         createdAt: new Date(),
         updatedAt: new Date(),
       })
       .execute();
-  const inLibrary = async () =>
-    (await library.list()).some((skill) => skill.slug === 'ticket-summary');
-  const markdown =
-    '---\nname: ticket-summary\ndescription: Summarise a ticket for the team.\n---\n\n# Ticket summary\n\nSay what it is about.\n';
-
-  // As an earlier release left it: in the library, edited by someone since, and recorded as ours.
-  const ours = await library.create(null, { content: markdown });
-  await retired(ours.id);
-  await connection.query
-    .updateTable('supportAgentSkills')
-    .set({ shippedHash: sha256('what an earlier release shipped') })
-    .where('slug', '=', 'ticket-summary')
-    .execute();
-  expect(await inLibrary()).toBe(true);
-
-  await provisionSkills(library, connection, warn);
-  expect(warnings).toEqual([]);
-  expect(await inLibrary()).toBe(false);
-  expect(await rowOf(app, 'ticket-summary')).toBeUndefined();
-  // Starting again finds nothing of it and changes nothing.
-  await provisionSkills(library, connection, warn);
-  expect(warnings).toEqual([]);
-
-  // Somebody's own under that name, which this application only found there: its record goes, the skill stays.
-  const theirs = await library.create(null, { content: markdown });
-  await retired(theirs.id);
-  await provisionSkills(library, connection, warn);
-  expect(warnings).toEqual([]);
-  expect(await rowOf(app, 'ticket-summary')).toBeUndefined();
-  expect((await library.get(theirs.id)).content).toBe(markdown);
-  await library.remove(theirs.id);
-
-  // Already deleted by an administrator: only the record is left to clear.
-  await retired('no-such-skill');
-  await connection.query
-    .updateTable('supportAgentSkills')
-    .set({ shippedHash: sha256(markdown) })
-    .where('slug', '=', 'ticket-summary')
-    .execute();
-  await provisionSkills(library, connection, warn);
-  expect(warnings).toEqual([]);
-  expect(await rowOf(app, 'ticket-summary')).toBeUndefined();
-});
-
-test('a skill that changed its name is renamed where it is in the library, keeping its versions and what people changed', async ({
-  app,
-}) => {
-  const library = app.container.resolve(agentsToken).skills;
-  const connection = app.container.resolve(databaseManagerToken).connection();
-  const warnings: unknown[] = [];
-  const warn = (message: string) => warnings.push(message);
-  const slugOf = async (id: string) =>
-    (await library.list()).find((skill) => skill.id === id)?.slug;
-  /** Puts the library back to an earlier release: the skill under its old name, as that release shipped it. */
-  const asBefore = async (content: string, shippedHash: string) => {
-    const row = (await rowOf(app, 'ticket-brief'))!;
-    const current = await library.get(row.skillId);
-    await library.save(row.skillId, null, {
-      content,
-      files: [],
-      expectedRevision: current.version,
-    });
-    await connection.query
-      .updateTable('supportAgentSkills')
-      .set({ slug: 'next-step', shippedHash })
-      .where('slug', '=', 'ticket-brief')
-      .execute();
-    return row.skillId as string;
-  };
-  const shippedText = await shippedOf('ticket-brief');
-  const old = (body: string) =>
-    `---\nname: next-step\ndescription: Say what to do next on a ticket.\n---\n\n# Next step\n\n${body}\n`;
-
-  // Nobody edited it: it becomes what ships now, under the new name, as the same skill with its history.
-  const unedited = old('An earlier release’s method.');
-  const id = await asBefore(unedited, sha256(unedited));
-  expect(await slugOf(id)).toBe('next-step');
-  const versions = (await library.versions(id)).length;
-  await provisionSkills(library, connection, warn);
-  expect(warnings).toEqual([]);
-  expect(await slugOf(id)).toBe('ticket-brief');
-  expect((await library.get(id)).content).toBe(shippedText);
-  expect((await library.versions(id)).length).toBe(versions + 1);
-  expect(await rowOf(app, 'next-step')).toBeUndefined();
-  expect(await rowOf(app, 'ticket-brief')).toMatchObject({
-    skillId: id,
-    shippedHash: sha256(shippedText),
+  const hash = sha256('what an earlier release shipped');
+  const unchanged = await library.create(null, {
+    content: markdown('ticket-summary'),
   });
-  // One skill, not a second beside it; a run follows it under its new name.
-  expect(
-    (await library.list()).filter((skill) =>
-      ['next-step', 'ticket-brief'].includes(skill.slug),
-    ),
-  ).toHaveLength(1);
-  expect(
-    (await readSkill('ticket-brief', { library, connection })).version,
-  ).toBe(`v${(await library.get(id)).version}`);
-
-  // Somebody edited it: their text stays, only its name changes, and later releases still leave it theirs.
-  const edited = old('Our own way of saying what comes next.');
-  await asBefore(edited, sha256('what an earlier release shipped'));
-  await provisionSkills(library, connection, warn);
-  expect(warnings).toEqual([]);
-  expect(await slugOf(id)).toBe('ticket-brief');
-  const kept = (await library.get(id)).content;
-  expect(kept).toContain('name: ticket-brief');
-  expect(kept).toContain('Our own way of saying what comes next.');
-  expect(await rowOf(app, 'ticket-brief')).toMatchObject({
-    skillId: id,
-    shippedHash: sha256('what an earlier release shipped'),
+  await record('ticket-summary', unchanged.id, hash);
+  const changed = await library.create(null, {
+    content: markdown('follow-up'),
   });
-  await provisionSkills(library, connection, warn);
-  expect((await library.get(id)).content).toBe(kept);
-
-  // Back to what ships, for the tests after this one.
-  const now = await library.get(id);
-  await library.save(id, null, {
-    content: shippedText,
+  await library.save(changed.id, String(admin.id), {
+    content: rewritten(markdown('follow-up'), 'Our own.'),
     files: [],
-    expectedRevision: now.version,
+    expectedRevision: changed.version,
   });
-  await connection.query
-    .updateTable('supportAgentSkills')
-    .set({ shippedHash: sha256(shippedText) })
-    .where('slug', '=', 'ticket-brief')
-    .execute();
+  await record('follow-up', changed.id, hash);
+  // Somebody's own, which that release only found there; and one deleted from the library already.
+  const theirs = await library.create(String(admin.id), {
+    content: markdown('reply-review'),
+  });
+  await record('reply-review', theirs.id, null);
+  await record('reply-translation', 'no-such-skill', hash);
+
+  await shipSkills(library, connection, { version: '92.0.0' });
+  const left = (await library.list()).map((skill) => skill.id);
+  expect(left).not.toContain(unchanged.id);
+  expect(left).toContain(changed.id);
+  expect(left).toContain(theirs.id);
+  for (const slug of [
+    'ticket-summary',
+    'follow-up',
+    'reply-review',
+    'reply-translation',
+  ])
+    expect(await rowOf(app, slug)).toBeUndefined();
 });
 
 test('the Agent settings are told where each skill is in the library, and only whoever may read them', async ({
