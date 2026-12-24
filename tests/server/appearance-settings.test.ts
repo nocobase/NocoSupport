@@ -121,3 +121,22 @@ test('nothing but Appearance can be changed at runtime', async ({ app }) => {
     ),
   ).toEqual([]);
 });
+
+test('CLI access stays off: its page offers a switch, but the configuration alone decides it', async ({
+  app,
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const { revision, enabled } = (
+    await (await admin.fetch('/agents/cli/settings')).json()
+  ).data;
+  expect(enabled).toBe(false);
+  const refused = await admin.fetch(
+    '/agents/cli/settings',
+    json({ revision, enabled: true }, 'PATCH'),
+  );
+  expect(await refused.json()).toMatchObject({
+    error: { reason: 'CONFIG_PATH_NOT_WRITABLE' },
+  });
+  expect(app.config.get('agents.cli.enabled')).not.toBe(true);
+});

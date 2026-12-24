@@ -250,15 +250,42 @@ minimumReleaseAgeExclude:
   - '@nocobase/document-extractor@3.0.0-beta.3'
   - '@nocobase/i18n@3.0.0-beta.2'
   - '@nocobase/jobs@3.0.0-beta.4'
+  - '@nocobase/agent-runner@3.0.0-beta.3'
+  - '@nocobase/app-cli-client@3.0.0-beta.3'
+  - '@nocobase/app-cli-distribution@3.0.0-beta.3'
+  - '@nocobase/app-cli@3.0.0-beta.5'
+  - '@nocobase/app-plugin-agents@3.0.0-beta.6'
+  - '@nocobase/app-plugin-approvals@3.0.0-beta.4'
+  - '@nocobase/app-plugin-authentication@3.0.0-beta.5'
+  - '@nocobase/app-plugin-authorization@3.0.0-beta.5'
+  - '@nocobase/app-plugin-config@3.0.0-beta.5'
+  - '@nocobase/app-plugin-demo-mode@3.0.0-beta.5'
+  - '@nocobase/app-plugin-file@3.0.0-beta.4'
+  - '@nocobase/app-plugin-foundation@3.0.0-beta.4'
+  - '@nocobase/app-plugin-knowledge@3.0.0-beta.5'
+  - '@nocobase/app-plugin-mail@3.0.0-beta.5'
+  - '@nocobase/app-plugin-notification-in-app@3.0.0-beta.5'
+  - '@nocobase/app-plugin-notification@3.0.0-beta.5'
+  - '@nocobase/app-plugin-scheduler@3.0.0-beta.5'
+  - '@nocobase/app-plugin-users@3.0.0-beta.5'
+  - '@nocobase/app-server@5.0.0-beta.28'
+  - '@nocobase/app-skills@3.0.0-beta.6'
+  - '@nocobase/db-mssql@3.0.0-beta.3'
+  - '@nocobase/db-mysql@3.0.0-beta.3'
+  - '@nocobase/db-oracle@3.0.0-beta.3'
+  - '@nocobase/db-postgres@3.0.0-beta.2'
+  - '@nocobase/db-sqlite@3.0.0-beta.2'
+  - '@nocobase/db@3.0.0-beta.4'
+  - '@nocobase/lifecycle@3.0.0-beta.3'
 
 patchedDependencies:
   # Load the Usage calendar and its locales when the date picker opens.
   # Use the settings-only registration until Agents can omit the chat controller.
-  '@nocobase/app-plugin-agents@3.0.0-beta.4': patches/@nocobase__app-plugin-agents@3.0.0-beta.4.patch
+  '@nocobase/app-plugin-agents@3.0.0-beta.6': patches/@nocobase__app-plugin-agents@3.0.0-beta.6.patch
   # Keep rule link recovery independent of the permission editor.
-  '@nocobase/app-plugin-authorization@3.0.0-beta.4': patches/@nocobase__app-plugin-authorization@3.0.0-beta.4.patch
+  '@nocobase/app-plugin-authorization@3.0.0-beta.5': patches/@nocobase__app-plugin-authorization@3.0.0-beta.5.patch
   # Mail guards IMAP/SMTP destinations itself; also refuse the cloud platform endpoints it does not list.
-  '@nocobase/app-plugin-mail@3.0.0-beta.4': patches/@nocobase__app-plugin-mail@3.0.0-beta.4.patch
+  '@nocobase/app-plugin-mail@3.0.0-beta.5': patches/@nocobase__app-plugin-mail@3.0.0-beta.5.patch
   # Expose shared module IDs at startup and fetch their loaders on first use.
   '@nocobase/dev-config@3.0.0-beta.2': patches/@nocobase__dev-config@3.0.0-beta.2.patch
   # Empty editors serialize immediately and load the lexer only for an external Markdown value.

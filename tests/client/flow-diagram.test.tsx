@@ -1,7 +1,7 @@
 import { renderWithApp } from '@nocobase/app-testing/client';
 import type { ReactElement } from 'react';
 import enUS from '../../client/locales/en-US.js';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 
@@ -109,8 +109,11 @@ it('reports a broken transition without rendering a partial diagram', async () =
   expect((await screen.findByRole('alert')).textContent).toBe(
     'Unable to lay out this diagram.',
   );
-  expect(onLayoutError).toHaveBeenCalledWith(
-    new Error('Unknown endpoint: submit'),
+  // Reported by an effect, which may run just after the alert is on the page.
+  await waitFor(() =>
+    expect(onLayoutError).toHaveBeenCalledWith(
+      new Error('Unknown endpoint: submit'),
+    ),
   );
 });
 

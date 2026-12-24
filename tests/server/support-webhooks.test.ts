@@ -9,7 +9,7 @@ import {
 import { secretsServiceToken } from '@nocobase/app-server/secrets';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
-import { afterAll, beforeAll, beforeEach, expect } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, vi } from 'vitest';
 
 import { supportWebhooksToken } from '../../server/providers/support-webhooks.js';
 import {
@@ -639,6 +639,7 @@ test('a test notice answers how it went; off, removed or revoked means nothing m
   testApp,
   request,
   connection,
+  onTestFinished,
 }) => {
   const w = await world(testApp, request);
   const clientPath = `/supportApiClients/${w.client.id as string}`;
@@ -696,6 +697,14 @@ test('a test notice answers how it went; off, removed or revoked means nothing m
         .execute()
     ).map(({ state }) => state);
 
+  // The provider drains every five seconds; one landing between a ticket and what follows it would claim or send the
+  // notice first, so the timer finds nothing to do until the test drains by itself.
+  await drain(app);
+  const timer = vi
+    .spyOn(app.container.resolve(supportWebhooksToken), 'drain')
+    .mockResolvedValue(undefined);
+  onTestFinished(() => timer.mockRestore());
+
   // Turned off with something owed: dropped, and new changes owe nothing.
   await w.newTicket();
   await w.hook(ALL_EVENTS, false);
@@ -708,6 +717,7 @@ test('a test notice answers how it went; off, removed or revoked means nothing m
   await w.newTicket();
   const sent = w.arrived().length;
   expect((await send(w.lead, 'DELETE', clientPath)).status).toBe(204);
+  timer.mockRestore();
   await drain(app);
   expect(w.arrived()).toHaveLength(sent);
   expect(await states()).toEqual(['cancelled', 'cancelled']);

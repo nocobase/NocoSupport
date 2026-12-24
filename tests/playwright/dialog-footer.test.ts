@@ -175,6 +175,50 @@ for (const kind of ['dialog', 'alert']) {
   });
 }
 
+for (const kind of ['dialog', 'dialog-close', 'alert', 'route', 'drawer']) {
+  for (const preset of ['compact', 'default']) {
+    test(`${kind}, ${preset}: actions grouped beside a hint size like direct ones`, async ({
+      page,
+    }) => {
+      const spacing = preset === 'compact' ? 3.6 : 4;
+      for (const width of [1440, 375]) {
+        for (const language of ['', '&chinese']) {
+          await page.setViewportSize({ width, height: 900 });
+          await page.goto(
+            `${fixture}?kind=${kind}&preset=${preset}&grouped${language}`,
+          );
+          const { cancel, submit } = await checkGeometry(page);
+          for (const action of [cancel, submit]) {
+            expect(action.minHeight).toBe(spacing * 10);
+            expect(parseFloat(action.paddingLeft)).toBeCloseTo(spacing * 4, 1);
+          }
+          // A long hint wraps before the actions do, but never to a column of single characters.
+          const hint = await page.getByTestId('hint').boundingBox();
+          expect(hint!.width).toBeGreaterThanOrEqual(spacing * 24 - 1);
+          if (!language) {
+            expect(cancel.height).toBeCloseTo(spacing * 10, 0);
+            expect(submit.height).toBeCloseTo(spacing * 10, 0);
+          }
+          // Explicit small and icon sizes, and buttons in the body, keep their own height.
+          for (const [id, units] of [
+            ['size-sm', 7],
+            ['size-xs', 6],
+            ['size-icon', 8],
+            ['body-action', 8],
+          ] as const) {
+            const box = await page.getByTestId(id).boundingBox();
+            expect(box!.height, id).toBeCloseTo(spacing * units, 0);
+          }
+          await screenshot(
+            page,
+            `${kind}-${preset}-${width}-grouped${language ? '-chinese' : ''}`,
+          );
+        }
+      }
+    });
+  }
+}
+
 async function expectKeyboardFocus(action: Locator) {
   await action.focus();
   await expect(action).toBeFocused();
@@ -213,6 +257,24 @@ for (const kind of ['dialog', 'route', 'drawer']) {
   });
 }
 
+test('a route drawer titles itself like a sheet, smaller than a centered dialog', async ({
+  page,
+}) => {
+  for (const [kind, size, weight] of [
+    ['dialog', '18px', '600'],
+    ['alert', '18px', '600'],
+    ['route', '18px', '600'],
+    ['drawer', '16px', '500'],
+  ]) {
+    await page.goto(`${fixture}?kind=${kind}`);
+    const title = page.getByRole('heading', {
+      name: 'Create application instance',
+    });
+    await expect(title).toHaveCSS('font-size', size!);
+    await expect(title).toHaveCSS('font-weight', weight!);
+  }
+});
+
 test('route footer stays visible when the body scrolls', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto(`${fixture}?kind=route&long`);
@@ -244,6 +306,21 @@ test('DialogClose cancels without submitting the form', async ({ page }) => {
   await expect(page.getByTestId('location')).toHaveText('Instance list');
 });
 
+// A layer cannot be dismissed in the first frames after it opens, sooner than anyone could press Back: a Back that
+// early uses up the history entry and leaves the layer open. Wait for the entrance to finish, as a person would.
+async function goBack(page: Page) {
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        (animation) =>
+          animation.playState !== 'running' ||
+          animation.effect?.getComputedTiming().iterations === Infinity,
+      ),
+  );
+  await page.goBack();
+}
+
 test.describe('phone overlay navigation', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
   test('Back keeps drafts and closes one layer at a time', async ({ page }) => {
@@ -252,7 +329,7 @@ test.describe('phone overlay navigation', () => {
     await expect(page.getByText('logo-mark.png')).toBeVisible();
     await expect(page.getByRole('dialog').locator('img')).toBeVisible();
     await screenshot(page, 'preview');
-    await page.goBack();
+    await goBack(page);
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.getByText('Instance details').tap();
     await page.getByLabel('Name', { exact: true }).fill('Staging');
@@ -263,17 +340,17 @@ test.describe('phone overlay navigation', () => {
     await page.getByText('Save changes').tap();
     await expect(page.getByRole('alertdialog')).toBeVisible();
     await screenshot(page, 'confirm');
-    await page.goBack();
+    await goBack(page);
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
     await expect(page.getByLabel('Description')).toHaveValue(
       'Release candidate',
     );
-    await page.goBack();
+    await goBack(page);
     await expect(page.getByText('Save changes')).toHaveCount(0);
     await expect(page.getByLabel('Name', { exact: true })).toHaveValue(
       'Staging',
     );
-    await page.goBack();
+    await goBack(page);
     await expect(page.getByRole('dialog')).toHaveCount(0);
     // One tap closes the action sheet and opens a dialog; the dialog reuses the sheet's entry.
     const entry = () =>
@@ -297,13 +374,13 @@ test.describe('phone overlay navigation', () => {
     await expect(page.getByRole('dialog')).toHaveCount(1);
     await expect(rename).toBeVisible();
     await screenshot(page, 'replace-top');
-    await page.goBack();
+    await goBack(page);
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect.poll(entry).toEqual([index, 0]);
     await page.getByRole('button', { name: 'Filters' }).tap();
     await expect(page.getByRole('dialog', { name: 'Filters' })).toBeVisible();
     await screenshot(page, 'filters');
-    await page.goBack();
+    await goBack(page);
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 });
