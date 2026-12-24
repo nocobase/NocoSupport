@@ -147,7 +147,8 @@ function: Knowledge base
   {
     "key": "knowledge.source-pages",
     "title": "Inspect imported pages",
-    "expected": "The source list shows imported articles and the last sync."
+    "expected": "The source list shows imported articles and the last sync.",
+    "permission": true
   }
 ]
 ```

@@ -58,7 +58,8 @@ function: Tickets
   {
     "key": "tickets.service",
     "title": "Change the service used for a ticket",
-    "expected": "The ticket shows the selected service from the customer’s contract."
+    "expected": "The ticket shows the selected service from the customer’s contract.",
+    "permission": true
   },
   {
     "key": "tickets.reply",
@@ -93,7 +94,8 @@ function: Tickets
   {
     "key": "tickets.pause",
     "title": "Put work on hold",
-    "expected": "The ticket enters the default waiting state."
+    "expected": "The ticket enters the default waiting state.",
+    "permission": true
   },
   {
     "key": "tickets.resume",
@@ -103,17 +105,20 @@ function: Tickets
   {
     "key": "tickets.resolve",
     "title": "Mark an issue resolved",
-    "expected": "The ticket is finished with the resolved status."
+    "expected": "The ticket is finished with the resolved status.",
+    "permission": true
   },
   {
     "key": "tickets.close",
     "title": "Close a ticket",
-    "expected": "The ticket moves to the closed state and leaves active work."
+    "expected": "The ticket moves to the closed state and leaves active work.",
+    "permission": true
   },
   {
     "key": "tickets.reopen",
     "title": "Reopen a finished ticket",
-    "expected": "The ticket is open again and its earlier history is retained."
+    "expected": "The ticket is open again and its earlier history is retained.",
+    "permission": true
   },
   {
     "key": "tickets.wait",
@@ -135,12 +140,14 @@ function: Tickets
   {
     "key": "tickets.defer",
     "title": "Put a finished ticket back on hold",
-    "expected": "The ticket moves directly from done to waiting."
+    "expected": "The ticket moves directly from done to waiting.",
+    "permission": true
   },
   {
     "key": "tickets.postpone",
     "title": "Explain a postponed response",
-    "expected": "The reason is recorded in the ticket timeline."
+    "expected": "The reason is recorded in the ticket timeline.",
+    "permission": true
   }
 ]
 ```

@@ -63,45 +63,39 @@ function: Workflows and routing
     "expected": "The first matching enabled rule chooses an eligible owner."
   },
   {
-    "key": "workflow.diagram",
-    "title": "Inspect the ticket workflow",
-    "expected": "The diagram labels states and transitions with the active timing rules.",
-    "permission": true
-  },
-  {
     "key": "workflow.waiting",
     "title": "Configure the customer waiting period",
     "expected": "An invalid close interval is flagged and a conflicting save preserves the draft.",
     "permission": true
   },
   {
-    "key": "workflow.approvers",
-    "title": "Set approvers by role",
-    "expected": "The submitted approval configuration includes the chosen role for the item.",
-    "permission": true
-  },
-  {
-    "key": "workflow.approver-history",
-    "title": "Review changes to approval workflow approvers",
-    "expected": "The parameter history lists the saved approvers and who saved each revision, newest first.",
-    "permission": true
-  },
-  {
-    "key": "workflow.history",
-    "title": "Inspect an approval execution",
-    "expected": "The approval workflow lists the execution and its recorded transitions.",
-    "permission": true
-  },
-  {
     "key": "workflow.reopening",
-    "title": "Set the customer reopening window",
-    "expected": "The new period is recorded as a version of the workflow parameters.",
+    "title": "Change the window for reopening tickets",
+    "expected": "Ticket rules shows the saved reopening period after a reload.",
     "permission": true
   },
   {
     "key": "workflow.tag-conflict",
     "title": "Save the same tag name in two sessions",
     "expected": "Only one tag has the name and the other session reports that the name is taken."
+  },
+  {
+    "key": "workflow.save-both",
+    "title": "Update both ticket timing rules together",
+    "expected": "After one save and reload, both the customer waiting intervals and the reopening period match the edits.",
+    "permission": true
+  },
+  {
+    "key": "workflow.legacy",
+    "title": "Open ticket rules from a saved workflow link",
+    "expected": "The old link opens Ticket rules at the requested timing section.",
+    "permission": true
+  },
+  {
+    "key": "workflow.disable",
+    "title": "Pause an assignment rule",
+    "expected": "After confirmation the rule is disabled and no longer assigns matching tickets.",
+    "permission": true
   }
 ]
 ```

@@ -19,12 +19,14 @@ function: System settings
   {
     "key": "settings.role-business-operations",
     "title": "An administrator changes what a role may do with tickets and customers",
-    "expected": "The role's Operations tab lists Tickets, Tasks, Approvals, Companies, Contacts and Customers' services, each action with a description. A changed action or data scope is still shown after saving and reopening the role."
+    "expected": "The role's Operations tab lists Tickets, Tasks, Approvals, Companies, Contacts and Customers' services, each action with a description. A changed action or data scope is still shown after saving and reopening the role.",
+    "permission": true
   },
   {
     "key": "settings.role-empty-page-warning",
     "title": "An administrator sees which open pages a role cannot use",
-    "expected": "With View on Tickets turned off, My tickets and All tickets are marked Opens empty and a warning offers to turn View back on."
+    "expected": "With View on Tickets turned off, My tickets and All tickets are marked Opens empty and a warning offers to turn View back on.",
+    "permission": true
   },
   {
     "key": "settings.agent-settings",
@@ -181,6 +183,114 @@ function: System settings
     "key": "settings.security",
     "title": "Review personal account security",
     "expected": "The security page shows the available sign-in controls."
+  },
+  {
+    "key": "settings.logo",
+    "title": "Change the application logo",
+    "expected": "The new logo appears on the sign-in screen after saving in Appearance.",
+    "permission": true
+  },
+  {
+    "key": "settings.favicon",
+    "title": "Restore the default browser tab icon",
+    "expected": "Appearance shows the default icon and the browser tab uses it after reload.",
+    "permission": true
+  },
+  {
+    "key": "settings.mail-log",
+    "title": "Trace a mailbox synchronization",
+    "expected": "The selected mailbox’s log shows its last synchronization result.",
+    "permission": true
+  },
+  {
+    "key": "settings.disable-user",
+    "title": "Suspend a staff account",
+    "expected": "Users shows the account as disabled and the person cannot sign in.",
+    "permission": true
+  },
+  {
+    "key": "settings.enable-user",
+    "title": "Restore a suspended staff account",
+    "expected": "The enabled account can sign in again with its existing roles.",
+    "permission": true
+  },
+  {
+    "key": "settings.invite",
+    "title": "Invite a colleague",
+    "expected": "The invitations list shows a pending invitation for the selected address.",
+    "permission": true
+  },
+  {
+    "key": "settings.cancel-invite",
+    "title": "Cancel a pending invitation",
+    "expected": "The invitation can no longer be accepted.",
+    "permission": true
+  },
+  {
+    "key": "settings.restrict",
+    "title": "Limit record visibility with a restriction rule",
+    "expected": "The saved rule narrows the matching member’s visible records to the configured range.",
+    "permission": true
+  },
+  {
+    "key": "settings.inspect",
+    "title": "Explain a member’s access",
+    "expected": "The permission inspector shows the decision and applicable grants for the selected operation.",
+    "permission": true
+  },
+  {
+    "key": "settings.watermark",
+    "title": "Set a workspace watermark",
+    "expected": "The saved watermark appears on the workspace for the configured audience.",
+    "permission": true
+  },
+  {
+    "key": "settings.system-key",
+    "title": "Create a scoped system API key",
+    "expected": "The system key list shows the new key with its selected permissions.",
+    "permission": true
+  },
+  {
+    "key": "settings.disable-key",
+    "title": "Suspend a system API key",
+    "expected": "The key remains listed as disabled until an administrator enables it again.",
+    "permission": true
+  },
+  {
+    "key": "settings.channel",
+    "title": "Configure a notification channel",
+    "expected": "The channel list shows the saved delivery destination.",
+    "permission": true
+  },
+  {
+    "key": "settings.retry-delivery",
+    "title": "Retry a failed notification",
+    "expected": "The delivery log shows the result of the new attempt.",
+    "permission": true
+  },
+  {
+    "key": "settings.pause-job",
+    "title": "Pause scheduled work",
+    "expected": "The selected schedule remains disabled after reopening the list.",
+    "permission": true
+  },
+  {
+    "key": "settings.resume-job",
+    "title": "Resume scheduled work",
+    "expected": "The reenabled schedule shows its next run.",
+    "permission": true
+  },
+  {
+    "key": "settings.run-job",
+    "title": "Run a scheduled job on demand",
+    "expected": "The job history lists the new run and its status.",
+    "permission": true
+  },
+  {
+    "key": "settings.skill-restore",
+    "title": "Restore a previous skill version",
+    "expected": "The active skill contains the selected earlier instructions.",
+    "permission": true
   }
 ]
 ```

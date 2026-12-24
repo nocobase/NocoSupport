@@ -18,7 +18,8 @@ function: Tasks
   {
     "key": "tasks.standalone",
     "title": "Add an independent task to the work queue",
-    "expected": "The new task appears in the list, ready for follow-up."
+    "expected": "The new task appears in the list, ready for follow-up.",
+    "permission": true
   },
   {
     "key": "tasks.find",
@@ -46,7 +47,8 @@ function: Tasks
   {
     "key": "tasks.reopen",
     "title": "Reopen a completed task",
-    "expected": "Each linked ticket records that work has reopened."
+    "expected": "Each linked ticket records that work has reopened. An agent who neither owns nor created the task cannot reopen it.",
+    "permission": true
   },
   {
     "key": "tasks.link",
@@ -63,7 +65,8 @@ function: Tasks
   {
     "key": "tasks.note",
     "title": "Mention a colleague in a task note",
-    "expected": "Each mentioned colleague receives one inbox item about the comment."
+    "expected": "Each mentioned colleague receives one inbox item about the comment. An agent who neither owns nor created the task cannot add a note.",
+    "permission": true
   },
   {
     "key": "tasks.delete",
@@ -74,7 +77,8 @@ function: Tasks
   {
     "key": "tasks.multi",
     "title": "Attach existing tasks to a ticket",
-    "expected": "The selection retains rejected tasks with an explanation while accepted tasks are linked."
+    "expected": "The selection retains rejected tasks with an explanation while accepted tasks are linked.",
+    "permission": true
   },
   {
     "key": "tasks.quick-invalid",

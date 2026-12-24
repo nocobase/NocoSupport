@@ -27,12 +27,14 @@ function: Companies and contacts
   {
     "key": "customers.company",
     "title": "Add a company with a short name",
-    "expected": "Searching by short name finds the saved company."
+    "expected": "Searching by short name finds the saved company.",
+    "permission": true
   },
   {
     "key": "customers.update",
     "title": "Update company details without losing a newer edit",
-    "expected": "The latest saved details survive a conflicting edit."
+    "expected": "The latest saved details survive a conflicting edit.",
+    "permission": true
   },
   {
     "key": "customers.rename-legacy",
@@ -52,12 +54,14 @@ function: Companies and contacts
   {
     "key": "customers.logo",
     "title": "Replace a company logo",
-    "expected": "The company returns the replacement image."
+    "expected": "The company returns the replacement image.",
+    "permission": true
   },
   {
     "key": "customers.clear-logo",
     "title": "Remove a company logo",
-    "expected": "The previous image is no longer available on the company."
+    "expected": "The previous image is no longer available on the company.",
+    "permission": true
   },
   {
     "key": "customers.attach",
@@ -80,12 +84,14 @@ function: Companies and contacts
   {
     "key": "customers.contact",
     "title": "Add a contact from the contact list",
-    "expected": "The saved contact belongs to the selected company and the list remains open."
+    "expected": "The saved contact belongs to the selected company and the list remains open.",
+    "permission": true
   },
   {
     "key": "customers.primary",
     "title": "Change a company’s primary contact",
-    "expected": "The newly selected contact is the only primary contact."
+    "expected": "The newly selected contact is the only primary contact.",
+    "permission": true
   },
   {
     "key": "customers.contact-delete",
@@ -114,7 +120,8 @@ function: Companies and contacts
   {
     "key": "customers.tickets",
     "title": "Review a contact’s tickets",
-    "expected": "The contact opens on the ticket list with a link to the company."
+    "expected": "The contact opens on the ticket list with a link to the company. Staff without ticket viewing permission see the contact without its tickets.",
+    "permission": true
   },
   {
     "key": "customers.revenue-currency",

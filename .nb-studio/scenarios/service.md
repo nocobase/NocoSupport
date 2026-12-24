@@ -47,6 +47,18 @@ function: Service catalog and response targets
     "key": "service.name-conflict",
     "title": "Save the same service name in two sessions",
     "expected": "The catalog contains one service with that name and the other session reports a name conflict."
+  },
+  {
+    "key": "service.in-use",
+    "title": "Keep a service used by a ticket",
+    "expected": "Deletion explains that the service is in use and the ticket retains its service.",
+    "permission": true
+  },
+  {
+    "key": "service.edit",
+    "title": "Revise service hours",
+    "expected": "Reopening the service shows the updated schedule in the chosen time zone.",
+    "permission": true
   }
 ]
 ```

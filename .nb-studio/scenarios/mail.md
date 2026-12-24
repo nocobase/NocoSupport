@@ -162,6 +162,20 @@ function: Support mailboxes
     "expected": "The log shows a new send result for the selected message.",
     "permission": true,
     "requires": ["mail"]
+  },
+  {
+    "key": "mail.retry-sync",
+    "title": "Retry a failed mailbox sync",
+    "expected": "The mailbox log shows a new attempt for the failed synchronization.",
+    "permission": true,
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail.cancel-sync",
+    "title": "Stop a running mailbox sync",
+    "expected": "The selected synchronization stops and its log shows the cancellation.",
+    "permission": true,
+    "requires": ["mail"]
   }
 ]
 ```
