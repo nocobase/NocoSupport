@@ -2829,7 +2829,6 @@ const viVN: AppResource = {
   },
   'status.sessionExpired':
     'Phiên của bạn đã kết thúc. Hãy đăng nhập lại để tiếp tục.',
-  'status.deniedPage': 'Bạn không có quyền mở trang này.',
   'auth.forgotNoMail':
     'Đặt lại mật khẩu cần email, nhưng email chưa được thiết lập. Khách hàng: hãy hỏi người đang hỗ trợ bạn. Nhân viên: hãy nhờ quản trị viên đặt lại mật khẩu.',
   'auth.identityFailed': 'Không thể mở ứng dụng',
@@ -3924,7 +3923,7 @@ const viVN: AppResource = {
         '{{actor}} đã gửi phê duyệt {{number}} ({{detail}})',
       approvalApproved: '{{actor}} đã phê duyệt {{number}} ({{detail}})',
       approvalRejected: '{{actor}} đã từ chối {{number}} ({{detail}})',
-      approvalWithdrawn: '{{actor}} đã rút lại {{number}} ({{detail}})',
+      approvalWithdrawn: '{{actor}} đã hủy {{number}} ({{detail}})',
       approvalDetailAmount: '{{item}}, {{amount}}',
       customerActor: '{{name}} (khách hàng)',
       customerResolved: '{{actor}} đã đánh dấu là đã giải quyết',
@@ -4672,7 +4671,8 @@ const viVN: AppResource = {
       returned: 'Đã trả lại',
       approved: 'Đã phê duyệt',
       rejected: 'Đã từ chối',
-      withdrawn: 'Đã rút lại',
+      withdrawnToRevise: 'Đã rút lại',
+      withdrawn: 'Đã hủy',
       terminated: 'Đã chấm dứt',
     },
     items: {
@@ -4721,6 +4721,7 @@ const viVN: AppResource = {
       waiting: 'Đang chờ {{name}}',
       waitingNoApprover: 'Đang chờ quyết định',
       withdrawnLine: '{{name}} đã rút lại lúc {{time}}',
+      canceledLine: '{{name}} đã hủy lúc {{time}}',
       history: 'Lịch sử',
       info: 'Chi tiết',
       reloadFailed: 'Không thể làm mới; nội dung bạn thấy có thể đã cũ.',
@@ -4731,6 +4732,7 @@ const viVN: AppResource = {
       approve: 'Phê duyệt',
       reject: 'Từ chối',
       withdraw: 'Rút lại',
+      cancel: 'Hủy phê duyệt',
       saveDraft: 'Lưu bản nháp',
       return: 'Trả lại',
     },
@@ -4767,6 +4769,11 @@ const viVN: AppResource = {
     withdrawConfirm: {
       title: 'Rút lại phê duyệt "{{number}}"?',
       description:
+        'Người phê duyệt không thể xử lý nữa. Bạn có thể sửa và gửi lại, hoặc hủy phê duyệt này.',
+    },
+    cancelConfirm: {
+      title: 'Hủy phê duyệt "{{number}}"?',
+      description:
         'Người phê duyệt không thể xử lý nữa và phê duyệt này cũng không thể gửi lại. Hãy tạo phê duyệt mới nếu vẫn cần.',
     },
     delete: {
@@ -4784,6 +4791,7 @@ const viVN: AppResource = {
       approved: 'Đã phê duyệt "{{number}}"',
       rejected: 'Đã từ chối "{{number}}"',
       withdrawn: 'Đã rút lại "{{number}}"',
+      canceled: 'Đã hủy "{{number}}"',
       changed: 'Phê duyệt vừa thay đổi; đã được làm mới.',
       linkCopied: 'Đã sao chép liên kết phê duyệt',
       returned: 'Đã trả lại "{{number}}"',
@@ -4823,6 +4831,7 @@ const viVN: AppResource = {
       approve: '{{actor}} đã phê duyệt',
       reject: '{{actor}} đã từ chối',
       withdraw: '{{actor}} đã rút lại',
+      cancel: '{{actor}} đã hủy',
       itemChanged: '{{actor}} đã đổi hạng mục: {{from}} → {{to}}',
       descriptionChanged: '{{actor}} đã sửa mô tả',
       resubmit: '{{actor}} đã gửi lại',

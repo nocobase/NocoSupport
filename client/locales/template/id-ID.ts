@@ -2,7 +2,7 @@ import type { SystemResource } from '../system/en-US.js';
 
 /**
  * The template's copy (`../system/en-US.ts`: the shell, the sign-in pages, shared components, the Settings pages and the
- * Database Explorer) in id-ID. The template ships only English and Chinese, so this file is the application's own and a
+ * Database Explorer) in id-ID. The template does not ship this language, so this file is the application's own and a
  * template upgrade leaves it alone; one that adds keys to the English fails the type check here until they are
  * translated. Taken from NocoCRM's translation of the same template copy.
  */
@@ -418,6 +418,7 @@ const system: SystemResource = {
   'routeOverlay.discard': 'Buang',
   'status.deniedDescription':
     'Anda tidak memiliki izin untuk mengakses {{label}}.',
+  'status.deniedPage': 'Anda tidak memiliki izin untuk membuka halaman ini.',
   'status.routeFailedDescription':
     'Rute {{label}} dari {{packageName}} tidak dapat dimuat.',
   shell: {

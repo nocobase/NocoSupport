@@ -11,6 +11,7 @@ import {
   PencilIcon,
   SendIcon,
   Trash2Icon,
+  CircleSlashIcon,
   Undo2Icon,
   XIcon,
 } from 'lucide-react';
@@ -65,6 +66,7 @@ import { useListData } from '#hooks/use-list-data';
 import { useMediaQuery } from '#hooks/use-media-query';
 import { useTitleAway } from '#hooks/use-title-away';
 
+import { approvalStatusKey } from '../../approval-states.js';
 import { ApprovalStatusMark } from '../../badges.js';
 import { SideCard } from '../../tasks/side-card.js';
 import {
@@ -103,7 +105,7 @@ import {
   DecisionDialog,
   SubmitConfirm,
   type ActionHandlers,
-  WithdrawConfirm,
+  TakeBackConfirm,
 } from './actions.js';
 import type { ApprovalAction } from './use-approval-action.js';
 import { ApprovalComposer } from './composer.js';
@@ -132,6 +134,7 @@ const DONE_TOAST = {
   reject: 'rejected',
   return: 'returned',
   withdraw: 'withdrawn',
+  cancel: 'canceled',
 } as const satisfies Record<ApprovalAction, string>;
 
 function ApprovalPageContent({
@@ -485,8 +488,11 @@ function ApprovalPageContent({
               tabIndex={-1}
               className='inline-flex items-center gap-2 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50'
             >
-              <ApprovalStatusMark status={approval.status} decorative />
-              {t(`approvals.status.${approval.status}`)}
+              <ApprovalStatusMark
+                status={approvalStatusKey(approval)}
+                decorative
+              />
+              {t(`approvals.status.${approvalStatusKey(approval)}`)}
             </span>
           </PropertyRow>
           {/* Its item and who decides, edited in place while the applicant may still change it, as a task's owner. */}
@@ -554,9 +560,12 @@ function ApprovalPageContent({
 
   // Beside the decisions, for an applicant who is an approver too, it goes in the menu: four buttons leave the title no
   // room beside them.
-  const withdrawable = Boolean(
-    approval && (approval.can.withdraw || approval.can.cancel),
-  );
+  // Withdrawn while it waits, it is its applicant's to change; one that is theirs already is canceled for good.
+  const takeBack = approval?.can.withdraw
+    ? 'withdraw'
+    : approval?.can.cancel
+      ? 'cancel'
+      : undefined;
 
   // Below lg its own page has the phone's bar, where the actions are small and the number already said.
   const phoneBarShown = !nested && !wide;
@@ -621,14 +630,18 @@ function ApprovalPageContent({
         {/* A draft submitted, or one returned submitted again. */}
         {approval.can.submit || approval.can.resubmit ? renderSubmit() : null}
         {approval.task ? renderDecisions(approval.task) : null}
-        {withdrawable && !approval.task ? (
+        {takeBack && !approval.task ? (
           <Button
             size={phoneBarShown ? 'sm' : 'default'}
             variant='outline'
-            onClick={() => setDialog('withdraw')}
+            onClick={() => setDialog(takeBack)}
           >
-            <Undo2Icon data-icon='inline-start' />
-            {t('approvals.actions.withdraw')}
+            {takeBack === 'cancel' ? (
+              <CircleSlashIcon data-icon='inline-start' />
+            ) : (
+              <Undo2Icon data-icon='inline-start' />
+            )}
+            {t(`approvals.actions.${takeBack}`)}
           </Button>
         ) : null}
       </>
@@ -667,10 +680,10 @@ function ApprovalPageContent({
                   {t('support.actions.edit')}
                 </DropdownMenuItem>
               ) : null}
-              {withdrawable && approval.task ? (
-                <DropdownMenuItem onClick={() => setDialog('withdraw')}>
-                  <Undo2Icon />
-                  {t('approvals.actions.withdraw')}
+              {takeBack && approval.task ? (
+                <DropdownMenuItem onClick={() => setDialog(takeBack)}>
+                  {takeBack === 'cancel' ? <CircleSlashIcon /> : <Undo2Icon />}
+                  {t(`approvals.actions.${takeBack}`)}
                 </DropdownMenuItem>
               ) : null}
               <DropdownMenuItem
@@ -765,12 +778,12 @@ function ApprovalPageContent({
                 render={<span className='flex h-10 shrink-0 items-center' />}
               >
                 <ApprovalStatusMark
-                  status={approval.status}
+                  status={approvalStatusKey(approval)}
                   className='size-5'
                 />
               </TooltipTrigger>
               <TooltipContent>
-                {t(`approvals.status.${approval.status}`)}
+                {t(`approvals.status.${approvalStatusKey(approval)}`)}
               </TooltipContent>
             </Tooltip>
           ) : undefined
@@ -888,12 +901,16 @@ function ApprovalPageContent({
             handlers={handlers}
           />
         ))}
-        <WithdrawConfirm
-          approval={approval}
-          open={dialog === 'withdraw'}
-          onClose={() => setDialog(null)}
-          handlers={handlers}
-        />
+        {(['withdraw', 'cancel'] as const).map((action) => (
+          <TakeBackConfirm
+            key={action}
+            action={action}
+            approval={approval}
+            open={dialog === action}
+            onClose={() => setDialog(null)}
+            handlers={handlers}
+          />
+        ))}
         <AlertDialog
           open={deleting !== null}
           onOpenChange={(open) => {

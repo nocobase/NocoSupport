@@ -63,6 +63,11 @@ export interface DemoApprovalDocuments {
     viewer: DemoApprovalViewer,
     requestId: string,
   ): Promise<unknown>;
+  cancel(
+    documentId: string,
+    viewer: DemoApprovalViewer,
+    requestId: string,
+  ): Promise<unknown>;
 }
 
 export interface DemoApprovalInput {
@@ -267,7 +272,7 @@ export function demoApprovals(
         }),
       );
     },
-    /** Withdraws as its applicant. */
+    /** Withdraws and cancels as its applicant: withdrawing alone hands it back to change and submit again. */
     async withdraw(
       documentId: string,
       ticketId: string,
@@ -277,6 +282,9 @@ export function demoApprovals(
       const applicant = await viewerOf(applicantId);
       await step(documentId, ticketId, at, () =>
         documents.withdraw(documentId, applicant, randomUUID()),
+      );
+      await step(documentId, ticketId, at, () =>
+        documents.cancel(documentId, applicant, randomUUID()),
       );
     },
   };

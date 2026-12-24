@@ -44,6 +44,8 @@ export interface ApprovalSummary {
   readonly id: string;
   readonly number: number;
   readonly status: ApprovalState;
+  /** Returned because its applicant withdrew it, not because an approver sent it back. */
+  readonly withdrawnToRevise: boolean;
   /** The item's key; null on a draft that has none yet. */
   readonly item: string | null;
   readonly ticket: {

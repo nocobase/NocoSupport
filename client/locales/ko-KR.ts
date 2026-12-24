@@ -2793,7 +2793,6 @@ const koKR: AppResource = {
   },
   'status.sessionExpired':
     '세션이 종료되었습니다. 계속하려면 다시 로그인하세요.',
-  'status.deniedPage': '이 페이지를 열 권한이 없습니다.',
   'auth.forgotNoMail':
     '비밀번호를 재설정하려면 이메일이 필요하지만 아직 설정되지 않았습니다. 고객은 지원을 제공하는 담당자에게, 직원은 관리자에게 비밀번호 재설정을 요청하세요.',
   'auth.identityFailed': '애플리케이션을 열 수 없습니다',
@@ -3876,7 +3875,7 @@ const koKR: AppResource = {
       approvalRejected:
         '{{actor}}님이 {{number}}({{detail}})을(를) 반려했습니다',
       approvalWithdrawn:
-        '{{actor}}님이 {{number}}({{detail}})을(를) 철회했습니다',
+        '{{actor}}님이 {{number}}({{detail}})을(를) 취소했습니다',
       approvalDetailAmount: '{{item}}, {{amount}}',
       customerActor: '{{name}}(고객)',
       customerResolved: '{{actor}}님이 해결됨으로 표시했습니다',
@@ -4622,7 +4621,8 @@ const koKR: AppResource = {
       returned: '반송됨',
       approved: '승인됨',
       rejected: '반려됨',
-      withdrawn: '철회됨',
+      withdrawnToRevise: '철회됨',
+      withdrawn: '취소됨',
       terminated: '종료됨',
     },
     items: {
@@ -4669,6 +4669,7 @@ const koKR: AppResource = {
       waiting: '{{name}}님의 결정 대기 중',
       waitingNoApprover: '결정 대기 중',
       withdrawnLine: '{{name}}님이 {{time}}에 철회함',
+      canceledLine: '{{name}}님이 {{time}}에 취소함',
       history: '기록',
       info: '세부 정보',
       reloadFailed:
@@ -4680,6 +4681,7 @@ const koKR: AppResource = {
       approve: '승인',
       reject: '반려',
       withdraw: '철회',
+      cancel: '승인 취소',
       saveDraft: '초안 저장',
       return: '반송',
     },
@@ -4715,6 +4717,11 @@ const koKR: AppResource = {
     withdrawConfirm: {
       title: '승인 "{{number}}"을(를) 철회할까요?',
       description:
+        '승인자가 더 이상 승인하거나 반려할 수 없습니다. 수정해서 다시 제출하거나 취소할 수 있습니다.',
+    },
+    cancelConfirm: {
+      title: '승인 "{{number}}"을(를) 취소할까요?',
+      description:
         '승인자가 더 이상 승인하거나 반려할 수 없고 다시 제출할 수도 없습니다. 필요하면 새 승인을 만드세요.',
     },
     delete: {
@@ -4732,6 +4739,7 @@ const koKR: AppResource = {
       approved: '"{{number}}"을(를) 승인했습니다',
       rejected: '"{{number}}"을(를) 반려했습니다',
       withdrawn: '"{{number}}"을(를) 철회했습니다',
+      canceled: '"{{number}}"을(를) 취소했습니다',
       changed: '승인이 방금 변경되어 새로 고쳤습니다.',
       linkCopied: '승인 링크를 복사했습니다',
       returned: '"{{number}}"을(를) 반송했습니다',
@@ -4769,6 +4777,7 @@ const koKR: AppResource = {
       approve: '{{actor}}님이 승인했습니다',
       reject: '{{actor}}님이 반려했습니다',
       withdraw: '{{actor}}님이 철회했습니다',
+      cancel: '{{actor}}님이 취소했습니다',
       itemChanged: '{{actor}}님이 항목을 변경했습니다: {{from}} → {{to}}',
       descriptionChanged: '{{actor}}님이 설명을 변경했습니다',
       resubmit: '{{actor}}님이 다시 제출했습니다',

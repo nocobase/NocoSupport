@@ -213,12 +213,20 @@ function ClientPageDenied({
   region,
 }: ClientRouteStateProps): ReactElement {
   const { t } = useTranslation();
-  // Application change: the template printed the technical route name here ("ticketTags"). The page is named by the
-  // same title the permission settings show it with (navigation, breadcrumb or page-permission-titles), and a page
-  // with none says so without a name rather than showing an id. See .agents/rules/shell.md.
+  // Application change: the page is named by the same title the permission settings show it with, which includes
+  // page-permission-titles, then as in the template by the title of the dialog or drawer it opens in. A page with none
+  // says so without a name. See .agents/rules/shell.md.
   const title = pagePermissionTitle(route, pagePermissionTitles);
+  const presentation = route.presentation;
   const label =
-    typeof title === 'object' ? t(title.key, { ns: title.ns }) : undefined;
+    typeof title === 'object'
+      ? t(title.key, { ns: title.ns })
+      : presentation?.title
+        ? t(presentation.title, {
+            ns: presentation.namespace ?? route.packageName,
+            defaultValue: '',
+          })
+        : undefined;
 
   return (
     <section

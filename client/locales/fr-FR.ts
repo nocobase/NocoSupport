@@ -2905,7 +2905,6 @@ const frFR: AppResource = {
   },
   'status.sessionExpired':
     'Votre session a pris fin. Reconnectez-vous pour continuer.',
-  'status.deniedPage': 'Vous n’avez pas l’autorisation d’ouvrir cette page.',
   'auth.forgotNoMail':
     'La réinitialisation d’un mot de passe nécessite l’e-mail, qui n’est pas encore configuré. Clients : demandez aux personnes qui assurent votre support. Équipe : demandez à un administrateur de réinitialiser votre mot de passe.',
   'auth.identityFailed': 'Impossible d’ouvrir l’application',
@@ -4018,7 +4017,7 @@ const frFR: AppResource = {
         '{{actor}} a soumis l’approbation {{number}} ({{detail}})',
       approvalApproved: '{{actor}} a approuvé {{number}} ({{detail}})',
       approvalRejected: '{{actor}} a rejeté {{number}} ({{detail}})',
-      approvalWithdrawn: '{{actor}} a retiré {{number}} ({{detail}})',
+      approvalWithdrawn: '{{actor}} a annulé {{number}} ({{detail}})',
       approvalDetailAmount: '{{item}}, {{amount}}',
       customerActor: '{{name}} (client)',
       customerResolved: '{{actor}} l’a marqué comme résolu',
@@ -4787,7 +4786,8 @@ const frFR: AppResource = {
       returned: 'Renvoyé',
       approved: 'Approuvé',
       rejected: 'Rejeté',
-      withdrawn: 'Retiré',
+      withdrawnToRevise: 'Retiré',
+      withdrawn: 'Annulé',
       terminated: 'Interrompu',
     },
     items: {
@@ -4839,6 +4839,7 @@ const frFR: AppResource = {
       waiting: 'En attente de {{name}}',
       waitingNoApprover: 'En attente d’une décision',
       withdrawnLine: 'Retirée par {{name}} le {{time}}',
+      canceledLine: 'Annulée par {{name}} le {{time}}',
       history: 'Historique',
       info: 'Détails',
       reloadFailed:
@@ -4850,6 +4851,7 @@ const frFR: AppResource = {
       approve: 'Approuver',
       reject: 'Rejeter',
       withdraw: 'Retirer',
+      cancel: 'Annuler l’approbation',
       saveDraft: 'Enregistrer le brouillon',
       return: 'Renvoyer',
     },
@@ -4888,6 +4890,11 @@ const frFR: AppResource = {
     withdrawConfirm: {
       title: 'Retirer l’approbation « {{number}} » ?',
       description:
+        'Elle ne pourra plus être approuvée ni rejetée. Vous pourrez la modifier et la soumettre à nouveau, ou l’annuler.',
+    },
+    cancelConfirm: {
+      title: 'Annuler l’approbation « {{number}} » ?',
+      description:
         'Elle ne pourra plus être approuvée, rejetée ni soumise à nouveau. Créez une nouvelle approbation si nécessaire.',
     },
     delete: {
@@ -4906,6 +4913,7 @@ const frFR: AppResource = {
       approved: '« {{number}} » approuvée',
       rejected: '« {{number}} » rejetée',
       withdrawn: '« {{number}} » retirée',
+      canceled: '« {{number}} » annulée',
       changed: 'L’approbation vient de changer ; elle a été actualisée.',
       linkCopied: 'Lien de l’approbation copié',
       returned: '« {{number}} » renvoyée au demandeur',
@@ -4946,6 +4954,7 @@ const frFR: AppResource = {
       approve: '{{actor}} l’a approuvée',
       reject: '{{actor}} l’a rejetée',
       withdraw: '{{actor}} l’a retirée',
+      cancel: '{{actor}} l’a annulée',
       itemChanged: '{{actor}} a changé l’objet : {{from}} → {{to}}',
       descriptionChanged: '{{actor}} a modifié la description',
       resubmit: '{{actor}} l’a soumise à nouveau',

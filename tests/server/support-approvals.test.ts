@@ -307,6 +307,49 @@ test('an approval says what happened to it and what the reader may do, to those 
   expect((await get(lead, '/approvals/new')).status).toBe(400);
 });
 
+test('one withdrawn is its applicant’s to change, submit again or cancel for good', async ({
+  testApp,
+}) => {
+  const { agent, start } = await world(testApp);
+  const id = await start(refund, true);
+  const act = async (action: string) => {
+    const answer = await send(
+      agent,
+      'POST',
+      `/approvalFlows/documents/${id}/${action}`,
+      { requestId: randomUUID() },
+    );
+    expect(answer.status).toBeLessThan(300);
+    return (await get(agent, `/approvals/${id}`)).body.data as Body;
+  };
+  const withdrawn = {
+    status: 'returned',
+    withdrawnToRevise: true,
+    decisionComment: null,
+    can: { edit: true, resubmit: true, cancel: true, withdraw: false },
+  };
+  expect(await act('withdraw')).toMatchObject(withdrawn);
+  expect(await act('resubmit')).toMatchObject({
+    status: 'running',
+    withdrawnToRevise: false,
+  });
+  expect(await act('withdraw')).toMatchObject(withdrawn);
+  const canceled = await act('cancel');
+  expect(canceled).toMatchObject({
+    status: 'withdrawn',
+    withdrawnToRevise: false,
+    can: { edit: false, resubmit: false, cancel: false },
+  });
+  expect((canceled.history as Body[]).map((entry) => entry.action)).toEqual([
+    'create',
+    'submit',
+    'withdraw',
+    'resubmit',
+    'withdraw',
+    'cancel',
+  ]);
+});
+
 test('a ticket lists its approvals to who may view it, and what only the approval tells to who may open it', async ({
   testApp,
 }) => {

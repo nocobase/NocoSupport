@@ -5,7 +5,7 @@ The pages come in twelve languages, the same twelve as NocoCRM and the plugins: 
 ## Where each language's words live
 
 - `client/locales/<tag>.ts`: the application's own copy, the same keys as `en-US.ts`, typed `AppResource`. It spreads the template's copy, as `en-US.ts` does.
-- `client/locales/template/<tag>.ts`: the template's copy (`client/locales/system/en-US.ts`: the shell, sign-in, Settings and the Database Explorer). The template ships only English and Chinese, so these files are the application's own, taken from NocoCRM's translation of the same copy, and a template upgrade leaves them alone. An upgrade that adds template keys fails the type check here until they are translated.
+- `client/locales/template/<tag>.ts`: the template's copy (`client/locales/system/en-US.ts`: the shell, sign-in, Settings and the Database Explorer). The template ships only English, Chinese and, since 3.0.0-beta.13, Japanese. These files are the application's own, taken from NocoCRM's translation of the same copy, and a template upgrade leaves them alone; the Japanese one stays in place of the template's `client/locales/system/ja-JP.ts`, so leave that file and the other `ja-JP.ts` files the template adds out when upgrading. An upgrade that adds template keys fails the type check here until they are translated.
 - `server/locales/<tag>.ts`: the server's words (in-app notification titles and the channel notifications' test message), typed `AppServerResource`.
 - `client/extensions/nocobase-file-component-ui/locales/<tag>.ts`: the file components' words.
 - The inbox's and User management's words are their plugins', which ship all twelve languages; reword one with an `overrides` block for the plugin.

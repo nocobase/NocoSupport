@@ -1,5 +1,5 @@
 diff --git a/client/pages/usage/date-range-picker.tsx b/client/pages/usage/date-range-picker.tsx
-index 48c4860..0e8d62c 100644
+index 59cc60a..27a03ae 100644
 --- a/client/pages/usage/date-range-picker.tsx
 +++ b/client/pages/usage/date-range-picker.tsx
 @@ -5,26 +5,11 @@
@@ -125,7 +125,7 @@ index 0000000..ee2cdea
 +  return <Calendar {...props} locale={calendarLocales[locale] ?? enUS} />;
 +}
 diff --git a/client/plugin.ts b/client/plugin.ts
-index fb7be22..74a1f56 100644
+index b872d29..10fbda1 100644
 --- a/client/plugin.ts
 +++ b/client/plugin.ts
 @@ -20,12 +20,11 @@
@@ -142,7 +142,7 @@ index fb7be22..74a1f56 100644
  
  import { AgentHeaderButton } from './launchers/agent-header-button.js';
  import {
-@@ -64,18 +63,6 @@ function chatRoute(chatPath: string): AppClientRoutePageDefinition {
+@@ -65,18 +64,6 @@ function chatRoute(chatPath: string): AppClientRoutePageDefinition {
    };
  }
  
@@ -238,10 +238,10 @@ index 0000000..4249576
 +declare const settings: AppClientPluginFactory;
 +export default settings;
 diff --git a/package.json b/package.json
-index e4bba6f..253bb81 100644
+index 4ff6782..fe06791 100644
 --- a/package.json
 +++ b/package.json
-@@ -315,6 +315,10 @@
+@@ -338,6 +338,10 @@
        "types": "./dist/client/config.d.ts",
        "import": "./client/config.ts"
      },

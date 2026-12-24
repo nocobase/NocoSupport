@@ -2,7 +2,7 @@ import type { SystemResource } from '../system/en-US.js';
 
 /**
  * The template's copy (`../system/en-US.ts`: the shell, the sign-in pages, shared components, the Settings pages and the
- * Database Explorer) in zh-TW. The template ships only English and Chinese, so this file is the application's own and a
+ * Database Explorer) in zh-TW. The template does not ship this language, so this file is the application's own and a
  * template upgrade leaves it alone; one that adds keys to the English fails the type check here until they are
  * translated. Taken from NocoCRM's translation of the same template copy.
  */
@@ -388,6 +388,7 @@ const system: SystemResource = {
   'routeOverlay.keepEditing': '繼續編輯',
   'routeOverlay.discard': '放棄',
   'status.deniedDescription': '你沒有存取 {{label}} 的權限。',
+  'status.deniedPage': '你沒有存取這個頁面的權限。',
   'status.routeFailedDescription':
     '無法載入 {{packageName}} 的路由 {{label}}。',
   shell: {

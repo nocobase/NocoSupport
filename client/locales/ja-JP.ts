@@ -2850,7 +2850,6 @@ const jaJP: AppResource = {
   },
   'status.sessionExpired':
     'セッションが終了しました。続けるには再度サインインしてください。',
-  'status.deniedPage': 'このページを開く権限がありません。',
   'auth.forgotNoMail':
     'パスワードのリセットにはメールが必要ですが、まだ設定されていません。顧客の方は、サポートを提供している担当者にお問い合わせください。スタッフの方は、管理者にパスワードのリセットを依頼してください。',
   'auth.identityFailed': 'アプリケーションを開けませんでした',
@@ -3935,7 +3934,7 @@ const jaJP: AppResource = {
       approvalApproved: '{{actor}} が {{number}}（{{detail}}）を承認しました',
       approvalRejected: '{{actor}} が {{number}}（{{detail}}）を却下しました',
       approvalWithdrawn:
-        '{{actor}} が {{number}}（{{detail}}）を取り下げました',
+        '{{actor}} が {{number}}（{{detail}}）を取り消しました',
       approvalDetailAmount: '{{item}}、{{amount}}',
       customerActor: '{{name}}（顧客）',
       customerResolved: '{{actor}} が解決済みにしました',
@@ -4697,7 +4696,8 @@ const jaJP: AppResource = {
       returned: '差し戻し',
       approved: '承認済み',
       rejected: '却下',
-      withdrawn: '取り下げ',
+      withdrawnToRevise: '取り下げ',
+      withdrawn: '取り消し',
       terminated: '中止',
     },
     items: {
@@ -4745,6 +4745,7 @@ const jaJP: AppResource = {
       waiting: '{{name}} の判断待ち',
       waitingNoApprover: '判断待ち',
       withdrawnLine: '{{name}} が {{time}} に取り下げ',
+      canceledLine: '{{name}} が {{time}} に取り消し',
       history: '履歴',
       info: '詳細',
       reloadFailed: '更新できませんでした。表示内容が古い可能性があります。',
@@ -4755,6 +4756,7 @@ const jaJP: AppResource = {
       approve: '承認',
       reject: '却下',
       withdraw: '取り下げ',
+      cancel: '承認を取り消す',
       saveDraft: '下書きを保存',
       return: '差し戻す',
     },
@@ -4791,6 +4793,11 @@ const jaJP: AppResource = {
     withdrawConfirm: {
       title: '承認「{{number}}」を取り下げますか？',
       description:
+        '承認者は承認も却下もできなくなります。修正して再申請するか、取り消すことができます。',
+    },
+    cancelConfirm: {
+      title: '承認「{{number}}」を取り消しますか？',
+      description:
         '承認者は承認も却下もできなくなり、再申請もできません。必要な場合は新しい承認を作成してください。',
     },
     delete: {
@@ -4808,6 +4815,7 @@ const jaJP: AppResource = {
       approved: '「{{number}}」を承認しました',
       rejected: '「{{number}}」を却下しました',
       withdrawn: '「{{number}}」を取り下げました',
+      canceled: '「{{number}}」を取り消しました',
       changed: '承認がたった今変更されたため、更新しました。',
       linkCopied: '承認のリンクをコピーしました',
       returned: '「{{number}}」を差し戻しました',
@@ -4846,6 +4854,7 @@ const jaJP: AppResource = {
       approve: '{{actor}} が承認しました',
       reject: '{{actor}} が却下しました',
       withdraw: '{{actor}} が取り下げました',
+      cancel: '{{actor}} が取り消しました',
       itemChanged: '{{actor}} が項目を変更しました：{{from}} → {{to}}',
       descriptionChanged: '{{actor}} が説明を変更しました',
       resubmit: '{{actor}} が再申請しました',

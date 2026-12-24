@@ -1,7 +1,13 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useApprovalApi } from '@nocobase/app-plugin-approvals/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { CheckIcon, CornerUpLeftIcon, Undo2Icon, XIcon } from 'lucide-react';
+import {
+  CheckIcon,
+  CircleSlashIcon,
+  CornerUpLeftIcon,
+  Undo2Icon,
+  XIcon,
+} from 'lucide-react';
 import {
   type KeyboardEvent,
   type ReactElement,
@@ -284,13 +290,18 @@ export function SubmitConfirm({
   );
 }
 
-/** Withdraw: a destructive confirmation, as one withdrawn cannot be submitted again. */
-export function WithdrawConfirm({
+/**
+ * Withdraw, which takes a waiting approval back to change it and submit it again, or Cancel, which ends one that is the
+ * applicant's already: a destructive confirmation, as it cannot be submitted again.
+ */
+export function TakeBackConfirm({
+  action,
   approval,
   open,
   onClose,
   handlers,
 }: {
+  readonly action: 'withdraw' | 'cancel';
   readonly approval: ApprovalDetail;
   readonly open: boolean;
   readonly onClose: () => void;
@@ -301,6 +312,8 @@ export function WithdrawConfirm({
   const { outcome, fire, check } = useApprovalAction(approval);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<'failed' | 'forbidden' | 'session'>();
+  const canceling = action === 'cancel';
+  const TakeBackIcon = canceling ? CircleSlashIcon : Undo2Icon;
 
   async function run(input: ActionInput): Promise<void> {
     if (busy) return;
@@ -310,7 +323,7 @@ export function WithdrawConfirm({
       const result = await fire(input);
       if (result === undefined) return;
       onClose();
-      handlers.onDone('withdraw');
+      handlers.onDone(action);
     } catch (error: unknown) {
       const status = statusOf(error);
       if (status === 404) {
@@ -339,12 +352,12 @@ export function WithdrawConfirm({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {t('approvals.withdrawConfirm.title', {
+            {t(`approvals.${action}Confirm.title`, {
               number: titleOf(approval, format),
             })}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {t('approvals.withdrawConfirm.description')}
+            {t(`approvals.${action}Confirm.description`)}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <UnknownOutcome
@@ -354,7 +367,7 @@ export function WithdrawConfirm({
           onReleased={(result) => {
             if (result === 'committed') {
               onClose();
-              handlers.onDone('withdraw');
+              handlers.onDone(action);
             }
           }}
         />
@@ -364,22 +377,17 @@ export function WithdrawConfirm({
             {t('actions.cancel')}
           </AlertDialogCancel>
           <Button
-            variant='destructive'
+            variant={canceling ? 'destructive' : 'default'}
             disabled={busy}
             focusableWhenDisabled
-            onClick={() =>
-              void run({
-                action: 'withdraw',
-                returned: approval.status === 'returned',
-              })
-            }
+            onClick={() => void run({ action })}
           >
             {busy ? (
               <Spinner data-icon='inline-start' />
             ) : (
-              <Undo2Icon data-icon='inline-start' />
+              <TakeBackIcon data-icon='inline-start' />
             )}
-            {t('approvals.actions.withdraw')}
+            {t(`approvals.actions.${action}`)}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -2,7 +2,7 @@ import type { SystemResource } from '../system/en-US.js';
 
 /**
  * The template's copy (`../system/en-US.ts`: the shell, the sign-in pages, shared components, the Settings pages and the
- * Database Explorer) in fr-FR. The template ships only English and Chinese, so this file is the application's own and a
+ * Database Explorer) in fr-FR. The template does not ship this language, so this file is the application's own and a
  * template upgrade leaves it alone; one that adds keys to the English fails the type check here until they are
  * translated. Taken from NocoCRM's translation of the same template copy.
  */
@@ -426,6 +426,7 @@ const system: SystemResource = {
   'routeOverlay.keepEditing': 'Continuer la modification',
   'routeOverlay.discard': 'Abandonner',
   'status.deniedDescription': "Vous n'êtes pas autorisé à accéder à {{label}}.",
+  'status.deniedPage': 'Vous n’avez pas l’autorisation d’ouvrir cette page.',
   'status.routeFailedDescription':
     "La route {{label}} de {{packageName}} n'a pas pu être chargée.",
   shell: {

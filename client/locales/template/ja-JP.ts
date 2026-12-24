@@ -2,9 +2,9 @@ import type { SystemResource } from '../system/en-US.js';
 
 /**
  * The template's copy (`../system/en-US.ts`: the shell, the sign-in pages, shared components, the Settings pages and the
- * Database Explorer) in ja-JP. The template ships only English and Chinese, so this file is the application's own and a
- * template upgrade leaves it alone; one that adds keys to the English fails the type check here until they are
- * translated. Taken from NocoCRM's translation of the same template copy.
+ * Database Explorer) in ja-JP. The template ships Japanese of its own since 3.0.0-beta.13; the application keeps this
+ * file, whose wording its pages already use, and a template upgrade leaves it alone; one that adds keys to the English
+ * fails the type check here until they are translated. Taken from NocoCRM's translation of the same template copy.
  */
 const system: SystemResource = {
   databaseExplorer: {
@@ -418,6 +418,7 @@ const system: SystemResource = {
   'routeOverlay.keepEditing': '編集を続ける',
   'routeOverlay.discard': '破棄',
   'status.deniedDescription': '{{label}} にアクセスする権限がありません。',
+  'status.deniedPage': 'このページを開く権限がありません。',
   'status.routeFailedDescription':
     '{{packageName}} のルート {{label}} を読み込めませんでした。',
   shell: {

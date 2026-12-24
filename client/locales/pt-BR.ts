@@ -2878,7 +2878,6 @@ const ptBR: AppResource = {
   },
   'status.sessionExpired':
     'Sua sessão terminou. Entre novamente para continuar.',
-  'status.deniedPage': 'Você não tem permissão para abrir esta página.',
   'auth.forgotNoMail':
     'Redefinir a senha exige e-mail, que ainda não está configurado. Clientes: falem com quem presta o suporte a vocês. Equipe: peça a um administrador que redefina sua senha.',
   'auth.identityFailed': 'Não foi possível abrir a aplicação',
@@ -3978,7 +3977,7 @@ const ptBR: AppResource = {
         '{{actor}} enviou a aprovação {{number}} ({{detail}})',
       approvalApproved: '{{actor}} aprovou {{number}} ({{detail}})',
       approvalRejected: '{{actor}} rejeitou {{number}} ({{detail}})',
-      approvalWithdrawn: '{{actor}} retirou {{number}} ({{detail}})',
+      approvalWithdrawn: '{{actor}} cancelou {{number}} ({{detail}})',
       approvalDetailAmount: '{{item}}, {{amount}}',
       customerActor: '{{name}} (cliente)',
       customerResolved: '{{actor}} marcou como resolvido',
@@ -4742,7 +4741,8 @@ const ptBR: AppResource = {
       returned: 'Devolvida',
       approved: 'Aprovada',
       rejected: 'Rejeitada',
-      withdrawn: 'Retirada',
+      withdrawnToRevise: 'Retirada',
+      withdrawn: 'Cancelada',
       terminated: 'Encerrada',
     },
     items: {
@@ -4790,6 +4790,7 @@ const ptBR: AppResource = {
       waiting: 'Aguardando {{name}}',
       waitingNoApprover: 'Aguardando uma decisão',
       withdrawnLine: 'Retirada por {{name}} em {{time}}',
+      canceledLine: 'Cancelada por {{name}} em {{time}}',
       history: 'Histórico',
       info: 'Detalhes',
       reloadFailed:
@@ -4801,6 +4802,7 @@ const ptBR: AppResource = {
       approve: 'Aprovar',
       reject: 'Rejeitar',
       withdraw: 'Retirar',
+      cancel: 'Cancelar aprovação',
       saveDraft: 'Salvar rascunho',
       return: 'Devolver',
     },
@@ -4838,6 +4840,11 @@ const ptBR: AppResource = {
     withdrawConfirm: {
       title: 'Retirar a aprovação "{{number}}"?',
       description:
+        'Ela não poderá mais ser aprovada nem rejeitada. Você pode alterá-la e enviá-la novamente, ou cancelá-la.',
+    },
+    cancelConfirm: {
+      title: 'Cancelar a aprovação "{{number}}"?',
+      description:
         'Ela não poderá mais ser aprovada, rejeitada nem enviada novamente. Crie outra aprovação se ainda precisar.',
     },
     delete: {
@@ -4855,6 +4862,7 @@ const ptBR: AppResource = {
       approved: '"{{number}}" aprovada',
       rejected: '"{{number}}" rejeitada',
       withdrawn: '"{{number}}" retirada',
+      canceled: '"{{number}}" cancelada',
       changed: 'A aprovação acabou de mudar; ela foi atualizada.',
       linkCopied: 'Link da aprovação copiado',
       returned: '"{{number}}" devolvida ao solicitante',
@@ -4895,6 +4903,7 @@ const ptBR: AppResource = {
       approve: '{{actor}} aprovou',
       reject: '{{actor}} rejeitou',
       withdraw: '{{actor}} retirou',
+      cancel: '{{actor}} cancelou',
       itemChanged: '{{actor}} alterou o item: {{from}} → {{to}}',
       descriptionChanged: '{{actor}} alterou a descrição',
       resubmit: '{{actor}} enviou novamente',

@@ -2953,7 +2953,6 @@ const ruRU: AppResource = {
   },
   'status.sessionExpired':
     'Ваш сеанс завершён. Войдите снова, чтобы продолжить.',
-  'status.deniedPage': 'У вас нет прав на открытие этой страницы.',
   'auth.forgotNoMail':
     'Для сброса пароля нужна почта, которая ещё не настроена. Клиентам: обратитесь к тем, кто оказывает вам поддержку. Сотрудникам: попросите администратора сбросить пароль.',
   'auth.identityFailed': 'Не удалось открыть приложение',
@@ -4071,7 +4070,7 @@ const ruRU: AppResource = {
         '{{actor}} отправляет согласование {{number}} ({{detail}})',
       approvalApproved: '{{actor}} одобряет {{number}} ({{detail}})',
       approvalRejected: '{{actor}} отклоняет {{number}} ({{detail}})',
-      approvalWithdrawn: '{{actor}} отзывает {{number}} ({{detail}})',
+      approvalWithdrawn: '{{actor}} отменяет {{number}} ({{detail}})',
       approvalDetailAmount: '{{item}}, {{amount}}',
       customerActor: '{{name}} (клиент)',
       customerResolved: '{{actor}} отмечает как решённый',
@@ -4826,7 +4825,8 @@ const ruRU: AppResource = {
       returned: 'Возвращено',
       approved: 'Одобрено',
       rejected: 'Отклонено',
-      withdrawn: 'Отозвано',
+      withdrawnToRevise: 'Отозвано',
+      withdrawn: 'Отменено',
       terminated: 'Прекращено',
     },
     items: {
@@ -4875,6 +4875,7 @@ const ruRU: AppResource = {
       waiting: 'Ожидает решения: {{name}}',
       waitingNoApprover: 'Ожидает решения',
       withdrawnLine: 'Отозвал(а) {{name}} {{time}}',
+      canceledLine: 'Отменил(а) {{name}} {{time}}',
       history: 'История',
       info: 'Сведения',
       reloadFailed:
@@ -4886,6 +4887,7 @@ const ruRU: AppResource = {
       approve: 'Одобрить',
       reject: 'Отклонить',
       withdraw: 'Отозвать',
+      cancel: 'Отменить согласование',
       saveDraft: 'Сохранить черновик',
       return: 'Вернуть',
     },
@@ -4923,6 +4925,11 @@ const ruRU: AppResource = {
     withdrawConfirm: {
       title: 'Отозвать согласование «{{number}}»?',
       description:
+        'Его больше нельзя будет одобрить или отклонить. Вы сможете изменить его и отправить снова или отменить.',
+    },
+    cancelConfirm: {
+      title: 'Отменить согласование «{{number}}»?',
+      description:
         'Его больше нельзя будет одобрить, отклонить или отправить снова. При необходимости создайте новое согласование.',
     },
     delete: {
@@ -4940,6 +4947,7 @@ const ruRU: AppResource = {
       approved: '«{{number}}» одобрено',
       rejected: '«{{number}}» отклонено',
       withdrawn: '«{{number}}» отозвано',
+      canceled: '«{{number}}» отменено',
       changed: 'Согласование только что изменилось; данные обновлены.',
       linkCopied: 'Ссылка на согласование скопирована',
       returned: '«{{number}}» возвращено заявителю',
@@ -4979,6 +4987,7 @@ const ruRU: AppResource = {
       approve: '{{actor}} одобряет',
       reject: '{{actor}} отклоняет',
       withdraw: '{{actor}} отзывает',
+      cancel: '{{actor}} отменяет',
       itemChanged: '{{actor}} меняет предмет: {{from}} → {{to}}',
       descriptionChanged: '{{actor}} меняет описание',
       resubmit: '{{actor}} отправляет повторно',

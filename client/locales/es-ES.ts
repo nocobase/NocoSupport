@@ -2885,7 +2885,6 @@ const esES: AppResource = {
   },
   'status.sessionExpired':
     'Tu sesión ha finalizado. Vuelve a iniciar sesión para continuar.',
-  'status.deniedPage': 'No tienes permiso para abrir esta página.',
   'auth.forgotNoMail':
     'Para restablecer una contraseña hace falta el correo, que aún no está configurado. Si eres cliente, pregunta a quien te presta soporte. Si eres del personal, pide a un administrador que restablezca tu contraseña.',
   'auth.identityFailed': 'No se pudo abrir la aplicación',
@@ -3986,7 +3985,7 @@ const esES: AppResource = {
         '{{actor}} envió la aprobación {{number}} ({{detail}})',
       approvalApproved: '{{actor}} aprobó {{number}} ({{detail}})',
       approvalRejected: '{{actor}} rechazó {{number}} ({{detail}})',
-      approvalWithdrawn: '{{actor}} retiró {{number}} ({{detail}})',
+      approvalWithdrawn: '{{actor}} anuló {{number}} ({{detail}})',
       approvalDetailAmount: '{{item}}, {{amount}}',
       customerActor: '{{name}} (cliente)',
       customerResolved: '{{actor}} lo marcó como resuelto',
@@ -4754,7 +4753,8 @@ const esES: AppResource = {
       returned: 'Devuelta',
       approved: 'Aprobada',
       rejected: 'Rechazada',
-      withdrawn: 'Retirada',
+      withdrawnToRevise: 'Retirada',
+      withdrawn: 'Anulada',
       terminated: 'Interrumpida',
     },
     items: {
@@ -4804,6 +4804,7 @@ const esES: AppResource = {
       waiting: 'Esperando a {{name}}',
       waitingNoApprover: 'Esperando una decisión',
       withdrawnLine: 'Retirada por {{name}} el {{time}}',
+      canceledLine: 'Anulada por {{name}} el {{time}}',
       history: 'Historial',
       info: 'Detalles',
       reloadFailed: 'No se pudo actualizar; lo que ves puede no estar al día.',
@@ -4814,6 +4815,7 @@ const esES: AppResource = {
       approve: 'Aprobar',
       reject: 'Rechazar',
       withdraw: 'Retirar',
+      cancel: 'Anular aprobación',
       saveDraft: 'Guardar borrador',
       return: 'Devolver',
     },
@@ -4851,6 +4853,11 @@ const esES: AppResource = {
     withdrawConfirm: {
       title: '¿Retirar la aprobación «{{number}}»?',
       description:
+        'Ya no se podrá aprobar ni rechazar. Puedes modificarla y enviarla de nuevo, o anularla.',
+    },
+    cancelConfirm: {
+      title: '¿Anular la aprobación «{{number}}»?',
+      description:
         'Ya no se podrá aprobar, rechazar ni enviar de nuevo. Crea otra aprobación si aún la necesitas.',
     },
     delete: {
@@ -4868,6 +4875,7 @@ const esES: AppResource = {
       approved: '«{{number}}» aprobada',
       rejected: '«{{number}}» rechazada',
       withdrawn: '«{{number}}» retirada',
+      canceled: '«{{number}}» anulada',
       changed: 'La aprobación acaba de cambiar; se ha actualizado.',
       linkCopied: 'Enlace de la aprobación copiado',
       returned: '«{{number}}» devuelta al solicitante',
@@ -4908,6 +4916,7 @@ const esES: AppResource = {
       approve: '{{actor}} la aprobó',
       reject: '{{actor}} la rechazó',
       withdraw: '{{actor}} la retiró',
+      cancel: '{{actor}} la anuló',
       itemChanged: '{{actor}} cambió el concepto: {{from}} → {{to}}',
       descriptionChanged: '{{actor}} cambió la descripción',
       resubmit: '{{actor}} la envió de nuevo',

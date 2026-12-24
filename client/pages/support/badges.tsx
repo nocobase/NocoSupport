@@ -14,6 +14,7 @@ import {
   MessageCircleQuestionIcon,
   StarIcon,
   TagIcon,
+  Undo2Icon,
 } from 'lucide-react';
 
 import { StatusBadge } from '#components/status-badge';
@@ -21,7 +22,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 import { cn } from 'cn';
 
 import type { CustomerStatus } from '../portal/types.js';
-import type { ApprovalState } from './approval-states.js';
+import type { ApprovalStatusKey } from './approval-states.js';
 import type { TaskState } from './tasks/types.js';
 import { useTicketFormat } from './tickets/format.js';
 import {
@@ -421,12 +422,13 @@ const APPROVAL_STATE_MARK = {
   draft: { icon: CircleDashedIcon, className: 'text-muted-foreground' },
   running: { icon: ClockIcon, className: 'text-primary' },
   returned: { icon: CornerUpLeftIcon, className: 'text-(--status-warning)' },
+  withdrawnToRevise: { icon: Undo2Icon, className: 'text-(--status-warning)' },
   approved: { icon: CircleCheckIcon, className: 'text-(--status-success)' },
   rejected: { icon: CircleXIcon, className: 'text-destructive' },
   withdrawn: { icon: CircleSlashIcon, className: 'text-muted-foreground' },
   terminated: { icon: CircleStopIcon, className: 'text-muted-foreground' },
 } as const satisfies Record<
-  ApprovalState,
+  ApprovalStatusKey,
   { icon: LucideIcon; className: string }
 >;
 
@@ -436,7 +438,7 @@ export function ApprovalStatusMark({
   decorative = false,
   className,
 }: {
-  readonly status: ApprovalState;
+  readonly status: ApprovalStatusKey;
   /** Beside the status in words: hidden from screen readers, which read the words. */
   readonly decorative?: boolean;
   readonly className?: string;
