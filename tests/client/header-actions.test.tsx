@@ -169,7 +169,8 @@ describe('header actions', () => {
     expect(screen.getByRole('button', { name: 'assistant' })).toBeVisible();
     expect(screen.queryByRole('button', { name: /^inbox/ })).toBeNull();
     const more = screen.getByRole('button', { name: 'More actions' });
-    expect(slotOf('settings').previousElementSibling).toContainElement(more);
+    // Placed `beforeAccount`: outside More, where the order has it.
+    expect(slotOf('settings').nextElementSibling).toContainElement(more);
     const moreBadge = more.querySelector('[data-slot="header-action-badge"]');
     expect(moreBadge).toHaveTextContent('5');
     expect(moreBadge).toHaveAttribute('data-tone', 'attention');
@@ -187,6 +188,41 @@ describe('header actions', () => {
     ).toEqual(['inbox', 'mail']);
     act(() => mail.set(undefined));
     expect(moreBadge).toHaveTextContent('3');
+  });
+
+  it.each([
+    [1280, ['demo', 'inbox', 'help', 'settings', 'Account']],
+    [390, ['demo', 'inbox', 'More', 'Account']],
+  ])(
+    'keeps Demo mode first at %i px, and the inbox out of More',
+    (width, order) => {
+      setWidth(width);
+      render(
+        <HeaderActionBar
+          actions={[
+            { ...action('demo'), placement: 'beforeAccount' },
+            action('inbox'),
+            action('help'),
+            action('settings'),
+          ]}
+        >
+          <button type='button'>Account</button>
+        </HeaderActionBar>,
+        { wrapper: I18n },
+      );
+      expect(barSequence()).toEqual(order);
+    },
+  );
+
+  it('registers Demo mode so', async () => {
+    const { headerActions } = await import('../../client/header-actions.js');
+    expect(headerActions).toContainEqual(
+      expect.objectContaining({
+        name: 'supportDemoMode',
+        order: 5,
+        placement: 'beforeAccount',
+      }),
+    );
   });
 
   it('closes More once a link inside it is followed', async () => {
@@ -546,9 +582,9 @@ describe('composed header actions', () => {
       'assistant',
       '|',
       'inbox',
+      'agent',
       '|',
       'tasks',
-      'agent',
       'Account',
     ]);
   });
@@ -563,9 +599,9 @@ describe('composed header actions', () => {
     );
     expect(barSequence()).toEqual([
       'assistant',
+      'agent',
       '|',
       'More',
-      'agent',
       'Account',
     ]);
     await userEvent.setup().click(screen.getByTestId('header-actions-more'));

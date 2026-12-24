@@ -3,7 +3,7 @@ import {
   createTestI18nRuntime,
   TestI18nProvider,
 } from '@nocobase/i18n/testing';
-import { Bot, FlaskConical, Inbox, Settings } from 'lucide-react';
+import { Bot, FlaskConical, Inbox, Settings, UserRound } from 'lucide-react';
 import { useState, type ComponentType } from 'react';
 import { createRoot } from 'react-dom/client';
 
@@ -13,7 +13,7 @@ import { LayoutHeader } from '../../client/layouts/components/layout-header';
 import enUS from '../../client/locales/en-US';
 import '../../client/styles.css';
 
-// The header's buttons in the real stylesheet: ordinary ones and one beside the account menu, their `data-slot` replaced
+// The header's buttons in the real stylesheet: Demo mode's first, ordinary ones and the account menu, their `data-slot` replaced
 // as a tooltip around a button does. `?current` marks the inbox as the current page and `?dark` uses the dark colors.
 // No backend or authentication is needed for this fixture.
 const params = new URLSearchParams(location.search);
@@ -56,12 +56,17 @@ const icon = (label: string, Icon: ComponentType, current = false) =>
     );
   };
 
+const Account = icon('Account', UserRound);
+
 createRoot(document.getElementById('root')!).render(
   <TestI18nProvider runtime={runtime}>
     <LayoutHeader className='justify-between gap-2'>
       <span className='min-w-0 truncate'>Page</span>
       <HeaderActionBar
         actions={[
+          action('demo', icon('Demo', FlaskConical), {
+            placement: 'beforeAccount',
+          }),
           action('inbox', icon('Inbox', Inbox, params.has('current')), {
             badge: () => ({ count: 120 }),
           }),
@@ -69,11 +74,10 @@ createRoot(document.getElementById('root')!).render(
           action('settings', icon('Settings', Settings), {
             badge: () => ({ count: 120 }),
           }),
-          action('demo', icon('Demo', FlaskConical), {
-            placement: 'beforeAccount',
-          }),
         ]}
-      />
+      >
+        <Account />
+      </HeaderActionBar>
     </LayoutHeader>
   </TestI18nProvider>,
 );

@@ -15,11 +15,12 @@ import { useInboxBadge } from '@nocobase/app-plugin-notification-in-app/client';
  */
 export const headerActions: readonly AppClientHeaderActionDefinition[] =
   defineHeaderActions([
-    // Demo Mode's notice and account switch (`.agents/rules/demo-data.md`), first: it renders nothing outside a public
-    // demo deployment.
+    // Demo Mode's notice and account switch (`.agents/rules/demo-data.md`), first and never inside More on a phone
+    // (`beforeAccount`): it renders nothing outside a public demo deployment.
     {
       name: 'supportDemoMode',
       order: 5,
+      placement: 'beforeAccount',
       component: DemoModeMenu,
     },
   ]);
