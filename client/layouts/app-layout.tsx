@@ -257,7 +257,12 @@ export function AppLayout({
                 collapsed sidebar, and on ⌘K / Ctrl K. */}
               <GlobalSearchProvider>
                 <AppSidebar
-                  action={<SearchBrandButton />}
+                  // System and personal settings show their title alone: no search, and no mark beside it (app-sidebar).
+                  action={
+                    inPersonalSettings || inSettings ? undefined : (
+                      <SearchBrandButton />
+                    )
+                  }
                   label={navigationLabel}
                   workspace={activeSidebarRoute?.id}
                   header={

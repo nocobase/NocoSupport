@@ -156,9 +156,6 @@ export function AppSidebar({
       {action && (isMobile || state === 'expanded') ? (
         <div className='ml-auto flex items-center'>{action}</div>
       ) : null}
-      {headerSlot && !isMobile && !collapsedDesktop ? (
-        <AppBrand compact size='sm' />
-      ) : null}
       {isMobile ? (
         <Button
           aria-label={t('navigation.close', {

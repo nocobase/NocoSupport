@@ -827,7 +827,7 @@ describe('configured shell', () => {
     expect(ai()).toHaveAttribute('aria-expanded', 'false');
     expect(link('Agents')).toBeNull();
 
-    // Search stays above the scrolling menu, while Back moves into the sidebar header beside the compact brand mark.
+    // Search stays above the scrolling menu, while Back moves into the sidebar header, alone there: no brand mark and no global search.
     const search = screen.getByRole('searchbox', { name: 'Search settings' });
     expect(menu).not.toContainElement(search);
     expect(search.closest('[data-slot="sidebar-content"]')).toBeNull();
@@ -837,12 +837,12 @@ describe('configured shell', () => {
     expect(
       back.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    const compactBrand = document.querySelector<HTMLElement>(
-      '[data-slot="sidebar-header-brand-mark"]',
-    );
-    expect(compactBrand).not.toBeNull();
-    expect(compactBrand).toHaveAttribute('href', '/');
-    expect(back.parentElement).toContainElement(compactBrand);
+    expect(
+      document.querySelector('[data-slot="sidebar-header-brand-mark"]'),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Search everything' }),
+    ).toBeNull();
     const settingsTop = search.closest('[data-slot="settings-top"]');
     expect(settingsTop).not.toBeNull();
     expect(settingsTop).not.toContainElement(back);

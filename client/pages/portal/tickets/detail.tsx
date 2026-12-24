@@ -629,6 +629,8 @@ function TicketClosure({
         <Button
           variant='outline'
           size='sm'
+          // The note around it is muted, which an outline button would take on.
+          className='text-foreground'
           nativeButton={false}
           render={<Link to={{ pathname: 'new', search: location.search }} />}
         >
