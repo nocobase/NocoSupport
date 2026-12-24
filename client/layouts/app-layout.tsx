@@ -367,7 +367,7 @@ export function AppLayout({
                         the small version's light word blurs. Where the header has less width than that, as beside the
                         Demo Mode entry on a narrow phone, the logo draws smaller rather than running under the actions,
                         as NocoCRM's does (app-brand.tsx). */}
-                      <span className='-ml-2 flex min-w-0 md:hidden'>
+                      <span className='-ml-3 flex min-w-0 md:hidden'>
                         <AppBrand />
                       </span>
                       <div className='hidden h-5 w-px shrink-0 bg-border md:block' />
