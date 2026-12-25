@@ -34,6 +34,7 @@ import {
   TICKET_TITLE_MAX,
 } from '../support/name-width.js';
 import { RequiredMark } from '../support/required-mark.js';
+import { FormFailure } from '../support/form-failure.js';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /**
@@ -281,6 +282,9 @@ function RequestForm({
       </div>
       <form noValidate onSubmit={(event) => void submit(event)}>
         <FieldGroup>
+          {errors.root && !submission.pending ? (
+            <FormFailure message={errors.root} />
+          ) : null}
           <div className='grid gap-5 sm:grid-cols-2'>
             {field('name', t('supportRequest.name'), true)}
             {field('email', t('supportRequest.email'), true, 'email', 320)}
@@ -335,8 +339,6 @@ function RequestForm({
                 {t('support.unknownOutcome.discard')}
               </Button>
             </div>
-          ) : errors.root ? (
-            <FieldError errors={[{ message: errors.root }]} />
           ) : null}
           <Button
             type='submit'

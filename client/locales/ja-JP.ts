@@ -695,7 +695,6 @@ const jaJP: AppResource = {
     removed: '{{title}} を削除しました',
     syncStarted: '{{title}} を同期中',
     busy: 'このソースは同期中です。完了してから再試行してください。',
-    required: '名前とアドレスを入力してください。',
     invalidUrl: 'http または https のアドレスを入力してください。',
     removeTitle: '{{title}} を削除しますか？',
     removeDescription: 'エージェントはすぐにこのページを使わなくなります。',

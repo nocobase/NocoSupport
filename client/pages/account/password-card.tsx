@@ -23,6 +23,7 @@ import {
 import { Input } from '#components/ui/input';
 import { Spinner } from '#components/ui/spinner';
 
+import { useSettingsLeave } from '../settings/hooks.js';
 import { RequiredMark } from '../support/required-mark.js';
 
 const MIN = 8;
@@ -55,6 +56,7 @@ export function PasswordCard({
   const [failure, setFailure] = useState<string>();
   const [saving, setSaving] = useState(false);
   const currentRef = useRef<HTMLInputElement>(null);
+  const leave = useSettingsLeave(Boolean(current || next || confirm), saving);
 
   const check = (values: {
     readonly current: string;
@@ -244,6 +246,7 @@ export function PasswordCard({
           {saving ? t('portal.password.saving') : t('portal.password.save')}
         </Button>
       </CardFooter>
+      {leave.dialog}
     </Card>
   );
 }

@@ -1836,6 +1836,8 @@ function ConnectionEditor({
         void save();
       }}
     >
+      {/* Above the first field, where it is seen first; Save is at the card's foot, so it takes the focus. */}
+      {errors.root ? <SaveFailure message={errors.root} /> : null}
       <CapabilitySwitches
         declared={declared}
         form={form}
@@ -1872,9 +1874,6 @@ function ConnectionEditor({
         ) : mode === 'edit' ? (
           <p className='text-sm text-muted-foreground'>{t('form.noForm')}</p>
         ) : null}
-        {errors.root ? (
-          <FieldError errors={[{ message: errors.root }]} />
-        ) : null}
       </FieldGroup>
     </form>
   );
@@ -1902,6 +1901,19 @@ function ConnectionEditor({
     </div>
   );
   return <>{frame(formElement, actions)}</>;
+}
+
+/** Why the connection was not saved; it takes the focus as it appears, so it is brought into view. */
+function SaveFailure({ message }: { readonly message: string }): ReactElement {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.focus();
+  }, []);
+  return (
+    <div ref={ref} tabIndex={-1} className='mb-6 outline-none'>
+      <FieldError errors={[{ message }]} />
+    </div>
+  );
 }
 
 function sameList(left: readonly string[], right: readonly string[]): boolean {

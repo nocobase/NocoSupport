@@ -17,6 +17,7 @@ import {
   renderSupport,
   type Grants,
 } from '../helpers/support-client.js';
+import { expectFailureAbove } from '../helpers/form-failure.js';
 
 // System settings › Business › Ticket push, against server/routes/support/channel-notifications.ts.
 
@@ -532,4 +533,22 @@ it('confirms a newly created rule after losing its response', async () => {
     await screen.findByText(enUS.support.unknownOutcome.found),
   ).toBeTruthy();
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});
+
+it('says a rule that was not saved above its fields', async () => {
+  rules = [rule('r-1', bot, '100000000000000001')];
+  patchRule = () => apiError(400);
+  await render('/settings/channel-notifications/r-1/edit');
+  const dialog = await screen.findByRole('dialog', { name: copy.editTitle });
+  await within(dialog).findByText(copy.events.ticketCreated);
+  await chooseChannel(dialog, '#staff');
+  await userEvent.click(
+    screen.getByRole('button', { name: enUS.actions.save }),
+  );
+  expectFailureAbove(
+    await screen.findByText(enUS.supportEdit.saveFailed),
+    within(dialog).getByRole('combobox', {
+      name: new RegExp(copy.form.event, 'u'),
+    }),
+  );
 });

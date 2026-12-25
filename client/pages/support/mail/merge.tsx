@@ -14,6 +14,8 @@ import type { TicketPageOutletContext } from '../tickets/types.js';
 import { usePendingOutcome } from '../use-pending-outcome.js';
 import { UnknownOutcome } from '../unknown-outcome.js';
 import { MailFailure } from './shared.js';
+import { FormFailure } from '../form-failure.js';
+import { RequiredMark } from '../required-mark.js';
 
 const MERGE_FORM_ID = 'mail-merge-form';
 export default function MergeTicketPage() {
@@ -107,8 +109,16 @@ function MergeForm({ onBusy }: { onBusy: (v: boolean) => void }) {
         }}
         onReleased={() => undefined}
       />
+      {error ? (
+        <FormFailure>
+          <MailFailure error={error} />
+        </FormFailure>
+      ) : null}
       <Field>
-        <FieldLabel htmlFor='mail-merge-target'>{t('mail.target')}</FieldLabel>
+        <FieldLabel htmlFor='mail-merge-target'>
+          {t('mail.target')}
+          <RequiredMark />
+        </FieldLabel>
         <RemotePicker
           id='mail-merge-target'
           path='tickets'
@@ -130,7 +140,6 @@ function MergeForm({ onBusy }: { onBusy: (v: boolean) => void }) {
           }
         />
       </Field>
-      <MailFailure error={error} />
       <div className='flex justify-end gap-2'>
         <Button
           type='button'

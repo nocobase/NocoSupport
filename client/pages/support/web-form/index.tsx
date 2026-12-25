@@ -7,12 +7,10 @@ import { Link, useHref, useSearchParams } from 'react-router';
 
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { markFormSaved } from '#components/discard-guard';
 import { Button } from '#components/ui/button';
 import {
   Field,
   FieldDescription,
-  FieldError,
   FieldGroup,
   FieldLabel,
 } from '#components/ui/field';
@@ -41,6 +39,8 @@ import {
   settingsPage,
 } from '../settings-layout.js';
 import { TableSkeleton } from '../skeletons.js';
+import { FormFailure } from '../form-failure.js';
+import { useSettingsLeave } from '../../settings/hooks.js';
 
 interface Setting {
   readonly version: number;
@@ -199,25 +199,41 @@ function Form({
   );
   // Every language's text, as shipped until someone changes one.
   const [acks, setAcks] = useState(setting.values.acks ?? {});
-  // Each card saves what it shows, and says beside its Save why it did not.
+  // What was last saved, so a change is told apart from it; the page's own copy comes a moment later.
+  const [saved, setSaved] = useState({
+    enabled,
+    mailboxId,
+    acknowledge,
+    acks,
+  });
+  // Each card saves what it shows, and says over its fields why it did not.
   const [errors, setErrors] = useState<Partial<Record<Card, string>>>({});
   const [busy, setBusy] = useState<Card | null>(null);
   const [search, setSearch] = useSearchParams();
   const tab: Card = search.get('tab') === 'ack' ? 'ack' : 'form';
+  // Either card with changes asks before the page, or the drawer it is in, is left; both stay mounted between the tabs.
+  const leave = useSettingsLeave(
+    JSON.stringify(saved) !==
+      JSON.stringify({ enabled, mailboxId, acknowledge, acks }),
+    busy !== null,
+    undefined,
+    undefined,
+    { withinPage: true },
+  );
 
-  async function save(card: Card, form: HTMLFormElement): Promise<void> {
-    const saved = setting.values;
+  async function save(card: Card): Promise<void> {
+    const stored = setting.values;
     const values =
       card === 'form'
         ? {
             enabled,
             mailboxId,
-            acknowledge: saved.acknowledge ?? true,
-            acks: saved.acks ?? {},
+            acknowledge: stored.acknowledge ?? true,
+            acks: stored.acks ?? {},
           }
         : {
-            enabled: saved.enabled,
-            mailboxId: saved.mailboxId,
+            enabled: stored.enabled,
+            mailboxId: stored.mailboxId,
             acknowledge,
             acks,
           };
@@ -236,8 +252,11 @@ function Form({
         json: { version: setting.version, values },
       });
       toaster.show({ type: 'success', title: t('webForm.saved') });
-      // Saved: closing the drawer it may be in does not ask about this card; the other still counts.
-      markFormSaved(form);
+      // Saved: leaving does not ask about this card; the other still counts.
+      setSaved((current) => ({
+        ...current,
+        ...(card === 'form' ? { enabled, mailboxId } : { acknowledge, acks }),
+      }));
       onSaved();
     } catch (failure: unknown) {
       failed(
@@ -254,26 +273,22 @@ function Form({
     }
   }
 
-  // Its Save, and beside it why it did not save.
+  const failure = (card: Card) =>
+    errors[card] ? <FormFailure message={errors[card]} /> : null;
   const saveRow = (card: Card) =>
-    editable || errors[card] ? (
-      <div className='flex flex-wrap items-center gap-3'>
-        {editable ? (
-          <Button type='submit' disabled={busy !== null}>
-            {busy === card ? <Spinner data-icon='inline-start' /> : null}
-            {t('webForm.save')}
-          </Button>
-        ) : null}
-        {errors[card] ? (
-          <FieldError className='w-auto' errors={[{ message: errors[card] }]} />
-        ) : null}
+    editable ? (
+      <div>
+        <Button type='submit' disabled={busy !== null}>
+          {busy === card ? <Spinner data-icon='inline-start' /> : null}
+          {t('webForm.save')}
+        </Button>
       </div>
     ) : null;
   const submit =
     (card: Card) =>
     (event: FormEvent<HTMLFormElement>): void => {
       event.preventDefault();
-      void save(card, event.currentTarget);
+      void save(card);
     };
 
   return (
@@ -307,6 +322,7 @@ function Form({
       </TabsList>
       <TabsContent value='form' keepMounted>
         <form noValidate className={settingsCard} onSubmit={submit('form')}>
+          {failure('form')}
           <FieldGroup className={twoColumnFields}>
             {/* Whether it is open first: the rest is what it needs and where it is. */}
             <Field orientation='horizontal'>
@@ -373,6 +389,7 @@ function Form({
       </TabsContent>
       <TabsContent value='ack' keepMounted>
         <form noValidate className={settingsCard} onSubmit={submit('ack')}>
+          {failure('ack')}
           <FieldGroup>
             {/* As a chat channel's preset replies: the switch in the text's own label, the text greyed while it is off. */}
             <AckEditor
@@ -396,6 +413,7 @@ function Form({
           {saveRow('ack')}
         </form>
       </TabsContent>
+      {leave.dialog}
     </Tabs>
   );
 }

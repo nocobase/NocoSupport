@@ -70,6 +70,7 @@ import { mailText, mailTitle } from './body.js';
 import { MailReasonBadge } from './reason-badge.js';
 import { senderRules } from './ignored-senders.js';
 import { FullBodyNotice, RefusedFilesNotice } from './full-body.js';
+import { FormFailure } from '../form-failure.js';
 // Labels beside their values, the same columns for the facts and the claim form so everything lines up, each label
 // on its value's first line; one column on a phone. The facts are read, so their rows are as tall as their text; the
 // form's are at least as tall as a field (FORM_ROWS).
@@ -1003,6 +1004,11 @@ function MailClaimForm({
         {t('mail.claim')}
       </h2>
       {/* The same two columns as the facts above: labels on the left, every control in the second column. */}
+      {error ? (
+        <FormFailure>
+          <MailFailure error={error} />
+        </FormFailure>
+      ) : null}
       <div className={`${GRID} ${FORM_ROWS}`}>
         <ClaimTicketFields model={model} />
         <ContactClaimFields
@@ -1011,12 +1017,6 @@ function MailClaimForm({
           known={Boolean(model.known)}
           busy={busy || outcome.unknown}
         />
-        {/* Only when there is one: an empty cell would still take a row. */}
-        {error ? (
-          <div className='sm:col-span-2'>
-            <MailFailure error={error} />
-          </div>
-        ) : null}
         {/* The claim's decisions on one row in the fields' column, a field's spacing under the last field. */}
         <div className='flex flex-wrap gap-2 sm:col-start-2'>
           <Button

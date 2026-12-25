@@ -705,7 +705,6 @@ const deDE: AppResource = {
     removed: '{{title}} entfernt',
     syncStarted: '{{title}} wird synchronisiert',
     busy: 'Diese Quelle wird gerade synchronisiert. Versuchen Sie es danach erneut.',
-    required: 'Geben Sie einen Namen und eine Adresse an.',
     invalidUrl: 'Geben Sie eine http- oder https-Adresse an.',
     removeTitle: '{{title}} entfernen?',
     removeDescription: 'Der Agent verwendet ihre Seiten sofort nicht mehr.',

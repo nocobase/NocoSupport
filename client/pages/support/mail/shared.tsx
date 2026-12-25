@@ -19,6 +19,7 @@ import {
 } from '#components/ui/select';
 import { reasonOf, statusOf } from '../errors.js';
 import { MissingRequiredContext } from './required-fields.js';
+import { RequiredMark } from '../required-mark.js';
 
 export function TextField({
   label,
@@ -44,7 +45,10 @@ export function TextField({
     useContext(MissingRequiredContext) && required && !disabled && value === '';
   return (
     <Field data-invalid={missing || undefined}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <FieldLabel htmlFor={id}>
+        {label}
+        {required ? <RequiredMark /> : null}
+      </FieldLabel>
       <Input
         id={id}
         type={type}

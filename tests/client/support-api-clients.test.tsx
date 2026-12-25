@@ -13,6 +13,7 @@ import {
   renderSupport,
   type Grants,
 } from '../helpers/support-client.js';
+import { expectFailureAbove } from '../helpers/form-failure.js';
 
 afterEach(cleanup);
 
@@ -452,4 +453,23 @@ it('shows a webhook read-only to who may only read', async () => {
   expect(url).toHaveProperty('disabled', true);
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Send a test' })).toBeNull();
+});
+
+it('says a webhook that was not saved above its fields', async () => {
+  const user = userEvent.setup();
+  await setup(
+    manager,
+    [client],
+    (call) =>
+      deliveries(call) ?? (call.method === 'PUT' ? apiError(500) : undefined),
+    HOOK_ROUTE,
+  );
+  await screen.findByRole('button', { name: 'Save' });
+  const address = screen.getByLabelText(/Receiving address/);
+  await user.type(address, 'https://hooks.acme.test/in');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  expectFailureAbove(
+    await screen.findByText(enUS.supportEdit.saveFailed),
+    address,
+  );
 });

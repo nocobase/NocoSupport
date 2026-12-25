@@ -686,7 +686,6 @@ const viVN: AppResource = {
     removed: 'Đã gỡ {{title}}',
     syncStarted: 'Đang đồng bộ {{title}}',
     busy: 'Nguồn này đang đồng bộ. Hãy thử lại khi hoàn tất.',
-    required: 'Nhập tên và địa chỉ.',
     invalidUrl: 'Nhập địa chỉ http hoặc https.',
     removeTitle: 'Gỡ bỏ {{title}}?',
     removeDescription:

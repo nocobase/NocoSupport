@@ -28,6 +28,7 @@ import { RequiredMark } from '../required-mark.js';
 import { TableSkeleton } from '../skeletons.js';
 import type { Named } from '../types.js';
 import type { ImGroup, ImOutletContext } from './types.js';
+import { FormFailure } from '../form-failure.js';
 
 const FORM_ID = 'im-binding-form';
 
@@ -170,6 +171,7 @@ function BindingForm({
       }}
     >
       <FieldGroup>
+        {errors.root ? <FormFailure message={errors.root} /> : null}
         <FieldDescription>
           {t(personal ? 'imChannel.bindHintPerson' : 'imChannel.bindHint')}
         </FieldDescription>
@@ -224,9 +226,6 @@ function BindingForm({
             errors={[errors.contact ? { message: errors.contact } : undefined]}
           />
         </Field>
-        {errors.root ? (
-          <FieldError errors={[{ message: errors.root }]} />
-        ) : null}
         {busy ? <Spinner /> : null}
       </FieldGroup>
     </FeedbackForm>

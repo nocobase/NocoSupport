@@ -47,6 +47,7 @@ import { ServiceEnabledBadge } from '../badges.js';
 import type { Service } from '../types.js';
 import { ServiceForm } from './service-form.js';
 import { useServiceFormat } from './use-service-format.js';
+import { ConfirmAction } from '../../settings/shared.js';
 
 const PRIORITIES = ['urgent', 'high', 'normal', 'low'] as const;
 const KINDS = ['firstResponse', 'nextResponse', 'resolution'] as const;
@@ -91,6 +92,8 @@ export function ServiceCard({
   const [editing, setEditing] = useState(!service);
   const [dirty, setDirty] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  // Cancel with unsaved changes asks first, in the words the page asks in when it is left.
+  const [discarding, setDiscarding] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
 
   const cardKey = service?.id ?? 'new';
@@ -120,6 +123,7 @@ export function ServiceCard({
   }
 
   function stopEditing(): void {
+    setDiscarding(false);
     setDirty(false);
     if (service) setEditing(false);
     else onCancelNew?.();
@@ -237,7 +241,7 @@ export function ServiceCard({
                   type='button'
                   variant='outline'
                   disabled={submitting}
-                  onClick={stopEditing}
+                  onClick={() => (dirty ? setDiscarding(true) : stopEditing())}
                 >
                   {t('actions.cancel')}
                 </Button>
@@ -324,6 +328,18 @@ export function ServiceCard({
           ) : null}
         </div>
       </CollapsibleContent>
+      {discarding ? (
+        <ConfirmAction
+          open
+          title={t('services.discard.title')}
+          description={t('services.discard.description')}
+          confirmLabel={t('services.discard.confirm')}
+          cancelLabel={t('services.discard.cancel')}
+          busy={false}
+          onCancel={() => setDiscarding(false)}
+          onConfirm={stopEditing}
+        />
+      ) : null}
     </Collapsible>
   );
 }

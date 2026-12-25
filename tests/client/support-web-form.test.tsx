@@ -1,7 +1,7 @@
 import type { ApiCall } from '@nocobase/app-testing/client';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Route, Routes } from 'react-router';
+import { Link, Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
@@ -9,11 +9,13 @@ import FormRequestDetailPage from '../../client/pages/support/form-requests/deta
 import FormRequestsPage from '../../client/pages/support/form-requests/index.js';
 import WebFormPage from '../../client/pages/support/web-form/index.js';
 import SupportRequestPage from '../../client/pages/support-request/index.js';
+import { RouteLeaveBoundary } from '../../client/routing/route-leave-boundary.js';
 import {
   apiError,
   renderSupport,
   type Grants,
 } from '../helpers/support-client.js';
+import { expectFailureAbove } from '../helpers/form-failure.js';
 
 afterEach(cleanup);
 
@@ -113,7 +115,10 @@ it('keeps what was written when too much has come in', async () => {
   await user.type(screen.getByLabelText(/Subject/), 'Printer');
   await user.type(screen.getByLabelText(/How can we help/), 'It jams');
   await user.click(screen.getByRole('button', { name: 'Send' }));
-  expect(await screen.findByText(/Too many requests/)).toBeTruthy();
+  expectFailureAbove(
+    await screen.findByText(/Too many requests/),
+    screen.getByLabelText(/Your name/),
+  );
   expect(
     (screen.getByLabelText(/How can we help/) as HTMLTextAreaElement).value,
   ).toBe('It jams');
@@ -382,9 +387,10 @@ it('keeps a new contact ready to retry when the mailbox is unavailable', async (
   await user.type(name, 'Casey');
   const convert = screen.getByRole('button', { name: 'Create ticket' });
   await user.click(convert);
-  expect(
+  expectFailureAbove(
     await screen.findByText(enUS.formRequests.mailboxUnavailable),
-  ).toBeVisible();
+    name,
+  );
   expect(posted(api, 'formRequests/r1/convert')).toEqual({
     companyId: 'co1',
     name: 'Casey',
@@ -515,4 +521,67 @@ it('locks simultaneous sends and waits for explicit recovery after a lost respon
   await userEvent.click(send);
   expect(await screen.findByText('Thanks, we have your request')).toBeTruthy();
   expect(writes).toBe(2);
+});
+
+it('asks before leaving a changed form, not between its tabs nor once it is saved', async () => {
+  const user = userEvent.setup();
+  let refuse = true;
+  const api = vi.fn((call: ApiCall) => {
+    if (call.path === 'supportSettings/webForm') {
+      if (call.method === 'PUT' && refuse) return apiError(400);
+      return {
+        data: {
+          key: 'webForm',
+          version: 2,
+          values: { enabled: false, mailboxId: 'm1' },
+        },
+      };
+    }
+    if (call.path === 'supportWebForm/mailboxes')
+      return {
+        data: [{ id: 'm1', address: 'help@acme.test', displayName: 'Help' }],
+      };
+    return new Response(null, { status: 404 });
+  });
+  await renderSupport(
+    <RouteLeaveBoundary hidden={false}>
+      <Link to='/elsewhere'>Elsewhere</Link>
+      <Routes>
+        <Route path='/settings/web-form' element={<WebFormPage />} />
+        <Route path='/elsewhere' element={<p>Another page</p>} />
+      </Routes>
+    </RouteLeaveBoundary>,
+    { api, grants: manager, route: '/settings/web-form' },
+  );
+  const open = await screen.findByRole('switch', {
+    name: enUS.webForm.enabled,
+  });
+  await user.click(open);
+
+  // The tabs are in the address, and both stay mounted: nothing is lost, so nothing is asked.
+  await user.click(screen.getByRole('tab', { name: enUS.webForm.acknowledge }));
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  await user.click(screen.getByRole('tab', { name: enUS.webForm.formCard }));
+
+  await user.click(screen.getByRole('link', { name: 'Elsewhere' }));
+  await user.click(
+    within(await screen.findByRole('alertdialog')).getByRole('button', {
+      name: enUS.settings.cancel,
+    }),
+  );
+  expect(screen.queryByText('Another page')).toBeNull();
+  expect(open).toBeChecked();
+
+  const save = screen.getAllByRole('button', { name: 'Save' })[0]!;
+  await user.click(save);
+  expectFailureAbove(
+    await screen.findByText(enUS.supportEdit.saveFailed),
+    open,
+  );
+  refuse = false;
+  await user.click(save);
+  await screen.findByText(enUS.webForm.saved);
+  await user.click(screen.getByRole('link', { name: 'Elsewhere' }));
+  expect(await screen.findByText('Another page')).toBeTruthy();
+  expect(screen.queryByRole('alertdialog')).toBeNull();
 });

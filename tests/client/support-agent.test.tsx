@@ -1,6 +1,7 @@
 import type { ApiCall } from '@nocobase/app-testing/client';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Link, Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
@@ -12,6 +13,7 @@ import {
   renderSupport,
   type Grants,
 } from '../helpers/support-client.js';
+import { expectFailureAbove } from '../helpers/form-failure.js';
 
 afterEach(cleanup);
 
@@ -946,4 +948,42 @@ it('offers investigating new tickets among the capabilities, on unless turned of
       api.mock.calls.find(([call]) => call.method === 'PUT')?.[0].json,
     ).toMatchObject({ values: { investigation: 'off' } }),
   );
+});
+
+it('asks before leaving with a change not saved, and says a failed save above the fields', async () => {
+  const model = { modelService: 'deepseek', model: 'deepseek-chat' };
+  renderSupport(
+    <>
+      <Link to='/elsewhere'>Elsewhere</Link>
+      <Routes>
+        <Route path='/agent-settings' element={<AgentSettingsPage />} />
+        <Route path='/elsewhere' element={<p>Another page</p>} />
+      </Routes>
+    </>,
+    {
+      api: settingsApi(
+        { enabled: true, model },
+        { onSave: () => apiError(400) },
+      ),
+      grants: lead,
+      route: '/agent-settings',
+    },
+  );
+  const user = userEvent.setup();
+  const box = await screen.findByRole('textbox', { name: copy.background });
+  await user.type(box, 'We sell printers.');
+  await user.click(
+    card(copy.sections.basics).getByRole('button', { name: copy.save }),
+  );
+  expectFailureAbove(
+    await screen.findByText(enUS.supportEdit.saveFailed),
+    card(copy.sections.basics).getAllByRole('combobox')[0]!,
+  );
+  await user.click(screen.getByRole('link', { name: 'Elsewhere' }));
+  const question = within(await screen.findByRole('alertdialog'));
+  expect(screen.queryByText('Another page')).toBeNull();
+  await user.click(
+    question.getByRole('button', { name: enUS.settings.confirm }),
+  );
+  expect(await screen.findByText('Another page')).toBeTruthy();
 });

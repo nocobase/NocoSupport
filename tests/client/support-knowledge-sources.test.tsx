@@ -228,13 +228,21 @@ it('adds a source and starts a sync now', async () => {
   await userEvent.click(
     within(dialog).getByRole('button', { name: copy.save }),
   );
-  expect(await within(dialog).findByText(copy.required)).toBeInTheDocument();
+  // Each empty field says so under itself, and the first has the focus.
+  expect(
+    await within(dialog).findAllByText(enUS.formFeedback.required),
+  ).toHaveLength(2);
+  await waitFor(() =>
+    expect(
+      within(dialog).getByLabelText(`${copy.fields.title}*`),
+    ).toHaveFocus(),
+  );
   await userEvent.type(
-    within(dialog).getByLabelText(copy.fields.title),
+    within(dialog).getByLabelText(`${copy.fields.title}*`),
     'Guides',
   );
   await userEvent.type(
-    within(dialog).getByLabelText(copy.fields.url),
+    within(dialog).getByLabelText(`${copy.fields.url}*`),
     'https://guides.example.com/sitemap.xml',
   );
   await userEvent.type(
@@ -338,7 +346,7 @@ it('shows a source being synced locked in its drawer', async () => {
   expect(
     await within(drawer).findByText(copy.lockedWhileSyncing),
   ).toBeInTheDocument();
-  expect(within(drawer).getByLabelText(copy.fields.title)).toBeDisabled();
+  expect(within(drawer).getByLabelText(`${copy.fields.title}*`)).toBeDisabled();
   expect(
     within(drawer).getByRole('button', { name: copy.save }),
   ).toBeDisabled();

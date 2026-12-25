@@ -52,6 +52,7 @@ import {
   type WebhookDelivery,
   type WebhookEvent,
 } from './types.js';
+import { FormFailure } from '../form-failure.js';
 
 const FORM_ID = 'api-client-webhook-form';
 
@@ -276,6 +277,7 @@ function WebhookPanel({
         }}
       >
         <FieldGroup>
+          {errors.root ? <FormFailure message={errors.root} /> : null}
           <FieldDescription>
             {t('apiClients.webhook.description')}
           </FieldDescription>
@@ -318,6 +320,7 @@ function WebhookPanel({
           <FieldSet>
             <FieldLegend variant='label'>
               {t('apiClients.webhook.events')}
+              <RequiredMark />
             </FieldLegend>
             <div className='flex flex-col gap-2'>
               {WEBHOOK_EVENTS.map((event) => (
@@ -359,9 +362,6 @@ function WebhookPanel({
               {t('apiClients.webhook.enabled')}
             </FieldLabel>
           </Field>
-          {errors.root ? (
-            <FieldError errors={[{ message: errors.root }]} />
-          ) : null}
           {editable ? (
             <div className='flex flex-wrap gap-2'>
               <Button type='submit' disabled={busy}>

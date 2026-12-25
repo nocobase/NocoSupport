@@ -38,6 +38,8 @@ import { useKnowledgeSourcesChanged } from '../live.js';
 import { FormSkeleton } from '../skeletons.js';
 import { SELECT_CONTENT } from '../tickets/filter-select.js';
 import type { Frequency, Kind, Source } from './types.js';
+import { FormFailure } from '../form-failure.js';
+import { RequiredMark } from '../required-mark.js';
 
 interface Draft {
   readonly title: string;
@@ -146,7 +148,11 @@ function SourceForm({
   );
   const [draft, setDraft] = useState<Draft>(initial);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string>();
+  const [errors, setErrors] = useState<{
+    title?: string;
+    url?: string;
+    root?: string;
+  }>({});
   const leave = useSettingsLeave(
     JSON.stringify(initial) !== JSON.stringify(draft),
     pending,
@@ -155,18 +161,28 @@ function SourceForm({
     guardRef.current = leave.guard;
   });
 
-  const set = (values: Partial<Draft>) =>
+  const set = (values: Partial<Draft>) => {
     setDraft((current) => ({ ...current, ...values }));
+    // What is being corrected no longer says it is wrong.
+    if ('title' in values)
+      setErrors((current) => ({ ...current, title: undefined }));
+    if ('url' in values)
+      setErrors((current) => ({ ...current, url: undefined }));
+  };
 
   async function submit(event: FormEvent): Promise<void> {
     event.preventDefault();
     if (pending || syncing) return;
-    if (!draft.title.trim() || !draft.url.trim()) {
-      setError(t('knowledgeSources.required'));
+    const empty = {
+      title: draft.title.trim() ? undefined : t('formFeedback.required'),
+      url: draft.url.trim() ? undefined : t('formFeedback.required'),
+    };
+    if (empty.title || empty.url) {
+      setErrors(empty);
       return;
     }
     setPending(true);
-    setError(undefined);
+    setErrors({});
     try {
       await api.request({
         path: existing
@@ -192,14 +208,17 @@ function SourceForm({
       void navigate(existing ? '../..' : '..', { relative: 'path' });
     } catch (failure: unknown) {
       const code = statusOf(failure);
-      setError(
+      setErrors(
         code === 400
-          ? t('knowledgeSources.invalidUrl')
-          : code === 403
-            ? t('support.saveError.forbidden')
-            : code === 409
-              ? t('knowledgeSources.busy')
-              : t('supportEdit.saveFailed'),
+          ? { url: t('knowledgeSources.invalidUrl') }
+          : {
+              root:
+                code === 403
+                  ? t('support.saveError.forbidden')
+                  : code === 409
+                    ? t('knowledgeSources.busy')
+                    : t('supportEdit.saveFailed'),
+            },
       );
     } finally {
       setPending(false);
@@ -210,6 +229,8 @@ function SourceForm({
     // Its own question asks before leaving with changes (`useSettingsLeave`); the values say what those are.
     <FeedbackForm
       id='knowledge-source-form'
+      // Checked here, so an empty or a wrong field says so in the form's own words, under itself.
+      noValidate
       submitting={pending}
       values={() => draft}
       savedValues={initial}
@@ -251,16 +272,22 @@ function SourceForm({
       ) : null}
       <fieldset disabled={syncing} className='contents'>
         <FieldGroup>
-          <Field>
+          {errors.root ? <FormFailure message={errors.root} /> : null}
+          <Field data-invalid={errors.title ? true : undefined}>
             <FieldLabel htmlFor='source-title'>
               {t('knowledgeSources.fields.title')}
+              <RequiredMark />
             </FieldLabel>
             <Input
               id='source-title'
+              name='title'
+              aria-required='true'
+              aria-invalid={errors.title ? true : undefined}
               value={draft.title}
               maxLength={255}
               onChange={(event) => set({ title: event.target.value })}
             />
+            {errors.title ? <FieldError>{errors.title}</FieldError> : null}
           </Field>
           <Field>
             <FieldLabel htmlFor='source-kind'>
@@ -293,12 +320,16 @@ function SourceForm({
               </SelectContent>
             </Select>
           </Field>
-          <Field>
+          <Field data-invalid={errors.url ? true : undefined}>
             <FieldLabel htmlFor='source-url'>
               {t('knowledgeSources.fields.url')}
+              <RequiredMark />
             </FieldLabel>
             <Input
               id='source-url'
+              name='url'
+              aria-required='true'
+              aria-invalid={errors.url ? true : undefined}
               type='url'
               value={draft.url}
               maxLength={2048}
@@ -312,6 +343,7 @@ function SourceForm({
             <FieldDescription>
               {t(`knowledgeSources.urlHint.${draft.kind}`)}
             </FieldDescription>
+            {errors.url ? <FieldError>{errors.url}</FieldError> : null}
           </Field>
           {draft.kind === 'sitemap' ? (
             <Field>
@@ -383,7 +415,6 @@ function SourceForm({
               {t('knowledgeSources.frequencyHint')}
             </FieldDescription>
           </Field>
-          {error ? <FieldError errors={[{ message: error }]} /> : null}
         </FieldGroup>
       </fieldset>
       {leave.dialog}

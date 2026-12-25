@@ -693,7 +693,6 @@ const idID: AppResource = {
     removed: '{{title}} dihapus',
     syncStarted: 'Menyinkronkan {{title}}',
     busy: 'Sumber ini sedang disinkronkan. Coba lagi setelah selesai.',
-    required: 'Isi nama dan alamat.',
     invalidUrl: 'Isi alamat http atau https.',
     removeTitle: 'Hapus {{title}}?',
     removeDescription: 'Agent langsung berhenti memakai halamannya.',

@@ -699,7 +699,6 @@ const esES: AppResource = {
     removed: 'Se ha quitado {{title}}',
     syncStarted: 'Sincronizando {{title}}',
     busy: 'Esta fuente se está sincronizando. Vuelve a intentarlo cuando termine.',
-    required: 'Indica un nombre y una dirección.',
     invalidUrl: 'Indica una dirección http o https.',
     removeTitle: '¿Quitar {{title}}?',
     removeDescription: 'El agente deja de usar sus páginas al instante.',

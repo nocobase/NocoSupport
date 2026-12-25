@@ -705,7 +705,6 @@ const frFR: AppResource = {
     removed: '{{title}} retiré',
     syncStarted: 'Synchronisation de {{title}}',
     busy: 'Cette source est en cours de synchronisation. Réessayez une fois celle-ci terminée.',
-    required: 'Indiquez un nom et une adresse.',
     invalidUrl: 'Indiquez une adresse http ou https.',
     removeTitle: 'Retirer {{title}} ?',
     removeDescription: 'L’Agent cesse aussitôt d’utiliser ses pages.',

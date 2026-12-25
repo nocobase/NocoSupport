@@ -37,6 +37,8 @@ import { useListData } from '#hooks/use-list-data';
 import { reasonOf, statusOf } from '../../errors.js';
 import { capabilityOfSkill } from '../capabilities.js';
 import type { EvalsOutletContext } from './index.js';
+import { FormFailure } from '../../form-failure.js';
+import { RequiredMark } from '../../required-mark.js';
 
 const FORM_ID = 'agent-eval-run-form';
 const DEFAULT_RUNS = 3;
@@ -242,12 +244,14 @@ function RunEvalForm({
         }}
       >
         <FieldGroup>
+          {errors.root ? <FormFailure message={errors.root} /> : null}
           <FieldSet data-invalid={Boolean(errors.sets)}>
             {/* Select all and Clear all stand at the row's end, both always there: each is dimmed when it would
                 change nothing, with every set chosen or with none. */}
             <div className='flex items-center justify-between gap-3'>
               <FieldLegend variant='label' className='mb-0'>
                 {t('agentEvals.runDialog.sets')}
+                <RequiredMark />
               </FieldLegend>
               <div className='flex items-center gap-3'>
                 <Button
@@ -345,6 +349,7 @@ function RunEvalForm({
             <Field data-invalid={Boolean(errors.model)}>
               <FieldLabel htmlFor={`${FORM_ID}-model`}>
                 {t('agentEvals.runDialog.model')}
+                <RequiredMark />
               </FieldLabel>
               <Select
                 value={model}
@@ -391,6 +396,7 @@ function RunEvalForm({
             <Field data-invalid={Boolean(errors.runs)}>
               <FieldLabel htmlFor={`${FORM_ID}-runs`}>
                 {t('agentEvals.runDialog.runs')}
+                <RequiredMark />
               </FieldLabel>
               <Input
                 id={`${FORM_ID}-runs`}
@@ -423,12 +429,6 @@ function RunEvalForm({
                 })
               : t('agentEvals.runDialog.cost')}
           </p>
-
-          {errors.root ? (
-            <p role='alert' className='text-sm text-destructive'>
-              {errors.root}
-            </p>
-          ) : null}
         </FieldGroup>
       </FeedbackForm>
     </>

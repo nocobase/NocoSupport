@@ -695,7 +695,6 @@ const ruRU: AppResource = {
     removed: '{{title}} удалён',
     syncStarted: 'Синхронизация {{title}}',
     busy: 'Этот источник синхронизируется. Повторите, когда синхронизация закончится.',
-    required: 'Укажите название и адрес.',
     invalidUrl: 'Укажите адрес http или https.',
     removeTitle: 'Удалить {{title}}?',
     removeDescription: 'Agent сразу перестанет использовать его страницы.',

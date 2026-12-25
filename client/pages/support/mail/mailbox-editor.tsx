@@ -169,10 +169,21 @@ function MailboxForm({
     `support-mailbox:${initial.id || 'new'}`,
   );
   const locked = busy || outcome.submission.submitting || outcome.unknown;
+  // What the connect form holds is its own; it says whether anything is typed there.
+  const [connectDirty, setConnectDirty] = useState(false);
+  // The provider's sign-in page to go to. It is opened once nothing here counts as unsaved, so the browser does not ask.
+  const [signInUrl, setSignInUrl] = useState<string>();
+  useEffect(() => {
+    if (!signInUrl) return;
+    const timer = setTimeout(() => window.location.assign(signInUrl), 0);
+    return () => clearTimeout(timer);
+  }, [signInUrl]);
   // The mail server dialog opens over this form, which stays mounted with its draft: that is not leaving.
   const dialogOpen = useOutlet() !== null;
   const leave = useSettingsLeave(
-    !dialogOpen && JSON.stringify(initial) !== JSON.stringify(draft),
+    !dialogOpen &&
+      !signInUrl &&
+      (connectDirty || JSON.stringify(initial) !== JSON.stringify(draft)),
     busy || outcome.submission.submitting,
   );
   useEffect(() => {
@@ -385,7 +396,7 @@ function MailboxForm({
           address,
           provider: provider.name,
         });
-        window.location.assign(result.data.authorizationUrl);
+        setSignInUrl(result.data.authorizationUrl);
       }
     } catch (e) {
       setError(e);
@@ -445,6 +456,7 @@ function MailboxForm({
                 void authorize(provider, address)
               }
               onCancel={() => void navigate('..')}
+              onDirtyChange={setConnectDirty}
             />
           </div>
         </Section>

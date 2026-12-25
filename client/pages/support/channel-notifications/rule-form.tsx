@@ -53,6 +53,7 @@ import {
   type ChannelNotificationRule,
   type PostableServer,
 } from './types.js';
+import { FormFailure } from '../form-failure.js';
 
 // The form of the dialogs that add a rule (`new.tsx`) and change where one posts (`edit.tsx`).
 
@@ -483,6 +484,7 @@ export function RuleForm({
         }}
       />
       <FieldGroup>
+        {errors.root ? <FormFailure message={errors.root} /> : null}
         <Field>
           <FieldLabel htmlFor={`${formId}-event`}>
             {t('channelNotifications.form.event')}
@@ -665,12 +667,6 @@ export function RuleForm({
               ]}
             />
           </Field>
-        ) : null}
-
-        {errors.root ? (
-          <p role='alert' className='text-sm text-destructive'>
-            {errors.root}
-          </p>
         ) : null}
       </FieldGroup>
     </FeedbackForm>

@@ -36,6 +36,7 @@ import { useTicketFormat } from '../tickets/format.js';
 import { ContactClaimFields, type ContactChoice } from '../contact-fields.js';
 import type { Named } from '../types.js';
 import type { FormRequestDetail } from './types.js';
+import { FormFailure } from '../form-failure.js';
 
 /** Route `/form-requests/:id`: reading one request and deciding what becomes of it. */
 
@@ -415,6 +416,7 @@ function ConvertForm({
         {t('formRequests.convert')}
       </h2>
       {/* The same two columns as the facts above: labels on the left, every control in the second column. */}
+      {error ? <FormFailure message={error} /> : null}
       <div className={`${GRID} ${FORM_ROWS}`}>
         <ContactClaimFields
           source='form'
@@ -434,12 +436,6 @@ function ConvertForm({
           setJobTitle={setJobTitle}
           otherAddress={otherAddress}
         />
-        {/* Only when there is one: an empty cell would still take a row. */}
-        {error ? (
-          <div className='sm:col-span-2'>
-            <FieldError errors={[{ message: error }]} />
-          </div>
-        ) : null}
         <div className='flex flex-wrap gap-2 sm:col-start-2'>
           <Button
             type='submit'

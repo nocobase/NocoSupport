@@ -47,6 +47,7 @@ export function ConnectForm({
   onConnect,
   onAuthorize,
   onCancel,
+  onDirtyChange,
 }: {
   readonly providers: readonly MailProviderView[];
   readonly busy: boolean;
@@ -54,6 +55,8 @@ export function ConnectForm({
   /** Signs in at the provider's page for the address typed. */
   readonly onAuthorize: (provider: MailProviderView, address: string) => void;
   readonly onCancel: () => void;
+  /** Whether anything is typed, for the drawer's leave guard; keep it stable. */
+  readonly onDirtyChange: (dirty: boolean) => void;
 }) {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -67,6 +70,13 @@ export function ConnectForm({
   // Endpoints typed by hand; null while the found ones are used.
   const [manual, setManual] = useState<ServerEndpoints | null>(null);
   const domain = domainOf(address);
+
+  const dirty = Boolean(address || password || username || manual);
+  useEffect(() => {
+    onDirtyChange(dirty);
+    // Gone (connected, or the form closed): nothing typed here is unsaved any more.
+    return () => onDirtyChange(false);
+  }, [dirty, onDirtyChange]);
 
   useEffect(() => {
     if (!domain) return;

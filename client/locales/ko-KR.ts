@@ -680,7 +680,6 @@ const koKR: AppResource = {
     removed: '{{title}}을(를) 제거했습니다',
     syncStarted: '{{title}} 동기화 중',
     busy: '이 소스는 동기화 중입니다. 끝난 뒤 다시 시도하세요.',
-    required: '이름과 주소를 입력하세요.',
     invalidUrl: 'http 또는 https 주소를 입력하세요.',
     removeTitle: '{{title}}을(를) 제거할까요?',
     removeDescription:

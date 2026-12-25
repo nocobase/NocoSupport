@@ -19,7 +19,6 @@ import { Button } from '#components/ui/button';
 import {
   Field,
   FieldDescription,
-  FieldError,
   FieldGroup,
   FieldLabel,
 } from '#components/ui/field';
@@ -52,6 +51,8 @@ import {
   type SkillPlace,
 } from './capability-facts.js';
 import { FormSkeleton } from '../skeletons.js';
+import { FormFailure } from '../form-failure.js';
+import { useSettingsLeave } from '../../settings/hooks.js';
 
 interface ModelRef {
   readonly modelService: string;
@@ -341,6 +342,11 @@ function Form({
                 : undefined),
         ),
     );
+  // Either part with changes asks before the page is left, by the menu, browser back or a reload (T3.9).
+  const leave = useSettingsLeave(
+    changed('basics') || changed('capabilities'),
+    busy !== null,
+  );
   const failed = (card: Card, message: string | undefined) =>
     setErrors((current) => ({ ...current, [card]: message }));
   /** Why a save was refused, in the reader's words. */
@@ -855,6 +861,7 @@ function Form({
           </FieldGroup>
         </CardForm>
       </div>
+      {leave.dialog}
     </>
   );
 }
@@ -886,8 +893,8 @@ function SectionHeading({
 }
 
 /**
- * A part of the page that saves its own settings: named by its title, with its error and its Save at its foot, as a
- * channel's settings card has them. Save waits for a change.
+ * A part of the page that saves its own settings: named by its title, with its error under it and its Save at its
+ * foot. Save waits for a change.
  */
 function CardForm({
   card,
@@ -921,8 +928,8 @@ function CardForm({
       }}
     >
       <SectionHeading id={titleId} title={title} />
+      {error ? <FormFailure message={error} /> : null}
       {children}
-      {error ? <FieldError errors={[{ message: error }]} /> : null}
       {editable ? (
         <div>
           <Button type='submit' disabled={busy || !changed}>

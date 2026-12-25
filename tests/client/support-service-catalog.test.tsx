@@ -525,6 +525,21 @@ describe('service form', () => {
     await userEvent.click(
       view.getByRole('button', { name: enUS.actions.cancel }),
     );
+    // What was changed is given up only once it is confirmed.
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: enUS.services.discard.cancel,
+      }),
+    );
+    expect(view.getByLabelText(/^Name/u)).toHaveValue(`${premium.name} Plus`);
+    await userEvent.click(
+      view.getByRole('button', { name: enUS.actions.cancel }),
+    );
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: enUS.services.discard.confirm,
+      }),
+    );
     await waitFor(() =>
       expect(view.queryByRole('textbox')).not.toBeInTheDocument(),
     );

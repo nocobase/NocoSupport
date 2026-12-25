@@ -1,4 +1,7 @@
-import { useNavigationGuard } from '@nocobase/app-client';
+import {
+  useNavigationGuard,
+  type NavigationAttempt,
+} from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   createContext,
@@ -35,6 +38,14 @@ export interface PageLeaveCopy {
   readonly cancelLabel?: string;
 }
 
+/**
+ * Application addition: `withinPage` lets a move that stays on the form's own path through without asking, for a page
+ * whose tabs are in the address and stay mounted, so switching one loses nothing.
+ */
+export interface PageLeaveOptions {
+  readonly withinPage?: boolean;
+}
+
 class LeaveController {
   dirty = false;
   busy = false;
@@ -52,21 +63,30 @@ class LeaveController {
 
   copy: PageLeaveCopy = { title: '', description: '' };
   onDiscard?: () => void;
+  withinPage = false;
 
   update(
     dirty: boolean,
     busy: boolean,
     onDiscard: (() => void) | undefined,
     copy: PageLeaveCopy,
+    withinPage: boolean,
   ): void {
+    this.withinPage = withinPage;
     this.dirty = dirty;
     this.busy = busy;
     this.onDiscard = onDiscard;
     this.copy = copy;
   }
 
-  guard = (): Decision => {
+  guard = (attempt?: NavigationAttempt): Decision => {
     if (this.allowed) return true;
+    if (
+      this.withinPage &&
+      attempt &&
+      attempt.destination?.pathname === this.origin
+    )
+      return true;
     if (this.busy) return false;
     if (!this.dirty) return true;
     if (!this.pending) {
@@ -142,7 +162,7 @@ class LeaveScope {
     if (!this.hidden)
       for (const entry of this.entries) if (!entry.active) this.remove(entry);
   }
-  guard = (): Decision => {
+  guard = (attempt?: NavigationAttempt): Decision => {
     const generation = this.generation;
     const remaining = [...this.entries];
     const next = (): Decision => {
@@ -153,7 +173,7 @@ class LeaveScope {
         return false;
       const entry = remaining.shift();
       if (!entry) return true;
-      const value = entry.guard();
+      const value = entry.guard(attempt);
       return typeof value === 'boolean'
         ? value && next()
         : value.then((allowed) => allowed && next());
@@ -236,11 +256,13 @@ export function usePageLeave(
   busy: boolean,
   onDiscard?: () => void,
   copy?: PageLeaveCopy,
+  options?: PageLeaveOptions,
 ) {
   const boundary = useContext(Context);
   const { t } = useTranslation();
   const location = useLocation();
   const { title, description, confirmLabel, cancelLabel } = copy ?? {};
+  const withinPage = options?.withinPage ?? false;
   const [prompt, setPrompt] = useState<Prompt>();
   // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [controller] = useState(
@@ -249,12 +271,18 @@ export function usePageLeave(
   useNavigationGuard(boundary ? () => true : controller.guard);
   useBeforeUnload(!boundary && dirty);
   useLayoutEffect(() => {
-    controller.update(dirty, busy, onDiscard, {
-      title: title ?? t('settings.discardTitle'),
-      description: description ?? t('settings.discardHint'),
-      confirmLabel,
-      cancelLabel,
-    });
+    controller.update(
+      dirty,
+      busy,
+      onDiscard,
+      {
+        title: title ?? t('settings.discardTitle'),
+        description: description ?? t('settings.discardHint'),
+        confirmLabel,
+        cancelLabel,
+      },
+      withinPage,
+    );
     boundary?.scope.changed();
   }, [
     controller,
@@ -267,6 +295,7 @@ export function usePageLeave(
     description,
     confirmLabel,
     cancelLabel,
+    withinPage,
   ]);
   useLayoutEffect(() => {
     controller.reset();
@@ -277,7 +306,8 @@ export function usePageLeave(
     return () => boundary.scope.detach(controller);
   }, [boundary, controller]);
   return {
-    guard: controller.guard,
+    // Without the attempt, for an overlay's `beforeClose`: closing is always leaving.
+    guard: (): Decision => controller.guard(),
     allow: controller.allow,
     // Rendered inside the form's overlay, where it also tells the overlay that this form asks its own question.
     dialog: (

@@ -689,7 +689,6 @@ const enUS = {
     removed: 'Removed {{title}}',
     syncStarted: 'Syncing {{title}}',
     busy: 'This source is syncing. Try again when it is done.',
-    required: 'Give a name and an address.',
     invalidUrl: 'Give an http or https address.',
     removeTitle: 'Remove {{title}}?',
     removeDescription: 'The agent stops using its pages at once.',

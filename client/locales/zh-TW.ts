@@ -642,7 +642,6 @@ const zhTW: AppResource = {
     removed: '已移除「{{title}}」',
     syncStarted: '正在同步「{{title}}」',
     busy: '這個來源正在同步，請稍後再試。',
-    required: '請填寫名稱和網址。',
     invalidUrl: '請填寫 http 或 https 網址。',
     removeTitle: '移除「{{title}}」？',
     removeDescription: 'Agent 會立即停止使用它的頁面。',

@@ -697,7 +697,6 @@ const ptBR: AppResource = {
     removed: '{{title}} removida',
     syncStarted: 'Sincronizando {{title}}',
     busy: 'Esta fonte está sincronizando. Tente novamente quando terminar.',
-    required: 'Informe um nome e um endereço.',
     invalidUrl: 'Informe um endereço http ou https.',
     removeTitle: 'Remover {{title}}?',
     removeDescription: 'O Agent deixa de usar as páginas dela na hora.',

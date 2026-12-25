@@ -20,6 +20,7 @@ import EvalRunDrawer from '../../client/pages/support/agent/evals/run-drawer.js'
 import RunEvalDialog from '../../client/pages/support/agent/evals/run.js';
 import EvalSetPage from '../../client/pages/support/agent/evals/set.js';
 import { renderSupport, type Grants } from '../helpers/support-client.js';
+import { expectFailureAbove } from '../helpers/form-failure.js';
 import { hintOf } from '../helpers/hint.js';
 
 afterEach(cleanup);
@@ -356,10 +357,9 @@ it('lets whoever may evaluate choose sets, a model and attempts, see the calls i
   expect(api.mock.calls.some(([call]) => call.method === 'POST')).toBe(false);
   expect(within(dialog).getByText(copy.runDialog.setsRequired)).toBeTruthy();
   expect(within(dialog).getByText(copy.runDialog.modelRequired)).toBeTruthy();
-  expect(within(dialog).getByLabelText(copy.runDialog.runs)).toHaveProperty(
-    'value',
-    '3',
-  );
+  expect(
+    within(dialog).getByLabelText(`${copy.runDialog.runs}*`),
+  ).toHaveProperty('value', '3');
 
   // Select all and Clear all are both there throughout, each of use only when it would change something: with
   // nothing chosen there is nothing to clear, and with every set chosen nothing left to select.
@@ -1001,4 +1001,57 @@ it("keeps a set's card to its latest evaluations and opens the rest in a drawer,
       ([call]) => call.path.endsWith('/runs') && pageOf(call) === 2,
     ),
   ).toHaveLength(1);
+});
+
+it('says an evaluation that did not start above the fields', async () => {
+  const user = userEvent.setup();
+  render(
+    vi.fn(
+      page([], (call) =>
+        call.path.startsWith('agents/models')
+          ? {
+              data: [
+                {
+                  name: 'deepseek',
+                  title: 'DeepSeek',
+                  models: [{ value: 'deepseek-chat', label: 'DeepSeek Chat' }],
+                },
+              ],
+            }
+          : call.path === 'supportSettings/agent'
+            ? {
+                data: {
+                  version: 1,
+                  values: {
+                    model: { modelService: 'deepseek', model: 'deepseek-chat' },
+                  },
+                },
+              }
+            : call.method === 'POST'
+              ? apiError(400)
+              : new Response(null, { status: 404 }),
+      ),
+    ),
+    '/agent-evals/run',
+    evaluator,
+  );
+  const dialog = await screen.findByRole('dialog', {
+    name: copy.runDialog.title,
+  });
+  const first = (await within(dialog).findAllByRole('checkbox'))[0]!;
+  if (first.getAttribute('aria-checked') !== 'true') await user.click(first);
+  await waitFor(() =>
+    expect(
+      within(dialog).getByRole('combobox', {
+        name: new RegExp(copy.runDialog.model),
+      }),
+    ).toHaveTextContent('DeepSeek Chat'),
+  );
+  await user.click(
+    within(dialog).getByRole('button', { name: copy.runDialog.start }),
+  );
+  expectFailureAbove(
+    await within(dialog).findByText(copy.runDialog.failed),
+    first,
+  );
 });

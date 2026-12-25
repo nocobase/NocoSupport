@@ -38,6 +38,7 @@ import {
   TicketMailContext,
   useTicketMailState,
 } from '../../client/pages/support/mail/ticket-mail.js';
+import { RouteLeaveBoundary } from '../../client/routing/route-leave-boundary.js';
 import enUS from '../../client/locales/en-US.js';
 import zhCN from '../../client/locales/zh-CN.js';
 
@@ -2018,7 +2019,7 @@ it('finds the servers from the address, so a mailbox connects with its address a
     }),
   );
   // Nothing else is asked for until the mailbox is connected.
-  expect(screen.getByLabelText(enUS.mail.displayName)).not.toBeVisible();
+  expect(screen.getByLabelText(`${enUS.mail.displayName}*`)).not.toBeVisible();
   const connect = screen.getByRole('button', { name: enUS.mail.connect });
   expect(connect).toBeDisabled();
   expect(
@@ -2054,11 +2055,11 @@ it('finds the servers from the address, so a mailbox connects with its address a
   ).toEqual({ name: 'help@acme.test', address: 'help@acme.test' });
   // The account just connected is chosen, and the rest of the form follows.
   await waitFor(() =>
-    expect(screen.getByLabelText(enUS.mail.displayName)).toBeVisible(),
+    expect(screen.getByLabelText(`${enUS.mail.displayName}*`)).toBeVisible(),
   );
   expect(screen.getByText('help@acme.test')).toBeInTheDocument();
   expect(screen.getByRole('switch', { name: enUS.mail.enabled })).toBeChecked();
-  await user.type(screen.getByLabelText(enUS.mail.displayName), 'Atlas');
+  await user.type(screen.getByLabelText(`${enUS.mail.displayName}*`), 'Atlas');
   expect(screen.getByRole('button', { name: enUS.actions.save })).toBeEnabled();
 });
 
@@ -2105,7 +2106,7 @@ it('comes back from signing in at the provider and carries on with the account i
   });
   // The rest of the form, for the account the sign-in connected under the same service account.
   await waitFor(() =>
-    expect(screen.getByLabelText(enUS.mail.displayName)).toBeVisible(),
+    expect(screen.getByLabelText(`${enUS.mail.displayName}*`)).toBeVisible(),
   );
   expect(screen.getByText('help@contoso.test')).toBeInTheDocument();
   expect(asked).toContain('service-9');
@@ -2271,8 +2272,11 @@ it('edits the server a mailbox connects through over its form, without asking to
     },
   });
   expect(await screen.findByText(enUS.mail.server)).toBeInTheDocument();
-  await user.clear(screen.getByLabelText(enUS.mail.displayName));
-  await user.type(screen.getByLabelText(enUS.mail.displayName), 'Unsaved');
+  await user.clear(screen.getByLabelText(`${enUS.mail.displayName}*`));
+  await user.type(
+    screen.getByLabelText(`${enUS.mail.displayName}*`),
+    'Unsaved',
+  );
   await user.click(screen.getByRole('button', { name: enUS.mail.editServer }));
   const port = await screen.findByLabelText(/^IMAP port/);
   expect(
@@ -2288,7 +2292,9 @@ it('edits the server a mailbox connects through over its form, without asking to
   expect(
     screen.queryByText(enUS.settings.discardTitle),
   ).not.toBeInTheDocument();
-  expect(screen.getByLabelText(enUS.mail.displayName)).toHaveValue('Unsaved');
+  expect(screen.getByLabelText(`${enUS.mail.displayName}*`)).toHaveValue(
+    'Unsaved',
+  );
 });
 it('says an emptied server field under it in the interface language, and saves nothing', async () => {
   const user = userEvent.setup();
@@ -2325,7 +2331,7 @@ it('says an emptied server field under it in the interface language, and saves n
   await user.click(
     await screen.findByRole('button', { name: enUS.mail.editServer }),
   );
-  const host = await screen.findByLabelText(enUS.mail.imapHost);
+  const host = await screen.findByLabelText(`${enUS.mail.imapHost}*`);
   // No browser check: the form says it, under the field, in the interface's words.
   expect(host).not.toHaveAttribute('required');
   expect(host).toHaveAttribute('aria-required', 'true');
@@ -2363,4 +2369,68 @@ it("says a ticket's channel on a tap at its top, as under the pointer", async ()
       document.querySelector('[data-slot="tooltip-content"][data-open]'),
     ).toHaveTextContent(name),
   );
+});
+
+it('asks before a new mailbox’s address and password are thrown away', async () => {
+  const user = userEvent.setup();
+  await openConnect([], {});
+  await user.type(screen.getByLabelText(/^Email address/), 'help@acme.test');
+  await user.click(screen.getByRole('button', { name: enUS.actions.cancel }));
+  const question = await screen.findByRole('alertdialog');
+  await user.click(
+    within(question).getByRole('button', { name: enUS.settings.cancel }),
+  );
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  expect(screen.getByLabelText(/^Email address/)).toHaveValue('help@acme.test');
+});
+
+it('goes to the provider’s sign-in page without the browser asking to stay', async () => {
+  const user = userEvent.setup();
+  await renderSupport(
+    <RouteLeaveBoundary hidden={false}>
+      <Pages />
+    </RouteLeaveBoundary>,
+    {
+      route: '/mailboxes/new',
+      grants,
+      api: (call) => {
+        if (call.path === 'supportMailboxes/detect')
+          return {
+            data: { kind: 'oauth', type: 'microsoft', name: 'Microsoft 365' },
+          };
+        if (call.path === 'supportMailboxes/serviceUsers')
+          return { data: { id: 'service-1', name: 'help@contoso.test' } };
+        if (call.path === 'supportMailboxes/authorize')
+          return { data: { authorizationUrl: '#signed-in' } };
+        if (call.path.startsWith('supportMailboxes/accounts'))
+          return {
+            data: {
+              accounts: [],
+              identities: [],
+              providers: [
+                {
+                  type: 'microsoft',
+                  name: 'microsoft-365',
+                  title: 'Microsoft 365',
+                  connection: 'oauth',
+                },
+              ],
+            },
+          };
+        return answers(call);
+      },
+    },
+  );
+  const asks = () =>
+    !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+  await user.type(
+    await screen.findByLabelText(/^Email address/),
+    'help@contoso.test',
+  );
+  expect(asks()).toBe(true);
+  const connect = screen.getByRole('button', { name: enUS.mail.connect });
+  await waitFor(() => expect(connect).toBeEnabled());
+  await user.click(connect);
+  await waitFor(() => expect(window.location.hash).toBe('#signed-in'));
+  expect(asks()).toBe(false);
 });

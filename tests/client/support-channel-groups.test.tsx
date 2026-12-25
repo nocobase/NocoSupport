@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import enUS from '../../client/locales/en-US.js';
 import ChannelGroupBindingPage from '../../client/pages/support/channel-groups/binding.js';
 import FeishuGroupsPage from '../../client/pages/support/channel-groups/feishu.js';
 import SlackGroupsPage from '../../client/pages/support/channel-groups/slack.js';
@@ -12,6 +13,7 @@ import WechatGroupsPage from '../../client/pages/support/channel-groups/wechat.j
 import WhatsappGroupsPage from '../../client/pages/support/channel-groups/whatsapp.js';
 import FeishuPage from '../../client/pages/support/feishu/index.js';
 import { renderSupport, type Grants } from '../helpers/support-client.js';
+import { expectFailureAbove } from '../helpers/form-failure.js';
 
 afterEach(cleanup);
 
@@ -434,4 +436,22 @@ it('lists a channel’s groups a page at a time', async () => {
   // Twenty on the first page; the rest on the next.
   expect(screen.getByText('群 20')).toBeInTheDocument();
   expect(screen.queryByText('群 21')).not.toBeInTheDocument();
+});
+
+it('says a binding that was not saved above its fields', async () => {
+  const user = userEvent.setup();
+  await setup(
+    manager,
+    {
+      slack: [{ ...slackChannel, company: { id: 'company-1', name: 'Acme' } }],
+    },
+    '/channel-groups/slack/groups/group-2/binding',
+    (call) => (call.method === 'PUT' ? apiError(400) : undefined),
+  );
+  const dialog = await screen.findByRole('dialog');
+  await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+  expectFailureAbove(
+    await screen.findByText(enUS.supportEdit.saveFailed),
+    within(dialog).getByRole('combobox', { name: /Company/ }),
+  );
 });

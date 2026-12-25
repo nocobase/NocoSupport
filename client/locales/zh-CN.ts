@@ -640,7 +640,6 @@ const zhCN: AppResource = {
     removed: '已移除“{{title}}”',
     syncStarted: '正在同步“{{title}}”',
     busy: '这个来源正在同步，请稍后再试。',
-    required: '请填写名称和地址。',
     invalidUrl: '请填写 http 或 https 地址。',
     removeTitle: '移除“{{title}}”？',
     removeDescription: 'Agent 会立即停止使用它的页面。',
