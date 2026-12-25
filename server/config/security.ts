@@ -46,6 +46,8 @@ const security: AppConfigFactory<SecurityConfig> =
       TRUSTED_PROXIES: envStrings('trustedProxies', ',', {
         description:
           'Addresses or CIDR ranges of the reverse proxies whose X-Forwarded-For names the visitor.',
+        // An empty default counts as none, which would make Studio refuse to deploy without it.
+        required: false,
       }),
     },
     validate({ frameAncestors, trustedProxies }, context) {
