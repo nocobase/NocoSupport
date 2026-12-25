@@ -165,9 +165,12 @@ export function managers(): StaffKey[] {
   return ['administrator', ...supervisors];
 }
 
-/** Who opens an approval `applicant` started: they themselves, and the managers, who read every one. */
-export function approvalReaders(applicant: StaffKey): StaffKey[] {
-  return [...new Set([...managers(), applicant])];
+/** Who opens an approval `applicant` started: they themselves and, once submitted, the managers. */
+export function approvalReaders(
+  applicant: StaffKey,
+  submitted: boolean,
+): StaffKey[] {
+  return submitted ? [...new Set([...managers(), applicant])] : [applicant];
 }
 
 /** Who holds the unrestricted set, which alone reaches the agents' skills. */

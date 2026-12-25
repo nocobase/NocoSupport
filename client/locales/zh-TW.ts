@@ -1856,10 +1856,8 @@ const zhTW: AppResource = {
     companyColumn: '公司',
     received: '收到時間',
     restore: '恢復處理',
-    restoreHint:
-      '當作剛收到的請求重新處理：電子郵件屬於既有聯絡人的直接建單，否則回到待處理。',
+    restoreHint: '回到待處理，可以再建立工單。',
     restored: '已恢復處理',
-    restoredConverted: '已恢復處理，已自動建立工單',
     state: '狀態',
     fields: {
       name: '姓名',

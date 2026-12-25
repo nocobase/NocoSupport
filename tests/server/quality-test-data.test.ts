@@ -420,8 +420,13 @@ test('builds the quality dataset at startup, matching what the API enforces', as
     ['pending', 'running'],
   ])
     expect(
-      (await send(admin, 'GET', `/approvals/${entity('approvals', key).id}`))
-        .body.data?.status,
+      (
+        await send(
+          sessions.get('agent')!,
+          'GET',
+          `/approvals/${entity('approvals', key).id}`,
+        )
+      ).body.data?.status,
     ).toBe(status);
 
   // The web form's requests: any agent sets one aside or takes it back; none becomes a ticket without a mailbox.

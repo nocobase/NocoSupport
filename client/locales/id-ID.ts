@@ -1989,10 +1989,8 @@ const idID: AppResource = {
     companyColumn: 'Perusahaan',
     received: 'Diterima',
     restore: 'Proses lagi',
-    restoreHint:
-      'Ditangani seolah baru masuk: menjadi tiket jika alamatnya milik kontak yang dikenal, kembali menunggu jika tidak.',
+    restoreHint: 'Kembali menunggu, dan dari sana dapat dijadikan tiket.',
     restored: 'Kembali menunggu',
-    restoredConverted: 'Diproses lagi: menjadi tiket',
     state: 'Status',
     fields: {
       name: 'Nama',

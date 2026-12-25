@@ -307,6 +307,58 @@ test('an approval says what happened to it and what the reader may do, to those 
   expect((await get(lead, '/approvals/new')).status).toBe(400);
 });
 
+test('a draft is read by its applicant alone, not by who may view every approval', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  const form = new FormData();
+  form.append('file', new File([new Uint8Array([65, 66])], 'notes.txt'));
+  const uploaded = await w.agent.fetch(
+    `/approvalFlows/attachments?approvalKey=${SUPPORT_APPROVAL_KEY}`,
+    { method: 'POST', headers: { origin: 'http://localhost' }, body: form },
+  );
+  expect(uploaded.status).toBe(201);
+  const file = ((await uploaded.json()) as Body).data;
+  const draft = await w.start(
+    { item: 'other', description: 'Not yet.', attachments: [file] },
+    false,
+  );
+  const submitted = await w.start(refund, true);
+  const document = `/approvalFlows/documents/${draft}`;
+  const paths = [
+    `/approvals/${draft}`,
+    document,
+    `${document}/files/${file.fileId ?? file.id}`,
+  ];
+  for (const path of paths) {
+    expect((await w.agent.fetch(path)).status).toBe(200);
+    // The administrator holds every permission; the supervisor the plugin's view.
+    for (const reader of [w.lead, w.admin, w.other]) {
+      const refused = await get(reader, path);
+      expect(refused.status).toBe(403);
+      expect(refused.body.error.reason).toBe('NOT_PARTICIPANT');
+    }
+  }
+  const listed = (session: Session, more = '') =>
+    get(
+      session,
+      `/approvalFlows/documents?refKey=ticket:${w.ticket.number}${more}`,
+    );
+  expect(ids((await listed(w.agent)).body).sort()).toEqual(
+    [draft, submitted].sort(),
+  );
+  for (const reader of [w.lead, w.admin]) {
+    const all = await listed(reader);
+    expect(ids(all.body)).toEqual([submitted]);
+    expect(all.body.meta.total).toBe(1);
+    expect(ids((await listed(reader, '&status=draft')).body)).toEqual([]);
+    expect(ids((await listed(reader, '&status=draft,running')).body)).toEqual([
+      submitted,
+    ]);
+    expect((await get(reader, `/approvals/${submitted}`)).status).toBe(200);
+  }
+});
+
 test('one returned again and again is submitted again each time, by the round that came back', async ({
   testApp,
 }) => {

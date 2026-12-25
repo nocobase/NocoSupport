@@ -2022,10 +2022,8 @@ const frFR: AppResource = {
     companyColumn: 'Entreprise',
     received: 'Reçue',
     restore: 'Traiter à nouveau',
-    restoreHint:
-      'Elle est traitée comme si elle venait d’arriver : un ticket si l’adresse est celle d’un contact connu, sinon retour en attente.',
+    restoreHint: 'Elle repasse en attente, où elle peut devenir un ticket.',
     restored: 'Remise en attente',
-    restoredConverted: 'Traitée à nouveau : elle est devenue un ticket',
     state: 'Statut',
     fields: {
       name: 'Nom',

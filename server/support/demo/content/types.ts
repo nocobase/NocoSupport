@@ -181,7 +181,7 @@ export interface DemoTicket {
   readonly externalId?: string;
   /**
    * What a `form` ticket's person filled in besides its title and description, as they wrote it: the address is the
-   * contact's. It became a ticket by itself, from the known address, unless `claimedBy` made it one by hand.
+   * contact's. `claimedBy` made it a ticket, as every request waits for a person.
    */
   readonly form?: { readonly name: string; readonly company?: string };
   /** The group, channel or person's conversation a ticket from a chat channel came from. */
@@ -198,7 +198,7 @@ export interface DemoTicket {
   readonly steps: readonly DemoStep[];
   /**
    * An email ticket's first mail opened it by itself; with this, it waited in pending mail until this colleague made
-   * it a ticket by hand.
+   * it a ticket by hand. A `form` ticket always has one.
    */
   readonly claimedBy?: StaffKey;
   /**

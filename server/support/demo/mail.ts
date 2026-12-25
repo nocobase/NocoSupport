@@ -212,8 +212,8 @@ export async function openedByMail(
 }
 
 /**
- * A ticket the web form opened, as the support mailbox opens one from it: its request, made a ticket by itself from the
- * known address or by hand by `decidedById`, the thread its replies go by with nothing to answer yet, and the form's
+ * A ticket the web form opened, as the support mailbox opens one from it: its request, made a ticket by
+ * `decidedById`, the thread its replies go by with nothing to answer yet, and the form's
  * acknowledgement. The customer's replies answer that acknowledgement, which the thread starts from.
  */
 export async function openedByForm(

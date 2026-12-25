@@ -1976,10 +1976,8 @@ const jaJP: AppResource = {
     companyColumn: '会社',
     received: '受付日時',
     restore: '再処理',
-    restoreHint:
-      '届いたばかりのように処理します。アドレスが既知の連絡先のものならチケットになり、そうでなければ処理待ちに戻ります。',
+    restoreHint: '処理待ちに戻り、そこからチケットにできます。',
     restored: '処理待ちに戻しました',
-    restoredConverted: '再処理しました：チケットになりました',
     state: 'ステータス',
     fields: {
       name: '名前',

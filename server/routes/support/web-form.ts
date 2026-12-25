@@ -16,7 +16,6 @@ import {
   listResponse,
   type AppApiRouteContribution,
 } from '@nocobase/app-server/router';
-import { loggingToken } from '@nocobase/app-server/logging';
 import { databaseManagerToken, type DatabaseConnection } from '@nocobase/db';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -151,10 +150,10 @@ export const supportWebFormRoutes: AppApiRouteContribution<Application> =
     const auth = app.container.resolve(authenticationToken).required();
     const authz = app.container.resolve(authorizationToken).middleware();
     const root = (): DatabaseConnection => database.connection();
-    const logger = app.container.resolve(loggingToken).getLogger('web-form');
     /**
-     * The one employed contact at an active company whose address a request came from, if exactly one: the request is
-     * theirs, as the request's drawer proposes. Two contacts with one address say nothing about which one it is.
+     * The one employed contact at an active company whose address a request came from, if exactly one: the request's
+     * drawer proposes them, and a person decides, as anyone can type a customer's address. Two contacts with one
+     * address say nothing about which one it is.
      */
     const knownContact = async (
       connection: DatabaseConnection,
@@ -170,47 +169,6 @@ export const supportWebFormRoutes: AppApiRouteContribution<Application> =
         .limit(2)
         .execute();
       return contacts.length === 1 ? str(contacts[0].id) : null;
-    };
-    /**
-     * A request from a known contact's address becomes their ticket at once, as a person converting it would make it:
-     * replies go to that address, so whoever typed it gets nothing back unless they are that contact. Anything else, or
-     * a conversion that fails, waits for a person.
-     */
-    const convertKnown = async (id: string): Promise<void> => {
-      const ticketId = await database.transaction(async (connection) => {
-        const row = await connection
-          .repository('supportFormRequests')
-          .findOne({ filter: { id, state: 'pending' } });
-        if (!row) return null;
-        const contactId = await knownContact(connection, str(row.email));
-        const { mailboxId } = (await readSetting(connection, 'webForm')).values;
-        if (!contactId || !mailboxId) return null;
-        const opened = await mail().openFromForm(connection, row, {
-          mailboxId,
-          contactId,
-        });
-        // Decided by nobody: the list says it became a ticket by itself.
-        const claimed = await connection.query
-          .updateTable('supportFormRequests')
-          .set({
-            state: 'converted',
-            ticketId: opened,
-            decidedById: null,
-            decidedAt: new Date(),
-          })
-          .where('id', '=', id)
-          .where('state', '=', 'pending')
-          .execute();
-        // A manual decision may have won while the ticket was being opened. Roll back the ticket too.
-        if (claimed.updatedCount !== 1) throw notFound();
-        return opened;
-      });
-      // The acknowledgement goes out after, as a claimed mail's does: a provider can take seconds to accept it, while the
-      // ticket is already made. What is not sent stays queued, and every mailbox poll sends it again.
-      if (ticketId)
-        void mail()
-          .submitTicket(ticketId)
-          .catch(() => undefined);
     };
     // Requests as listed: with who decided them, and the ticket one became, by its number and title.
     const summaries = async (rows: readonly Row[]) => {
@@ -416,15 +374,6 @@ export const supportWebFormRoutes: AppApiRouteContribution<Application> =
           .where('state', '!=', 'pending')
           .where('createdAt', '<', new Date(now.getTime() - RETENTION_MS))
           .execute();
-        // After answering, so the answer is the same and as quick whoever the address belongs to.
-        setTimeout(() => {
-          convertKnown(id).catch((error: unknown) => {
-            logger.warn(
-              { requestId: id, error: String(error) },
-              'A request from a known contact could not become a ticket; it waits for a person.',
-            );
-          });
-        }, 0);
         return received;
       },
     );
@@ -581,7 +530,6 @@ export const supportWebFormRoutes: AppApiRouteContribution<Application> =
           .repository('supportFormRequests')
           .findOne({ filter: { id: c.req.valid('param').id } });
         if (!row) throw notFound();
-        // The contact the request would become a ticket of by itself, chosen by the same rule.
         const contactId = await knownContact(root(), str(row.email));
         const contact = contactId
           ? await root()
@@ -741,13 +689,12 @@ export const supportWebFormRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Take back a request set aside from the web form',
         operationId: 'restoreSupportFormRequest',
-        description: `Handled again as if it had just come in: from a known contact's address it becomes their ticket, anything else waits for a person. Answers \`converted\` with the ticket when it became one. Requires \`${FORM_REQUESTS_SETTINGS}\` \`ignore\`.`,
+        description: `It waits for a person again, as when it came in. Requires \`${FORM_REQUESTS_SETTINGS}\` \`ignore\`.`,
         responses: {
           '200': dataResponse(
             z.object({
               id: Id,
-              state: z.enum(['pending', 'converted']),
-              ticketId: z.string().nullable(),
+              state: z.literal('pending'),
             }),
           ),
           ...apiErrorResponses,
@@ -779,25 +726,7 @@ export const supportWebFormRoutes: AppApiRouteContribution<Application> =
             return { id };
           },
         });
-        // As a request that just came in: a known contact's becomes their ticket.
-        await convertKnown(id).catch((error: unknown) => {
-          logger.warn(
-            { requestId: id, error: String(error) },
-            'A restored request from a known contact could not become a ticket; it waits for a person.',
-          );
-        });
-        const row = await root()
-          .query.selectFrom('supportFormRequests')
-          .select(['state', 'ticketId'])
-          .where('id', '=', id)
-          .executeTakeFirst();
-        return c.json({
-          data: {
-            id,
-            state: row?.state === 'converted' ? 'converted' : 'pending',
-            ticketId: row?.ticketId ? str(row.ticketId) : null,
-          },
-        });
+        return c.json({ data: { id, state: 'pending' as const } });
       },
     );
 

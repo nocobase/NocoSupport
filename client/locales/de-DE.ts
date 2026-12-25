@@ -2032,9 +2032,8 @@ const deDE: AppResource = {
     received: 'Eingegangen',
     restore: 'Erneut verarbeiten',
     restoreHint:
-      'Sie wird behandelt, als wäre sie gerade eingegangen: ein Ticket, wenn die Adresse zu einem bekannten Kontakt gehört, sonst zurück in die Warteliste.',
+      'Sie kommt zurück in die Warteliste, wo daraus ein Ticket erstellt werden kann.',
     restored: 'Zurück in der Warteliste',
-    restoredConverted: 'Erneut verarbeitet: Daraus wurde ein Ticket',
     state: 'Status',
     fields: {
       name: 'Name',

@@ -2007,9 +2007,8 @@ const esES: AppResource = {
     received: 'Recibida',
     restore: 'Procesar de nuevo',
     restoreHint:
-      'Se trata como si acabara de llegar: se convierte en ticket si la dirección es de un contacto conocido y, si no, vuelve a quedar en espera.',
+      'Vuelve a quedar en espera, donde se puede convertir en ticket.',
     restored: 'De nuevo en espera',
-    restoredConverted: 'Procesada de nuevo: se ha convertido en ticket',
     state: 'Estado',
     fields: {
       name: 'Nombre',

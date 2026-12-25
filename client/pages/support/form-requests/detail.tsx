@@ -94,7 +94,7 @@ function Body({
 }: {
   readonly item: FormRequestDetail;
   readonly onBusy: (busy: boolean) => void;
-  /** Reads the request again, after it was taken back and still waits. */
+  /** Reads the request again, after it was taken back. */
   readonly onChanged: () => void;
 }): ReactElement {
   const { t } = useTranslation();
@@ -154,7 +154,7 @@ function Body({
     setError(undefined);
     try {
       const result = await outcome.run({ action, json }, (key, signal) =>
-        api.request<{ data: { state?: string } }>({
+        api.request<unknown>({
           path: `formRequests/${encodeURIComponent(item.id)}/${action}`,
           method: 'POST',
           json,
@@ -165,8 +165,8 @@ function Body({
       if (result) {
         parent.reload();
         setIgnoring(false);
-        // Taken back and still waiting: it stays open, to be made a ticket here.
-        const waits = action === 'restore' && result.data.state !== 'converted';
+        // Taken back, it waits again: it stays open, to be made a ticket here.
+        const waits = action === 'restore';
         toaster.show({
           type: 'success',
           title: t(
@@ -174,9 +174,7 @@ function Body({
               ? 'formRequests.converted'
               : action === 'ignore'
                 ? 'formRequests.ignored'
-                : waits
-                  ? 'formRequests.restored'
-                  : 'formRequests.restoredConverted',
+                : 'formRequests.restored',
           ),
         });
         if (waits) {
@@ -235,7 +233,7 @@ function Body({
           onConvert={(json) => act('convert', json)}
         />
       ) : item.state === 'ignored' && canIgnore.can ? (
-        // Taken back, as ignored mail is: handled again as if it had just come in.
+        // Taken back, as ignored mail is: it waits for a person again.
         <div className='mt-3 flex flex-col gap-3 border-t pt-6'>
           <h2 className='flex items-center gap-2 font-semibold'>
             <Undo2Icon aria-hidden className='size-4' />

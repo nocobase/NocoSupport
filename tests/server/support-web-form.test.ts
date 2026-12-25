@@ -82,22 +82,22 @@ async function person(
 const pending = async (admin: Session) =>
   (await send(admin, 'GET', '/formRequests?page=1&pageSize=100')).body
     .data as Record<string, any>[];
-/** The request a known contact sent, once it became their ticket by itself, after the form answered. */
-const convertedBy = async (admin: Session, title: string) => {
-  let found: Record<string, any> | undefined;
-  await vi.waitFor(async () => {
-    found = (
-      (
-        await send(
-          admin,
-          'GET',
-          '/formRequests?page=1&pageSize=100&view=converted',
-        )
-      ).body.data as Record<string, any>[]
-    ).find((row) => row.title === title);
-    expect(found).toBeDefined();
+/** Sends `body` through the form as its contact, and makes it a ticket as a person at support does. */
+const convertedFor = async (
+  w: Awaited<ReturnType<typeof world>>,
+  request: Request,
+  body: ReturnType<typeof asking>,
+) => {
+  await submit(request, body);
+  const waiting = (await pending(w.admin)).find(
+    ({ title }) => title === body.title,
+  )!;
+  const id = waiting.id as string;
+  const done = await send(w.admin, 'POST', `/formRequests/${id}/convert`, {
+    contactId: w.contact.id,
   });
-  return found!;
+  expect(done.status).toBe(200);
+  return { id, ticketId: done.body.data.ticketId as string };
 };
 
 test('the form is closed until it has a mailbox, and only its managers open it', async ({
@@ -173,7 +173,7 @@ test('the form is closed until it has a mailbox, and only its managers open it',
   });
 });
 
-test('an unknown address waits for a person, a known contact’s request becomes their ticket by itself, and the answer says neither', async ({
+test('every request waits for a person, a known contact’s address too, and the answer does not say which it is', async ({
   testApp,
   request,
   connection,
@@ -193,15 +193,26 @@ test('an unknown address waits for a person, a known contact’s request becomes
   );
   expect(known).toEqual(unknown);
   expect(known.status).toBe(202);
-  // After the answer, the contact's request is their ticket, acknowledged to their address; the other waits.
-  await vi.waitFor(async () => expect(await tickets()).toBe(before + 1));
-  await vi.waitFor(() => expect(w.sent.length).toBe(sent + 1));
-  expect(w.sent.at(-1)).toMatchObject({
-    to: [expect.objectContaining({ address: w.customerEmail })],
-  });
-  const waiting = (await pending(w.admin)).map(({ email }) => email);
-  expect(waiting).toContain('nobody@example.test');
-  expect(waiting).not.toContain(w.customerEmail);
+  // Anyone can type a customer's address: both wait, the contact's with them proposed.
+  const waiting = await pending(w.admin);
+  expect(waiting.map(({ email }) => email)).toEqual(
+    expect.arrayContaining(['nobody@example.test', w.customerEmail]),
+  );
+  const theirs = waiting.find(({ email }) => email === w.customerEmail)!;
+  expect(
+    (await send(w.admin, 'GET', `/formRequests/${theirs.id as string}`)).body
+      .data.match,
+  ).toMatchObject({ contact: { id: w.contact.id } });
+  // Set aside and taken back, it waits again.
+  const path = `/formRequests/${theirs.id as string}`;
+  expect((await send(w.admin, 'POST', `${path}/ignore`, {})).status).toBe(200);
+  const restored = await send(w.admin, 'POST', `${path}/restore`, {});
+  expect(restored.body.data).toEqual({ id: theirs.id, state: 'pending' });
+  // Longer than work left for after the answer would take to start.
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  expect(await tickets()).toBe(before);
+  expect(w.sent.length).toBe(sent);
+  expect((await pending(w.admin)).map(({ id }) => id)).toContain(theirs.id);
 
   // A bot that fills in the hidden field is told the same and kept nowhere.
   const bot = await submit(
@@ -282,76 +293,7 @@ test('how much comes in is bounded', async ({
     .execute();
 });
 
-test('automatic conversion rolls back the ticket when the request is no longer pending', async ({
-  testApp,
-  connection,
-}) => {
-  const w = await world(testApp);
-  await openForm(w.admin, w.mailbox.id as string);
-  const id = randomUUID();
-  const body = asking(w.customerEmail);
-  await connection.query
-    .insertInto('supportFormRequests')
-    .values({
-      ...body,
-      id,
-      state: 'ignored',
-      createdAt: new Date(),
-    })
-    .execute();
-  // Restore awaits the same conversion that runs after a public submission.
-  // Let a manual conversion win after the automatic one has read the pending request.
-  // SQLite has one writer, so simulate a lost claim inside its transaction instead.
-  const open = w.service.openFromForm.bind(w.service);
-  let winner: string | undefined;
-  let opened: string | undefined;
-  vi.spyOn(w.service, 'openFromForm').mockImplementationOnce(
-    async (tx, row, input) => {
-      if (tx.dialect === 'sqlite') {
-        await tx.query
-          .updateTable('supportFormRequests')
-          .set({ state: 'ignored' })
-          .where('id', '=', id)
-          .execute();
-      } else {
-        const manual = await send(
-          w.admin,
-          'POST',
-          `/formRequests/${id}/convert`,
-          { contactId: w.contact.id },
-        );
-        winner = manual.body.data.ticketId;
-      }
-      opened = await open(tx, row, input);
-      return opened;
-    },
-  );
-  const submitTicket = vi.spyOn(w.service, 'submitTicket');
-  const restored = await send(
-    w.admin,
-    'POST',
-    `/formRequests/${id}/restore`,
-    {},
-  );
-  expect(restored.status).toBe(200);
-  expect(opened).toBeTruthy();
-  expect(
-    await connection.repository('tickets').exists({ filter: { id: opened } }),
-  ).toBe(false);
-  expect(submitTicket).not.toHaveBeenCalledWith(opened);
-  if (connection.dialect !== 'sqlite') {
-    expect(winner).toBeTruthy();
-    expect(restored.body.data).toMatchObject({
-      state: 'converted',
-      ticketId: winner,
-    });
-    expect(submitTicket).toHaveBeenCalledExactlyOnceWith(winner);
-  } else {
-    expect(submitTicket).not.toHaveBeenCalled();
-  }
-});
-
-test('a known contact’s request becomes their ticket by itself, answered by email, and the customer’s answer finds it', async ({
+test('a known contact’s request made a ticket is answered by email, and the customer’s answer finds it', async ({
   testApp,
   request,
   connection,
@@ -364,12 +306,7 @@ test('a known contact’s request becomes their ticket by itself, answered by em
   });
   const body = asking(w.customerEmail);
   const sentBefore = w.sent.length;
-  await submit(request as Request, body);
-  // The address is the contact's: it became their ticket, decided by nobody.
-  const converted = await convertedBy(w.admin, body.title);
-  expect(converted.decidedBy).toBeNull();
-  const id = converted.id as string;
-  const ticketId = converted.ticket.id as string;
+  const { id, ticketId } = await convertedFor(w, request as Request, body);
   await vi.waitFor(() => expect(w.sent.length).toBe(sentBefore + 1));
   const ticket = (await send(w.admin, 'GET', `/tickets/${ticketId}`)).body.data;
   expect(ticket).toMatchObject({
@@ -391,10 +328,10 @@ test('a known contact’s request becomes their ticket by itself, answered by em
     (await send(w.admin, 'GET', `/tickets/${ticketId}/entries`)).body
       .data as Record<string, any>[];
   expect(ticket.description).toBe('It says paper jam.');
-  // Made by itself: the timeline names the customer as its creator, as a ticket opened by their mail does.
+  // The timeline names who made it a ticket as its creator.
   expect(
     (await entries()).find((entry) => entry.action === 'created'),
-  ).toMatchObject({ actorType: 'customer' });
+  ).toMatchObject({ actorType: 'person', actorId: w.admin.user.id });
   // What they wrote is the ticket's description, not said a second time.
   expect(
     (await entries()).some((entry) => entry.type === 'customerMessage'),
@@ -448,8 +385,7 @@ test('with the form’s acknowledgement off nobody is sent one, whatever the mai
   await openForm(w.admin, w.mailbox.id as string, { acknowledge: false });
   const body = asking(w.customerEmail);
   const sentBefore = w.sent.length;
-  await submit(request as Request, body);
-  await convertedBy(w.admin, body.title);
+  await convertedFor(w, request as Request, body);
   expect(w.sent.length).toBe(sentBefore);
 });
 
@@ -561,7 +497,7 @@ test('a new contact can be made for an unknown address, or the request set aside
   ).toEqual([spam.id]);
   expect(await list('view=ignored&q=nothing-like-this')).toEqual([]);
 
-  // Taken back, it is handled again as if it had just come in: an unknown address waits once more.
+  // Taken back, it waits once more.
   const restored = await send(
     w.admin,
     'POST',
@@ -572,7 +508,6 @@ test('a new contact can be made for an unknown address, or the request set aside
   expect(restored.body.data).toEqual({
     id: spam.id,
     state: 'pending',
-    ticketId: null,
   });
   expect((await pending(w.admin)).map((row) => row.id)).toContain(spam.id);
   expect(

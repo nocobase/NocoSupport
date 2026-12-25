@@ -1918,7 +1918,7 @@ async function createDemoTicket(
         : {}),
       // A ticket from mail was made as the support mailbox makes one: created by its customer when it went in on its
       // own, by the colleague who made it a ticket by hand otherwise.
-      // One from the web form likewise: by its customer from the known address, or by who made it one.
+      // One from the web form is always by who made it one.
       ...(ticket.source === 'email' || ticket.source === 'form'
         ? {
             createdBy: ticket.claimedBy

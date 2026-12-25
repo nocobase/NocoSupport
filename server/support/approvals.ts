@@ -428,6 +428,24 @@ export function approvalFiles(
   });
 }
 
+/**
+ * `viewer` as they may read one document: a draft is its applicant's alone, so on another person's the plugin is told
+ * they hold none of its permissions over all documents, and refuses them as anyone who takes no part.
+ */
+export async function draftReader<
+  T extends { id: string; canView?: boolean; canManage?: boolean },
+>(connection: DatabaseConnection, documentId: string, viewer: T): Promise<T> {
+  if (!viewer.canView && !viewer.canManage) return viewer;
+  const document = await connection.query
+    .selectFrom('approvalFlowDocuments')
+    .select(['status', 'applicantId'])
+    .where('id', '=', Number(documentId))
+    .executeTakeFirst();
+  return document?.status === 'draft' && document.applicantId !== viewer.id
+    ? { ...viewer, canView: false, canManage: false }
+    : viewer;
+}
+
 /** The ids of a ticket's approvals, the newest first: everyone's submitted ones, and the reader's own drafts. */
 export async function ticketApprovalIds(
   connection: DatabaseConnection,

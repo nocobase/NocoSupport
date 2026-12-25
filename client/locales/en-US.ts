@@ -1999,10 +1999,8 @@ const enUS = {
     companyColumn: 'Company',
     received: 'Received',
     restore: 'Process again',
-    restoreHint:
-      'It is handled as if it had just come in: a ticket when the address is a known contact’s, back to waiting otherwise.',
+    restoreHint: 'It goes back to waiting, where it can be made a ticket.',
     restored: 'Back to waiting',
-    restoredConverted: 'Processed again: it became a ticket',
     state: 'Status',
     fields: {
       name: 'Name',

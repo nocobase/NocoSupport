@@ -1819,8 +1819,8 @@ export class SupportMailService {
       readonly name?: string;
       readonly phone?: string;
       readonly jobTitle?: string;
-      /** Who made it a ticket by hand; none when it became one by itself, from a known contact's address. */
-      readonly decidedById?: string | null;
+      /** Who made it a ticket. */
+      readonly decidedById: string;
     },
   ): Promise<string> {
     const mailbox = await this.mailbox(input.mailboxId, connection);
@@ -1870,11 +1870,8 @@ export class SupportMailService {
       str(mailbox.serviceUserId),
       {
         serviceId: str(mailbox.serviceId) || null,
-        // The mailbox's service account creates it; the timeline names who did, as for mail: the customer whose request
-        // became a ticket by itself, or the person who made it one.
-        createdBy: input.decidedById
-          ? { type: 'person', id: input.decidedById }
-          : { type: 'customer', id: str(contact.userId) || null },
+        // The mailbox's service account creates it; the timeline names the person who made it a ticket.
+        createdBy: { type: 'person', id: input.decidedById },
       },
     );
     const ticketId = created.id;

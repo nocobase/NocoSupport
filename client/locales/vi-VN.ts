@@ -1969,10 +1969,8 @@ const viVN: AppResource = {
     companyColumn: 'Công ty',
     received: 'Đã nhận',
     restore: 'Xử lý lại',
-    restoreHint:
-      'Yêu cầu được xử lý như vừa mới đến: thành ticket nếu địa chỉ thuộc một liên hệ đã biết, nếu không thì quay về đang chờ.',
+    restoreHint: 'Yêu cầu quay về đang chờ, tại đó có thể tạo ticket.',
     restored: 'Đã quay về đang chờ',
-    restoredConverted: 'Đã xử lý lại: yêu cầu đã thành ticket',
     state: 'Trạng thái',
     fields: {
       name: 'Tên',

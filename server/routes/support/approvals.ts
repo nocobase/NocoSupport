@@ -22,6 +22,7 @@ import { ticketRefKey } from '../../support/approval-ref.js';
 import {
   approvalFiles,
   approvalRecords,
+  draftReader,
   listApprovals,
   ticketApprovalIds,
 } from '../../support/approvals.js';
@@ -134,7 +135,7 @@ export function approvalRoutes(app: AppPluginApplication): Hono {
       summary: 'Get an approval',
       operationId: 'getApproval',
       description:
-        'For its applicant, who decides or decided it, and whoever holds `approvalFlows.documents` `view`.',
+        'For its applicant, who decides or decided it, and whoever holds `approvalFlows.documents` `view`; a draft only for its applicant.',
       responses: {
         '200': dataResponse(ApprovalDetail),
         ...apiErrorResponses,
@@ -144,7 +145,11 @@ export function approvalRoutes(app: AppPluginApplication): Hono {
     apiValidator('param', ApprovalParams),
     async (c) => {
       const { approvalId } = c.req.valid('param');
-      const viewer = await viewerOf(c, app);
+      const viewer = await draftReader(
+        database().connection(),
+        approvalId,
+        await viewerOf(c, app),
+      );
       // Refuses whoever takes no part in it, before anything of it is read here.
       const document = await views().document(approvalId, viewer);
       const [record] =

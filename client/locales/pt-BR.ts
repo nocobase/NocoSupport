@@ -2004,10 +2004,8 @@ const ptBR: AppResource = {
     companyColumn: 'Empresa',
     received: 'Recebida',
     restore: 'Processar de novo',
-    restoreHint:
-      'É tratada como se tivesse acabado de chegar: vira ticket quando o endereço é de um contato conhecido; caso contrário, volta a aguardar.',
+    restoreHint: 'Volta a aguardar, onde pode virar ticket.',
     restored: 'De volta a aguardando',
-    restoredConverted: 'Processada de novo: virou ticket',
     state: 'Status',
     fields: {
       name: 'Nome',

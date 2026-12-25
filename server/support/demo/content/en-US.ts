@@ -14543,6 +14543,7 @@ const content: DemoContent = {
       },
       tags: [],
       owner: 'agentB',
+      claimedBy: 'agentB',
       createdBy: 'agentB',
       createdHoursAgo: 258.5,
       steps: [
@@ -14850,6 +14851,7 @@ const content: DemoContent = {
       },
       tags: [],
       owner: 'agentA',
+      claimedBy: 'agentA',
       createdBy: 'agentA',
       createdHoursAgo: 599,
       steps: [
@@ -14981,6 +14983,7 @@ const content: DemoContent = {
       },
       tags: [],
       owner: 'agentA',
+      claimedBy: 'agentA',
       createdBy: 'agentA',
       createdHoursAgo: 229,
       steps: [
@@ -15149,6 +15152,7 @@ const content: DemoContent = {
       },
       tags: [],
       owner: 'agentB',
+      claimedBy: 'agentB',
       createdBy: 'agentB',
       createdHoursAgo: 180,
       steps: [

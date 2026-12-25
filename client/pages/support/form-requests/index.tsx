@@ -218,7 +218,8 @@ export default function FormRequestsPage(): ReactElement {
             id: 'ticket',
             header: t('formRequests.ticket'),
             meta: { className: 'w-72 max-w-72' },
-            // The ticket, and under it how it was made: by itself, from a known contact's address, or by whom.
+            // The ticket, and under it how it was made: by whom, or by itself, as those from a known
+            // contact's address were until 2026-12-25.
             cell: ({ row }) => (
               <div className='flex min-w-0 flex-col gap-0.5'>
                 {row.original.ticket ? (

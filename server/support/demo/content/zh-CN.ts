@@ -13050,6 +13050,7 @@ const content: DemoContent = {
       form: { name: '邓婷', company: '华信通信' },
       tags: [],
       owner: 'agentB',
+      claimedBy: 'agentB',
       createdBy: 'agentB',
       createdHoursAgo: 258.5,
       steps: [
@@ -13330,6 +13331,7 @@ const content: DemoContent = {
       form: { name: '程凯', company: '仁和健康' },
       tags: [],
       owner: 'agentA',
+      claimedBy: 'agentA',
       createdBy: 'agentA',
       createdHoursAgo: 599,
       steps: [
@@ -13446,6 +13448,7 @@ const content: DemoContent = {
       form: { name: '孙立伟', company: '康瑞医疗器械' },
       tags: [],
       owner: 'agentA',
+      claimedBy: 'agentA',
       createdBy: 'agentA',
       createdHoursAgo: 229,
       steps: [
@@ -13598,6 +13601,7 @@ const content: DemoContent = {
       form: { name: '杨帆', company: '星禾' },
       tags: [],
       owner: 'agentB',
+      claimedBy: 'agentB',
       createdBy: 'agentB',
       createdHoursAgo: 180,
       steps: [

@@ -1941,10 +1941,8 @@ const koKR: AppResource = {
     companyColumn: '회사',
     received: '받은 시간',
     restore: '다시 처리',
-    restoreHint:
-      '방금 들어온 것처럼 처리합니다. 주소가 알려진 연락처의 것이면 티켓이 되고, 아니면 대기 상태로 돌아갑니다.',
+    restoreHint: '대기 상태로 돌아가며, 거기서 티켓으로 만들 수 있습니다.',
     restored: '대기 상태로 돌아감',
-    restoredConverted: '다시 처리되어 티켓이 되었습니다',
     state: '상태',
     fields: {
       name: '이름',

@@ -1888,10 +1888,8 @@ const zhCN: AppResource = {
     companyColumn: '公司',
     received: '收到时间',
     restore: '恢复处理',
-    restoreHint:
-      '按刚收到的请求重新处理：邮箱是已有联系人的直接建单，否则回到待处理。',
+    restoreHint: '回到待处理，可以再建成工单。',
     restored: '已恢复处理',
-    restoredConverted: '已恢复处理，已自动建成工单',
     state: '状态',
     fields: {
       name: '姓名',

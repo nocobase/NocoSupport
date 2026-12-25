@@ -1002,7 +1002,7 @@ const DECLARATIONS: QualityManifest['declarations'] = [
     ],
     access: 'own',
     reason:
-      'An approval answers to who takes part in it: its applicant edits, submits, withdraws and deletes it, its assigned supervisor decides it, and only `approvalFlows.documents/view` reads one without taking part.',
+      'An approval answers to who takes part in it: its applicant edits, submits, withdraws and deletes it, its assigned supervisor decides it, and only `approvalFlows.documents/view` reads one without taking part, never another person’s draft.',
   },
   {
     on: ['GET /api/supportNavigationCounts'],
@@ -1368,7 +1368,7 @@ async function manifestOf(
         entity: 'approvals',
         id,
         markers: [marker('approval', spec.key)],
-        read: approvalReaders(applicant),
+        read: approvalReaders(applicant, spec.submit),
         write: [applicant],
         readBack: `/api/approvals/${id}`,
       },
@@ -1620,6 +1620,10 @@ async function manifestOf(
         '/api/lifecycles/tickets/{recordId}*': { recordId: state.staffTicket },
         '/api/lifecycles/tasks/{recordId}*': { recordId: state.tasks.agent! },
         // `id` and `version` name different things from route to route, so each operation is bound in full.
+        // The submitted one, which more than its applicant reads; its edit page takes the draft.
+        'GET /api/approvals/{approvalId}': {
+          approvalId: workflow.approvals.pending.id,
+        },
         'GET /api/approvalFlows/documents/{id}': {
           id: workflow.approvals.pending.id,
         },
