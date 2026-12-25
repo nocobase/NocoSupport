@@ -446,12 +446,16 @@ export const supportRoutes: AppApiRouteContribution<Application> =
         authorization,
       ),
     );
-    // The sidebar's counts, each read through its own list's route above, in-process.
+    // The sidebar's counts, each read as its own list's route above reads its total.
     router.route(
       '/',
-      navigationCountRoutes(authenticate, (request, env) =>
-        app.fetch(request, env),
-      ),
+      navigationCountRoutes({
+        database,
+        tracking: () => app.container.resolve(supportTaskTrackingToken),
+        logger,
+        authenticate,
+        authorization,
+      }),
     );
     return router;
   });

@@ -280,6 +280,134 @@ function matchesTask(q: string): Condition {
     ]);
 }
 
+/**
+ * What `GET /tasks` answers the caller, or with `countOnly` its total alone: the sidebar's count reads it here too, so
+ * the two never differ.
+ */
+export async function taskList(
+  deps: Pick<TaskRouteDeps, 'database' | 'tracking'>,
+  authz: AuthorizationContext,
+  query: z.infer<typeof ListTasksQuery>,
+  me: string,
+  now: Date,
+) {
+  const { database } = deps;
+  // The tasks that follow an issue on the platform asked for, as their links say.
+  const onPlatform =
+    query.platform && query.platform !== 'internal'
+      ? await deps.tracking().taskIdsOn(query.platform)
+      : [];
+  const where = allOf([
+    query.status !== 'all' && ((f) => f.string('status').eq(query.status)),
+    query.view === 'mine' && ((f) => f.string('ownerId').eq(me)),
+    query.view !== 'mine' &&
+      query.ownerId &&
+      ((f) => f.string('ownerId').eq(query.ownerId!)),
+    query.ticketId &&
+      ((f) =>
+        f
+          .relation('ticketLinks')
+          .some((link) => link.string('ticketId').eq(query.ticketId!))),
+    query.companyId &&
+      ((f) =>
+        f
+          .relation('ticketLinks')
+          .some((link) =>
+            link
+              .relation('ticket')
+              .some((ticket) =>
+                ticket.string('companyId').eq(query.companyId!),
+              ),
+          )),
+    query.contactId &&
+      ((f) =>
+        f
+          .relation('ticketLinks')
+          .some((link) =>
+            link
+              .relation('ticket')
+              .some((ticket) =>
+                ticket.string('contactId').eq(query.contactId!),
+              ),
+          )),
+    (query.overdue === 'true' || query.due === 'overdue') &&
+      ((f) =>
+        f.and([
+          f.string('status').eq('todo'),
+          f.date('dueAt').notEmpty(),
+          f.date('dueAt').before(now),
+        ])),
+    query.due === 'week' &&
+      ((f) =>
+        f.and([
+          f.string('status').eq('todo'),
+          f.date('dueAt').notBefore(now),
+          f.date('dueAt').before(new Date(now.getTime() + WEEK_MS)),
+        ])),
+    query.due === 'none' && ((f) => f.date('dueAt').empty()),
+    query.platform === 'internal' && ((f) => f.string('source').eq('internal')),
+    query.platform &&
+      query.platform !== 'internal' &&
+      ((f) =>
+        f.and([
+          f.string('source').eq('external'),
+          onPlatform.length
+            ? f.or(onPlatform.map((id) => f.string('id').eq(id)))
+            : f.string('id').eq(''),
+        ])),
+    query.q && matchesTask(query.q),
+  ]);
+  const sort: RepositorySort<Row> =
+    query.sort === 'dueAt'
+      ? (s) => [
+          s.field('dueAt')[query.order]().nullsLast(),
+          s.field('createdAt').asc(),
+          s.field('id').asc(),
+        ]
+      : query.sort === 'status'
+        ? // By the stored state code, then the most pressing due time within a state.
+          (s) => [
+            s.field('status')[query.order](),
+            s.field('dueAt').asc().nullsLast(),
+            s.field('id').asc(),
+          ]
+        : (s) => [s.field(query.sort)[query.order](), s.field('id').asc()];
+  let policy = await taskPolicy(authz, 'view');
+  if (
+    !policy &&
+    query.view === 'mine' &&
+    !query.ownerId &&
+    !query.companyId &&
+    !query.contactId
+  )
+    policy = await taskPolicy(authz, 'handle');
+  if (!policy)
+    throw denied('TASK_VIEW_DENIED', 'Viewing tasks is not allowed.');
+  const tasks = database.repository('tasks').withPolicy(policy);
+  if (query.countOnly === 'true')
+    return {
+      data: [],
+      meta: {
+        page: query.page,
+        pageSize: query.pageSize,
+        total: await tasks.count(where),
+      },
+    };
+  const [rows, total] = await Promise.all([
+    tasks.findMany({
+      ...where,
+      sort,
+      limit: query.pageSize,
+      offset: (query.page - 1) * query.pageSize,
+    }),
+    tasks.count(where),
+  ]);
+  return {
+    data: await taskSummaries(database.connection(), rows, now),
+    meta: { page: query.page, pageSize: query.pageSize, total },
+  };
+}
+
 export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
   const { database, authenticate, authorization } = deps;
   const routes = new Hono<SupportEnv>();
@@ -331,122 +459,7 @@ export function taskRoutes(deps: TaskRouteDeps): Hono<SupportEnv> {
       const query = c.req.valid('query');
       const me = userIdOf(c);
       const now = new Date();
-      // The tasks that follow an issue on the platform asked for, as their links say.
-      const onPlatform =
-        query.platform && query.platform !== 'internal'
-          ? await deps.tracking().taskIdsOn(query.platform)
-          : [];
-      const where = allOf([
-        query.status !== 'all' && ((f) => f.string('status').eq(query.status)),
-        query.view === 'mine' && ((f) => f.string('ownerId').eq(me)),
-        query.view !== 'mine' &&
-          query.ownerId &&
-          ((f) => f.string('ownerId').eq(query.ownerId!)),
-        query.ticketId &&
-          ((f) =>
-            f
-              .relation('ticketLinks')
-              .some((link) => link.string('ticketId').eq(query.ticketId!))),
-        query.companyId &&
-          ((f) =>
-            f
-              .relation('ticketLinks')
-              .some((link) =>
-                link
-                  .relation('ticket')
-                  .some((ticket) =>
-                    ticket.string('companyId').eq(query.companyId!),
-                  ),
-              )),
-        query.contactId &&
-          ((f) =>
-            f
-              .relation('ticketLinks')
-              .some((link) =>
-                link
-                  .relation('ticket')
-                  .some((ticket) =>
-                    ticket.string('contactId').eq(query.contactId!),
-                  ),
-              )),
-        (query.overdue === 'true' || query.due === 'overdue') &&
-          ((f) =>
-            f.and([
-              f.string('status').eq('todo'),
-              f.date('dueAt').notEmpty(),
-              f.date('dueAt').before(now),
-            ])),
-        query.due === 'week' &&
-          ((f) =>
-            f.and([
-              f.string('status').eq('todo'),
-              f.date('dueAt').notBefore(now),
-              f.date('dueAt').before(new Date(now.getTime() + WEEK_MS)),
-            ])),
-        query.due === 'none' && ((f) => f.date('dueAt').empty()),
-        query.platform === 'internal' &&
-          ((f) => f.string('source').eq('internal')),
-        query.platform &&
-          query.platform !== 'internal' &&
-          ((f) =>
-            f.and([
-              f.string('source').eq('external'),
-              onPlatform.length
-                ? f.or(onPlatform.map((id) => f.string('id').eq(id)))
-                : f.string('id').eq(''),
-            ])),
-        query.q && matchesTask(query.q),
-      ]);
-      const sort: RepositorySort<Row> =
-        query.sort === 'dueAt'
-          ? (s) => [
-              s.field('dueAt')[query.order]().nullsLast(),
-              s.field('createdAt').asc(),
-              s.field('id').asc(),
-            ]
-          : query.sort === 'status'
-            ? // By the stored state code, then the most pressing due time within a state.
-              (s) => [
-                s.field('status')[query.order](),
-                s.field('dueAt').asc().nullsLast(),
-                s.field('id').asc(),
-              ]
-            : (s) => [s.field(query.sort)[query.order](), s.field('id').asc()];
-      const authz = c.get('authz');
-      let policy = await taskPolicy(authz, 'view');
-      if (
-        !policy &&
-        query.view === 'mine' &&
-        !query.ownerId &&
-        !query.companyId &&
-        !query.contactId
-      )
-        policy = await taskPolicy(authz, 'handle');
-      if (!policy)
-        throw denied('TASK_VIEW_DENIED', 'Viewing tasks is not allowed.');
-      const tasks = database.repository('tasks').withPolicy(policy);
-      if (query.countOnly === 'true')
-        return c.json({
-          data: [],
-          meta: {
-            page: query.page,
-            pageSize: query.pageSize,
-            total: await tasks.count(where),
-          },
-        });
-      const [rows, total] = await Promise.all([
-        tasks.findMany({
-          ...where,
-          sort,
-          limit: query.pageSize,
-          offset: (query.page - 1) * query.pageSize,
-        }),
-        tasks.count(where),
-      ]);
-      return c.json({
-        data: await taskSummaries(database.connection(), rows, now),
-        meta: { page: query.page, pageSize: query.pageSize, total },
-      });
+      return c.json(await taskList(deps, c.get('authz'), query, me, now));
     },
   );
 

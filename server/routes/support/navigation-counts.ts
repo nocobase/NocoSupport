@@ -1,40 +1,167 @@
+import type { AuthorizationContext } from '@nocobase/app-plugin-authorization/server';
 import {
+  ApiError,
   apiErrorResponses,
   apiValidator,
   dataResponse,
   describeRoute,
 } from '@nocobase/app-server/router';
+import { AuthorizationDeniedError } from '@nocobase/authorization/core';
+import type { DatabaseManager } from '@nocobase/db';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
+import type { ImLogger } from '../../providers/support-im/values.js';
+import type { SupportTaskTracking } from '../../providers/support-external/service.js';
+import { PENDING_MAIL_SETTINGS } from '../../providers/support-mail/contracts.js';
+import { ticketList, type PagedReader } from '../../providers/ticket-list.js';
+import { listApprovals } from '../../support/approvals.js';
 import {
   NAVIGATION_COUNTS,
   type NavigationCountName,
 } from '../../support/navigation-counts.js';
-import type { SupportEnv } from './shared.js';
+import { FORM_REQUESTS_SETTINGS } from '../../support/resources.js';
+import { ListApprovalsQuery } from './approval-schemas.js';
+import { waitingMail } from './mail.js';
+import { userIdOf, type SupportEnv } from './shared.js';
+import { ListTasksQuery } from './task-schemas.js';
+import { taskList } from './tasks.js';
+import { ticketPolicy } from './ticket-access.js';
+import { ListTicketsQuery } from './ticket-schemas.js';
 
 const NAMES = Object.keys(NAVIGATION_COUNTS) as [
   NavigationCountName,
   ...NavigationCountName[],
 ];
 
-/** What a count's own request does not pass on: it reads, and has no body. */
-const DROPPED_HEADERS = ['content-length', 'content-type', 'idempotency-key'];
+export interface NavigationCountDeps {
+  readonly database: DatabaseManager;
+  readonly tracking: () => SupportTaskTracking;
+  readonly logger: Pick<ImLogger, 'warn'>;
+  readonly authenticate: MiddlewareHandler;
+  readonly authorization: MiddlewareHandler;
+}
+
+interface Caller {
+  readonly authz: AuthorizationContext;
+  readonly me: string;
+  readonly now: Date;
+}
+
+/** A count, or null for a caller who may not read its list. */
+type Count = (caller: Caller) => Promise<number | null>;
+
+/** A failure that says the caller may not read the list, rather than that reading it went wrong. */
+const refused = (error: unknown): boolean =>
+  error instanceof AuthorizationDeniedError ||
+  (error instanceof ApiError && error.status === 'PERMISSION_DENIED');
 
 /**
- * `GET /supportNavigationCounts`: the sidebar's counts in one request, instead of one request each. Each count is read
- * by sending its list's own request inside the server with the caller's credentials, so it is that list's total under
- * that list's permissions and nothing else; a count the caller may not read, or that failed, is left out, as the
- * sidebar shows nothing for it.
+ * Each count, by the reading its list's route does: the list's own function asked for its total alone, or the list's
+ * filter, under the permission that route requires.
+ */
+function countReaders({
+  database,
+  tracking,
+}: NavigationCountDeps): () => Record<NavigationCountName, Count> {
+  const queryOf = (name: NavigationCountName) => ({
+    ...NAVIGATION_COUNTS[name].query,
+    countOnly: 'true',
+  });
+  const may = async (
+    { authz }: Caller,
+    type: string,
+    id: string,
+    action: string,
+  ) =>
+    (await authz.authorize({ resource: { type, id }, action })).effect !==
+    'deny';
+
+  return () => {
+    // One permission check for every count of tickets the request asks for.
+    let policy: ReturnType<typeof ticketPolicy> | undefined;
+    const tickets =
+      (name: NavigationCountName): Count =>
+      async ({ authz, me, now }) => {
+        const view = await (policy ??= ticketPolicy(authz, 'view'));
+        if (!view) return null;
+        const { meta } = await ticketList(
+          database,
+          database
+            .repository('tickets')
+            .withPolicy(view) as unknown as PagedReader,
+          ListTicketsQuery.parse(queryOf(name)),
+          me,
+          now,
+        );
+        return meta.total;
+      };
+    return {
+      myTickets: tickets('myTickets'),
+      'tickets-unassigned': tickets('tickets-unassigned'),
+      'tickets-awaitingReply': tickets('tickets-awaitingReply'),
+      'tickets-breached': tickets('tickets-breached'),
+      'tickets-warning': tickets('tickets-warning'),
+      tasks: async ({ authz, me, now }) =>
+        (
+          await taskList(
+            { database, tracking },
+            authz,
+            ListTasksQuery.parse(queryOf('tasks')),
+            me,
+            now,
+          )
+        ).meta.total,
+      // Whatever waits on them: anyone may be asked to decide.
+      approvals: async ({ me }) =>
+        (
+          await listApprovals(
+            database.connection(),
+            me,
+            ListApprovalsQuery.parse(queryOf('approvals')),
+            true,
+          )
+        ).total,
+      pendingMail: async (by) =>
+        (await may(by, 'resource', PENDING_MAIL_SETTINGS, 'read'))
+          ? database
+              .connection()
+              .repository('supportMailMessages')
+              .count({ filter: waitingMail })
+          : null,
+      formRequests: async (by) =>
+        (await may(by, 'resource', FORM_REQUESTS_SETTINGS, 'read'))
+          ? database
+              .connection()
+              .repository('supportFormRequests')
+              .count({ filter: { state: 'pending' } })
+          : null,
+      knowledgeGaps: async (by) =>
+        (await may(by, 'kb', 'kb.knowledge', 'read.all'))
+          ? database
+              .connection()
+              .repository('supportKnowledgeGaps')
+              .count({ filter: { status: 'open' } })
+          : null,
+    };
+  };
+}
+
+/**
+ * `GET /supportNavigationCounts`: the sidebar's counts in one request. The session and the caller's grants are read
+ * once for all of them, and each count is its list's total under that list's permissions; a count the caller may not
+ * read, or that failed, is left out, as the sidebar shows nothing for it.
  */
 export function navigationCountRoutes(
-  authenticate: MiddlewareHandler,
-  fetch: (request: Request, env: unknown) => Response | Promise<Response>,
+  deps: NavigationCountDeps,
 ): Hono<SupportEnv> {
+  const { authenticate, authorization, logger } = deps;
+  const readers = countReaders(deps);
   const routes = new Hono<SupportEnv>();
   routes.get(
     '/supportNavigationCounts',
     authenticate,
+    authorization,
     describeRoute({
       'x-agent-read-opt-out':
         'The staff sidebar’s counts: read by the pages, and the same as the lists they total.',
@@ -65,38 +192,23 @@ export function navigationCountRoutes(
       const names = asked
         ? NAMES.filter((name) => asked.split(',').includes(name))
         : NAMES;
-      const url = new URL(c.req.url);
-      // The lists are this route's siblings under the same `/api` mount, wherever the application is served.
-      const base = url.pathname.slice(
-        0,
-        url.pathname.length - 'supportNavigationCounts'.length,
-      );
-      const headers = new Headers(c.req.raw.headers);
-      for (const name of DROPPED_HEADERS) headers.delete(name);
+      const caller = {
+        authz: c.get('authz'),
+        me: userIdOf(c),
+        now: new Date(),
+      };
+      const read = readers();
       const counts = await Promise.all(
         names.map(async (name) => {
-          const { path, query } = NAVIGATION_COUNTS[name];
-          const target = new URL(`${base}${path}`, url);
-          for (const [key, value] of Object.entries({
-            ...query,
-            // Only the total: the list counts under its own permissions and filters, and reads no rows.
-            countOnly: 'true',
-          }))
-            target.searchParams.set(key, value);
           try {
-            const response = await fetch(
-              new Request(target, { headers, signal: c.req.raw.signal }),
-              c.env,
-            );
-            if (!response.ok) {
-              await response.body?.cancel();
-              return [];
-            }
-            const total = (
-              (await response.json()) as { meta?: { total?: unknown } }
-            ).meta?.total;
-            return typeof total === 'number' ? [[name, total] as const] : [];
-          } catch {
+            const total = await read[name](caller);
+            return total === null ? [] : [[name, total] as const];
+          } catch (error) {
+            if (!refused(error))
+              logger.warn(
+                { err: error, count: name },
+                'A sidebar count failed.',
+              );
             return [];
           }
         }),

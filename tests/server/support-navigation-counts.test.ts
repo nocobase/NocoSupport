@@ -5,6 +5,7 @@ import {
   signIn,
 } from '@nocobase/app-plugin-authentication/testing';
 import { createAppTest } from '@nocobase/app-testing/server';
+import { databaseManagerToken } from '@nocobase/db';
 import { expect } from 'vitest';
 
 import { createSupportTestServer } from '../helpers/support-test-server.js';
@@ -115,7 +116,125 @@ test("the sidebar's counts are each list's own total, under that list's permissi
   );
   expect(unassigned.status).toBe(201);
 
-  for (const session of [admin, agent, nobody]) {
+  // Something on every other list, with rows beside it that its count leaves out.
+  expect(
+    (
+      await send(agent, 'POST', '/tasks', {
+        title: 'Call them back',
+        description: null,
+        ownerId: agent.user.id,
+        dueAt: null,
+      })
+    ).status,
+  ).toBe(201);
+  const connection = testApp.application.container
+    .resolve(databaseManagerToken)
+    .connection();
+  const now = new Date();
+  await connection.repository('supportMailboxes').createOne({
+    values: {
+      id: 'mailbox-1',
+      serviceUserId: 'service-1',
+      accountId: 'account-1',
+      identityId: 'identity-1',
+      address: 'help@example.test',
+      displayName: 'Help',
+      enabled: false,
+      priority: 'normal',
+      tagIds: [],
+      createdAt: now,
+      updatedAt: now,
+    },
+  });
+  for (const [index, state] of [
+    'pending',
+    'retry',
+    'ignored',
+    'processed',
+  ].entries())
+    await connection.repository('supportMailMessages').createOne({
+      values: {
+        id: `mail-${index}`,
+        mailboxId: 'mailbox-1',
+        dedupKey: `mail-${index}`,
+        messageId: `mail-${index}`,
+        state,
+        snapshot: {
+          message: {
+            subject: 'Help',
+            from: { address: 'sam@example.test' },
+            receivedAt: now.toISOString(),
+            attachments: [],
+          },
+        },
+        createdAt: now,
+      },
+    });
+  for (const state of ['pending', 'pending', 'pending', 'ignored'])
+    await connection.repository('supportFormRequests').createOne({
+      values: {
+        id: randomUUID(),
+        name: 'Sam',
+        email: 'sam@example.test',
+        title: 'Help',
+        description: 'Please help.',
+        state,
+        createdAt: now,
+      },
+    });
+  for (const status of ['open', 'resolved', 'resolved'])
+    await connection.repository('supportKnowledgeGaps').createOne({
+      values: {
+        id: randomUUID(),
+        ticketId: unassigned.body.data.id,
+        runId: randomUUID(),
+        question: 'How do I reset it?',
+        status,
+        createdAt: now,
+      },
+    });
+  // Someone whose role reaches only the tickets they take part in, and no other list.
+  expect(
+    (
+      await send(admin, 'POST', '/authorization/permissionSets', {
+        key: 'own-tickets',
+        title: 'Own tickets',
+        grants: [
+          {
+            resource: { type: 'resource', id: 'support.tickets' },
+            actions: [
+              {
+                action: 'view',
+                policy: {
+                  type: 'composite',
+                  scopes: { tickets: 'support.ticketsInvolved' },
+                },
+              },
+            ],
+          },
+        ],
+      })
+    ).status,
+  ).toBe(201);
+  const scoped = await person(testApp, admin, 'scoped', ['own-tickets']);
+  expect(await listTotals(admin)).toMatchObject({
+    pendingMail: 2,
+    formRequests: 3,
+    knowledgeGaps: 1,
+    'tickets-unassigned': 1,
+  });
+  expect((await send(scoped, 'GET', '/supportNavigationCounts')).body.data)
+    // The unassigned ticket is out of their reach, and is not counted.
+    .toEqual({
+      myTickets: 0,
+      'tickets-unassigned': 0,
+      'tickets-awaitingReply': 0,
+      'tickets-breached': 0,
+      'tickets-warning': 0,
+      approvals: 0,
+    });
+
+  for (const session of [admin, agent, scoped, nobody]) {
     const counts = await send(session, 'GET', '/supportNavigationCounts');
     expect(counts.status).toBe(200);
     expect(counts.body.data).toEqual(await listTotals(session));
@@ -124,11 +243,38 @@ test("the sidebar's counts are each list's own total, under that list's permissi
   expect(mine.body.data).toMatchObject({
     myTickets: 2,
     'tickets-awaitingReply': 3,
+    tasks: 1,
   });
   // Who may read no list has no count but of the approvals that wait on them, which anyone may be asked to decide.
   expect(
     (await send(nobody, 'GET', '/supportNavigationCounts')).body.data,
   ).toEqual({ approvals: 0 });
+
+  // One request reads the session and the caller's grants once, not once for each count (PM-3727).
+  const client = await connection.client<{
+    on(event: string, listener: (query: { sql: string }) => void): void;
+    off(event: string, listener: (query: { sql: string }) => void): void;
+  }>();
+  const statements: string[] = [];
+  const observe = (query: { sql: string }) => {
+    statements.push(query.sql);
+  };
+  client.on('query', observe);
+  try {
+    await send(agent, 'GET', '/supportNavigationCounts');
+  } finally {
+    client.off('query', observe);
+  }
+  const reading = (table: string) =>
+    statements.filter((sql) =>
+      new RegExp(`from [\`"]${table}[\`"]`, 'iu').test(sql),
+    ).length;
+  expect(reading('session')).toBe(1);
+  expect(reading('authorization_permission_sets')).toBe(1);
+  const counting = statements.filter((sql) => /count\(\*\)/iu.test(sql));
+  expect(counting).toHaveLength(10);
+  // 89 when each count was its list's own request inside the server.
+  expect(statements.length).toBeLessThan(35);
 
   // A list asked for its total alone reads no rows, and totals the same in any order.
   for (const sort of ['updatedAt', 'attention']) {

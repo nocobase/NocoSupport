@@ -319,6 +319,10 @@ const readDelivery = (r: Record<string, unknown>) =>
     ].map((k) => [k, r[k] ?? null]),
   );
 
+/** Mail that waits for a person: the pending mail list's first view, and what the sidebar counts. */
+export const waitingMail: Condition = (f) =>
+  f.or([f.string('state').eq('pending'), f.string('state').eq('retry')]);
+
 export const supportMailRoutes: AppApiRouteContribution<Application> =
   defineApiRoutes((app) => {
     const routes = new Hono<SupportEnv>();
@@ -1174,10 +1178,7 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
             ? f.and([f.string('state').eq('ignored'), notSent(f)])
             : view === 'processed'
               ? f.and([f.string('state').eq('processed'), notSent(f)])
-              : f.or([
-                  f.string('state').eq('pending'),
-                  f.string('state').eq('retry'),
-                ]);
+              : waitingMail(f);
         const filter: Condition = (f) =>
           f.and([
             inView(f),

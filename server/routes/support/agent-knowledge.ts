@@ -151,11 +151,11 @@ export function registerKnowledge({
       const { page, pageSize, countOnly, status } = c.req.valid('query');
       const repository = root().repository('supportKnowledgeGaps');
       const filter = { status };
-      const [total, open, resolved] = await Promise.all([
-        repository.count({ filter }),
+      const [open, resolved] = await Promise.all([
         repository.count({ filter: { status: 'open' } }),
         repository.count({ filter: { status: 'resolved' } }),
       ]);
+      const total = status === 'resolved' ? resolved : open;
       if (countOnly === 'true')
         return c.json({
           data: [],
