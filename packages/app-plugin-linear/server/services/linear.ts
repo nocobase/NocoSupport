@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 
 import {
   type ConnectionPlatform,
@@ -283,7 +283,11 @@ export class DefaultLinearService implements LinearService {
           // Only issues mean anything here, and only while switched on: everything else is answered and dropped.
           if (payload.type !== 'Issue' || !hasCapability(connection, 'issues'))
             return { skip: true };
-          return { externalId: request.headers['linear-delivery'] ?? null };
+          // The delivery's own id comes in a header the signature does not cover; the body it does. The same body sent
+          // again is the same delivery.
+          return {
+            externalId: `sha256:${createHash('sha256').update(request.body).digest('hex')}`,
+          };
         },
         handle: async (
           event: StoredWebhookEvent,

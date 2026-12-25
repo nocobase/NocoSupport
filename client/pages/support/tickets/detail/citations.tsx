@@ -2,6 +2,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 
+import { linkHref } from '#lib/link-href';
 import { textLink } from '../../text-link.js';
 
 export interface Citation {
@@ -34,7 +35,7 @@ export function Citations({
           <span key={citation.docId}>
             {citation.url ? (
               <a
-                href={citation.url}
+                href={linkHref(citation.url)}
                 target='_blank'
                 rel='noreferrer'
                 className={textLink}

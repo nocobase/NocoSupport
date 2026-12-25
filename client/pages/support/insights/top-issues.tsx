@@ -3,6 +3,7 @@ import { ArrowUpRightIcon, LayersIcon, SquareCheckBigIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
+import { linkHref } from '#lib/link-href';
 import { StatusBadge } from '#components/status-badge';
 import { Card, CardContent } from '#components/ui/card';
 import {
@@ -160,7 +161,7 @@ function Issue({
             ) : null}
             {issue.external?.url ? (
               <a
-                href={issue.external.url}
+                href={linkHref(issue.external.url)}
                 target='_blank'
                 rel='noreferrer'
                 className='inline-flex items-center gap-0.5 text-xs text-muted-foreground hover:text-primary'

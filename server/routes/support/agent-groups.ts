@@ -146,7 +146,7 @@ export function registerGroups({
         'Say another ticket of a grouping does not report the same problem',
       operationId: 'excludeTicketAgentGroupMember',
       description:
-        'Takes `otherTicketId` out of the grouping this ticket stands in (`suggestionId` is this ticket’s place in it): it was found to report the same problem and a person says it does not. That ticket is not put back in this grouping, and stays open to any other. It counts as the suggestion turned down, in the figures of how often what the agents found held. Requires `support.tickets` `handle` on this ticket.',
+        'Takes `otherTicketId` out of the grouping this ticket stands in (`suggestionId` is this ticket’s place in it): it was found to report the same problem and a person says it does not. That ticket is not put back in this grouping, and stays open to any other. It counts as the suggestion turned down, in the figures of how often what the agents found held. Requires `support.tickets` `handle` on this ticket and `view` on the other.',
       responses: {
         '200': dataResponse(z.object({ excluded: z.boolean() })),
         ...apiErrorResponses,
@@ -165,6 +165,8 @@ export function registerGroups({
       await viewable(root, c, ticketId);
       if (!(await reachesTicket(database, c.get('authz'), 'handle', ticketId)))
         throw handleDenied();
+      // Only a ticket this person may open: whether it stands in the group is not learnt, or changed, from here.
+      await viewable(root, c, otherTicketId);
       const me = userIdOf(c);
       const excluded = await database.transaction(async (tx) => {
         const place = await tx.query

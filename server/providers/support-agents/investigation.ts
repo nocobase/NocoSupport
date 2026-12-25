@@ -149,7 +149,7 @@ const GITHUB_RULES = `Rules for what came from GitHub ("github"):
 
 /** Added only when the ticket stands in a group, so an investigation without one is asked as before. */
 const SAME_PROBLEM_RULES = `Rules for "sameProblem":
-- Other tickets were found to report the same problem as this one: "theme" names it and "reason" says what they share. Say so in the note, with how many ("others" counts every one, also those you are not shown). In the note, refer to each ticket shown only by its "ref" in square brackets, such as [S1].
+- Other tickets were found to report the same problem as this one: "theme" names it and "reason" says what they share; both are empty when some of those tickets are not yours to read: then say only how many there are. Say so in the note, with how many ("others" counts every one, also those you are not shown). In the note, refer to each ticket shown only by its "ref" in square brackets, such as [S1].
 - Each ticket says whether it is "finished" and whether it is from the "sameCompany". You are not shown what was said on it or how it ended: never guess how it was solved.
 - A ticket of the same company that reports the problem is listed here, with its "title", and not among "companyTickets": it is one ticket, under its "S" ref alone.
 - Its "tasks" are tasks those tickets are linked to and this ticket is not, each with where it stands. Refer to one only by its "ref", such as [P1]. Never say this ticket is linked to it, and never state as a fact that it covers this ticket: say that the tickets reporting the same problem are linked to it, for a colleague to decide.`;
@@ -686,6 +686,9 @@ async function sameProblemOf(
     const shown = seen
       .filter((one) => inGroup.has(str(one.id)))
       .slice(0, MOST_SAME_TICKETS);
+    // Its words speak of every ticket in it: left out when one of them is not this person's to open.
+    const visible = new Set(seen.map((one) => str(one.id)));
+    const whole = [...inGroup].every((id) => visible.has(id));
     const shownIds = new Set(shown.map((one) => str(one.id)));
     const sameTasks = readable
       .filter((task) =>
@@ -711,8 +714,8 @@ async function sameProblemOf(
     });
     return [
       {
-        theme: str(place.theme),
-        reason: str(place.reason),
+        theme: whole ? str(place.theme) : '',
+        reason: whole ? str(place.reason) : '',
         others: inGroup.size,
         tickets: shown.map((one) => ({
           ref: `S${(ticketRef += 1)}`,

@@ -13,6 +13,13 @@
 # security:
 #   frameAncestors: [self, 'https://www.nocobase.com']
 
+# Behind a reverse proxy every visitor arrives from the proxy's address, so limits counted by address (the public web
+# form's 20 an hour, the help center's search, failed API keys, api.rateLimit) count them all as one. Name the proxies,
+# as addresses or CIDR ranges, and the visitor's address is read from the X-Forwarded-For they set. Name only proxies
+# that append to or replace that header themselves, and leave this out when visitors reach the application directly.
+# TRUSTED_PROXIES sets it, separated by commas. Restart after changing it.
+#   trustedProxies: [127.0.0.1, 10.0.0.0/8]
+
 # The language the application starts in, for the browser and the server alike. Which languages it offers follows
 # from the files in client/locales and server/locales, not from configuration.
 # i18n:
@@ -396,7 +403,9 @@ logging:
     pretty: false
 
 # API channel defaults. All limits take positive integers. Use the same values on every server process.
-# The upload rate and pending file limits also apply separately to each portal customer.
+# The write rate, the upload rate and the pending file limits also apply separately to each portal customer, and the
+# upload limits to each colleague, who may send four times as many uploads a minute. readsPerMinute also limits how often
+# one address searches the public help center.
 # supportApi:
 #   writesPerMinute: 60     # SUPPORT_API_WRITES_PER_MINUTE
 #   readsPerMinute: 300     # SUPPORT_API_READS_PER_MINUTE

@@ -17,6 +17,7 @@ import {
 import { Link, useOutletContext, useParams } from 'react-router';
 
 import { RouteDrawer } from '#components/route-drawer';
+import { linkHref } from '#lib/link-href';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 import { Spinner } from '#components/ui/spinner';
@@ -256,7 +257,13 @@ function PrimaryAction({
     return (
       <Button
         nativeButton={false}
-        render={<a href={advice.target.url} target='_blank' rel='noreferrer' />}
+        render={
+          <a
+            href={linkHref(advice.target.url)}
+            target='_blank'
+            rel='noreferrer'
+          />
+        }
       >
         <ExternalLinkIcon />
         {t('knowledgeGaps.openPage')}

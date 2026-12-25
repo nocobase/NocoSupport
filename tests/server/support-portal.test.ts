@@ -6,9 +6,10 @@ import {
 } from '@nocobase/app-plugin-authentication/testing';
 import { findUndeclaredApiRoutes } from '@nocobase/app-server/router';
 import { createAppTest } from '@nocobase/app-testing/server';
-import { expect, vi } from 'vitest';
+import { describe, expect, vi } from 'vitest';
 import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication';
 
+import { defaultSupportApiLimits } from '../../server/config/support-api.js';
 import { createSupportTestServer } from '../helpers/support-test-server.js';
 
 const test = createAppTest({
@@ -122,6 +123,77 @@ async function admit(testApp: TestApp, lead: Session, contact: Body) {
   const session = await signIn(testApp, { email: contact.email, password });
   return { session, password, contact: turned.body.data as Body };
 }
+
+const limited = createAppTest({
+  createServer: createSupportTestServer,
+  config: {
+    app: { publicOrigin: 'http://localhost', sampleData: true },
+    supportApi: {
+      ...defaultSupportApiLimits,
+      writesPerMinute: 2,
+      readsPerMinute: 2,
+    },
+    auth: { secret: 'test-auth-secret-at-least-32-characters' },
+    users: { initialAdmin: DEFAULT_ADMIN_CREDENTIALS },
+  },
+});
+
+describe('limits by the minute', () => {
+  const test = limited;
+  test('a customer writes so often a minute, whatever they write, and an address searches the help center so often', async ({
+    testApp,
+    request,
+  }) => {
+    const w = await world(testApp);
+    const settings = '/supportSettings/helpCenter';
+    const current = await send(w.lead, 'GET', settings);
+    expect(
+      (
+        await send(w.lead, 'PUT', settings, {
+          version: current.body.data.version,
+          values: { ...current.body.data.values, enabled: true },
+        })
+      ).status,
+    ).toBe(200);
+    const { session } = await admit(testApp, w.lead, w.alice);
+    const { session: other } = await admit(testApp, w.lead, w.bob);
+    // A quarter of the way into a minute: the window does not turn during the test.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Math.floor(Date.now() / 60_000) * 60_000 + 15_000);
+    try {
+      const submit = (by: Session, title: string) =>
+        send(by, 'POST', '/portal/tickets', { title, description: 'Details' });
+      const first = await submit(session, 'First');
+      expect(first.status).toBe(201);
+      const messages = `/portal/tickets/${first.body.data.id}/messages`;
+      expect(
+        (await send(session, 'POST', messages, { content: 'More' })).status,
+      ).toBe(201);
+      for (const refused of [
+        await send(session, 'POST', messages, { content: 'And more' }),
+        await submit(session, 'Second'),
+        await send(
+          session,
+          'POST',
+          `/portal/tickets/${first.body.data.id}/resolve`,
+        ),
+      ]) {
+        expect(refused.status).toBe(429);
+        expect(refused.body.error.reason).toBe('RATE_LIMITED');
+      }
+      // Counted by person, and reading goes on.
+      expect((await submit(other, 'Mine')).status).toBe(201);
+      expect((await send(session, 'GET', '/portal/tickets')).status).toBe(200);
+
+      for (const status of [200, 200, 429])
+        expect((await request('/publicHelp?q=export')).status).toBe(status);
+      // Browsing is not searching.
+      expect((await request('/publicHelp')).status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
 
 test('declares every route, asks for a session, and nobody can register', async ({
   app,
@@ -915,11 +987,11 @@ test('a customer submits, follows and resolves their tickets, and sees only the 
   const staffAfter = (await send(lead, 'GET', `/tickets/${ticket.id}`)).body
     .data;
   expect(staffAfter.status).toBe('open');
-  // Resolved again, and past the period: it takes no more messages.
+  // Resolved again, and past the period it was created with, though within the one set now: it takes no more messages.
   await send(customer, 'POST', `/portal/tickets/${ticket.id}/resolve`);
   await connection.query
     .updateTable('tickets')
-    .set({ completedAt: new Date(Date.now() - 400 * 86_400_000) })
+    .set({ completedAt: new Date(Date.now() - 10 * 86_400_000) })
     .where('id', '=', ticket.id)
     .execute();
   expect(
@@ -1291,7 +1363,7 @@ test('a customer account manages no API keys and approves no device sign-in; sta
   }
   const own = await send(customer, 'POST', '/apiKeys', { name: 'mine' });
   expect(own.status).toBe(403);
-  expect(own.body.error.reason).toBe('API_KEY_CREATION_FORBIDDEN');
+  expect(own.body.error.reason).toBe('PORTAL_ACCOUNT_NOT_ALLOWED');
 
   // Staff keep both.
   // The guard lets them through to the key rules, which refuse a key that is its owner in full.

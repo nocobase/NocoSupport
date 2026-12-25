@@ -84,6 +84,11 @@ describe('GitHub as an issue tracker', () => {
     github.issue('Noco/App', 7, { title: 'Crash', state: 'closed' });
     const ref = tracker.parseRef(`${github.web}/Noco/App/issues/7`);
     expect(ref).toEqual({ repo: 'Noco/App', number: 7 });
+    // A dot segment would name another address of the API once it is put in one.
+    for (const repo of ['../app', 'noco/..', './app', 'noco/.']) {
+      expect(tracker.parseRef(`${repo}#7`)).toBe(null);
+      expect(tracker.parseRef(`${github.web}/${repo}/issues/7`)).toBe(null);
+    }
     expect(tracker.parseRef('https://elsewhere.test/noco/app/issues/7')).toBe(
       null,
     );

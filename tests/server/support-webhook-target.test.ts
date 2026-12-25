@@ -49,6 +49,8 @@ describe('where a webhook may go', () => {
     '100::1',
     '2002:7f00:1::1',
     'fec0::1',
+    '168.63.129.16',
+    '::10.0.0.1',
     'not-an-address',
   ])('refuses %s', (address) => {
     expect(isBlockedAddress(address)).toBe(true);

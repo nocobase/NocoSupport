@@ -434,6 +434,55 @@ test('offers the tickets the reader handles for a new approval', async ({
   expect((await get(nobody, '/approvalTicketOptions')).body.data).toEqual([]);
 });
 
+test('an approval attachment is held to what the support uploads refuse, in the reader’s language', async ({
+  testApp,
+  connection,
+}) => {
+  const w = await world(testApp);
+  const attach = async (name: string, bytes: Uint8Array<ArrayBuffer>) => {
+    const form = new FormData();
+    form.append('file', new File([bytes], name));
+    const response = await w.agent.fetch(
+      `/approvalFlows/attachments?approvalKey=${SUPPORT_APPROVAL_KEY}`,
+      {
+        method: 'POST',
+        headers: { origin: 'http://localhost', 'accept-language': 'zh-CN' },
+        body: form,
+      },
+    );
+    return { status: response.status, body: (await response.json()) as Body };
+  };
+  const stored = async () =>
+    (
+      await connection.query
+        .selectFrom('approvalFlowAttachments')
+        .select('id')
+        .where('uploadedById', '=', w.agent.user.id)
+        .execute()
+    ).length;
+  const program = new Uint8Array([0x4d, 0x5a, 0x90, 0]);
+  for (const [name, bytes, status, reason] of [
+    ['setup.exe', new Uint8Array([1]), 400, 'FILE_TYPE_BLOCKED'],
+    ['invoice.txt', program, 400, 'FILE_TYPE_BLOCKED'],
+    ['invoice.pdf', new Uint8Array([1, 2, 3, 4]), 400, 'FILE_TYPE_MISMATCH'],
+    ['big.txt', new Uint8Array(20 * 1024 * 1024 + 1), 413, 'BODY_TOO_LARGE'],
+  ] as const) {
+    const refused = await attach(name, bytes);
+    expect(refused.status).toBe(status);
+    expect(refused.body.error.reason).toBe(reason);
+    // The approval pages show the sentence as it is; the framework words its own limit's refusal itself.
+    if (status === 400)
+      expect(refused.body.error.localizedMessage.message).toMatch(
+        /[\u4e00-\u9fff]/u,
+      );
+  }
+  expect(await stored()).toBe(0);
+  expect((await attach('notes.txt', new Uint8Array([65, 66]))).status).toBe(
+    201,
+  );
+  expect(await stored()).toBe(1);
+});
+
 test('a comment is told to the applicant and the approvers once, never to its writer', async ({
   testApp,
   connection,

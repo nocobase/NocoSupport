@@ -798,6 +798,7 @@ export function contactRoutes(
           userId: str(record.userId),
           actorId: userIdOf(c),
         });
+      if (password) c.header('Cache-Control', 'private, no-store');
       return c.json(
         {
           data: password
@@ -970,6 +971,7 @@ export function contactRoutes(
             userId: str(record.userId),
             actorId: userIdOf(c),
           });
+        if (password) c.header('Cache-Control', 'private, no-store');
         return c.json({
           data: password
             ? { ...view, portal: { ...view.portal, initialPassword: password } }
@@ -1037,6 +1039,7 @@ export function contactRoutes(
         userId: str(row.userId),
         actorId: userIdOf(c),
       });
+      c.header('Cache-Control', 'private, no-store');
       return c.json({ data: { password } });
     },
   );

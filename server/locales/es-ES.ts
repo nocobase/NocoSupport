@@ -28,6 +28,13 @@ const esES: AppServerResource = {
     chatServiceAccount:
       'No puedes eliminar la cuenta de servicio de este canal de chat. El canal la conserva al desconectarse para volver a usarla cuando se conecte de nuevo.',
   },
+  // Why an approval attachment was refused, by the refusal's reason.
+  approvalUpload: {
+    FILE_TYPE_BLOCKED: 'No se pueden subir archivos de este tipo.',
+    FILE_TOO_LARGE: 'Un archivo puede ocupar como máximo {{size}} MB.',
+    FILE_TYPE_MISMATCH:
+      'El contenido del archivo no coincide con su extensión.',
+  },
   mail: {
     providerUnavailable:
       'El proveedor de correo seleccionado no está configurado o está deshabilitado.',

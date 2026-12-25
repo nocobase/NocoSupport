@@ -4,6 +4,7 @@ import { CircleAlertIcon, ExternalLinkIcon, UnlinkIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 import { cn } from 'cn';
 
+import { linkHref } from '#lib/link-href';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -97,7 +98,7 @@ export function TaskExternalCard({
       {/* The issue, and at the row's end when it was last read; that the platform decides is under the pointer. */}
       <div className='flex min-w-0 items-center gap-3'>
         <a
-          href={external.url}
+          href={linkHref(external.url)}
           target='_blank'
           rel='noreferrer noopener'
           className='group flex min-w-0 items-center gap-2 text-sm font-medium hover:text-primary'

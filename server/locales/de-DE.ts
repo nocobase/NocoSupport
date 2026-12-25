@@ -28,6 +28,12 @@ const deDE: AppServerResource = {
     chatServiceAccount:
       'Sie können das Dienstkonto dieses Chatkanals nicht löschen. Der Kanal behält das Konto nach dem Trennen der Verbindung bei und verwendet es beim erneuten Verbinden wieder.',
   },
+  // Why an approval attachment was refused, by the refusal's reason.
+  approvalUpload: {
+    FILE_TYPE_BLOCKED: 'Dateien dieses Typs können nicht hochgeladen werden.',
+    FILE_TOO_LARGE: 'Eine Datei darf höchstens {{size}} MB groß sein.',
+    FILE_TYPE_MISMATCH: 'Der Inhalt der Datei passt nicht zu ihrer Endung.',
+  },
   mail: {
     providerUnavailable:
       'Der ausgewählte E-Mail-Anbieter ist nicht konfiguriert oder deaktiviert.',

@@ -54,7 +54,10 @@ type Row = Record<string, unknown>;
 const tags = ['Web form'];
 const HOUR_MS = 60 * 60_000;
 const RETENTION_MS = 30 * 24 * HOUR_MS;
-/** How much one connection can send. Behind a proxy all visitors share one address, so it also caps the whole form. */
+/**
+ * How much one address can send. Behind a proxy not named in `security.trustedProxies` all visitors share one, so there
+ * it also caps the whole form.
+ */
 const PER_ADDRESS_PER_HOUR = 20;
 /** Beyond this, more from one address is dropped without saying so, as it would only repeat. */
 const PER_EMAIL_PER_HOUR = 5;

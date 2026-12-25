@@ -176,10 +176,18 @@ export const supportRoutes: AppApiRouteContribution<Application> =
         authorization,
       }),
     );
+    const limits = () =>
+      app.config.get<SupportApiConfig>('supportApi') ?? defaultSupportApiLimits;
     // The customer portal authorizes by the contact link, not by business permissions.
     router.route(
       '/',
-      portalRoutes({ database, runtime, appName: app.appName, authenticate }),
+      portalRoutes({
+        database,
+        runtime,
+        appName: app.appName,
+        authenticate,
+        limits,
+      }),
     );
     router.route(
       '/',
@@ -325,9 +333,7 @@ export const supportRoutes: AppApiRouteContribution<Application> =
         database,
         runtime,
         appName: app.appName,
-        limits: () =>
-          app.config.get<SupportApiConfig>('supportApi') ??
-          defaultSupportApiLimits,
+        limits,
         // A service account's key is refused everywhere else: these routes alone admit it, and hold it to its company.
         authenticate: app.container
           .resolve(authenticationToken)
@@ -383,7 +389,11 @@ export const supportRoutes: AppApiRouteContribution<Application> =
     );
     router.route(
       '/',
-      helpCenterRoutes(database, () => app.container.resolve(knowledgeToken)),
+      helpCenterRoutes(
+        database,
+        () => app.container.resolve(knowledgeToken),
+        limits,
+      ),
     );
     router.route(
       '/',

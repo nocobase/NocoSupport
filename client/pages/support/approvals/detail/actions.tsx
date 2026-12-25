@@ -45,7 +45,7 @@ import {
 import { Spinner } from '#components/ui/spinner';
 import { Textarea } from '#components/ui/textarea';
 
-import { reasonOf, statusOf } from '../../errors.js';
+import { hookRefusal, reasonOf, statusOf } from '../../errors.js';
 import { RequiredMark } from '../../required-mark.js';
 import { UnknownOutcome } from '../../unknown-outcome.js';
 import { useApprovalFormat } from '../format.js';
@@ -181,7 +181,8 @@ export function SubmitConfirm({
       handlers.onDone('submit');
     } catch (error: unknown) {
       const status = statusOf(error);
-      const refused = submitRefusal(reasonOf(error) ?? '', t);
+      const refused =
+        submitRefusal(reasonOf(error) ?? '', t) ?? hookRefusal(error);
       if (refused && status !== undefined && status < 500) setRefusal(refused);
       else if (status === 404) {
         onClose();

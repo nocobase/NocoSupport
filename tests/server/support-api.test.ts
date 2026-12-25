@@ -1262,6 +1262,21 @@ async function limitedWorld(testApp: TestApp, request: Request) {
 
 describe('API access limits', () => {
   const test = limited;
+  test('keeps an API access to its own endpoints: neither the API document nor the CLI’s list is for it', async ({
+    testApp,
+    request,
+  }) => {
+    const w = await limitedWorld(testApp, request);
+    const { secret } = await w.issue(w.company.id);
+    for (const path of ['/swagger', '/cli/manifest', '/tickets']) {
+      const response = await request(path, {
+        headers: { 'x-api-key': secret },
+      });
+      expect(response.status).toBe(403);
+      expect((await response.json()).error.reason).toBe('SCOPED_KEY_FORBIDDEN');
+    }
+  });
+
   test('limits ticket and message writes together and lets an unspent operation key through next minute', async ({
     testApp,
     request,

@@ -96,6 +96,22 @@ import { activeUsers } from '../../support/tickets.js';
 const Id = z.string().min(1).max(255);
 const Params = z.object({ id: Id });
 const TicketParams = z.object({ ticketId: Id });
+
+/** The most of a mail's attachment that is passed on: more than any mailbox takes. */
+const MOST_ATTACHMENT_BYTES = 50 * 1024 * 1024;
+
+/** Breaks a stream off once more than `limit` bytes went through, whatever size was declared. */
+const cappedAt = (limit: number) => {
+  let sent = 0;
+  return new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      sent += chunk.byteLength;
+      if (sent > limit)
+        controller.error(new Error('The mail attachment is too large.'));
+      else controller.enqueue(chunk);
+    },
+  });
+};
 const DeliveryParams = z.object({ ticketId: Id, deliveryId: Id });
 const Mailbox = z.object({
   serviceUserId: Id,
@@ -1489,12 +1505,16 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
             id: a.id,
             filename: a.fileName,
             ext,
-            mimeType: a.contentType,
+            // The type is the server's, from the extension, not what the sender said.
+            mimeType: servedMimeType(ext),
             size: a.size,
             createdAt: row.createdAt,
             updatedAt: row.createdAt,
             contentUrl: `${base}/api/pendingMail/${encodeURIComponent(str(row.id))}/attachments/${encodeURIComponent(a.id)}`,
-            inline: servedMimeType(ext) !== 'application/octet-stream',
+            // What the policy refuses is only ever downloaded.
+            inline:
+              servedMimeType(ext) !== 'application/octet-stream' &&
+              !refused.has(a.id),
             refusal: refused.get(a.id) ?? null,
           };
         });
@@ -1681,6 +1701,10 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
             str(row.messageId),
             attachment.id,
           );
+        if (Number(content.size) > MOST_ATTACHMENT_BYTES) {
+          await content.stream.cancel().catch(() => undefined);
+          throw mailError('MAIL_ATTACHMENT_TOO_LARGE');
+        }
         c.header('Cache-Control', 'private, no-store');
         c.header(
           'Content-Type',
@@ -1692,7 +1716,9 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
           'Content-Disposition',
           `attachment; filename*=UTF-8''${encodeURIComponent(attachment.fileName).replace(/['()*]/g, (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`)}`,
         );
-        return c.body(content.stream);
+        return c.body(
+          content.stream.pipeThrough(cappedAt(MOST_ATTACHMENT_BYTES)),
+        );
       },
     );
     routes.post(

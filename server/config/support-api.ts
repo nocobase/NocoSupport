@@ -22,14 +22,15 @@ export default defineAppConfig<SupportApiConfig>({
     }),
     SUPPORT_API_UPLOADS_PER_MINUTE: envInteger('uploadsPerMinute', {
       description:
-        'Upload requests per minute per API access or portal customer.',
+        'Upload requests per minute per API access or portal customer; a colleague may send four times as many.',
     }),
     SUPPORT_API_PENDING_UPLOADS: envInteger('pendingUploads', {
-      description: 'Live unattached files per API access or portal customer.',
+      description:
+        'Live unattached files per API access, portal customer or colleague.',
     }),
     SUPPORT_API_PENDING_UPLOAD_MB: envInteger('pendingUploadMb', {
       description:
-        'Total size in MiB of live unattached files per API access or portal customer.',
+        'Total size in MiB of live unattached files per API access, portal customer or colleague.',
     }),
     SUPPORT_API_FAILED_KEYS_PER_MINUTE: envInteger('failedKeysPerMinute', {
       description:

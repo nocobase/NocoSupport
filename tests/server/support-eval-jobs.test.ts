@@ -238,6 +238,8 @@ test('the sets, their cases and what is under way are read with Agent settings r
     { sets: ['weekly-insight', 'weekly-insight'], model: 'fake/fake-chat' },
     { sets: ['unknown'], model: 'fake/fake-chat' },
     { sets: ['weekly-insight'], model: 'no-slash' },
+    // Only a model that is on.
+    { sets: ['weekly-insight'], model: 'fake/not-offered' },
     { sets: ['weekly-insight'], model: 'fake/fake-chat', runs: 11 },
   ])
     expect((await send(lead, 'POST', '/supportEvalJobs', body)).status).toBe(

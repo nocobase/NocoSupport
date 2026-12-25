@@ -39,10 +39,8 @@ const WEBHOOK_PATH = '/webhooks/linear';
 
 /** Where Linear delivers, as its webhook already says; handed to support's connection, whose plugin checks the signature. */
 export const linearWebhookRoutes: AppRootRouteContribution<Application> =
-  trackerWebhookRoutes(
-    WEBHOOK_PATH,
-    (app) => app.container.resolve(supportLinearToken),
-    5 * 1024 * 1024,
+  trackerWebhookRoutes(WEBHOOK_PATH, (app) =>
+    app.container.resolve(supportLinearToken),
   );
 
 const AppInput = z.strictObject({

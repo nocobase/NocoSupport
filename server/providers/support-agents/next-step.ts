@@ -148,11 +148,7 @@ export async function nextStepSubject(
           'supportAgentGroups.id',
           'supportAgentSuggestions.value',
         )
-        .select([
-          'supportAgentGroups.id as groupId',
-          'supportAgentGroups.theme as theme',
-          'supportAgentGroups.reason as reason',
-        ])
+        .select(['supportAgentGroups.id as groupId'])
         .where('supportAgentSuggestions.ticketId', '=', ticketId)
         .where('supportAgentSuggestions.action', '=', 'linkTask')
         .where('supportAgentSuggestions.status', 'in', ['pending', 'accepted'])
@@ -277,8 +273,6 @@ export async function nextStepSubject(
               }
               return [
                 {
-                  theme: String(group.theme),
-                  reason: String(group.reason),
                   tickets: new Set(rows.map((row) => String(row.ticketId)))
                     .size,
                   tasks: [...offered.values()],
@@ -339,9 +333,8 @@ export interface NextStepState {
    * have, for the model to read as the owner does.
    */
   readonly sameProblem?: readonly {
-    readonly theme: string;
-    readonly reason: string;
-    /** How many other tickets report it. */
+    /** How many other tickets report it. What the group is called stays out: everyone who opens this ticket reads the
+     * answer, and it may speak of tickets they cannot open. */
     readonly tickets: number;
     readonly tasks: readonly {
       readonly number: number;

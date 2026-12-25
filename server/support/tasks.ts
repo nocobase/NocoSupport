@@ -436,6 +436,14 @@ export async function deleteTask(
     .deleteFrom('ticketTaskLinks')
     .where('taskId', '=', taskId)
     .execute();
+  // Its comments' files, as its description's below, go back to their uploaders, to expire.
+  const entries = await connection.query
+    .selectFrom('taskEntries')
+    .select('id')
+    .where('taskId', '=', taskId)
+    .execute();
+  for (const entry of entries)
+    await detachFiles(connection, 'taskEntry', str(entry.id), []);
   await connection.query
     .deleteFrom('taskEntries')
     .where('taskId', '=', taskId)

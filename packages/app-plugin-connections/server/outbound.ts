@@ -5,44 +5,28 @@
 // - an address is `https:` with no user, password, query or fragment, and a host that is not a private address;
 // - every request resolves the name again and refuses when any address it has is private, which a name changed after
 //   the address was saved cannot slip past;
+// - an answer is read up to `MAX_RESPONSE_BYTES`, so a platform cannot fill this process's memory;
 // - a redirect is never followed: it is answered as a failure, so a credential header never goes to another origin.
 //
 // `allowPrivateTargets` lifts the first two for development and tests, whose platforms run on this machine, and for a
 // deployment whose platform is on its own network. It is the `connections` configuration section's, filled at boot.
 
-import { lookup as dnsLookup, type LookupAddress } from 'node:dns';
 import {
   request as httpRequest,
   type IncomingHttpHeaders,
   type IncomingMessage,
 } from 'node:http';
 import { request as httpsRequest } from 'node:https';
-import { BlockList, isIP } from 'node:net';
+import { isIP } from 'node:net';
 
-const blocked = new BlockList();
-for (const [address, prefix] of [
-  ['0.0.0.0', 8],
-  ['10.0.0.0', 8],
-  ['100.64.0.0', 10],
-  ['127.0.0.0', 8],
-  ['169.254.0.0', 16],
-  ['172.16.0.0', 12],
-  ['192.0.0.0', 24],
-  ['192.168.0.0', 16],
-  ['198.18.0.0', 15],
-  ['224.0.0.0', 4],
-  ['240.0.0.0', 4],
-] as const)
-  blocked.addSubnet(address, prefix, 'ipv4');
-for (const [address, prefix] of [
-  ['::', 128],
-  ['::1', 128],
-  ['64:ff9b::', 96],
-  ['fc00::', 7],
-  ['fe80::', 10],
-  ['ff00::', 8],
-] as const)
-  blocked.addSubnet(address, prefix, 'ipv6');
+import {
+  guardedLookup,
+  isBlockedAddress,
+  isLocalhostName,
+} from './addresses.js';
+
+/** The most an answer may hold: a platform's JSON is far smaller, and what is read is held in memory. */
+export const MAX_RESPONSE_BYTES = 10 * 1024 * 1024;
 
 /** The `connections` configuration section. */
 export interface ConnectionsConfig {
@@ -64,13 +48,6 @@ export type OutboundProblem =
   | 'HTTPS_REQUIRED'
   | 'URL_PARTS_NOT_ALLOWED'
   | 'TARGET_BLOCKED';
-
-/** Whether an address is one a connection must not reach. IPv4-mapped IPv6 addresses count as their IPv4 address. */
-export function isPrivateAddress(address: string): boolean {
-  const family = isIP(address);
-  if (family === 0) return true;
-  return blocked.check(address, family === 4 ? 'ipv4' : 'ipv6');
-}
 
 /**
  * What is wrong with an address typed into a connection, before its name is resolved; null when nothing is. A request
@@ -104,48 +81,15 @@ function problemOf(
   if (allowPrivateTargets) return null;
   if (url.protocol !== 'https:') return 'HTTPS_REQUIRED';
   const bare = url.hostname.replace(/^\[|\]$/gu, '');
-  if (isIP(bare) && isPrivateAddress(bare)) return 'TARGET_BLOCKED';
-  if (url.hostname === 'localhost' || url.hostname.endsWith('.localhost'))
-    return 'TARGET_BLOCKED';
+  if (isIP(bare) && isBlockedAddress(bare)) return 'TARGET_BLOCKED';
+  if (isLocalhostName(url.hostname)) return 'TARGET_BLOCKED';
   return null;
 }
 
-type LookupCallback = (
-  error: NodeJS.ErrnoException | null,
-  address: string | LookupAddress[],
-  family?: number,
-) => void;
-
-function guardedLookup(
-  hostname: string,
-  options: { readonly all?: boolean },
-  callback: LookupCallback,
-): void {
-  dnsLookup(hostname, { all: true }, (error, addresses) => {
-    if (error) {
-      callback(error, []);
-      return;
-    }
-    if (
-      !addresses.length ||
-      addresses.some(({ address }) => isPrivateAddress(address))
-    ) {
-      callback(
-        Object.assign(new Error('The connection target is not allowed.'), {
-          code: 'TARGET_BLOCKED',
-        }),
-        [],
-      );
-      return;
-    }
-    if (options.all) callback(null, addresses);
-    else callback(null, addresses[0].address, addresses[0].family);
-  });
-}
-
-/** A request refused before it was sent, or a redirect it answered: callers treat it as the platform unreachable. */
+/** A request refused before it was sent, a redirect it answered, or an answer too large to read: callers treat it as the platform unreachable. */
 export class OutboundRequestError extends Error {
-  public constructor(public readonly code: OutboundProblem | 'REDIRECT') {
+  public constructor(public readonly code: OutboundProblem | 'REDIRECT' | 'RESPONSE_TOO_LARGE',
+  ) {
     super(`The connection request was refused: ${code}.`);
     this.name = 'OutboundRequestError';
   }
@@ -199,6 +143,8 @@ export async function connectionFetch(
         method: prepared.method,
         headers,
         signal,
+        // A fresh connection for every request: a pooled socket would skip the lookup guard.
+        agent: false,
         ...(allowPrivate ? {} : { lookup: guardedLookup }),
       },
       resolve,
@@ -212,7 +158,14 @@ export async function connectionFetch(
     throw new OutboundRequestError('REDIRECT');
   }
   const chunks: Buffer[] = [];
-  for await (const chunk of response) chunks.push(chunk as Buffer);
+  let size = 0;
+  for await (const chunk of response) {
+    size += (chunk as Buffer).length;
+    // Leaving the loop destroys the response, and with it the connection.
+    if (size > MAX_RESPONSE_BYTES)
+      throw new OutboundRequestError('RESPONSE_TOO_LARGE');
+    chunks.push(chunk as Buffer);
+  }
   const payload = Buffer.concat(chunks);
   return new Response(
     status === 204 || status === 205 || status === 304 ? null : payload,

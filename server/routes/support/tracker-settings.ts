@@ -109,13 +109,16 @@ export async function saveTrackerConnection(
 export function trackerWebhookRoutes(
   path: string,
   tracker: (app: Application) => SupportTracker,
-  maxSize: number,
 ): AppRootRouteContribution<Application> {
   return defineRootRoutes((app) => {
     const router = new Hono();
     router.post(
       path,
-      bodyLimit({ maxSize, onError: (c) => c.text('Payload Too Large', 413) }),
+      // What is stored is an issue or a comment, far smaller: as the connection's own address takes.
+      bodyLimit({
+        maxSize: 1024 * 1024,
+        onError: (c) => c.text('Payload Too Large', 413),
+      }),
       async (c) => {
         const body = await c.req.text();
         try {

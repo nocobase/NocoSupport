@@ -28,6 +28,12 @@ const idID: AppServerResource = {
     chatServiceAccount:
       'Anda tidak dapat menghapus akun layanan saluran obrolan ini. Saluran tetap menyimpan akun setelah koneksi terputus agar dapat menggunakannya lagi saat terhubung kembali.',
   },
+  // Why an approval attachment was refused, by the refusal's reason.
+  approvalUpload: {
+    FILE_TYPE_BLOCKED: 'File jenis ini tidak dapat diunggah.',
+    FILE_TOO_LARGE: 'Ukuran file maksimal {{size}} MB.',
+    FILE_TYPE_MISMATCH: 'Isi file tidak cocok dengan ekstensinya.',
+  },
   mail: {
     providerUnavailable:
       'Layanan email yang dipilih belum dikonfigurasi atau dinonaktifkan.',

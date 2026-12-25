@@ -277,10 +277,14 @@ export function pageText(html: string, url: string): PageText {
   return { title, markdown, menus };
 }
 
-/** The pages a sitemap lists, and the sitemaps a sitemap index lists, read in turn. */
+/**
+ * The pages a sitemap lists, and the sitemaps a sitemap index lists, read in turn. Only addresses `own` accepts count:
+ * a sitemap does not send this server to another site.
+ */
 export async function sitemapPages(
   read: (url: string) => Promise<string>,
   url: string,
+  own: (url: string) => boolean,
 ): Promise<string[]> {
   const pages: string[] = [];
   const queue = [url];
@@ -295,7 +299,7 @@ export async function sitemapPages(
     const locations = (selector: string) =>
       [...document.querySelectorAll(selector)]
         .map((element) => element.textContent?.trim() ?? '')
-        .filter(Boolean);
+        .filter((address) => address && own(address));
     queue.push(...locations('sitemap > loc'));
     pages.push(...locations('url > loc'));
   }

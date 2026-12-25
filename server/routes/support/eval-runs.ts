@@ -708,6 +708,26 @@ export function evalRunRoutes(
     apiValidator('json', StartEvalJobs),
     async (c) => {
       const input = c.req.valid('json');
+      // Refused here rather than when its turn comes: only a model that is on.
+      const catalog = await agents().models.gateway.catalog('chat');
+      const slash = input.model.indexOf('/');
+      const offered = catalog.services.some(
+        (service) =>
+          service.name === input.model.slice(0, slash) &&
+          service.models.some(
+            (model) => model.value === input.model.slice(slash + 1),
+          ),
+      );
+      if (!offered)
+        throw new ApiError({
+          status: 'INVALID_ARGUMENT',
+          reason: 'EVAL_MODEL_NOT_OFFERED',
+          domain: SUPPORT_DOMAIN,
+          message: 'The model is not one that is on.',
+          fieldViolations: [
+            { field: 'model', description: 'Choose a model that is on.' },
+          ],
+        });
       try {
         return c.json({
           data: await withPeople(

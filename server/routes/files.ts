@@ -86,6 +86,8 @@ const MB = 1024 * 1024;
 // Allow one extra MiB for multipart framing, including on requests without Content-Length.
 const SINGLE_BODY_CAP = (UPLOAD_POLICY.maxFileSizeMb + 1) * MB;
 const BATCH_BODY_CAP = 101 * MB;
+/** How many times a customer's uploads per minute a colleague may send. */
+const COLLEAGUE_UPLOADS = 4;
 
 const FILE_READ_FIELDS = [
   'id',
@@ -130,7 +132,11 @@ export const fileRepositoryRoutes: ReturnType<
         findOne: {},
         deleteOne: {},
         uploadOne: { maxSize: SINGLE_BODY_CAP },
-        uploadMany: { maxSize: BATCH_BODY_CAP },
+        // Without `maxFiles` a request could carry the plugin's default of twenty files.
+        uploadMany: {
+          maxSize: SINGLE_BODY_CAP,
+          maxFiles: UPLOAD_POLICY.maxFiles,
+        },
       },
     },
   ],
@@ -154,7 +160,7 @@ const uploadError = (reason: string, message: string) =>
   });
 
 /** Check the actual multipart files before the repository writes any of them. */
-async function checkPortalUpload(
+async function checkUpload(
   c: Context<SupportEnv, string>,
   maxSize: number,
   remainingFiles: number,
@@ -359,19 +365,18 @@ export const fileGuardRoutes: AppRouteContribution<Application> =
         const userId = userIdOf(c);
         const portal = await fileCaller(root(), userId);
         if (portal instanceof ApiError) throw portal;
-        const limits = portal
-          ? (app.config.get<SupportApiConfig>('supportApi') ??
-            defaultSupportApiLimits)
-          : undefined;
-        if (limits) {
-          const rate = await take(
-            root(),
-            `portal:${userId}`,
-            'upload',
-            limits.uploadsPerMinute,
-          );
-          if (!rate.allowed) return rateLimited(c, 'upload', rate.retryAfter);
-        }
+        // Held to limits, a customer or a colleague: an account taken over must not fill the disk either. A colleague's
+        // are only wider by the minute, as pasting an article brings its pictures along at once.
+        const limits =
+          app.config.get<SupportApiConfig>('supportApi') ??
+          defaultSupportApiLimits;
+        const rate = await take(
+          root(),
+          `${portal ? 'portal' : 'user'}:${userId}`,
+          'upload',
+          limits.uploadsPerMinute * (portal ? 1 : COLLEAGUE_UPLOADS),
+        );
+        if (!rate.allowed) return rateLimited(c, 'upload', rate.retryAfter);
         const policy = UPLOAD_POLICY;
         const declared = Number(c.req.header('content-length') ?? 0);
         const allowed = many ? BATCH_BODY_CAP : SINGLE_BODY_CAP;
@@ -380,15 +385,13 @@ export const fileGuardRoutes: AppRouteContribution<Application> =
             'FILE_TOO_LARGE',
             `A file can be at most ${policy.maxFileSizeMb} MB.`,
           );
-        if (limits) {
-          const pending = await pendingUploads(root(), userId);
-          await checkPortalUpload(
-            c,
-            allowed,
-            limits.pendingUploads - pending.count,
-            limits.pendingUploadMb * MB - pending.bytes,
-          );
-        }
+        const before = await pendingUploads(root(), userId);
+        await checkUpload(
+          c,
+          allowed,
+          limits.pendingUploads - before.count,
+          limits.pendingUploadMb * MB - before.bytes,
+        );
         await next();
         if (c.res.status !== 201) return;
         const ids = await uploadedIds(c.res);
@@ -399,16 +402,14 @@ export const fileGuardRoutes: AppRouteContribution<Application> =
               .where('id', 'in', ids)
               .execute()
           : [];
-        if (limits) {
-          // The repository has committed the whole batch. Count its actual bytes and any concurrent uploads.
-          const pending = await pendingUploads(root(), userId);
-          if (
-            pending.count > limits.pendingUploads ||
-            pending.bytes > limits.pendingUploadMb * MB
-          ) {
-            await deleteFiles(root(), rows);
-            throw pendingUploadsFull();
-          }
+        // The repository has committed the whole batch. Count its actual bytes and any concurrent uploads.
+        const pending = await pendingUploads(root(), userId);
+        if (
+          pending.count > limits.pendingUploads ||
+          pending.bytes > limits.pendingUploadMb * MB
+        ) {
+          await deleteFiles(root(), rows);
+          throw pendingUploadsFull();
         }
         let refusal: { reason: string; message: string } | null =
           rows.length > policy.maxFiles

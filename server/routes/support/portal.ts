@@ -15,12 +15,17 @@ import {
   isUniqueConstraintViolation,
   type DatabaseConnection,
   type DatabaseManager,
+  type Expression,
+  type ExpressionBuilder,
+  type SqlBool,
 } from '@nocobase/db';
 import { LifecycleError, type LifecycleRuntime } from '@nocobase/lifecycle';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 
+import type { SupportApiConfig } from '../../config/support-api.js';
 import { reopenUntil, TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
+import { take } from '../../support/api-limits.js';
 import { readSetting, serviceExpiringDays } from '../../support/settings.js';
 import {
   localDate,
@@ -49,6 +54,7 @@ import {
   customerContacts,
   userNames,
 } from '../../support/tickets.js';
+import { rateLimited } from './api-limits.js';
 import {
   ListMeta,
   NameWithin,
@@ -100,13 +106,12 @@ const isUnread = (lastReply: unknown, readAt: string | undefined): boolean => {
   if (!reply) return false;
   return !readAt || reply.getTime() > Date.parse(readAt);
 };
-/** Where a status stands in a list: what waits for the customer first, then what is under way, and what has ended together. */
-const CUSTOMER_STATUS_RANK: Readonly<Record<CustomerStatus, number>> = {
-  waitingForYou: 0,
-  inProgress: 1,
-  resolved: 2,
-  closed: 2,
-};
+/** The order of a list kept by what the customer is told: waiting for them, in progress, then what has ended. */
+const TOLD_ORDER: readonly (readonly CustomerStatus[])[] = [
+  ['waitingForYou'],
+  ['inProgress'],
+  ['resolved', 'closed'],
+];
 
 // Schemas
 
@@ -380,6 +385,7 @@ export interface PortalRouteDeps {
   runtime: () => LifecycleRuntime;
   appName: string;
   authenticate: MiddlewareHandler;
+  limits: () => SupportApiConfig;
 }
 
 export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
@@ -405,6 +411,19 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
     if (caller instanceof ApiError) throw caller;
     c.set('portal', caller);
     return next();
+  };
+
+  /** What one customer may send in a minute, as one API access may: a script in their session, not a person, meets it. */
+  const writes: MiddlewareHandler<PortalEnv> = async (c, next) => {
+    const decision = await take(
+      root(),
+      `portal:${signedInUser(c)}`,
+      'write',
+      deps.limits().writesPerMinute,
+    );
+    return decision.allowed
+      ? next()
+      : rateLimited(c, 'write', decision.retryAfter);
   };
 
   /** The tickets this caller may see, as a condition on `tickets`. */
@@ -456,6 +475,50 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
     ).executeTakeFirst();
     if (!row) throw ticketNotFound();
     return row;
+  };
+
+  /** A ticket the customer is told is in one of these, as a condition on `tickets`: `customerStatus`, asked in SQL. */
+  const toldCondition = async () => {
+    const substatuses = await root()
+      .query.selectFrom('ticketSubstatuses')
+      .select(['id', 'key'])
+      .execute();
+    const idsOf = (key: string) => {
+      const ids = substatuses
+        .filter((row) => row.key === key)
+        .map((row) => str(row.id));
+      // `in` an empty list is not valid SQL: no id is this one, so nothing matches.
+      return ids.length ? ids : [''];
+    };
+    const closed = idsOf('closed');
+    const waiting = idsOf('waitingCustomer');
+    return (statuses: readonly CustomerStatus[]) =>
+      (eb: ExpressionBuilder): Expression<SqlBool> => {
+        const outside = (ids: readonly string[]) =>
+          eb.or([
+            eb('substatusId', 'is', null),
+            eb('substatusId', 'not in', [...ids]),
+          ]);
+        const is: Record<CustomerStatus, () => Expression<SqlBool>> = {
+          waitingForYou: () =>
+            eb.and([
+              eb('status', '=', 'paused'),
+              eb('substatusId', 'in', waiting),
+            ]),
+          inProgress: () =>
+            eb.and([
+              eb('status', '!=', 'done'),
+              eb.or([eb('status', '!=', 'paused'), outside(waiting)]),
+            ]),
+          resolved: () => eb.and([eb('status', '=', 'done'), outside(closed)]),
+          closed: () =>
+            eb.and([
+              eb('status', '=', 'done'),
+              eb('substatusId', 'in', closed),
+            ]),
+        };
+        return eb.or(statuses.map((status) => is[status]()));
+      };
   };
 
   /** List rows for the given tickets, with a fixed number of queries. */
@@ -825,7 +888,13 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
         )(
           connection.query
             .selectFrom('tickets')
-            .select(['status', 'substatusId', 'contactId']),
+            .select((eb) => [
+              'status',
+              'substatusId',
+              'contactId',
+              eb.fn.countAll<number>().as('total'),
+            ])
+            .groupBy(['status', 'substatusId', 'contactId']),
         ).execute(),
         connection.query
           .selectFrom('ticketSubstatuses')
@@ -862,7 +931,7 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
         if (contactId && str(ticket.contactId) !== contactId) continue;
         counts[
           customerStatus(ticket.status, keys.get(str(ticket.substatusId)))
-        ] += 1;
+        ] += Number(ticket.total);
       }
       return c.json({
         data: {
@@ -872,9 +941,9 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
             .map((row) => ({
               id: str(row.id),
               name: str(row.name),
-              ticketCount: tickets.filter(
-                (ticket) => str(ticket.contactId) === str(row.id),
-              ).length,
+              ticketCount: tickets
+                .filter((ticket) => str(ticket.contactId) === str(row.id))
+                .reduce((sum, ticket) => sum + Number(ticket.total), 0),
             }))
             .sort(
               (a, b) =>
@@ -938,35 +1007,10 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
             .filter((row) => String(row.number).includes(number[1] ?? ''))
             .map((row) => str(row.id))
         : [];
-      // What the customer is told comes from a status and a sub-status together, so it is worked out here, then asked by id.
       const told = (CUSTOMER_STATUSES as readonly string[]).includes(status)
-        ? await (async () => {
-            const [visible, substatuses] = await Promise.all([
-              visibleTo(
-                caller,
-                scope,
-              )(
-                root()
-                  .query.selectFrom('tickets')
-                  .select(['id', 'status', 'substatusId']),
-              ).execute(),
-              root()
-                .query.selectFrom('ticketSubstatuses')
-                .select(['id', 'key'])
-                .execute(),
-            ]);
-            const keys = new Map(
-              substatuses.map((row) => [str(row.id), str(row.key)]),
-            );
-            return visible
-              .filter(
-                (row) =>
-                  customerStatus(row.status, keys.get(str(row.substatusId))) ===
-                  status,
-              )
-              .map((row) => str(row.id));
-          })()
+        ? (status as CustomerStatus)
         : null;
+      const toldIs = told || group === 'status' ? await toldCondition() : null;
       const filtered = () => {
         let query = visibleTo(
           caller,
@@ -976,8 +1020,7 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
           query = query.where('status', 'in', ['open', 'paused']);
         if (status === 'done') query = query.where('status', '=', 'done');
         if (contactId) query = query.where('contactId', '=', contactId);
-        // `in` an empty list is not valid SQL: no id is this one, so nothing matches.
-        if (told) query = query.where('id', 'in', told.length ? told : ['']);
+        if (told && toldIs) query = query.where(toldIs([told]));
         if (q)
           query = query.where((eb) =>
             eb.or([
@@ -996,39 +1039,35 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
           )
           .orderBy('createdAt', order)
           .orderBy('id', 'asc');
-      // What the customer is told comes from a ticket's status and sub-status, which the database cannot order by here:
-      // the customer's tickets are ranked in memory, keeping `sort` within each status, and only the page is read in full.
+      // By what the customer is told, `sort` ordering within each: one after another, so only the page is ever read.
       const byStatus = async () => {
-        const [candidates, substatuses] = await Promise.all([
-          ordered()
-            .clearSelect()
-            .select(['id', 'status', 'substatusId'])
-            .execute(),
-          root()
-            .query.selectFrom('ticketSubstatuses')
-            .select(['id', 'key'])
-            .execute(),
-        ]);
-        const keys = new Map(
-          substatuses.map((row) => [str(row.id), str(row.key)]),
+        const counts = await Promise.all(
+          TOLD_ORDER.map((statuses) =>
+            filtered()
+              .where(toldIs!(statuses))
+              .clearSelect()
+              .select((eb) => [eb.fn.countAll<number>().as('total')])
+              .executeTakeFirst(),
+          ),
         );
-        const rank = (row: Row) =>
-          CUSTOMER_STATUS_RANK[
-            customerStatus(row.status, keys.get(str(row.substatusId)))
-          ];
-        const ids = [...candidates]
-          .sort((a, b) => rank(a) - rank(b))
-          .slice((page - 1) * pageSize, page * pageSize)
-          .map((row) => str(row.id));
-        const found = ids.length
-          ? await filtered().where('id', 'in', ids).execute()
-          : [];
-        const byId = new Map<string, Row>(
-          found.map((row) => [str(row.id), row]),
-        );
+        const listed: Row[] = [];
+        let skip = (page - 1) * pageSize;
+        for (const [index, statuses] of TOLD_ORDER.entries()) {
+          const count = Number(counts[index]?.total ?? 0);
+          const wanted = pageSize - listed.length;
+          if (wanted > 0 && skip < count)
+            listed.push(
+              ...(await ordered()
+                .where(toldIs!(statuses))
+                .limit(wanted)
+                .offset(skip)
+                .execute()),
+            );
+          skip = Math.max(0, skip - count);
+        }
         return {
-          rows: ids.flatMap<Row>((id) => byId.get(id) ?? []),
-          total: candidates.length,
+          rows: listed,
+          total: counts.reduce((sum, row) => sum + Number(row?.total ?? 0), 0),
         };
       };
       const { rows, total } =
@@ -1058,6 +1097,7 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
     '/portal/tickets',
     authenticate,
     customersOnly,
+    writes,
     describeRoute({
       tags,
       summary: 'Submit a ticket',
@@ -1229,6 +1269,7 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
     '/portal/tickets/:ticketId/messages',
     authenticate,
     customersOnly,
+    writes,
     visibleTicket,
     describeRoute({
       tags,
@@ -1275,8 +1316,12 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
       const key = c.req.valid('header')['idempotency-key'];
       const userId = signedInUser(c);
       const runtime = deps.runtime();
-      // Read before the transaction: it reads on a connection of its own, and the transaction holds one.
-      const reopenDays = await reopenWithinDays(runtime, null);
+      // Read before the transaction: it reads on a connection of its own, and the transaction holds one. The ticket's
+      // own period, as its page shows it, not the one set since.
+      const reopenDays = await reopenWithinDays(
+        runtime,
+        await readTicket(c, ticketId),
+      );
       let result;
       try {
         result = await executeIdempotentMutation({
@@ -1386,6 +1431,7 @@ export function portalRoutes(deps: PortalRouteDeps): Hono<PortalEnv> {
     '/portal/tickets/:ticketId/resolve',
     authenticate,
     customersOnly,
+    writes,
     visibleTicket,
     describeRoute({
       tags,

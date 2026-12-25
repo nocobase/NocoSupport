@@ -21,6 +21,7 @@ import {
   slaValues,
 } from '../../support/ticket-rows.js';
 import {
+  deleteFiles,
   FILES_ACCESS_PATH,
   FILES_COLLECTION,
   FILES_DISK,
@@ -1293,7 +1294,7 @@ export class SupportMailService {
       });
       const refusal = await uploadRefusal(record as unknown as Row, policy);
       if (refusal) {
-        // Left unattached, the hourly cleanup removes the upload and its object.
+        await deleteFiles(connection, [record as unknown as Row]);
         refused.push({
           name: file.name,
           reason: refusal.reason as RefusedFile['reason'],

@@ -13,6 +13,7 @@ import {
   NOTICE_SOURCE,
   NOTIFICATION_TYPES,
 } from '../../support/inbox.js';
+import { isCustomerAccount } from '../../support/portal.js';
 import { PORTAL_ACCOUNT_NOT_ALLOWED } from '../../support/portal-guard.js';
 import { userIdOf, type SupportEnv } from './shared.js';
 import { denied } from './ticket-access.js';
@@ -87,12 +88,7 @@ export function inboxRoutes(
 
   /** The caller is a colleague: a customer's portal account has no inbox. */
   const staffOnly: MiddlewareHandler<SupportEnv> = async (c, next) => {
-    const customer = await root()
-      .query.selectFrom('contacts')
-      .select('id')
-      .where('userId', '=', userIdOf(c))
-      .executeTakeFirst();
-    if (customer)
+    if (await isCustomerAccount(root(), userIdOf(c)))
       throw denied(
         PORTAL_ACCOUNT_NOT_ALLOWED,
         'A customer portal account has no inbox.',

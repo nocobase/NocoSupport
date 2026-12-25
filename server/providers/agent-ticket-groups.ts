@@ -188,6 +188,8 @@ export function ticketGroups(
           return one ? [one] : [];
         })
         .sort((a, b) => Number(a.number) - Number(b.number));
+      // What the group is called and why speak of every ticket in it: given only to someone who may open them all.
+      const whole = others.every((id) => visible.has(id));
       return {
         suggestionId: str(row.suggestionId),
         runId: str(row.runId),
@@ -195,8 +197,8 @@ export function ticketGroups(
         authorizedBy: row.authorizedById
           ? { id: str(row.authorizedById), name: str(row.authorizedByName) }
           : null,
-        theme: str(row.theme),
-        reason: str(row.reason),
+        theme: whole ? str(row.theme) : '',
+        reason: whole ? str(row.reason) : '',
         describing: describing.has(str(row.groupId)),
         confirmedBy: saidBy(row.groupId).flatMap((personId) => {
           const person = confirmers.get(personId);

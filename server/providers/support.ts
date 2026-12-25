@@ -19,7 +19,10 @@ import type { DatabaseConnection } from '@nocobase/db';
 import { scopedApiKeysToken } from '@nocobase/app-plugin-api-keys/server';
 
 import { isCustomerAccount } from '../support/portal.js';
-import { customerAccountCheck } from '../support/portal-guard.js';
+import {
+  apiAccessCheck,
+  customerAccountCheck,
+} from '../support/portal-guard.js';
 
 import {
   companiesResource,
@@ -244,6 +247,7 @@ export default class SupportProvider extends ServiceProvider<Application> {
     this.releaseKeyPolicy?.();
     this.releaseKeyPolicy = undefined;
     customerAccountCheck.current = null;
+    apiAccessCheck.current = null;
     return Promise.resolve();
   }
 
@@ -277,6 +281,16 @@ export default class SupportProvider extends ServiceProvider<Application> {
         userId,
       );
     customerAccountCheck.current = isCustomer;
+    apiAccessCheck.current = async (userId) =>
+      Boolean(
+        await this.app.container
+          .resolve(databaseManagerToken)
+          .connection()
+          .query.selectFrom('supportApiClients')
+          .select('id')
+          .where('serviceUserId', '=', userId)
+          .executeTakeFirst(),
+      );
     if (this.app.container.has(scopedApiKeysToken))
       this.releaseKeyPolicy = this.app.container
         .resolve(scopedApiKeysToken)

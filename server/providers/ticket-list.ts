@@ -405,6 +405,13 @@ export async function ticketList(
 
     return buckets;
   };
+  // A group is named only to whoever may open a ticket it brought, whatever else narrows the list.
+  const namesGroup =
+    groupTickets !== undefined &&
+    groupTickets.length > 0 &&
+    (await repository.count({
+      filter: (f) => f.or(groupTickets.map((id) => f.string('id').eq(id))),
+    })) > 0;
   const buckets = sortedBuckets();
   const { rows, total } = await pageBuckets(
     repository,
@@ -422,8 +429,8 @@ export async function ticketList(
         ? {
             imGroup: {
               id: query.imGroupId,
-              name: groupName,
-              provider: groupProvider,
+              name: namesGroup ? groupName : null,
+              provider: namesGroup ? groupProvider : null,
             },
           }
         : {}),

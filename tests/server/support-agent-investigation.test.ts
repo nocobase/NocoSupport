@@ -1417,11 +1417,101 @@ test('an investigation is given the tickets reporting the same problem and their
     authorization,
     new Date(),
   );
-  expect(narrow.sameProblem?.[0]).toMatchObject({ others: 3, tasks: [] });
+  // Nor is what the group is called: its words speak of every ticket in it.
+  expect(narrow.sameProblem?.[0]).toMatchObject({
+    others: 3,
+    tasks: [],
+    theme: '',
+    reason: '',
+  });
   expect(narrow.sameProblem?.[0]?.tickets.map((one) => one.id)).toEqual([
     elsewhere,
     sibling,
   ]);
+});
+
+test('someone who may open only their own ticket sees that others report the same, not what they are called, and takes none out', async ({
+  app,
+  testApp,
+}) => {
+  const { admin, lead, entered, other } = await world(app, testApp);
+  const role = `owntickets${worlds}`;
+  expect(
+    (
+      await send(admin, 'POST', '/authorization/permissionSets', {
+        key: role,
+        title: 'Own tickets',
+        grants: [
+          {
+            resource: { type: 'resource', id: 'support.tickets' },
+            actions: ['view', 'handle'].map((action) => ({
+              action,
+              policy: {
+                type: 'composite',
+                scopes: { tickets: 'support.ticketsInvolved' },
+              },
+            })),
+          },
+        ],
+      })
+    ).status,
+  ).toBe(201);
+  const handler = await person(testApp, admin, role, [role]);
+  const own = await entered(`只看得到这张 ${worlds}`);
+  const read = (await send(lead, 'GET', `/tickets/${own}`)).body.data;
+  expect(
+    (
+      await send(lead, 'PATCH', `/tickets/${own}`, {
+        version: read.version,
+        participantIds: [handler.user.id],
+      })
+    ).status,
+  ).toBe(200);
+  const hidden = await entered(`看不到这张 ${worlds}`, other);
+  const lookId = randomUUID().slice(0, 36);
+  await db(app)
+    .query.insertInto('supportAgentRuns')
+    .values({
+      id: lookId,
+      capability: 'grouping',
+      ticketId: own,
+      status: 'succeeded',
+      trigger: 'ticketCreated',
+      settingVersion: 1,
+      authorizedById: lead.user.id,
+      attempts: 1,
+      nextAttemptAt: new Date(),
+      createdAt: new Date(),
+    })
+    .execute();
+  await db(app).transaction((tx: any) =>
+    writeSimilarOutcome(
+      tx,
+      lookId,
+      own,
+      {
+        theme: '近水科技的导出问题',
+        reason: '近水科技也报了。',
+        ticketIds: [hidden],
+        confidence: 'certain',
+      },
+      new Date(),
+    ),
+  );
+  const groupOf = async (session: Session) =>
+    (await send(session, 'GET', `/tickets/${own}/agentInsights`)).body.data
+      .groups[0] as Body;
+  expect(await groupOf(lead)).toMatchObject({
+    theme: '近水科技的导出问题',
+    others: 1,
+  });
+  const seen = await groupOf(handler);
+  expect(seen).toMatchObject({ theme: '', reason: '', others: 1, tickets: [] });
+  const exclude = `/tickets/${own}/agentGroups/${seen.suggestionId}/exclude`;
+  expect(
+    (await send(handler, 'POST', exclude, { otherTicketId: hidden })).status,
+  ).toBe(404);
+  expect(await groupOf(lead)).toMatchObject({ others: 1 });
 });
 
 test('looking again reads only the latest investigation note, not the ones before it', async ({

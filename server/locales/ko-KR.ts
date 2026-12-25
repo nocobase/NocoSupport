@@ -27,6 +27,12 @@ const koKR: AppServerResource = {
     chatServiceAccount:
       '이 채팅 채널의 서비스 계정은 삭제할 수 없습니다. 다시 연결할 때 같은 계정을 사용할 수 있도록 연결을 끊은 후에도 계정이 유지됩니다.',
   },
+  // Why an approval attachment was refused, by the refusal's reason.
+  approvalUpload: {
+    FILE_TYPE_BLOCKED: '이 형식의 파일은 업로드할 수 없습니다.',
+    FILE_TOO_LARGE: '파일은 최대 {{size}} MB입니다.',
+    FILE_TYPE_MISMATCH: '파일 내용이 확장자와 일치하지 않습니다.',
+  },
   mail: {
     providerUnavailable:
       '선택한 메일 서비스가 설정되지 않았거나 비활성화되어 있습니다.',

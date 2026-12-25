@@ -26,6 +26,12 @@ const zhCN: AppServerResource = {
     chatServiceAccount:
       '无法删除此聊天渠道的服务账号。断开连接后，渠道仍会保留此账号，重新连接时继续使用。',
   },
+  // Why an approval attachment was refused, by the refusal's reason.
+  approvalUpload: {
+    FILE_TYPE_BLOCKED: '不能上传此类型的文件。',
+    FILE_TOO_LARGE: '单个文件不能超过 {{size}} MB。',
+    FILE_TYPE_MISMATCH: '文件内容与扩展名不符。',
+  },
   mail: {
     providerUnavailable: '所选邮件服务未配置或已停用。',
   },

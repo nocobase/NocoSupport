@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 
 import type { OpenConnection } from '@nocobase/app-plugin-connections/server';
 import {
@@ -195,7 +195,17 @@ describe('Linear as an issue tracker', () => {
     };
     await expect(
       webhook.verify({ headers, body, url: '/' }, open),
-    ).resolves.toEqual({ externalId: 'd-1' });
+    ).resolves.toEqual({
+      externalId: `sha256:${createHash('sha256').update(body).digest('hex')}`,
+    });
+    // The delivery's id is a header nobody signed: another one on the same body is the same delivery.
+    const again = await webhook.verify(
+      { headers: { ...headers, 'linear-delivery': 'd-other' }, body, url: '/' },
+      open,
+    );
+    expect(again).toEqual(
+      await webhook.verify({ headers, body, url: '/' }, open),
+    );
     expect(deliveries).toEqual(['c1']);
     await expect(
       webhook.verify(

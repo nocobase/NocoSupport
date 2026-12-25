@@ -547,20 +547,47 @@ export async function uploadRefusal(
   row: Row,
   policy: UploadPolicy,
 ): Promise<{ reason: string; message: string } | null> {
-  const ext = str(row.ext).toLowerCase();
+  const disk = filesRuntime.current?.disk();
+  return refusalOf(
+    { ext: str(row.ext), size: Number(row.size) },
+    policy,
+    async () => (disk ? headOf(disk, str(row.key)) : null),
+  );
+}
+
+const extensionOf = (name: string): string =>
+  /\.([A-Za-z0-9]{1,16})$/u.exec(name)?.[1] ?? '';
+
+/** The same for a file not stored yet, told from the request's own bytes. */
+export async function fileRefusal(
+  file: File,
+  policy: UploadPolicy,
+): Promise<{ reason: string; message: string } | null> {
+  return refusalOf(
+    { ext: extensionOf(file.name), size: file.size },
+    policy,
+    async () => new Uint8Array(await file.slice(0, 16).arrayBuffer()),
+  );
+}
+
+async function refusalOf(
+  file: { readonly ext: string; readonly size: number },
+  policy: UploadPolicy,
+  readHead: () => Promise<Uint8Array | null>,
+): Promise<{ reason: string; message: string } | null> {
+  const ext = file.ext.toLowerCase();
   if (policy.blockedExtensions.includes(ext))
     return {
       reason: 'FILE_TYPE_BLOCKED',
       message: `Files of type .${ext} cannot be uploaded.`,
     };
-  if (Number(row.size) > policy.maxFileSizeMb * 1024 * 1024)
+  if (file.size > policy.maxFileSizeMb * 1024 * 1024)
     return {
       reason: 'FILE_TOO_LARGE',
       message: `A file can be at most ${policy.maxFileSizeMb} MB.`,
     };
-  const disk = filesRuntime.current?.disk();
-  if (!disk) return null;
-  const head = await headOf(disk, str(row.key));
+  const head = await readHead();
+  if (!head) return null;
   if (EXECUTABLE.some((signature) => startsWith(head, signature)))
     return {
       reason: 'FILE_TYPE_BLOCKED',

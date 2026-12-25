@@ -146,23 +146,31 @@ async function claim(
   return result.updatedCount === 1 ? row : null;
 }
 
-/** The pages a source lists, in its order, at most `MOST_PAGES`; a sitemap not found is looked up in robots.txt. */
+/** The pages a source lists, in its order, at most `MOST_PAGES`, on its own site only; a sitemap not found is looked up in robots.txt. */
 async function listPages(
   fetcher: Fetcher,
   source: Row,
 ): Promise<{ readonly urls: string[]; readonly error: string | null }> {
   const url = str(source.url);
   if (source.kind !== 'sitemap') return { urls: [url], error: null };
-  const read = async (address: string) => (await fetcher.text(address)).body;
+  // The site the source names, and the one its sitemap's address leads to (`example.com` to `www.example.com`).
+  const origins = new Set([new URL(url).origin]);
+  const own = (address: string) =>
+    URL.canParse(address) && origins.has(new URL(address).origin);
+  const read = async (address: string) => {
+    const answer = await fetcher.text(address);
+    if (address === url) origins.add(new URL(answer.url).origin);
+    return answer.body;
+  };
   let error: string | null = null;
-  let found = await sitemapPages(read, url).catch((failure: unknown) => {
+  let found = await sitemapPages(read, url, own).catch((failure: unknown) => {
     error = codeOf(failure);
     return [] as string[];
   });
   if (!found.length) {
     const robots = await readRobots(fetcher, new URL(url).origin);
-    for (const sitemap of robots.sitemaps) {
-      found = await sitemapPages(read, sitemap).catch(() => []);
+    for (const sitemap of robots.sitemaps.filter(own)) {
+      found = await sitemapPages(read, sitemap, own).catch(() => []);
       if (found.length) break;
     }
   }

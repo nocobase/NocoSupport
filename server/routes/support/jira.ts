@@ -43,10 +43,8 @@ const WEBHOOK_PATH = '/webhooks/jira';
 
 /** Where Jira delivers, as its webhook already says; handed to support's connection, whose plugin checks the signature. */
 export const jiraWebhookRoutes: AppRootRouteContribution<Application> =
-  trackerWebhookRoutes(
-    WEBHOOK_PATH,
-    (app) => app.container.resolve(supportJiraToken),
-    5 * 1024 * 1024,
+  trackerWebhookRoutes(WEBHOOK_PATH, (app) =>
+    app.container.resolve(supportJiraToken),
   );
 
 const Site = z

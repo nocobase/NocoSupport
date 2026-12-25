@@ -32,7 +32,16 @@ const test = createAppTest({
   },
 });
 
-const AGENTS_PATHS = [
+// What a signed-in person of any kind was answered, or the plugin's own refusal: none of it is a customer's.
+const STAFF_PATHS = [
+  '/swagger',
+  '/cli/manifest',
+  '/notificationInApp/messages',
+  '/apiKeys',
+  '/apiKeys/scopeOptions',
+  '/approvals',
+  '/supportNavigationCounts',
+  '/tickets',
   '/agents/models',
   '/agents/chatAgents',
   '/agents/chatSettings',
@@ -40,7 +49,7 @@ const AGENTS_PATHS = [
   '/agents/conversations',
 ];
 
-test('keeps customer portal accounts out of the Agents APIs and the sharing directory', async ({
+test('keeps customer portal accounts to the portal, and out of the sharing directory', async ({
   app,
   testApp,
 }) => {
@@ -54,7 +63,7 @@ test('keeps customer portal accounts out of the Agents APIs and the sharing dire
   const customer = await session('customer');
   const agent = await session('agent');
 
-  for (const path of AGENTS_PATHS) {
+  for (const path of STAFF_PATHS) {
     const refused = await customer.fetch(path);
     expect(refused.status, `customer ${path}`).toBe(403);
     expect(
@@ -78,6 +87,16 @@ test('keeps customer portal accounts out of the Agents APIs and the sharing dire
   expect(started.status).toBe(403);
   // The portal itself still answers the customer.
   expect((await customer.fetch('/portal/me')).status).toBe(200);
+  // As does what its pages ask for around it.
+  for (const path of [
+    '/portal/session',
+    '/authorization/permissions',
+    '/users/me/preferences',
+    '/i18n/locales',
+    '/uploadPolicy',
+    '/healthz',
+  ])
+    expect((await customer.fetch(path)).status, `customer ${path}`).toBe(200);
 
   // The people a conversation can be shared with are colleagues only.
   const people = app.container.resolve(agentsToken).people;

@@ -47,10 +47,8 @@ const WEBHOOK_PATH = '/webhooks/github';
  * handed to support's connection, whose plugin checks the signature. GitHub caps a delivery at 25 MB.
  */
 export const githubWebhookRoutes: AppRootRouteContribution<Application> =
-  trackerWebhookRoutes(
-    WEBHOOK_PATH,
-    (app) => app.container.resolve(supportGithubToken),
-    25 * 1024 * 1024,
+  trackerWebhookRoutes(WEBHOOK_PATH, (app) =>
+    app.container.resolve(supportGithubToken),
   );
 
 const Repo = z.string().trim().max(255).refine(isGithubRepo, {

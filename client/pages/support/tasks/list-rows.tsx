@@ -11,6 +11,7 @@ import {
 import type { ReactElement } from 'react';
 import { Link, type To, useHref } from 'react-router';
 
+import { linkHref } from '#lib/link-href';
 import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
 import {
@@ -350,7 +351,7 @@ function TaskRowMenu({
               <DropdownMenuItem
                 render={
                   <a
-                    href={external.url}
+                    href={linkHref(external.url)}
                     target='_blank'
                     rel='noreferrer noopener'
                   />

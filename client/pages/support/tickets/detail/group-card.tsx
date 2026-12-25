@@ -460,7 +460,9 @@ export function GroupCard({
           <p className='min-w-0 font-medium break-words'>
             {/* Where the card around it does not tell of one look, the theme opens the look that found the group. */}
             <ProcessName runId={showSource && group.at ? group.runId : null}>
-              {group.theme}
+              {/* Left out by the server when the group holds a ticket this person may not open. */}
+              {group.theme ||
+                t('ticketAgent.investigation.sources.sameProblem')}
             </ProcessName>
           </p>
           <span className='-my-1 flex shrink-0 items-center gap-1'>

@@ -25,6 +25,7 @@ import {
   useResolvedPath,
 } from 'react-router';
 
+import { linkHref } from '#lib/link-href';
 import { BackButton } from '#components/back-button';
 import { LongText } from '#components/long-text';
 import { PageContainer } from '#components/page-container';
@@ -830,7 +831,7 @@ function TaskPageContent({
           nativeButton={false}
           render={
             <a
-              href={task.external.url}
+              href={linkHref(task.external.url)}
               target='_blank'
               rel='noreferrer noopener'
             />

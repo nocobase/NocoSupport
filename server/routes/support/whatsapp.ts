@@ -6,6 +6,7 @@ import {
 } from '@nocobase/app-plugin-connections/server';
 import {
   ChannelError,
+  verifySignature,
   whatsappToken,
   type NumberStanding,
   type WhatsappService,
@@ -74,26 +75,37 @@ export const whatsappWebhookRoutes: AppRootRouteContribution<Application> =
     });
     router.post(
       WEBHOOK_PATH,
-      // A delivery is a few kilobytes; Meta never sends media inline.
+      // A delivery is a few kilobytes, media never inline; Meta sends up to 3 MB when it gathers several.
       bodyLimit({
         maxSize: 3 * 1024 * 1024,
         onError: (c) => c.text('Payload Too Large', 413),
       }),
       async (c) => {
+        const body = await c.req.text();
         try {
           await app.container
             .resolve(connectionsToken)
             .receive(support().connectionId, {
               headers: c.req.header(),
-              body: await c.req.text(),
+              body,
               url: c.req.url,
             });
         } catch (error) {
-          // Turned off, it is taken and dropped, as Meta would otherwise send it again; never connected, it is refused.
-          if (isConnectionsError(error, 'CONNECTION_NOT_FOUND'))
-            return (await support().record())
+          // Turned off, what Meta signed is taken and dropped, as Meta would otherwise send it again; never connected, or
+          // not signed, it is refused.
+          if (isConnectionsError(error, 'CONNECTION_NOT_FOUND')) {
+            const connection = await app.container
+              .resolve(connectionsToken)
+              .open(support().connectionId);
+            return connection &&
+              verifySignature(
+                connection.secrets.appSecret ?? '',
+                Buffer.from(body, 'utf8'),
+                c.req.header('x-hub-signature-256'),
+              )
               ? c.text('OK', 200)
               : c.text('Unauthorized', 401);
+          }
           if (isConnectionsError(error, 'WEBHOOK_REFUSED'))
             return c.text('Unauthorized', 401);
           throw error;

@@ -25,6 +25,7 @@ import {
 } from 'react';
 import { useLocation } from 'react-router';
 
+import { linkHref } from '#lib/link-href';
 import { copyFormatted } from '#components/copy-formatted';
 import { LongText } from '#components/long-text';
 import { Button } from '#components/ui/button';
@@ -980,7 +981,7 @@ function IssueCommentEntry({
       status={
         source.url ? (
           <a
-            href={source.url}
+            href={linkHref(source.url)}
             target='_blank'
             rel='noreferrer'
             className={cn(

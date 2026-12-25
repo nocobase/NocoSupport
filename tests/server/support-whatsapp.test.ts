@@ -1420,6 +1420,15 @@ test('a direct chat follows two merges on its own connection after reconnecting'
     settings: { phoneNumberId: '1000000099' },
   });
   const account = await w.support.serviceUserId();
+  // Turned off, only what Meta signed is answered as taken; anyone else is refused as before.
+  await app.container
+    .resolve(connectionsToken)
+    .update(w.support.connectionId, { enabled: false });
+  expect((await w.deliver(delivery([first]))).status).toBe(200);
+  expect((await w.deliver(delivery([first]), '')).status).toBe(401);
+  expect(
+    (await w.deliver(delivery([first]), `sha256=${'0'.repeat(64)}`)).status,
+  ).toBe(401);
   expect((await send(w.lead, 'DELETE', '/supportWhatsapp')).status).toBe(200);
   expect(
     (

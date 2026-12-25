@@ -20,6 +20,7 @@ interface ErrorBody {
     readonly fieldViolations?: readonly {
       readonly field?: string;
       readonly reason?: string;
+      readonly description?: string;
     }[];
   };
 }
@@ -66,6 +67,18 @@ export function violatedFields(error: unknown): string[] {
     .map((violation) => violation.field ?? '')
     .filter((field) => field !== '')
     .map((field) => field.replace(/^(?:json|body)\./u, ''));
+}
+
+/**
+ * What an approval definition's own check said when it refused (`HOOK_REJECTED`), such as a ticket merged since the
+ * draft was saved. The one server sentence a page shows as it is: the definition words it, in the viewer's language.
+ */
+export function hookRefusal(error: unknown): string | undefined {
+  if (reasonOf(error) !== 'HOOK_REJECTED') return undefined;
+  const said = (body(error)?.error?.fieldViolations ?? [])
+    .map((violation) => violation.description ?? '')
+    .filter((sentence) => sentence !== '');
+  return said.length ? said.join(' ') : undefined;
 }
 
 /** A 409 RECORD_CHANGED answer carries the latest record, so the page can show it at once. */

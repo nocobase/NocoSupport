@@ -27,6 +27,12 @@ const viVN: AppServerResource = {
     chatServiceAccount:
       'Bạn không thể xóa tài khoản dịch vụ của kênh trò chuyện này. Kênh vẫn giữ tài khoản sau khi ngắt kết nối để dùng lại khi kết nối lại.',
   },
+  // Why an approval attachment was refused, by the refusal's reason.
+  approvalUpload: {
+    FILE_TYPE_BLOCKED: 'Không thể tải lên loại tệp này.',
+    FILE_TOO_LARGE: 'Mỗi tệp tối đa {{size}} MB.',
+    FILE_TYPE_MISMATCH: 'Nội dung tệp không khớp với phần mở rộng.',
+  },
   mail: {
     providerUnavailable:
       'Dịch vụ email đã chọn chưa được cấu hình hoặc đã bị vô hiệu hóa.',

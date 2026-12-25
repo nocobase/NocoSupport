@@ -30,6 +30,12 @@ const enUS = {
     chatServiceAccount:
       'You can’t delete this chat service account. The channel keeps it after you disconnect so it can use the same account when you reconnect.',
   },
+  // Why an approval attachment was refused, by the refusal's reason.
+  approvalUpload: {
+    FILE_TYPE_BLOCKED: 'Files of this type can’t be uploaded.',
+    FILE_TOO_LARGE: 'A file can be at most {{size}} MB.',
+    FILE_TYPE_MISMATCH: 'The file’s content doesn’t match its extension.',
+  },
   mail: {
     providerUnavailable:
       'The selected mail provider is not configured or is disabled.',

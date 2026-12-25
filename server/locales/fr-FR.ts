@@ -28,6 +28,13 @@ const frFR: AppServerResource = {
     chatServiceAccount:
       'Vous ne pouvez pas supprimer le compte de service de ce canal de discussion. Le canal conserve ce compte après la déconnexion pour le réutiliser à la reconnexion.',
   },
+  // Why an approval attachment was refused, by the refusal's reason.
+  approvalUpload: {
+    FILE_TYPE_BLOCKED: 'Ce type de fichier ne peut pas être importé.',
+    FILE_TOO_LARGE: 'Un fichier ne peut pas dépasser {{size}} Mo.',
+    FILE_TYPE_MISMATCH:
+      'Le contenu du fichier ne correspond pas à son extension.',
+  },
   mail: {
     providerUnavailable:
       'Le service de messagerie sélectionné n’est pas configuré ou est désactivé.',

@@ -45,6 +45,9 @@ function frameSourcesOf(app: Application): string[] | null {
 function applyHeaders(headers: Headers, sources: string[] | null): void {
   // Browsers never guess a response's type from its bytes, so a file served as text cannot run as script.
   headers.set('X-Content-Type-Options', 'nosniff');
+  // Another site learns which site a link came from, never the page: its address can name a ticket.
+  if (!headers.has('Referrer-Policy'))
+    headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   if (!sources) return;
   // A response that names its own framing rule keeps it. One with another policy, such as a sandboxed file, keeps
   // that and gains the directive.
@@ -65,8 +68,8 @@ function applyHeaders(headers: Headers, sources: string[] | null): void {
 }
 
 /**
- * Application change: the security headers every response carries, which the template does not set — `nosniff` on
- * all of them and, when `security.frameAncestors` lists the sites that may embed the application, a `frame-ancestors`
+ * Application change: the security headers every response carries, which the template does not set — `nosniff` and
+ * a referrer policy on all of them and, when `security.frameAncestors` lists the sites that may embed the application, a `frame-ancestors`
  * policy on all but the frameable pages. Without that setting any site may embed it, as in NocoCRM and NocoITAM. It is
  * the one middleware installed on every path, because these headers belong to every response rather than to the
  * routes that own a path; it authenticates and authorizes nothing.

@@ -170,14 +170,18 @@ describe('reading a page', () => {
   it('reads a sitemap index and robots.txt', async () => {
     const bodies: Record<string, string> = {
       'https://x.test/sitemap.xml':
-        '<sitemapindex><sitemap><loc>https://x.test/a.xml</loc></sitemap></sitemapindex>',
+        '<sitemapindex><sitemap><loc>https://x.test/a.xml</loc></sitemap><sitemap><loc>https://other.test/b.xml</loc></sitemap></sitemapindex>',
       'https://x.test/a.xml':
-        '<urlset><url><loc>https://x.test/one</loc></url><url><loc>https://x.test/one</loc></url></urlset>',
+        '<urlset><url><loc>https://x.test/one</loc></url><url><loc>https://x.test/one</loc></url><url><loc>https://other.test/two</loc></url></urlset>',
+      // Another site's sitemap and page are neither read nor listed.
+      'https://other.test/b.xml':
+        '<urlset><url><loc>https://x.test/three</loc></url></urlset>',
     };
     expect(
       await sitemapPages(
         (url) => Promise.resolve(bodies[url] ?? ''),
         'https://x.test/sitemap.xml',
+        (url) => url.startsWith('https://x.test/'),
       ),
     ).toEqual(['https://x.test/one']);
     const robots = await readRobots(

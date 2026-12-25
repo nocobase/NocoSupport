@@ -501,6 +501,7 @@ export function apiClientRoutes(deps: ApiClientRouteDeps): Hono<SupportEnv> {
       c.header('Idempotency-Replayed', String(result.replayed));
       const row = await read(result.data.id);
       const secret = result.replayed ? null : await issue(row, actorId);
+      c.header('Cache-Control', 'private, no-store');
       return c.json(
         { data: { client: await view(await read(result.data.id)), secret } },
         201,
@@ -534,6 +535,7 @@ export function apiClientRoutes(deps: ApiClientRouteDeps): Hono<SupportEnv> {
       const { clientId } = c.req.valid('param');
       const row = await standing(clientId);
       const secret = await issue(row, userIdOf(c));
+      c.header('Cache-Control', 'private, no-store');
       return c.json({
         data: { client: await view(await read(clientId)), secret },
       });
@@ -687,6 +689,7 @@ export function apiClientRoutes(deps: ApiClientRouteDeps): Hono<SupportEnv> {
           : undefined;
         await webhooks().cancelPending(clientId, connection, unsubscribed);
       });
+      c.header('Cache-Control', 'private, no-store');
       return c.json({
         data: {
           client: await view(await read(clientId)),
@@ -771,6 +774,7 @@ export function apiClientRoutes(deps: ApiClientRouteDeps): Hono<SupportEnv> {
         .set({ webhookSecret: sealed, updatedAt: new Date() })
         .where('id', '=', clientId)
         .execute();
+      c.header('Cache-Control', 'private, no-store');
       return c.json({
         data: { client: await view(await read(clientId)), secret },
       });

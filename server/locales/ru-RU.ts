@@ -28,6 +28,12 @@ const ruRU: AppServerResource = {
     chatServiceAccount:
       'Удалить служебную учётную запись этого канала чата нельзя. После отключения канал сохраняет её, чтобы использовать при повторном подключении.',
   },
+  // Why an approval attachment was refused, by the refusal's reason.
+  approvalUpload: {
+    FILE_TYPE_BLOCKED: 'Файлы этого типа загружать нельзя.',
+    FILE_TOO_LARGE: 'Размер файла — не более {{size}} МБ.',
+    FILE_TYPE_MISMATCH: 'Содержимое файла не соответствует его расширению.',
+  },
   mail: {
     providerUnavailable: 'Выбранный почтовый сервис не настроен или отключён.',
   },

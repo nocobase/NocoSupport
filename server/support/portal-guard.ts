@@ -24,6 +24,11 @@ export const customerAccountCheck: {
   current: ((userId: string) => Promise<boolean>) | null;
 } = { current: null };
 
+/** Whether a user is the service account behind a company's API access; filled by the support provider. */
+export const apiAccessCheck: {
+  current: ((userId: string) => Promise<boolean>) | null;
+} = { current: null };
+
 /**
  * Refuses API key management and device approval to customer portal accounts with 403
  * `PORTAL_ACCOUNT_NOT_ALLOWED`. It runs before the `api-key` authenticator's plugin, so the

@@ -28,6 +28,23 @@ export class WechatApiError extends Error {
   }
 }
 
+/** The most of a customer's file that is read: what an attachment of a ticket may be. */
+export const MEDIA_LIMIT: number = 20 * 1024 * 1024;
+
+/** A file's bytes, given up on past `MEDIA_LIMIT` instead of held in memory. */
+async function readMedia(response: Response): Promise<ArrayBuffer> {
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  let size = 0;
+  for await (const chunk of response.body ?? []) {
+    size += chunk.byteLength;
+    // Leaving the loop cancels the download.
+    if (size > MEDIA_LIMIT)
+      throw new WechatApiError('MEDIA_TOO_LARGE', 'The file is too large.');
+    chunks.push(new Uint8Array(chunk));
+  }
+  return new Blob(chunks).arrayBuffer();
+}
+
 interface WechatAnswer {
   readonly errcode?: number;
   readonly errmsg?: string;
@@ -307,7 +324,7 @@ export class WechatGateway {
     }
     const disposition = response.headers.get('content-disposition') ?? '';
     return {
-      data: await response.arrayBuffer(),
+      data: await readMedia(response),
       mimeType: mimeType || 'application/octet-stream',
       filename: /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? null,
     };

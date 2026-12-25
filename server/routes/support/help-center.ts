@@ -6,16 +6,20 @@ import {
   apiValidator,
   dataResponse,
   describeRoute,
+  getClientAddress,
 } from '@nocobase/app-server/router';
 import type { DatabaseManager } from '@nocobase/db';
 import { Hono } from 'hono';
 import { z } from 'zod';
 
+import type { SupportApiConfig } from '../../config/support-api.js';
+import { take } from '../../support/api-limits.js';
 import {
   HELP_CENTER_READER,
   HELP_SPACE,
 } from '../../support/knowledge-spaces.js';
 import { readSetting } from '../../support/settings.js';
+import { rateLimited } from './api-limits.js';
 import { SUPPORT_DOMAIN, type SupportEnv } from './shared.js';
 
 // The help center: what the help space holds, for anyone with no account. It reads as nobody in particular, so even a
@@ -113,6 +117,7 @@ const notFound = () =>
 export function helpCenterRoutes(
   database: DatabaseManager,
   knowledge: () => Knowledge,
+  limits: () => SupportApiConfig,
 ): Hono<SupportEnv> {
   const routes = new Hono<SupportEnv>();
   const requireOpen = async () => {
@@ -133,6 +138,10 @@ export function helpCenterRoutes(
       responses: {
         '200': dataResponse(z.array(ListedArticle)),
         ...apiErrorResponses,
+        '429': apiErrorResponse(
+          429,
+          'Too many searches from this address (`RATE_LIMITED`).',
+        ),
       },
     }),
     apiValidator(
@@ -142,6 +151,17 @@ export function helpCenterRoutes(
     async (c) => {
       await requireOpen();
       const { q } = c.req.valid('query');
+      // A search costs more than reading a page, and anyone may ask: counted by the visitor's address.
+      if (q) {
+        const decision = await take(
+          database.connection(),
+          `help:${getClientAddress(c)?.slice(0, 64) ?? 'unknown'}`,
+          'read',
+          limits().readsPerMinute,
+        );
+        if (!decision.allowed)
+          return rateLimited(c, 'read', decision.retryAfter);
+      }
       const docs = knowledge().docs;
       const tree = await docs.tree(HELP_CENTER_READER, HELP_SPACE);
       const all = tree.spaces.flatMap((space) => space.docs);

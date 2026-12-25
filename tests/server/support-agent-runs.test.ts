@@ -1489,11 +1489,10 @@ test('a next step reads the other tickets that report the same problem and their
       ).find((message) => message.role === 'user')?.content,
     ),
   );
-  // What the owner is shown, as facts: who else reports it, and the task they have.
+  // As facts: how many others report it, and the task they have. Not what the group is called: whoever opens this
+  // ticket reads the answer.
   expect(sent.sameProblem).toEqual([
     {
-      theme: '报表导出超时',
-      reason: '两家客户都在报导出时转圈后失败。',
       tickets: 1,
       tasks: [{ number: task.number, title: task.title, open: true }],
     },

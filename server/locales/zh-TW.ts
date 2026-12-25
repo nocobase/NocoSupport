@@ -27,6 +27,12 @@ const zhTW: AppServerResource = {
     chatServiceAccount:
       '無法刪除此聊天管道的服務帳號。中斷連線後，管道仍會保留此帳號，以便重新連線時繼續使用。',
   },
+  // Why an approval attachment was refused, by the refusal's reason.
+  approvalUpload: {
+    FILE_TYPE_BLOCKED: '不能上傳此類型的檔案。',
+    FILE_TOO_LARGE: '單一檔案不能超過 {{size}} MB。',
+    FILE_TYPE_MISMATCH: '檔案內容與副檔名不符。',
+  },
   mail: {
     providerUnavailable: '所選郵件服務尚未設定或已停用。',
   },

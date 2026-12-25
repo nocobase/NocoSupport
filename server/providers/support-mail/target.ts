@@ -23,10 +23,7 @@ for (const range of PRIVATE_RELAYS) {
 }
 
 const reserved = new BlockList();
-reserved.addAddress('168.63.129.16');
 reserved.addSubnet('fd00:ec2::', 32, 'ipv6');
-reserved.addSubnet('::', 96, 'ipv6');
-reserved.addSubnet('64:ff9b:1::', 48, 'ipv6');
 
 function allowed(address: string, allowPrivate: boolean) {
   const family = isIP(address) === 4 ? 'ipv4' : 'ipv6';

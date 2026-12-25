@@ -353,6 +353,23 @@ describe('approval page', () => {
     ).toBeVisible();
   });
 
+  it('says why the application itself refused a submission, in its own words', async () => {
+    const words = 'The ticket was merged into #1010: submit it there.';
+    write = () =>
+      apiError(400, 'HOOK_REJECTED', {
+        fieldViolations: [{ field: 'ticket', description: words }],
+      });
+    await render('/approvals/mine/12');
+    await press(enUS.approvals.actions.submit);
+    const dialog = await screen.findByRole('alertdialog');
+    const confirm = within(dialog).getByRole('button', {
+      name: enUS.approvals.submitConfirm.confirm,
+    });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    await userEvent.click(confirm);
+    expect(await within(dialog).findByText(words)).toBeVisible();
+  });
+
   it('edits a draft’s description in place', async () => {
     await render('/approvals/mine/12');
     await press(enUS.approvals.detail.editDescription);

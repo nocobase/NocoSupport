@@ -2,6 +2,7 @@ import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useEffect, useState } from 'react';
 
+import { linkHref } from '#lib/link-href';
 import { LongText } from '#components/long-text';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
@@ -109,7 +110,7 @@ export function TaskExternalComments({
                     <RelativeTime
                       at={comment.createdAt}
                       full={format.fullDateTime(comment.createdAt)}
-                      href={comment.url ?? undefined}
+                      href={linkHref(comment.url ?? '')}
                       className='text-xs text-muted-foreground'
                     />
                   </header>

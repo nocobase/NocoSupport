@@ -328,7 +328,15 @@ describe('connections service', () => {
       respond: { body: { challenge: 'c1' } },
     });
 
-    const first = await service.receive(id, request({ 'x-delivery': 'd1' }));
+    // What a request signs in with is not kept with it.
+    const first = await service.receive(
+      id,
+      request({
+        'x-delivery': 'd1',
+        Authorization: 'Bearer secret',
+        cookie: 'session=secret',
+      }),
+    );
     const again = await service.receive(id, request({ 'x-delivery': 'd1' }));
     expect(first).toMatchObject({ stored: true, duplicate: false });
     expect(

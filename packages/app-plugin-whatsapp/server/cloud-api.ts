@@ -376,7 +376,8 @@ export function verifySignature(
   body: Uint8Array,
   signature: string | undefined,
 ): boolean {
-  if (!appSecret || !signature?.startsWith('sha256=')) return false;
+  if (!appSecret || !signature || !/^sha256=[0-9a-f]{64}$/iu.test(signature))
+    return false;
   const given = Buffer.from(signature.slice(7), 'hex');
   const expected = createHmac('sha256', appSecret).update(body).digest();
   return given.length === expected.length && timingSafeEqual(given, expected);

@@ -11,7 +11,7 @@ import {
   type AppTestContext,
 } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
-import { expect, vi } from 'vitest';
+import { afterEach, expect, vi } from 'vitest';
 
 import { defaultSupportApiLimits } from '../../server/config/support-api.js';
 import { supportFilesToken } from '../../server/providers/files.js';
@@ -32,6 +32,17 @@ const test = createAppTest({
     auth: { secret: 'test-auth-secret-at-least-32-characters' },
     users: { initialAdmin: DEFAULT_ADMIN_CREDENTIALS },
   },
+});
+
+/** Puts the limits back as they ship, for a test that uploads larger files, or more, than the tight ones above take. */
+function limitsAsShipped(app: { config: { get(path: string): unknown } }) {
+  const get = app.config.get.bind(app.config);
+  vi.spyOn(app.config, 'get').mockImplementation((path) =>
+    path === 'supportApi' ? defaultSupportApiLimits : get(path),
+  );
+}
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 type Session = Awaited<ReturnType<typeof signIn>>;
@@ -387,7 +398,12 @@ test('portal closure and lost admission block uploads, metadata and even the upl
     expect(
       (await download(testApp, staff.record.contentUrl, agent)).bytes,
     ).toEqual(PNG);
-    expect((await uploadMany(agent, 1, 2, 3, 4)).status).toBe(201);
+    expect((await uploadMany(agent, 1, 2)).status).toBe(201);
+    // A colleague's own uploads are counted as a customer's are.
+    expect(await uploadMany(agent, 1)).toMatchObject({
+      status: 429,
+      body: { error: { reason: 'PENDING_UPLOADS_FULL' } },
+    });
   } finally {
     expect(
       (
@@ -415,8 +431,10 @@ test('portal closure and lost admission block uploads, metadata and even the upl
 });
 
 test('the multipart reader rejects chunked single uploads over 21 MiB and accepts larger batches', async ({
+  app,
   testApp,
 }) => {
+  limitsAsShipped(app);
   const { lead, company } = await world(testApp);
   const customer = await customerOf(testApp, lead, company, 'Uploader');
   const form = new FormData();
@@ -628,8 +646,10 @@ test('ticket files: sent with an entry, downloaded through the ticket, an intern
 });
 
 test('the upload policy: size, count, blocked and mislabelled types, never retryable', async ({
+  app,
   testApp,
 }) => {
+  limitsAsShipped(app);
   const { agent, lead } = await world(testApp);
   const policy = (await send(agent, 'GET', '/uploadPolicy')).body.data;
   expect(policy).toMatchObject({
@@ -746,6 +766,7 @@ test('the upload policy: size, count, blocked and mislabelled types, never retry
 });
 
 test('task notes and companies keep their own files, read through their records', async ({
+  app,
   testApp,
 }) => {
   const { admin, agent, other, lead, nobody, company } = await world(testApp);
@@ -853,6 +874,19 @@ test('task notes and companies keep their own files, read through their records'
   expect(
     (await send(lead, 'DELETE', `/tasks/${described.body.data.id}`)).status,
   ).toBeLessThan(300);
+  // A deleted task lets go of what its entries carried too, for the hourly cleanup to take.
+  expect((await send(lead, 'DELETE', `/tasks/${task.id}`)).status).toBeLessThan(
+    300,
+  );
+  expect(
+    await app.container
+      .resolve(databaseManagerToken)
+      .connection()
+      .query.selectFrom('supportFiles')
+      .select(['ownerType', 'ownerId'])
+      .where('id', '=', String(sheet.record.id))
+      .executeTakeFirst(),
+  ).toMatchObject({ ownerType: null, ownerId: null });
   expect(
     (await download(testApp, descriptionFiles[0]!.contentUrl, other)).status,
   ).toBe(404);
@@ -1027,8 +1061,10 @@ test('no permission set keeps the attachments settings item, gone with its page'
 });
 
 test('a company takes at most `maxFiles` per batch, not in total', async ({
+  app,
   testApp,
 }) => {
+  limitsAsShipped(app);
   const { lead, company } = await world(testApp);
   {
     const batch = async (count: number) =>

@@ -50,7 +50,7 @@ export function ConnectionCopyField({
         <CopyIcon data-icon='inline-start' />
         {t('copyField.copy')}
       </Button>
-      {openable ? (
+      {openable && /^https?:\/\//iu.test(value) ? (
         <Button
           type='button'
           variant='outline'

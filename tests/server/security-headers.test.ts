@@ -1,4 +1,5 @@
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { BlockList } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -12,6 +13,8 @@ import {
   isFrameablePath,
   securityHeaders,
 } from '../../server/support/security-headers.js';
+import { clientAddressOf } from '../../server/support/client-address.js';
+import { parseRange } from '../../server/config/security.js';
 
 // The headers every response gets: the middleware on a router of its own, with routes standing in for the API, the
 // pages, a sandboxed file and a response passed through from elsewhere.
@@ -43,6 +46,10 @@ async function routerWith(
       'frame-ancestors https://partner.example',
     );
     c.header('X-Frame-Options', 'DENY');
+    return c.body('x');
+  });
+  router.get('/own-referrer', (c) => {
+    c.header('Referrer-Policy', 'no-referrer');
     return c.body('x');
   });
   // A fetched response's headers cannot be changed, as the Vite dev server's pages arrive through the proxy.
@@ -80,6 +87,16 @@ describe('security headers', () => {
       frameOptions: 'DENY',
       policy: 'frame-ancestors https://partner.example',
     });
+  });
+
+  it('tells other sites only which site a link came from, unless a response says otherwise', async () => {
+    const router = await routerWith('', []);
+    const policyOf = async (path: string) =>
+      (await router.request(path)).headers.get('referrer-policy');
+    expect(await policyOf('/api/healthz')).toBe(
+      'strict-origin-when-cross-origin',
+    );
+    expect(await policyOf('/own-referrer')).toBe('no-referrer');
   });
 
   it('allows only the listed sites, without the older header that would shut them out', async () => {
@@ -206,6 +223,41 @@ describe('security headers', () => {
     expect(isFrameablePath('/support-requests')).toBe(false);
     expect(isFrameablePath('/api/support-request')).toBe(false);
     expect(isFrameablePath('/support%2Drequest')).toBe(false);
+  });
+});
+
+describe('whom a request came from', () => {
+  const trusted = new BlockList();
+  trusted.addSubnet('10.0.0.0', 8, 'ipv4');
+  trusted.addAddress('::1', 'ipv6');
+
+  it.each([
+    // A visitor's own header is not believed.
+    ['203.0.113.9', '198.51.100.1', '203.0.113.9'],
+    ['203.0.113.9', undefined, '203.0.113.9'],
+    // The proxy's word is, and what the visitor wrote before it is not.
+    ['10.0.0.2', '198.51.100.1', '198.51.100.1'],
+    ['10.0.0.2', '1.2.3.4, 198.51.100.1', '198.51.100.1'],
+    ['10.0.0.2', '1.2.3.4, 198.51.100.1, 10.0.0.7', '198.51.100.1'],
+    ['::ffff:10.0.0.2', '198.51.100.1:4711', '198.51.100.1'],
+    ['::1', '[2001:db8::5]:443', '2001:db8::5'],
+    // Nothing usable: the proxy itself.
+    ['10.0.0.2', undefined, '10.0.0.2'],
+    ['10.0.0.2', '198.51.100.1, unknown', '10.0.0.2'],
+  ])('%s forwarding %s is %s', (connection, forwarded, expected) => {
+    expect(clientAddressOf(connection, forwarded, trusted)).toBe(expected);
+  });
+
+  it.each([
+    ['10.0.0.0/8', true],
+    ['127.0.0.1', true],
+    ['fd00::/8', true],
+    ['10.0.0.0/33', false],
+    ['10.0.0.0/', false],
+    ['proxy.internal', false],
+    [7, false],
+  ])('takes %s as a proxy: %s', (value, taken) => {
+    expect(parseRange(value) !== null).toBe(taken);
   });
 });
 

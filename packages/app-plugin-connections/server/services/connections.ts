@@ -168,6 +168,22 @@ function toEvent(row: Row): StoredWebhookEvent {
  * The connections, their sealed secrets, runs and webhook inbox. It also starts and stops platforms that hold a
  * long-lived connection: `startAll()` on application start, `stopAll()` on shutdown, and again around every change.
  */
+/** Headers that carry a credential: checked when the request came, never kept. */
+const CREDENTIAL_HEADERS = new Set([
+  'authorization',
+  'cookie',
+  'proxy-authorization',
+]);
+
+const keptHeaders = (
+  headers: Readonly<Record<string, string>>,
+): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(headers).filter(
+      ([name]) => !CREDENTIAL_HEADERS.has(name.toLowerCase()),
+    ),
+  );
+
 export class DefaultConnectionsService implements ConnectionsService {
   private readonly listeners = new Set<(change: ConnectionChange) => void>();
   /** Connections with a run in this process. */
@@ -900,7 +916,7 @@ export class DefaultConnectionsService implements ConnectionsService {
           id: eventId,
           connectionId,
           externalId,
-          headers: request.headers,
+          headers: keptHeaders(request.headers),
           body: request.body,
           state: 'pending',
           attempts: 0,

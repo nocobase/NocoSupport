@@ -87,7 +87,15 @@ export interface GithubRef {
 
 const REPO = /^[\w.-]+\/[\w.-]+$/u;
 
-export const isGithubRepo = (value: string): boolean => REPO.test(value);
+/** `owner/repo`; a `.` or `..` in either place would name another address once it is put in one. */
+export const isGithubRepo = (value: string): boolean =>
+  REPO.test(value) &&
+  value.split('/').every((part) => part !== '.' && part !== '..');
+
+const refOf = (found: RegExpExecArray): GithubRef | null =>
+  isGithubRepo(found[1])
+    ? { repo: found[1], number: Number(found[2]) }
+    : null;
 
 /** A pasted link, or `owner/repo#12`; null for anything else, so only GitHub's own address is ever asked. */
 export function parseGithubRef(
@@ -96,14 +104,14 @@ export function parseGithubRef(
 ): GithubRef | null {
   const value = text.trim();
   const short = /^([\w.-]+\/[\w.-]+)#(\d{1,9})$/u.exec(value);
-  if (short) return { repo: short[1], number: Number(short[2]) };
+  if (short) return refOf(short);
   const base = webUrl.replace(/\/+$/u, '');
   if (!value.startsWith(`${base}/`)) return null;
   const path =
     /^([\w.-]+\/[\w.-]+)\/(?:issues|pull)\/(\d{1,9})(?:[/?#].*)?$/u.exec(
       value.slice(base.length + 1),
     );
-  return path ? { repo: path[1], number: Number(path[2]) } : null;
+  return path ? refOf(path) : null;
 }
 
 /**

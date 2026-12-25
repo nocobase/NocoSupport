@@ -119,10 +119,16 @@ export function changeOf(
   };
 }
 
+/** A link as a platform answered it, kept only when it is a web address: it is shown as a link. */
+const webUrlOf = (url: string | null | undefined): string | null =>
+  url && /^https?:\/\//iu.test(url) && URL.canParse(url)
+    ? url.slice(0, 1024)
+    : null;
+
 const snapshotOf = (issue: TrackedIssue): Row => ({
   key: issue.key.slice(0, 255),
   label: issue.label.slice(0, 255),
-  url: issue.url.slice(0, 1024),
+  url: webUrlOf(issue.url) ?? '',
   title: issue.title.slice(0, 255),
   body: issue.body,
   closed: issue.closed,
@@ -566,7 +572,7 @@ export class DefaultIssueTrackingService implements IssueTrackingService {
         const values = {
           author: comment.author?.slice(0, 255) ?? null,
           body: comment.body,
-          url: comment.url?.slice(0, 1024) ?? null,
+          url: webUrlOf(comment.url),
           externalUpdatedAt: comment.updatedAt,
         };
         const kept = await transaction.query

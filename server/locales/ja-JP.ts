@@ -27,6 +27,12 @@ const jaJP: AppServerResource = {
     chatServiceAccount:
       'このチャットチャネルのサービスアカウントは削除できません。再接続時に同じアカウントを使えるように、切断後も保持されます。',
   },
+  // Why an approval attachment was refused, by the refusal's reason.
+  approvalUpload: {
+    FILE_TYPE_BLOCKED: 'この種類のファイルはアップロードできません。',
+    FILE_TOO_LARGE: 'ファイルは 1 つあたり {{size}} MB までです。',
+    FILE_TYPE_MISMATCH: 'ファイルの内容が拡張子と一致しません。',
+  },
   mail: {
     providerUnavailable: '選択したメールサービスは未設定か無効になっています。',
   },

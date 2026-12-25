@@ -27,6 +27,12 @@ const ptBR: AppServerResource = {
     chatServiceAccount:
       'Você não pode excluir a conta de serviço deste canal de chat. O canal mantém a conta após a desconexão para usá-la novamente quando se reconectar.',
   },
+  // Why an approval attachment was refused, by the refusal's reason.
+  approvalUpload: {
+    FILE_TYPE_BLOCKED: 'Não é possível enviar arquivos deste tipo.',
+    FILE_TOO_LARGE: 'Um arquivo pode ter no máximo {{size}} MB.',
+    FILE_TYPE_MISMATCH: 'O conteúdo do arquivo não corresponde à extensão.',
+  },
   mail: {
     providerUnavailable:
       'O provedor de e-mail selecionado não está configurado ou está desativado.',

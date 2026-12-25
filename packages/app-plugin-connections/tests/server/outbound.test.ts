@@ -30,6 +30,14 @@ describe('addresses typed into a connection', () => {
       'https://[::ffff:127.0.0.1]',
       'https://localhost',
       'https://api.localhost',
+      'https://localhost.',
+      'https://168.63.129.16',
+      'https://[::ffff:8.8.8.8]',
+      'https://[::a00:1]',
+      'https://[64:ff9b:1::a00:1]',
+      'https://[2002:7f00:1::1]',
+      'https://[fec0::1]',
+      'https://[100::1]',
     ])
       expect([value, outboundProblem(value, false)]).toEqual([value, 'TARGET_BLOCKED']);
     for (const value of [
@@ -58,6 +66,15 @@ describe('requests to a connection', () => {
       if (request.url === '/redirect') {
         response.writeHead(302, { location: 'https://elsewhere.test/' });
         response.end();
+        return;
+      }
+      if (request.url === '/endless') {
+        const chunk = Buffer.alloc(1024 * 1024);
+        const write = () => {
+          while (!response.destroyed && response.write(chunk));
+        };
+        response.on('drain', write);
+        write();
         return;
       }
       let body = '';
@@ -116,6 +133,12 @@ describe('requests to a connection', () => {
     await expect(connectionFetch(`${origin}/redirect`)).rejects.toSatisfy(
       (error) =>
         error instanceof OutboundRequestError && error.code === 'REDIRECT',
+    );
+    // An answer without end is given up on, not kept in memory.
+    await expect(connectionFetch(`${origin}/endless`)).rejects.toSatisfy(
+      (error) =>
+        error instanceof OutboundRequestError &&
+        error.code === 'RESPONSE_TOO_LARGE',
     );
   });
 });

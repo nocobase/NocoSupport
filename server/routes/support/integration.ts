@@ -36,6 +36,7 @@ import {
 } from '../../support/customer-status.js';
 import {
   attachFiles,
+  deleteFiles,
   FILES_ACCESS_PATH,
   FILES_COLLECTION,
   isFileId,
@@ -358,7 +359,8 @@ export function integrationRoutes(
   const failedKeys = new FailedKeyGuard(() => apiAccessKeyHashes(root()));
 
   /**
-   * Failed keys are limited by socket address only, never by forwarded headers. Once an address is over its
+   * Failed keys are limited by address: the connection's, or the one a proxy named in `security.trustedProxies`
+   * forwarded, never what a caller claims. Once an address is over its
    * quota, this process refuses it before authentication for the rest of the window, except with a key an
    * API access holds, so a valid key behind a shared proxy, first used or not, still reaches Better Auth.
    * A key issued in another process may be unknown here for up to a second, so such a refusal asks the
@@ -1007,7 +1009,7 @@ export function integrationRoutes(
         .where('id', '=', str(ticket.contactId))
         .executeTakeFirst();
       const runtime = deps.runtime();
-      const reopenDays = await reopenWithinDays(runtime, null);
+      const reopenDays = await reopenWithinDays(runtime, ticket);
       let result;
       try {
         result = await executeIdempotentMutation({
@@ -1122,15 +1124,14 @@ export function integrationRoutes(
       const stored = record as unknown as Row;
       const refusal = await uploadRefusal(stored, policy);
       if (refusal) {
-        await root()
-          .query.deleteFrom(FILES_COLLECTION)
-          .where('id', '=', str(stored.id))
-          .execute();
-        await filesRuntime.current
-          ?.disk()
-          .delete(str(stored.key))
-          .catch(() => undefined);
+        await deleteFiles(root(), [stored]);
         throw uploadError(refusal.reason, refusal.message);
+      }
+      // Counted again now it is stored: uploads sent together each saw the same room before.
+      const after = await pendingUploads(root(), serviceUserOf(c));
+      if (after.count > maxPending || after.bytes > maxBytes) {
+        await deleteFiles(root(), [stored]);
+        throw pendingUploadsFull();
       }
       // The type is the server's, from the extension, not what the caller said.
       const mimeType = servedMimeType(str(stored.ext));

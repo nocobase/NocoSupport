@@ -7,8 +7,13 @@ export {
 } from './errors.js';
 export { secretPurpose } from './services/secrets-store.js';
 export {
+  guardedLookup,
+  isBlockedAddress,
+  isLocalhostName,
+  TARGET_BLOCKED,
+} from './addresses.js';
+export {
   connectionFetch,
-  isPrivateAddress,
   OutboundRequestError,
   outboundPolicy,
   outboundProblem,
