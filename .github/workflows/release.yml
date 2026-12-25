@@ -72,6 +72,8 @@ jobs:
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm typecheck
+      # The packages compile under stricter rules than the type check applies.
+      - run: pnpm -r --fail-if-no-match --workspace-concurrency=2 --filter './packages/**' build
       - run: pnpm test --maxWorkers=2 --passWithNoTests=false
       - name: Commit, tag and push
         env:
