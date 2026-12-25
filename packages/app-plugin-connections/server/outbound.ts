@@ -26,7 +26,7 @@ import {
 } from './addresses.js';
 
 /** The most an answer may hold: a platform's JSON is far smaller, and what is read is held in memory. */
-export const MAX_RESPONSE_BYTES = 10 * 1024 * 1024;
+export const MAX_RESPONSE_BYTES: number = 10 * 1024 * 1024;
 
 /** The `connections` configuration section. */
 export interface ConnectionsConfig {
