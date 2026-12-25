@@ -35,7 +35,8 @@ strictDepBuilds: false
 # Security floors for transitive dependencies whose dependents have not released a fixed range yet (PM-3115, from
 # the 2026-12-17 quality test). Remove an entry once the package that pulls it in requires a fixed version itself:
 # pdfjs-dist from officeparser (@nocobase/document-extractor), dompurify from mermaid, ws from @discordjs/ws and
-# @larksuiteoapi/node-sdk, es-toolkit from mermaid and recharts, parse5 from jsdom.
+# @larksuiteoapi/node-sdk, es-toolkit from mermaid and recharts, parse5 from jsdom, domutils from htmlparser2 (PM-3741;
+# html-to-text, which mailparser and the mail services here read HTML mail with, still asks for htmlparser2 10).
 overrides:
   # Left out: the Agents and Knowledge plugins read slides with officeparser and its text recognition off, and the
   # library adds about 17 MB to the deployment archive (see .agents/rules/build-and-deploy.md).
@@ -45,6 +46,7 @@ overrides:
   ws@>=8.0.0 <8.23.0: ^8.23.3
   es-toolkit@<1.53.1: ^1.54.0
   parse5@>=8.0.0 <8.1.1: ^8.1.1
+  domutils@<4.1.0: ^4.1.0
 
 minimumReleaseAgeExclude:
   - '@nocobase/app-cli@1.0.0-beta.32'
