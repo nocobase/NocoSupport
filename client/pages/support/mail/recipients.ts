@@ -9,6 +9,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 
 import { useListData } from '#hooks/use-list-data';
 
+import { runLatest } from '../use-pending-outcome.js';
 import { useMailReason } from './use-mail-reason.js';
 
 /** Someone a mail reply goes to: a contact, or an address the ticket's mail was copied to that no contact has. */
@@ -117,7 +118,8 @@ export function useMailRecipientsState(
       };
       setSaving(true);
       try {
-        const result = await submission.run(
+        const result = await runLatest(
+          submission,
           { ticketId, cc: values.join(',') },
           (key) =>
             api.request<{ data: MailRecipients }>({

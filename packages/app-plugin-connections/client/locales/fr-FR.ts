@@ -84,6 +84,7 @@ const frFR: ConnectionsResource = {
       'Aucune clé secrète n’est configurée sur le serveur (SECRETS_KEYS) : les identifiants ne peuvent pas être enregistrés.',
     secretUnavailable:
       'Les identifiants enregistrés ne peuvent pas être ouverts avec les clés configurées. Saisissez-les à nouveau.',
+    secretsRequired: 'Les identifiants enregistrés appartiennent à l’adresse précédente. Saisissez-les à nouveau pour la nouvelle.',
   },
   secret: {
     cleared: 'Sera effacé',

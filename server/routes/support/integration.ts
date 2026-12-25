@@ -14,7 +14,11 @@ import {
   getClientAddress,
   listResponse,
 } from '@nocobase/app-server/router';
-import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import {
+  isUniqueConstraintViolation,
+  type DatabaseConnection,
+  type DatabaseManager,
+} from '@nocobase/db';
 import type { LifecycleRuntime } from '@nocobase/lifecycle';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -830,9 +834,8 @@ export function integrationRoutes(
               .where('externalId', '=', input.externalId)
               .executeTakeFirst()
           : undefined;
-      let result;
-      try {
-        result = await executeIdempotentMutation({
+      const create = () =>
+        executeIdempotentMutation({
           connection: root(),
           key: c.req.valid('header')['idempotency-key'],
           principal: `${deps.appName}:${actorId}`,
@@ -871,6 +874,15 @@ export function integrationRoutes(
             });
             return created;
           },
+        });
+      let result;
+      try {
+        result = await create().catch(async (error: unknown) => {
+          // Another request made the same new contact first. Nothing of this one was kept, so it starts over and
+          // finds that contact.
+          if (!isUniqueConstraintViolation(error) || (await existing(root())))
+            throw error;
+          return create();
         });
       } catch (error) {
         // Two requests racing past the check: the unique index stopped the second.

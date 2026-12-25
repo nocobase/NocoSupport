@@ -339,6 +339,12 @@ test('received files follow the business’s policy, each refused one with why',
     mimeType: 'image/png',
     bytes: new Uint8Array([1, 2, 3, 4, 5, 6]),
   });
+  // Far over the limit: the download itself stops, rather than reading it all first.
+  feishu.resources.set('img_huge', {
+    type: 'image',
+    mimeType: 'image/png',
+    bytes: new Uint8Array(200 * 1024),
+  });
   await say('', {
     mentions: [{ key: '@_user_1', openId: BOT, name: 'Support Bot' }],
     messageType: 'post',
@@ -348,6 +354,7 @@ test('received files follow the business’s policy, each refused one with why',
         [{ tag: 'text', text: 'look' }],
         [{ tag: 'img', image_key: 'img_a' }],
         [{ tag: 'img', image_key: 'img_big' }],
+        [{ tag: 'img', image_key: 'img_huge' }],
         [{ tag: 'img', image_key: 'img_gone' }],
       ],
     }),
@@ -355,6 +362,7 @@ test('received files follow the business’s policy, each refused one with why',
   expect(kept).toEqual([expect.stringMatching(/^image-.*\.png:image\/png$/u)]);
   const [row] = await inbound(database);
   expect(row!.refusedFiles).toEqual([
+    { name: expect.stringMatching(/\.png$/u), reason: 'FILE_TOO_LARGE' },
     { name: expect.stringMatching(/\.png$/u), reason: 'FILE_TOO_LARGE' },
     { name: expect.any(String), reason: 'FILE_NOT_FETCHED' },
   ]);

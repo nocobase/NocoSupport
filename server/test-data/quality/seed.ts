@@ -32,6 +32,7 @@ import {
   markCustomerAccount,
   syncPortalAccount,
 } from '../../support/portal.js';
+import { SUPPORT_APPROVAL_KEY } from '../../support/approval-flow.js';
 import { readerAuthorization } from '../../support/reader-authorization.js';
 import { createTask } from '../../support/tasks.js';
 import { createTicket } from '../../support/tickets.js';
@@ -48,11 +49,21 @@ import {
   QUALITY_STAFF,
   type StaffKey,
   TASK_OWNERS,
+  administrators,
+  approvalReaders,
   managers,
+  marker,
   portalReaders,
   staffReaders,
   taskHandlers,
 } from './identities.js';
+import {
+  FORM_REQUEST_KEYS,
+  QUALITY_APPROVALS,
+  RECORD_KEYS,
+  workflowRecords,
+  type QualityWorkflowRecords,
+} from './workflow-records.js';
 
 /** The `supportSettings` row that records what the generator created; no setting of the application reads it. */
 export const QUALITY_MARKER = 'quality-dataset-v1';
@@ -68,6 +79,12 @@ const BUSINESS_TABLES = [
   'assignmentRules',
   'supportApiClients',
   'supportKnowledgeSources',
+  'approvalFlowDocuments',
+  'supportFormRequests',
+  'supportMailboxes',
+  'mailAccounts',
+  'mailSyncRuns',
+  'supportAgentRuns',
 ] as const;
 type BusinessTable = (typeof BUSINESS_TABLES)[number];
 
@@ -75,7 +92,7 @@ type BusinessTable = (typeof BUSINESS_TABLES)[number];
 const SPARE_TASK_OWNER: StaffKey = 'agent';
 
 /** The marker row's shape; a database an earlier generator seeded is refused, not upgraded. */
-const STATE_VERSION = 4;
+const STATE_VERSION = 5;
 
 /** What the marker row keeps: the ids the generator created. */
 interface QualityState {
@@ -102,6 +119,8 @@ interface QualityState {
   disposable: { operation: string; id: string; targetId?: string }[];
   /** One record for each settings and help page that opens a record by its id. */
   pages: QualityPageRecords;
+  /** Approvals, form requests, mailboxes, failed agent runs and skills, with the ticket the first and the runs are on. */
+  workflow: QualityWorkflowRecords;
 }
 
 /** The records the pages that open one by id need: an id each, and what the route also names. */
@@ -189,12 +208,6 @@ export interface QualitySeedResult {
 const username = (key: string) =>
   `quality_${key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)}`;
 const emailOf = (name: string) => `${name}@example.test`;
-/**
- * A record's unique marker. The closing `.` keeps one from being part of another (`CUSTOMER` of `CUSTOMERCOLLEAGUE`),
- * since a scan searches responses for it as text.
- */
-export const marker = (entity: string, key: string) =>
-  `QUALITY-${QUALITY_SEED}-${entity.toUpperCase()}-${key.toUpperCase()}.`;
 const text = (value: unknown) => String(value);
 
 /**
@@ -227,6 +240,8 @@ export async function assertQualityIsolation(
 }
 
 function ownIds(state: QualityState): Record<BusinessTable, string[]> {
+  const { workflow } = state;
+  const mailboxes = Object.values(workflow.mailboxes);
   return {
     services: [state.serviceId],
     companies: [...Object.values(state.companies), state.spareCompany],
@@ -239,6 +254,7 @@ function ownIds(state: QualityState): Record<BusinessTable, string[]> {
       ...Object.values(state.portalTickets),
       state.staffTicket,
       state.manualTicket,
+      workflow.ticket,
     ],
     tasks: [
       ...Object.values(state.tasks).filter((id): id is string => !!id),
@@ -248,6 +264,16 @@ function ownIds(state: QualityState): Record<BusinessTable, string[]> {
     assignmentRules: [state.pages.assignmentRule],
     supportApiClients: [state.pages.apiClient.id],
     supportKnowledgeSources: [state.pages.knowledgeSource],
+    approvalFlowDocuments: Object.values(workflow.approvals).map(
+      ({ id }) => id,
+    ),
+    supportFormRequests: Object.values(workflow.formRequests),
+    supportMailboxes: mailboxes.map((mailbox) => mailbox.id),
+    mailAccounts: mailboxes.map((mailbox) => mailbox.accountId),
+    mailSyncRuns: mailboxes.flatMap((mailbox) =>
+      mailbox.syncRuns.map((run) => run.id),
+    ),
+    supportAgentRuns: workflow.agentRuns.map((run) => run.id),
   };
 }
 
@@ -564,6 +590,15 @@ async function generate(
     now,
   });
 
+  // Last, so every record made before keeps its number, and on a ticket of its own, so none of them gains an entry.
+  const workflow = await workflowRecords(app, {
+    administrator: staff.administrator,
+    agent: staff.agent,
+    supervisor,
+    ticket: await manual('workflow'),
+    now,
+  });
+
   const state: QualityState = {
     version: STATE_VERSION,
     staff,
@@ -581,13 +616,14 @@ async function generate(
     tasks,
     disposable,
     pages,
+    workflow,
   };
   await database
     .connection()
     .query.insertInto('supportSettings')
     .values({
       key: QUALITY_MARKER,
-      values: JSON.stringify(state),
+      values: state as unknown as Record<string, unknown>,
       createdAt: now,
       updatedAt: now,
       version: 1,
@@ -640,11 +676,11 @@ async function pageRecords(
         name: marker('assignmentRule', 'default'),
         strategy: 'fixed',
         enabled: false,
-        serviceIds: '[]',
-        tagIds: '[]',
-        sources: '[]',
-        priorities: '[]',
-        assigneeIds: JSON.stringify([input.agent]),
+        serviceIds: [],
+        tagIds: [],
+        sources: [],
+        priorities: [],
+        assigneeIds: [input.agent],
         weekdays: null,
         timeFrom: null,
         timeTo: null,
@@ -900,6 +936,75 @@ const DECLARATIONS: QualityManifest['declarations'] = [
   { on: ['PATCH /api/tasks/{taskId}'], action: 'support.tasks/handle' },
   { on: ['DELETE /api/tasks/{taskId}'], action: 'support.tasks/delete' },
   {
+    on: ['GET /api/formRequests', 'GET /api/formRequests/{id}'],
+    action: 'resource:support.formRequests/read',
+  },
+  {
+    on: ['POST /api/formRequests/{id}/convert'],
+    action: 'resource:support.formRequests/convert',
+  },
+  {
+    on: [
+      'POST /api/formRequests/{id}/ignore',
+      'POST /api/formRequests/{id}/restore',
+    ],
+    action: 'resource:support.formRequests/ignore',
+  },
+  {
+    on: [
+      'GET /api/supportMailboxes',
+      'GET /api/supportMailboxes/{id}/syncRuns',
+    ],
+    action: 'resource:support.mailboxes/read',
+  },
+  {
+    on: [
+      'PUT /api/supportMailboxes/{id}',
+      'DELETE /api/supportMailboxes/{id}',
+      'POST /api/supportMailboxes/{id}/syncRuns/{runId}/retry',
+      'POST /api/supportMailboxes/{id}/syncRuns/{runId}/cancel',
+    ],
+    action: 'resource:support.mailboxes/update',
+  },
+  {
+    on: ['GET /api/supportAgentRuns'],
+    action: 'resource:support.agent/read',
+  },
+  {
+    on: ['GET /api/tickets/{ticketId}/agentRuns/{runId}'],
+    action: 'support.tickets/view',
+  },
+  {
+    on: [
+      'GET /api/agents/skills/{skillId}',
+      'GET /api/agents/skills/{skillId}/versions',
+      'GET /api/agents/skills/{skillId}/versions/{version}',
+    ],
+    action: 'agents.skills/read',
+  },
+  {
+    on: [
+      'PATCH /api/agents/skills/{skillId}',
+      'DELETE /api/agents/skills/{skillId}',
+      'POST /api/agents/skills/{skillId}/versions/{version}/restore',
+    ],
+    action: 'agents.skills/manage',
+  },
+  {
+    on: [
+      'GET /api/approvals',
+      'GET /api/approvals/{approvalId}',
+      'GET /api/approvalFlows/documents/{id}',
+      'PATCH /api/approvalFlows/documents/{id}',
+      ...QUALITY_APPROVALS.flatMap((spec) =>
+        'operation' in spec ? [spec.operation] : [],
+      ),
+    ],
+    access: 'own',
+    reason:
+      'An approval answers to who takes part in it: its applicant edits, submits, withdraws and deletes it, its assigned supervisor decides it, and only `approvalFlows.documents/view` reads one without taking part.',
+  },
+  {
     on: ['GET /api/supportNavigationCounts'],
     access: 'signed-in',
     reason:
@@ -1008,8 +1113,12 @@ const CONDITIONS: QualityManifest['conditions'] = [
       '/api/mail/*',
       'POST /api/tickets/{ticketId}/mail/{deliveryId}/retry',
     ],
-    reason: 'Needs a connected mailbox and a mail server to send through.',
+    reason:
+      'Needs a connected mailbox and a mail server to send through: the dataset’s mailboxes have an account that is not active, no credential and no server.',
     errors: reasons(
+      'MAIL_ACCOUNT_INACTIVE',
+      'MAIL_ACCOUNT_INVALID',
+      'MAIL_SYNC_RUN_STATE_INVALID',
       'MAIL_ACCOUNT_CREDENTIALS_INVALID',
       'MAIL_ACCOUNT_REAUTHORIZATION_REQUIRED',
       'MAIL_PROVIDER_REQUEST_FAILED',
@@ -1021,6 +1130,12 @@ const CONDITIONS: QualityManifest['conditions'] = [
       'MAIL_RETRY_NOT_ELIGIBLE',
       'MAIL_MESSAGE_NOT_FOUND',
     ),
+  },
+  {
+    on: ['POST /api/formRequests/{id}/convert'],
+    reason:
+      'A request becomes a ticket answered from the web form’s mailbox, and the web form names none: the dataset has no mailbox that works.',
+    errors: reasons('WEB_FORM_MAILBOX_REQUIRED'),
   },
   {
     on: ['/api/connections*', '/api/knowledgeSources*'],
@@ -1223,6 +1338,84 @@ async function manifestOf(
   spareTask.only(refresh, { write: staff });
   spareTask.deletedBy(managers());
 
+  const { workflow } = state;
+  record('tickets', workflow.ticket, 'workflow', staff, staff);
+  /** A record whose routes do not follow its table's name: its base entry, and the lists of single operations. */
+  const other = (
+    entry: Omit<ProtectedEntry, 'boundary' | 'on'>,
+    only: { on: string[]; write: string[] }[] = [],
+  ) => {
+    const { readBack: _readBack, ...shared } = entry;
+    protectedRecords.push(
+      { ...entry, boundary: 'record-action' },
+      ...only.map((lists) => ({
+        ...shared,
+        boundary: 'record-action' as const,
+        ...lists,
+      })),
+    );
+  };
+  /** The operations that end or delete a record, bound to the one kept for each. */
+  const kept: Record<string, Record<string, string>> = {};
+  const applicant: StaffKey = 'agent';
+  for (const spec of QUALITY_APPROVALS) {
+    const { id, taskId } = workflow.approvals[spec.key];
+    const operation = 'operation' in spec ? spec.operation : undefined;
+    const decides = operation?.includes('{taskId}');
+    if (operation) kept[operation] = decides ? { taskId: taskId! } : { id };
+    other(
+      {
+        entity: 'approvals',
+        id,
+        markers: [marker('approval', spec.key)],
+        read: approvalReaders(applicant),
+        write: [applicant],
+        readBack: `/api/approvals/${id}`,
+      },
+      // The step named is the first supervisor's own, which nobody else may decide.
+      operation && decides ? [{ on: [operation], write: ['supervisor'] }] : [],
+    );
+  }
+  for (const key of FORM_REQUEST_KEYS)
+    other({
+      entity: 'formRequests',
+      id: workflow.formRequests[key],
+      markers: [marker('formRequest', key)],
+      read: staff,
+      write: staff,
+      readBack: `/api/formRequests/${workflow.formRequests[key]}`,
+    });
+  for (const key of RECORD_KEYS) {
+    other({
+      entity: 'supportMailboxes',
+      id: workflow.mailboxes[key].id,
+      markers: [marker('mailbox', key)],
+      read: managers(),
+      write: managers(),
+      readBack: '/api/supportMailboxes',
+    });
+    other({
+      entity: 'skills',
+      id: workflow.skills[key],
+      markers: [marker('skill', key)],
+      read: administrators(),
+      write: administrators(),
+      readBack: `/api/agents/skills/${workflow.skills[key]}`,
+    });
+  }
+  // A run answers no text of its own, so its id marks it; nothing writes one that has ended.
+  for (const run of workflow.agentRuns)
+    other({
+      entity: 'agentRuns',
+      id: run.id,
+      markers: [run.id],
+      read: staff,
+      write: [],
+      readBack: `/api/tickets/${workflow.ticket}/agentRuns/${run.id}`,
+    });
+  const mailbox = workflow.mailboxes.default;
+  const failedRun = mailbox.syncRuns.find((run) => run.status === 'failed')!;
+
   const entities: QualityManifest['entities'] = {
     services: [{ id: state.serviceId, isDefault: 'true' }],
     companies: [
@@ -1276,6 +1469,14 @@ async function manifestOf(
         contactId: state.customers.customer.contactId,
         ownerId: state.staff.agent,
       })),
+      {
+        id: workflow.ticket,
+        key: 'workflow',
+        source: 'manual',
+        companyId: state.companies.privateCompany,
+        contactId: state.customers.customer.contactId,
+        ownerId: state.staff.agent,
+      },
     ],
     tasks: [
       ...TASK_OWNERS.map((owner) => ({ key: owner, id: state.tasks[owner]! })),
@@ -1340,6 +1541,53 @@ async function manifestOf(
         ownerKey: 'administrator',
       },
     ],
+    approvals: QUALITY_APPROVALS.map(({ key, submit }) => ({
+      id: workflow.approvals[key].id,
+      key,
+      approvalKey: SUPPORT_APPROVAL_KEY,
+      status: submit ? 'running' : 'draft',
+      ticketId: workflow.ticket,
+      applicantKey: applicant,
+      applicantId: state.staff[applicant],
+      approverKey: submit ? 'supervisor' : null,
+      taskId: workflow.approvals[key].taskId,
+    })),
+    formRequests: FORM_REQUEST_KEYS.map((key) => ({
+      id: workflow.formRequests[key],
+      key,
+      state: key === 'restorable' ? 'ignored' : 'pending',
+    })),
+    supportMailboxes: RECORD_KEYS.map((key) => ({
+      id: workflow.mailboxes[key].id,
+      key,
+      enabled: 'false',
+      accountId: workflow.mailboxes[key].accountId,
+      accountStatus: 'disabled',
+      identityId: workflow.mailboxes[key].identityId,
+      serviceUserId: workflow.mailboxes[key].serviceUserId,
+    })),
+    mailSyncRuns: RECORD_KEYS.flatMap((key) =>
+      workflow.mailboxes[key].syncRuns.map((run) => ({
+        id: run.id,
+        key: `${key}-${run.status}`,
+        status: run.status,
+        mailboxId: workflow.mailboxes[key].id,
+      })),
+    ),
+    agentRuns: workflow.agentRuns.map((run) => ({
+      id: run.id,
+      key: run.capability,
+      status: 'failed',
+      failureCode: run.failureCode,
+      ticketId: workflow.ticket,
+      authorizedById: state.staff.administrator,
+    })),
+    skills: RECORD_KEYS.map((key) => ({
+      id: workflow.skills[key],
+      key,
+      versions: '1,2',
+      createdById: state.staff.administrator,
+    })),
   };
 
   return {
@@ -1355,6 +1603,8 @@ async function manifestOf(
         ticketId: state.staffTicket,
         taskId: state.tasks.agent!,
         recordId: state.staffTicket,
+        approvalId: workflow.approvals.draft.id,
+        skillId: workflow.skills.default,
       },
       // Operations that delete, lock out or decide reach the records kept for them, never one other operations
       // bind or an identity signs in as.
@@ -1369,6 +1619,52 @@ async function manifestOf(
         '/api/users/{userId}*': { userId: state.spareStaff },
         '/api/lifecycles/tickets/{recordId}*': { recordId: state.staffTicket },
         '/api/lifecycles/tasks/{recordId}*': { recordId: state.tasks.agent! },
+        // `id` and `version` name different things from route to route, so each operation is bound in full.
+        'GET /api/approvalFlows/documents/{id}': {
+          id: workflow.approvals.pending.id,
+        },
+        'PATCH /api/approvalFlows/documents/{id}': {
+          id: workflow.approvals.draft.id,
+        },
+        ...kept,
+        'GET /api/formRequests/{id}': { id: workflow.formRequests.default },
+        'POST /api/formRequests/{id}/convert': {
+          id: workflow.formRequests.default,
+        },
+        'POST /api/formRequests/{id}/ignore': {
+          id: workflow.formRequests.ignorable,
+        },
+        'POST /api/formRequests/{id}/restore': {
+          id: workflow.formRequests.restorable,
+        },
+        'PUT /api/supportMailboxes/{id}': { id: mailbox.id },
+        'DELETE /api/supportMailboxes/{id}': {
+          id: workflow.mailboxes.spare.id,
+        },
+        'GET /api/supportMailboxes/{id}/syncRuns': { id: mailbox.id },
+        'POST /api/supportMailboxes/{id}/syncRuns/{runId}/retry': {
+          id: mailbox.id,
+          runId: failedRun.id,
+        },
+        'POST /api/supportMailboxes/{id}/syncRuns/{runId}/cancel': {
+          id: mailbox.id,
+          runId: failedRun.id,
+        },
+        'GET /api/tickets/{ticketId}/agentRuns/{runId}': {
+          ticketId: workflow.ticket,
+          runId: workflow.agentRuns[0].id,
+        },
+        'GET /api/agents/skills/{skillId}/versions/{version}': {
+          skillId: workflow.skills.default,
+          version: '1',
+        },
+        'POST /api/agents/skills/{skillId}/versions/{version}/restore': {
+          skillId: workflow.skills.default,
+          version: '1',
+        },
+        'DELETE /api/agents/skills/{skillId}': {
+          skillId: workflow.skills.spare,
+        },
       },
     },
     declarations: DECLARATIONS,

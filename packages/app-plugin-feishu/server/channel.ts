@@ -529,6 +529,7 @@ export class FeishuChannel extends MessagingChannel {
             messageId: str(message.messageId),
             key: ref.key,
             type: ref.type,
+            maxBytes: policy.maxBytes,
           });
           const filename =
             ref.name ??
@@ -551,6 +552,17 @@ export class FeishuChannel extends MessagingChannel {
           kept.push(file);
           keys.set(file, ref.key);
         } catch (error) {
+          if (
+            error instanceof FeishuApiError &&
+            error.code === 'FILE_TOO_LARGE'
+          ) {
+            refuse(
+              ref.key,
+              ref.name ?? `${named}.${KIND_EXTENSIONS[ref.kind]}`,
+              'FILE_TOO_LARGE',
+            );
+            continue;
+          }
           refuse(ref.key, named, 'FILE_NOT_FETCHED');
           this.logger.warn(
             {

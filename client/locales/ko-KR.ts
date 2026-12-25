@@ -1859,6 +1859,7 @@ const koKR: AppResource = {
       agentDisabled: 'Agent가 꺼졌습니다.',
       skillMissing: '스킬 파일이 없습니다. 배포를 확인하세요.',
       ticketGone: '티켓이 삭제되었습니다.',
+      notNeeded: '더 이상 필요하지 않았습니다.',
       ticketMerged: '티켓이 다른 티켓에 병합되었습니다.',
       noAccess: '실행 사용자가 이 티켓을 볼 수 없어 읽지 않았습니다.',
     },

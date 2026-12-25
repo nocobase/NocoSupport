@@ -343,20 +343,38 @@ export async function resumeAbandoned(
 
 /**
  * Removes a source: its articles, whatever else its folder holds, and the folder go to the external space's archive,
- * as `reader`, then its rows are deleted. The caller makes sure no sync is running.
+ * as `reader`, then its rows are deleted. Answers false, with nothing removed, when a sync is running or it is gone.
  */
 export async function removeSource(
   deps: Pick<SyncDeps, 'database' | 'knowledge'>,
   reader: { readonly userId: string },
   sourceId: string,
+): Promise<boolean> {
+  const root = deps.database.connection();
+  // Taken as a sync takes it, so none starts while its pages go; one that is running keeps it.
+  const row = await claim(root, sourceId, new Date());
+  if (!row) return false;
+  try {
+    await removeClaimed(deps, reader, sourceId, row);
+  } catch (error) {
+    // Still there: it can be synced or removed again at once.
+    await root.query
+      .updateTable('supportKnowledgeSources')
+      .set({ status: 'idle', updatedAt: new Date() })
+      .where('id', '=', sourceId)
+      .execute();
+    throw error;
+  }
+  return true;
+}
+
+async function removeClaimed(
+  deps: Pick<SyncDeps, 'database' | 'knowledge'>,
+  reader: { readonly userId: string },
+  sourceId: string,
+  row: Row,
 ): Promise<void> {
   const root = deps.database.connection();
-  const row = await root.query
-    .selectFrom('supportKnowledgeSources')
-    .select(['folderId'])
-    .where('id', '=', sourceId)
-    .executeTakeFirst();
-  if (!row) return;
   const docs = deps.knowledge().docs;
   const pages = await root.query
     .selectFrom('supportKnowledgePages')

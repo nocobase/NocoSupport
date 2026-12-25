@@ -473,3 +473,8 @@ it('says a webhook that was not saved above its fields', async () => {
     address,
   );
 });
+
+it('says a webhook address of a key that is gone was not found', async () => {
+  await setup(manager, [], undefined, HOOK_ROUTE);
+  expect(await screen.findByText(enUS.support.error.notFound)).toBeVisible();
+});

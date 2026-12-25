@@ -1,4 +1,5 @@
-import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
+import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { type ReactElement, useState } from 'react';
 import { ReplyIcon } from 'lucide-react';
@@ -34,6 +35,8 @@ import { useListData } from '#hooks/use-list-data';
 import { reasonOf } from '../errors.js';
 import { LoadError } from '../load-error.js';
 import type { Entry, TicketDetail } from '../tickets/types.js';
+import { UnknownOutcome } from '../unknown-outcome.js';
+import { usePendingOutcome } from '../use-pending-outcome.js';
 
 interface UsableTemplate {
   readonly id: string;
@@ -125,6 +128,14 @@ export function TemplateDialog({
   );
 }
 
+interface TemplateInput {
+  readonly type: 'reply';
+  readonly whatsappTemplate: {
+    readonly templateId: string;
+    readonly values: Readonly<Record<string, string>>;
+  };
+}
+
 function TemplateForm({
   ticketId,
   onCancel,
@@ -137,7 +148,10 @@ function TemplateForm({
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
-  const submission = useSubmission();
+  const { session } = useAuthentication();
+  const outcome = usePendingOutcome<TemplateInput>(
+    `${session?.user.id}:support:whatsapp-template:${ticketId}`,
+  );
   const path = `tickets/${encodeURIComponent(ticketId)}`;
   const request = useListData<{ data: UsableTemplate[] }>(
     `${path}/imThread/templates`,
@@ -163,19 +177,23 @@ function TemplateForm({
       setErrors({ variables: missing });
       return;
     }
-    setErrors({});
-    setBusy(true);
-    const json = {
+    await submit({
       type: 'reply',
       whatsappTemplate: { templateId: template.id, values },
-    };
+    });
+  }
+
+  async function submit(json: TemplateInput): Promise<void> {
+    setErrors({});
+    setBusy(true);
     try {
-      const result = await submission.run(json, (key) =>
+      const result = await outcome.run(json, (key, signal) =>
         api.request<{ data: { entries: Entry[]; ticket: TicketDetail } }>({
           path: `${path}/entries`,
           method: 'POST',
           headers: { 'Idempotency-Key': key },
           json,
+          signal,
         }),
       );
       if (!result) return;
@@ -218,6 +236,15 @@ function TemplateForm({
       }}
     >
       <FieldGroup>
+        <UnknownOutcome
+          outcome={outcome}
+          onResend={(input) => void submit(input)}
+          // The conversation behind the dialog shows what was sent; the person says whether it is there.
+          check={() => Promise.resolve('unclear')}
+          onReleased={(result) => {
+            if (result === 'committed') onCancel();
+          }}
+        />
         <Field data-invalid={Boolean(errors.template)}>
           <FieldLabel>{t('whatsapp.templates.choose')}</FieldLabel>
           <Select
@@ -296,7 +323,7 @@ function TemplateForm({
             </p>
           </Field>
         ) : null}
-        {errors.root ? (
+        {errors.root && !outcome.unknown ? (
           <FieldError errors={[{ message: errors.root }]} />
         ) : null}
       </FieldGroup>

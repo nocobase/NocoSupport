@@ -120,7 +120,6 @@
     "@nocobase/service-provider": "3.0.0-beta.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.4.0",
-    "lucide-react": "^0.487.0",
     "react": "^19.0.0"
   },
   "devDependencies": {

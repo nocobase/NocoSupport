@@ -21,7 +21,7 @@ import { z } from 'zod';
 import { supportMailServersToken } from '../../providers/support-mail.js';
 import { MAILBOX_SETTINGS } from '../../providers/support-mail/contracts.js';
 import { mailError } from '../../providers/support-mail/service.js';
-import { userIdOf, type SupportEnv } from './shared.js';
+import { onDuplicate, userIdOf, type SupportEnv } from './shared.js';
 import { IdempotencyHeader } from './ticket-schemas.js';
 
 const Id = z.string().min(1).max(255);
@@ -132,7 +132,7 @@ export const supportMailServerRoutes: AppApiRouteContribution<Application> =
             const now = new Date();
             const row = {
               id: randomUUID(),
-              key: servers().freshKey(input.imapHost),
+              key: await servers().freshKey(connection, input.imapHost),
               ...input,
             };
             await connection.query
@@ -141,7 +141,9 @@ export const supportMailServerRoutes: AppApiRouteContribution<Application> =
               .execute();
             return row;
           },
-        });
+        }).catch(
+          onDuplicate(() => mailError('MAIL_SERVER_EXISTS', 'ALREADY_EXISTS')),
+        );
         await servers().refresh();
         return c.json({ data: result.data });
       },

@@ -490,12 +490,10 @@ const ruleValues = (input: Partial<z.infer<typeof CreateRuleInput>>) => {
     'priorities',
     'assigneeIds',
   ] as const)
-    if (input[key] !== undefined) values[key] = JSON.stringify(input[key]);
+    if (input[key] !== undefined) values[key] = input[key];
   if (input.timeWindow !== undefined)
     Object.assign(values, {
-      weekdays: input.timeWindow
-        ? JSON.stringify(input.timeWindow.weekdays)
-        : null,
+      weekdays: input.timeWindow?.weekdays ?? null,
       timeFrom: input.timeWindow?.from ?? null,
       timeTo: input.timeWindow?.to ?? null,
       timezone: input.timeWindow?.timezone ?? null,

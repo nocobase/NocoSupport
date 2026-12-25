@@ -528,11 +528,16 @@ export function knowledgeSourceRoutes(options: {
       const { sourceId } = c.req.valid('param');
       const row = await find(sourceId);
       if (isRunning(row)) throw syncing();
-      await removeSource(
+      const removed = await removeSource(
         { database, knowledge: options.knowledge },
         { userId: userIdOf(c) },
         sourceId,
       );
+      // A sync took it, or someone else removed it, since it was read: which of the two, `find` says.
+      if (!removed) {
+        await find(sourceId);
+        throw syncing();
+      }
       return c.body(null, 204);
     },
   );

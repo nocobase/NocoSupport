@@ -76,6 +76,13 @@ Every push to main and every pull request runs `.github/workflows/ci.yml`: the c
 
 Keep the entry chunk free of what only one page or settings section needs. A registry entry a plugin fills at startup (a connection form, a connection page's section, a card) is registered as a `React.lazy` component, and the page that shows it wraps it in `Suspense`; the rich text editor is imported through `client/pages/support/attachments/lazy-description-editor.tsx`, and what other modules read of it lives in `client/components/rich-text-fullscreen.ts`; date-fns locales load per language through `useDateLocale`.
 
+What a page shows only after a click loads then, so it stays out of the page's first screen. Do not load at once what is always visible, only to lower the figure: it is first screen either way.
+
+- The inbox items' bodies (`client/pages/inbox/renderers/lazy-bodies.tsx`) load when an item is opened, because their renderers are registered in the entry. Import a body from there, never from `bodies.tsx`.
+- A context the shell reads and a form fills lives apart from the form: `client/components/unsaved-values-context.ts`.
+- `PropertyMultiSelect` in an inline card loads its control, and the combobox with it, once a value is pointed at, focused or edited. A form that shows the control at once imports `PropertyMultiSelectField` from `client/components/property-multi-select.tsx`.
+- A list's New row is `quick-create-opener.tsx`, which loads the form in `quick-create.tsx` through `useLoadedOnOpen` (`client/pages/support/use-loaded-on-open.ts`): on hover or focus, and at the latest on the click. The row stays until the form is there; a failed load is said in a toast and the next click tries again. Import only types from `quick-create.tsx` elsewhere.
+
 Two pinned patches keep registration separate from first use. When upgrading Authorization, check that the stored rule link fallback can still read and build addresses without importing the role editor models. When upgrading dev-config, keep the synchronous shared module IDs and the asynchronous `load(id)` contract. The production registry imports the loader table on the first call, keeping its component preload lists out of ordinary pages. Verify concurrent React and component imports against the production build before retiring the patches.
 
 ## Client locale and language assets

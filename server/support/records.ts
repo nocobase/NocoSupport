@@ -72,6 +72,14 @@ export async function activeUsers(
           .where('userId', 'is not', null),
       ),
     )
+    // The account stays a customer's when its contact is deleted.
+    .where((eb) =>
+      eb(
+        'id',
+        'not in',
+        eb.selectFrom('supportCustomerAccounts').select('userId'),
+      ),
+    )
     .execute();
   return new Set(rows.map((row) => str(row.id)));
 }

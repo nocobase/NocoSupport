@@ -83,6 +83,7 @@ const ptBR: ConnectionsResource = {
       'O servidor não tem chaves secretas configuradas (SECRETS_KEYS), então as credenciais não podem ser salvas.',
     secretUnavailable:
       'As credenciais salvas não podem ser abertas com as chaves configuradas. Informe-as novamente.',
+    secretsRequired: 'As credenciais salvas pertencem ao endereço anterior. Informe-as novamente para o novo.',
   },
   secret: {
     cleared: 'Será removido',

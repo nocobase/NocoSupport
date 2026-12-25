@@ -22,6 +22,7 @@ export { feishuInternalToken } from '../internal.js';
 
 export class FeishuProvider extends ServiceProvider<AppPluginApplication> {
   public readonly name: string = '@nocobase/app-plugin-feishu';
+  private unsubscribe: (() => void) | undefined;
 
   public override register(): void {
     const { container, config } = this.app;
@@ -69,13 +70,18 @@ export class FeishuProvider extends ServiceProvider<AppPluginApplication> {
   public override async start(): Promise<void> {
     // Every Feishu connection's channel is added, so what waits in a disabled one is kept and sent once it is on.
     const service = this.app.container.resolve(feishuInternalToken);
-    for (const connection of await this.app.container
-      .resolve(connectionsToken)
-      .list(FEISHU_PLATFORM))
+    const connections = this.app.container.resolve(connectionsToken);
+    for (const connection of await connections.list(FEISHU_PLATFORM))
       service.channel(connection.id);
+    this.unsubscribe = connections.onChange((change) => {
+      if (change.platform === FEISHU_PLATFORM && change.type === 'deleted')
+        service.removeChannel(change.id);
+    });
   }
 
   public override shutdown(): Promise<void> {
+    this.unsubscribe?.();
+    this.unsubscribe = undefined;
     this.app.container.resolveIfCreated(feishuInternalToken)?.disconnectAll();
     return Promise.resolve();
   }

@@ -22,6 +22,7 @@ export { slackInternalToken } from '../internal.js';
 
 export class SlackProvider extends ServiceProvider<AppPluginApplication> {
   public readonly name: string = '@nocobase/app-plugin-slack';
+  private unsubscribe: (() => void) | undefined;
 
   public override register(): void {
     const { container, config } = this.app;
@@ -65,13 +66,18 @@ export class SlackProvider extends ServiceProvider<AppPluginApplication> {
   public override async start(): Promise<void> {
     // Every Slack connection's channel is added, so what waits in a disabled one is kept and sent once it is on.
     const service = this.app.container.resolve(slackInternalToken);
-    for (const connection of await this.app.container
-      .resolve(connectionsToken)
-      .list(SLACK_PLATFORM))
+    const connections = this.app.container.resolve(connectionsToken);
+    for (const connection of await connections.list(SLACK_PLATFORM))
       service.channel(connection.id);
+    this.unsubscribe = connections.onChange((change) => {
+      if (change.platform === SLACK_PLATFORM && change.type === 'deleted')
+        service.removeChannel(change.id);
+    });
   }
 
   public override shutdown(): Promise<void> {
+    this.unsubscribe?.();
+    this.unsubscribe = undefined;
     this.app.container.resolveIfCreated(slackInternalToken)?.disconnectAll();
     return Promise.resolve();
   }

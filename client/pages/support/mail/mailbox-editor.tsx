@@ -31,7 +31,7 @@ import {
   FieldDescription,
   FieldError,
 } from '#components/ui/field';
-import { PropertyMultiSelect } from '#components/property-fields';
+import { PropertyMultiSelectField } from '#components/property-multi-select';
 import { Switch } from '#components/ui/switch';
 import { Textarea } from '#components/ui/textarea';
 import { Spinner } from '#components/ui/spinner';
@@ -58,6 +58,13 @@ import {
 import { ConnectForm, type ConnectRequest } from './connect-form.js';
 import { parseIgnoredSenders } from './ignored-senders.js';
 import type { AccountOptions, Mailbox, MailServer } from './types.js';
+
+/** Whether two saved lists or maps hold the same, whatever order the map's keys come in. */
+const same = (a: object | null, b: object | null): boolean => {
+  const entries = (value: object | null) =>
+    JSON.stringify(Object.entries(value ?? {}).sort());
+  return entries(a) === entries(b);
+};
 
 /**
  * A support mailbox, added or edited in a drawer over the list, as the other records of the settings are. The drawer
@@ -483,11 +490,37 @@ function MailboxForm({
           <UnknownOutcome
             outcome={outcome}
             onResend={(input) => void save(input)}
-            check={async () => {
+            check={async (original) => {
               parent.reload();
-              return 'unclear';
+              if (!original) return 'unclear';
+              const { data } = await api.request<{ data: Mailbox[] }>({
+                path: 'supportMailboxes',
+              });
+              const { input } = original;
+              // An account has one mailbox, so a new one is found by it; a changed one by what it says now.
+              if (!initial.id)
+                return data.some((box) => box.accountId === input.accountId)
+                  ? 'found'
+                  : 'notFound';
+              const saved = data.find((box) => box.id === initial.id);
+              return saved &&
+                saved.displayName === input.displayName &&
+                saved.enabled === input.enabled &&
+                saved.identityId === input.identityId &&
+                saved.serviceId === input.serviceId &&
+                saved.priority === input.priority &&
+                saved.acknowledge === input.acknowledge &&
+                same(saved.tagIds, input.tagIds) &&
+                same(saved.acks, input.acks) &&
+                same(saved.ignoredSenders, input.ignoredSenders)
+                ? 'found'
+                : 'unclear';
             }}
-            onReleased={() => undefined}
+            onReleased={(result) => {
+              if (result !== 'committed') return;
+              leave.allow();
+              void navigate('..');
+            }}
           />
           {initial.demo ? (
             <p className='rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground'>
@@ -595,12 +628,11 @@ function MailboxForm({
                   <FieldLabel htmlFor='mail-default-tags'>
                     {t('mail.tags')}
                   </FieldLabel>
-                  <PropertyMultiSelect
+                  <PropertyMultiSelectField
                     id='mail-default-tags'
                     aria-label={t('mail.tags')}
                     labels={labels}
                     options={tagOptions}
-                    plain={false}
                     placeholder={t('mail.noTags')}
                     value={draft.tagIds}
                     disabled={locked || !defaults.data}

@@ -11,7 +11,7 @@ const frFR: AppServerResource = {
     reminders: {
       title: 'Rappels du support',
       description:
-        'Toutes les cinq minutes : signale une seule fois aux responsables des tickets les alertes et dépassements de SLA, aux responsables des tâches celles à échéance sous 24 heures et aux responsables des entreprises les services qui se terminent sous 30 jours ; réessaie les notifications de la boîte de réception en échec et publie les tickets en dépassement de SLA et non assignés dans les canaux de discussion des règles de notification.',
+        'Toutes les cinq minutes : signale une seule fois aux responsables des tickets les alertes et dépassements de SLA ainsi que les tickets dont le client ne répond plus depuis plusieurs jours ; réessaie les notifications de la boîte de réception en échec et publie les tickets en dépassement de SLA et non assignés dans les canaux de discussion des règles de notification.',
     },
     fileCleanup: {
       title: 'Nettoyage des pièces jointes',

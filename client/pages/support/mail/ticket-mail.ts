@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 
 import { useListData } from '#hooks/use-list-data';
 
+import { runLatest } from '../use-pending-outcome.js';
 import type {
   Delivery,
   FullBody,
@@ -128,7 +129,7 @@ export function useTicketMailState(
       setBusy(true);
       setError(undefined);
       try {
-        await submission.run({ ticketId, id: deliveryId }, (key) =>
+        await runLatest(submission, { ticketId, id: deliveryId }, (key) =>
           api.request({
             path: `tickets/${encodeURIComponent(ticketId)}/mail/${encodeURIComponent(deliveryId)}/retry`,
             method: 'POST',
@@ -139,6 +140,8 @@ export function useTicketMailState(
         reload();
       } catch (e) {
         setError(e);
+        // It may have been taken all the same: what shows is read again.
+        reload();
       } finally {
         setBusy(false);
       }

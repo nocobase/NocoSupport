@@ -728,7 +728,7 @@ for (const capability of ['gapAdvice', 'unknown']) {
     expect(run).toMatchObject({
       capability,
       status: 'skipped',
-      failureCode: 'ticketGone',
+      failureCode: 'notNeeded',
       attempts: 2,
       result: null,
       leaseUntil: null,

@@ -33,7 +33,10 @@ export default class TestDataProvider extends ServiceProvider<Application> {
     if (kind === 'perf') {
       const start = Date.now();
       const { seedPerformanceData } = await import('./perf/seed.js');
-      const { manifest, params, reused } = await seedPerformanceData(this.app);
+      const { manifest, params, reused } = await seedPerformanceData(
+        this.app,
+        config.get<string>('app.testDataPassword'),
+      );
       const manifestFile = this.app.paths.storage('performance/manifest.json');
       const paramsFile = this.app.paths.storage('performance/params.json');
       await mkdir(path.dirname(manifestFile), { recursive: true });

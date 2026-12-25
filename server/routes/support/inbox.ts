@@ -54,7 +54,7 @@ const Notice = z
     count: z.number().int(),
     resolvedAt: z.iso.datetime().nullable().meta({
       description:
-        'Set once the reminder no longer holds (the SLA timer met or re-dated, the task done or re-dated, the service renewed): shown settled.',
+        'Set once the reminder no longer holds (the SLA timer met or re-dated, the customer answered): shown settled.',
     }),
     outcome: z.null(),
   })

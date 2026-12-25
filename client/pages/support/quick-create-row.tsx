@@ -12,9 +12,12 @@ import { cn } from 'cn';
  */
 export function QuickCreateRow({
   label,
+  onApproach,
   onOpen,
 }: {
   readonly label: string;
+  /** The button is pointed at or focused, so the form may be opened next: the time to load it. */
+  readonly onApproach?: () => void;
   readonly onOpen: () => void;
 }): ReactElement {
   return (
@@ -28,6 +31,8 @@ export function QuickCreateRow({
         variant='ghost'
         // Pulled left by its padding so the plus stays on the rows' left edge.
         className='-ml-2 font-medium text-muted-foreground hover:bg-tint'
+        onPointerEnter={onApproach}
+        onFocus={onApproach}
         onClick={onOpen}
       >
         <PlusIcon data-icon='inline-start' />

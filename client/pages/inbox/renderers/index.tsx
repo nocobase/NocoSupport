@@ -35,7 +35,7 @@ import {
   ServiceBody,
   TaskBody,
   TicketBody,
-} from './bodies.js';
+} from './lazy-bodies.js';
 import {
   dataOf,
   nameAt,

@@ -10,8 +10,9 @@ import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import type { ConnectionTabProps } from '@nocobase/app-plugin-connections/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { type ReactElement, useState } from 'react';
+import { type ReactElement, useRef, useState } from 'react';
 
+import { markFormSaved } from '#components/discard-guard';
 import { Button } from '#components/ui/button';
 import {
   Field,
@@ -88,6 +89,7 @@ function AgentReposForm({
   const [adding, setAdding] = useState('');
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
   const options = useRepoOptions('', editable && saved.configured);
   // A refusal with what GitHub itself said, such as an organization's rule on personal tokens, which says what to do.
   const withGithubWords = (message: string, failure: unknown): string => {
@@ -113,6 +115,7 @@ function AgentReposForm({
       // As GitHub spells them, which may differ from what was typed.
       setAgentRepos(answer.data);
       setAdding('');
+      markFormSaved(formRef.current);
       toaster.show({ type: 'success', title: t('github.saved') });
     } catch (failure: unknown) {
       const reason = reasonOf(failure);
@@ -144,6 +147,7 @@ function AgentReposForm({
 
   return (
     <form
+      ref={formRef}
       noValidate
       onSubmit={(event) => {
         event.preventDefault();

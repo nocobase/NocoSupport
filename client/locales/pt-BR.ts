@@ -1919,6 +1919,7 @@ const ptBR: AppResource = {
       agentDisabled: 'O Agent foi desativado.',
       skillMissing: 'Falta um arquivo de habilidade. Verifique a implantação.',
       ticketGone: 'O ticket foi excluído.',
+      notNeeded: 'Não era mais necessária.',
       ticketMerged: 'O ticket foi mesclado a outro.',
       noAccess:
         'Quem ele representa na leitura não pode ver este ticket, então ele não foi lido.',

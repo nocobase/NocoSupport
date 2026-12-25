@@ -73,7 +73,7 @@ import { ApprovalStatusMark } from '../badges.js';
 import type { ListBody } from '../types.js';
 import { useFocusOnReturn } from '../use-focus-on-return.js';
 import { useApprovalsChanged } from '../live.js';
-import { ApprovalInlineForm } from './form.js';
+import { loadedOnOpen, useLoadedOnOpen } from '../use-loaded-on-open.js';
 import { useDefaultView } from './default-view.js';
 import { useApprovalFormat } from './format.js';
 import { ApprovalRow, ApprovalRowsSkeleton } from './list-rows.js';
@@ -89,6 +89,10 @@ import {
 } from './types.js';
 
 const PAGE_SIZES = [10, 20, 50] as const;
+
+const inlineFormSource = loadedOnOpen(() =>
+  import('./form.js').then((module) => module.ApprovalInlineForm),
+);
 /** Each view's default order: Assigned to me is a queue, the longest waiting first; the others the latest first. */
 const DEFAULT_SORT: Record<ApprovalView, ColumnSort> = {
   approver: { id: 'updatedAt', desc: false },
@@ -334,6 +338,8 @@ function ApprovalList({
 
   // New approval's form, open at the list's head.
   const [creating, setCreating] = useState(false);
+  const inlineForm = useLoadedOnOpen(inlineFormSource);
+  const InlineForm = inlineForm.Form;
 
   const query = useApprovalQuery(view);
   const {
@@ -690,8 +696,8 @@ function ApprovalList({
         {/* New approval is the row at the list's head, as New task is, and opens its form there; an empty list carries it
             in its empty state (L7). */}
         {canCreate && !deciding && !error && !actionInEmptyState ? (
-          creating ? (
-            <ApprovalInlineForm
+          creating && InlineForm ? (
+            <InlineForm
               onCreated={() => reload()}
               onClose={() => setCreating(false)}
             />
@@ -701,7 +707,9 @@ function ApprovalList({
                 variant='ghost'
                 // Pulled left by its padding so the plus stays on the rows' left edge.
                 className='-ml-2 font-medium text-muted-foreground hover:bg-tint'
-                onClick={() => setCreating(true)}
+                onPointerEnter={inlineForm.preload}
+                onFocus={inlineForm.preload}
+                onClick={() => inlineForm.open(() => setCreating(true))}
               >
                 <PlusIcon data-icon='inline-start' />
                 {t('approvals.new')}

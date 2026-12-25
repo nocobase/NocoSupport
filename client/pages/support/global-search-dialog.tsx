@@ -117,13 +117,14 @@ function SearchPanel({
       return;
     }
     let current = true;
+    const abort = new AbortController();
     setLoading(true);
     void Promise.allSettled(
       sources.map(async (source): Promise<Group> => {
         const { data, meta } = await api.request<{
           data: never[];
           meta: { total: number };
-        }>({ path: source.path(term) });
+        }>({ path: source.path(term), signal: abort.signal });
         return {
           key: source.key,
           total: meta.total,
@@ -148,6 +149,7 @@ function SearchPanel({
     });
     return () => {
       current = false;
+      abort.abort();
     };
   }, [api, sources, term]);
 

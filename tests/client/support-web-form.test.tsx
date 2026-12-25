@@ -585,3 +585,41 @@ it('asks before leaving a changed form, not between its tabs nor once it is save
   expect(await screen.findByText('Another page')).toBeTruthy();
   expect(screen.queryByRole('alertdialog')).toBeNull();
 });
+
+it('checks the request itself when the answer to a decision was lost', async () => {
+  const user = userEvent.setup();
+  let made = false;
+  const api = await queue(
+    decider,
+    {
+      ...detail,
+      match: {
+        contact: { id: 'c1', name: 'Sam' },
+        company: { id: 'co1', name: 'Acme' },
+      },
+    },
+    (call) => {
+      if (call.method === 'POST') {
+        // The ticket was made; only the answer did not come back.
+        made = true;
+        return Promise.reject(new TypeError('Failed to fetch'));
+      }
+      return made && call.path === 'formRequests/r1'
+        ? { data: { ...detail, state: 'converted', ticketId: 't1' } }
+        : undefined;
+    },
+  );
+  await user.click(
+    await screen.findByRole('button', { name: 'Create ticket' }),
+  );
+  const unknown = enUS.support.unknownOutcome;
+  expect(await screen.findByText(unknown.message)).toBeVisible();
+  await user.click(screen.getByRole('button', { name: unknown.check }));
+  await waitFor(() =>
+    expect(screen.queryByText(unknown.message)).not.toBeInTheDocument(),
+  );
+  // Looked up, not sent a second time.
+  expect(
+    api.mock.calls.filter(([call]) => (call as ApiCall).method === 'POST'),
+  ).toHaveLength(1);
+});

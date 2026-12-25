@@ -903,7 +903,7 @@ function ApprovalPageContent({
         ))}
         {(['withdraw', 'cancel'] as const).map((action) => (
           <TakeBackConfirm
-            key={action}
+            key={`${action}-${dialog === action}`}
             action={action}
             approval={approval}
             open={dialog === action}

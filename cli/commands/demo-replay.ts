@@ -22,6 +22,7 @@ import {
 } from '../../server/support/demo/replay.js';
 import { readSetting, saveSetting } from '../../server/support/settings.js';
 import { sortableId } from '../../server/support/ticket-rows.js';
+import { assertEvalModelArgument } from './lib/eval-context.js';
 
 const HOUR = 60 * 60 * 1000;
 /** How long the runs of one ticket may take before the replay gives up on them. */
@@ -80,11 +81,13 @@ export default class DemoReplay extends AppCommand {
 
   override async run() {
     const { flags } = await this.parse(DemoReplay);
-    const slash = flags.model.indexOf('/');
-    if (slash <= 0)
-      throw new CommandError('Name the model as service/model.', {
-        code: 'INVALID_MODEL',
+    assertEvalModelArgument(flags.model);
+    // Checked before anything is copied or imported: a story is long to import only to find it has no such ticket.
+    if (!zhCN.tickets.some((one) => one.key === flags.ticket))
+      throw new CommandError(`No demo ticket is called ${flags.ticket}.`, {
+        code: 'TICKET_NOT_FOUND',
       });
+    const slash = flags.model.indexOf('/');
     const model = {
       modelService: flags.model.slice(0, slash),
       model: flags.model.slice(slash + 1),

@@ -311,7 +311,7 @@ export async function saveSetting<K extends SettingKey>(
             .insertInto('supportSettings')
             .values({
               key,
-              values: JSON.stringify(values),
+              values,
               updatedById: actorId,
               createdAt: now,
               updatedAt: now,
@@ -327,7 +327,7 @@ export async function saveSetting<K extends SettingKey>(
       const result = await tx.query
         .updateTable('supportSettings')
         .set({
-          values: JSON.stringify(values),
+          values,
           updatedById: actorId,
           updatedAt: now,
           version: version + 1,
@@ -343,8 +343,8 @@ export async function saveSetting<K extends SettingKey>(
         id: randomUUID(),
         key,
         version: version + 1,
-        values: JSON.stringify(values),
-        previous: version === 0 ? null : JSON.stringify(current.values),
+        values,
+        previous: version === 0 ? null : current.values,
         actorId,
         at: now,
       })

@@ -85,6 +85,7 @@ const deDE: ConnectionsResource = {
       'Auf dem Server sind keine geheimen Schlüssel konfiguriert (SECRETS_KEYS), daher können keine Zugangsdaten gespeichert werden.',
     secretUnavailable:
       'Die gespeicherten Zugangsdaten lassen sich mit den konfigurierten Schlüsseln nicht öffnen. Geben Sie sie erneut ein.',
+    secretsRequired: 'Die Zugangsdaten gehören zur bisherigen Adresse. Geben Sie sie für die neue Adresse erneut ein.',
   },
   secret: {
     cleared: 'Wird entfernt',

@@ -83,6 +83,7 @@ const idID: ConnectionsResource = {
       'Kunci rahasia belum dikonfigurasi di server (SECRETS_KEYS), sehingga kredensial tidak dapat disimpan.',
     secretUnavailable:
       'Kredensial yang disimpan tidak dapat dibuka dengan kunci yang dikonfigurasi. Masukkan lagi.',
+    secretsRequired: 'Kredensial yang tersimpan milik alamat sebelumnya. Masukkan lagi untuk alamat yang baru.',
   },
   secret: {
     cleared: 'Akan dihapus',

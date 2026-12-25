@@ -10,7 +10,7 @@ const ptBR: AppServerResource = {
     reminders: {
       title: 'Lembretes do suporte',
       description:
-        'A cada cinco minutos: avisa uma única vez os responsáveis pelos tickets sobre alertas e violações de SLA, os responsáveis pelas tarefas sobre as que vencem em 24 horas e os responsáveis pelas empresas sobre os serviços que terminam em 30 dias; tenta de novo as notificações da caixa de entrada que falharam e publica os tickets com SLA violado e sem responsável nos canais de chat das regras de notificação.',
+        'A cada cinco minutos: avisa uma única vez os responsáveis pelos tickets sobre alertas e violações de SLA e sobre os tickets cujo cliente está há dias sem responder; tenta de novo as notificações da caixa de entrada que falharam e publica os tickets com SLA violado e sem responsável nos canais de chat das regras de notificação.',
     },
     fileCleanup: {
       title: 'Limpeza de anexos',

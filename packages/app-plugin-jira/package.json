@@ -19,10 +19,6 @@
       "types": "./server/tokens.ts",
       "import": "./server/tokens.ts"
     },
-    "./server/config": {
-      "types": "./server/config.ts",
-      "import": "./server/config.ts"
-    },
     "./client": {
       "types": "./client/index.ts",
       "import": "./client/index.ts"
@@ -66,10 +62,6 @@
       "./server/tokens": {
         "types": "./dist/server/tokens.d.ts",
         "import": "./dist/server/tokens.js"
-      },
-      "./server/config": {
-        "types": "./dist/server/config.d.ts",
-        "import": "./dist/server/config.js"
       },
       "./client": {
         "types": "./dist/client/index.d.ts",

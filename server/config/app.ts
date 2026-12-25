@@ -36,7 +36,7 @@ const app: AppConfigFactory<SupportAppConfig> = defineAppConfig({
     }),
     QUALITY_SEED_PASSWORD: envString('testDataPassword', {
       description:
-        'Private password for the generated quality test identities.',
+        'Private password for the generated quality test identities and the performance dataset’s portal contact.',
       required: false,
       secret: true,
     }),

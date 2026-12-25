@@ -244,7 +244,7 @@ export async function setMailCc(
   }
   await connection.repository('supportMailThreads').updateMany({
     filter: { ticketId },
-    values: { cc: JSON.stringify(cc), ccEditedAt: new Date() },
+    values: { cc, ccEditedAt: new Date() },
   });
   return readMailRecipients(connection, ticketId);
 }

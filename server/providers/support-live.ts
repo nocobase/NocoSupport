@@ -186,7 +186,13 @@ export function changes(events: readonly RepositoryMutationEvent[]): {
   };
   const approval = (id: unknown) => {
     approvals ??= new Set();
-    if (typeof id === 'string' && id) approvals.add(id);
+    // The plugin's ids are big integers, which SQLite and MySQL hand back as numbers.
+    if (
+      (typeof id === 'string' && id) ||
+      typeof id === 'bigint' ||
+      (typeof id === 'number' && Number.isSafeInteger(id))
+    )
+      approvals.add(String(id));
     else unknownApproval = true;
   };
   for (const event of events) {

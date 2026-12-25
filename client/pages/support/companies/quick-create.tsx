@@ -18,11 +18,7 @@ import {
   SHORT_NAME_MAX,
 } from '../name-width.js';
 import { personMark } from '../option-marks.js';
-import {
-  QUICK_CREATE_TITLE,
-  QuickCreateFrame,
-  QuickCreateRow,
-} from '../quick-create-row.js';
+import { QUICK_CREATE_TITLE, QuickCreateFrame } from '../quick-create-row.js';
 import { RegionPicker } from '../region-picker.js';
 import { RemotePicker } from '../remote-picker.js';
 import type { Named } from '../types.js';
@@ -48,39 +44,8 @@ interface NewCompanyInput {
   readonly ownerId: string;
 }
 
-/**
- * New company at the head of the list, as New task heads the tasks: clicked, the row opens in place for the name, the
- * short name, the type, the industry and the owner, and Enter in the name creates it, ready for the next one. The rest
- * of a company's particulars are set on its page.
- */
-export function QuickCreateCompany({
-  onChanged,
-}: {
-  /** A company may have been created: the list reads again. */
-  readonly onChanged: () => void;
-}): ReactElement {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  // Each new company starts from a fresh form.
-  const [round, setRound] = useState(0);
-  if (!open)
-    return (
-      <QuickCreateRow
-        label={t('companies.create.action')}
-        onOpen={() => setOpen(true)}
-      />
-    );
-  return (
-    <QuickCreateCompanyForm
-      key={round}
-      onChanged={onChanged}
-      onCreated={() => setRound((current) => current + 1)}
-      onClose={() => setOpen(false)}
-    />
-  );
-}
-
-function QuickCreateCompanyForm({
+/** The form of the list's New row (`quick-create-opener.tsx`), which loads this file when it is opened. */
+export function QuickCreateCompanyForm({
   onChanged,
   onCreated,
   onClose,

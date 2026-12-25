@@ -71,6 +71,7 @@ async function send(
     status: response.status,
     body: (text ? JSON.parse(text) : undefined) as {
       data?: Record<string, unknown>;
+      error?: { reason?: string };
     },
   };
 }
@@ -137,9 +138,14 @@ test('builds the quality dataset at startup, matching what the API enforces', as
   for (const key of CUSTOMERS) expect(identity(key).grants).toEqual([]);
   expect(manifest.entities.companies).toHaveLength(3);
   expect(manifest.entities.contacts).toHaveLength(6);
-  expect(manifest.entities.tickets).toHaveLength(6);
+  expect(manifest.entities.tickets).toHaveLength(7);
   expect(manifest.entities.tasks).toHaveLength(4);
-  expect(manifest.entities.approvals).toBeUndefined();
+  expect(manifest.entities.approvals).toHaveLength(8);
+  expect(manifest.entities.formRequests).toHaveLength(3);
+  expect(manifest.entities.supportMailboxes).toHaveLength(2);
+  expect(manifest.entities.mailSyncRuns).toHaveLength(4);
+  expect(manifest.entities.agentRuns).toHaveLength(2);
+  expect(manifest.entities.skills).toHaveLength(2);
   for (const table of [
     'companyServices',
     'assignmentRules',
@@ -166,6 +172,8 @@ test('builds the quality dataset at startup, matching what the API enforces', as
     'knowledgeSources',
     'systemApiKeys',
     'apiKeys',
+    // A mailbox's log, read with the mailbox.
+    'mailSyncRuns',
   ];
   const recordIds = Object.entries(manifest.entities)
     .filter(([table]) => !settingsRecords.includes(table))
@@ -288,6 +296,8 @@ test('builds the quality dataset at startup, matching what the API enforces', as
       );
       if (read.status === 200)
         expect(JSON.stringify(read.body)).toContain(entry.markers[0]);
+      // The records of work that waits, failed or changed are written through operations of their own, below.
+      if (!EDITS[entry.entity]) continue;
       const write = await send(session, 'PATCH', path, {
         ...EDITS[entry.entity]!(entry.markers[0]!),
         version: await versionOf(path),
@@ -327,6 +337,168 @@ test('builds the quality dataset at startup, matching what the API enforces', as
       ).toBe(entry.write.includes(key));
     }
 
+  const entity = (table: string, key: string) =>
+    manifest.entities[table].find((row) => row.key === key)!;
+  const operate = async (
+    key: string,
+    operation: string,
+    body?: unknown,
+    params = paths[operation],
+  ) => {
+    const [method, path] = operation.split(' ') as [string, string];
+    return send(
+      sessions.get(key)!,
+      method,
+      path.replace(/\{(\w+)\}/g, (_, name: string) => params[name]),
+      body,
+    );
+  };
+  /** Everyone outside `write` is refused by permission, and leaves the record as the first one in it needs it. */
+  const onlyBy = async (operation: string, write: string[], body?: unknown) => {
+    for (const key of everyone.filter((k) => !write.includes(k)))
+      expect([403, 404], `${key} calling ${operation}`).toContain(
+        (await operate(key, operation, body)).status,
+      );
+    const result = await operate(write[0]!, operation, body);
+    expect(result.status, `${write[0]} calling ${operation}`).toBeLessThan(300);
+    return result.body?.data;
+  };
+  const supervisors = ['administrator', 'supervisor', 'otherSupervisor'];
+  const staff = [...supervisors, 'agent', 'otherAgent'];
+
+  // Approvals: the applicant writes theirs, the supervisor decides their own step, and another agent sees none of
+  // them, not even on the ticket they are about.
+  const approvalMarkers = bases
+    .filter((entry) => entry.entity === 'approvals')
+    .map((entry) => entry.markers[0]!);
+  const onTicket = entity('tickets', 'workflow').id;
+  for (const key of everyone) {
+    const seen = [];
+    for (const path of [
+      `/tickets/${onTicket}`,
+      `/tickets/${onTicket}/entries`,
+      `/tickets/${onTicket}/approvals`,
+      '/approvals?view=mine',
+    ])
+      seen.push((await send(sessions.get(key)!, 'GET', path)).body);
+    if (![...supervisors, 'agent'].includes(key))
+      for (const marker of approvalMarkers)
+        expect(JSON.stringify(seen), `${key} seeing ${marker}`).not.toContain(
+          marker,
+        );
+  }
+  const DOCUMENT = '/api/approvalFlows/documents/{id}';
+  const TASK = '/api/approvalFlows/tasks/{taskId}';
+  const values = { item: 'refund', amount: 50, description: 'Changed.' };
+  await onlyBy(`PATCH ${DOCUMENT}`, ['agent'], { values });
+  const start = (
+    await send(
+      sessions.get('agent')!,
+      'GET',
+      `/approvalFlows/support-request/startForm`,
+    )
+  ).body.data!;
+  const requestId = () => randomUUID();
+  await onlyBy(`POST ${DOCUMENT}/submit`, ['agent'], {
+    versionId: start.versionId,
+    revision: start.revision,
+    requestId: requestId(),
+  });
+  await onlyBy(`POST ${DOCUMENT}/withdraw`, ['agent'], {
+    requestId: requestId(),
+  });
+  for (const action of ['approve', 'reject', 'return'])
+    await onlyBy(`POST ${TASK}/${action}`, ['supervisor'], {
+      requestId: requestId(),
+      revision: 0,
+      ...(action === 'approve' ? {} : { comment: 'Decided by a test.' }),
+      ...(action === 'return' ? { target: 'applicant' } : {}),
+    });
+  // Neither the reusable draft nor the waiting approval was used up.
+  for (const [key, status] of [
+    ['draft', 'draft'],
+    ['pending', 'running'],
+  ])
+    expect(
+      (await send(admin, 'GET', `/approvals/${entity('approvals', key).id}`))
+        .body.data?.status,
+    ).toBe(status);
+
+  // The web form's requests: any agent sets one aside or takes it back; none becomes a ticket without a mailbox.
+  await onlyBy('POST /api/formRequests/{id}/ignore', staff, {});
+  expect(
+    (await onlyBy('POST /api/formRequests/{id}/restore', staff, {}))?.state,
+  ).toBe('pending');
+  expect(
+    await operate('agent', 'POST /api/formRequests/{id}/convert', {
+      companyId: manifest.bindings.values.companyId,
+      name: 'Quality visitor',
+    }),
+  ).toMatchObject({
+    body: { error: { reason: 'WEB_FORM_MAILBOX_REQUIRED' } },
+  });
+
+  // The mailbox cannot be turned on, and its log is read, never run again.
+  const RUNS = '/api/supportMailboxes/{id}/syncRuns';
+  const box = entity('supportMailboxes', 'default');
+  const log = (await operate('supervisor', `GET ${RUNS}`)).body
+    .data as unknown as { id: string; status: string }[];
+  expect(log.map((run) => run.status)).toEqual(['failed', 'completed']);
+  expect((await operate('agent', `GET ${RUNS}`)).status).toBe(403);
+  // Refused with Mail's own reason, and no run is started or changed by asking.
+  for (const [action, reason] of [
+    ['retry', 'MAIL_ACCOUNT_INACTIVE'],
+    ['cancel', 'MAIL_SYNC_RUN_STATE_INVALID'],
+  ] as const)
+    expect(
+      await operate('supervisor', `POST ${RUNS}/{runId}/${action}`),
+    ).toMatchObject({ status: 400, body: { error: { reason } } });
+  expect((await operate('supervisor', `GET ${RUNS}`)).body.data).toEqual(log);
+  const settings = {
+    serviceUserId: box.serviceUserId,
+    accountId: box.accountId,
+    identityId: box.identityId,
+    displayName: bases.find((entry) => entry.id === box.id)!.markers[0],
+    serviceId: null,
+    priority: 'normal',
+    tagIds: [],
+    acknowledge: false,
+  };
+  await onlyBy('PUT /api/supportMailboxes/{id}', supervisors, {
+    ...settings,
+    enabled: false,
+  });
+  expect(
+    (
+      await operate('supervisor', 'PUT /api/supportMailboxes/{id}', {
+        ...settings,
+        enabled: true,
+      })
+    ).body.error?.reason,
+  ).toBe('MAIL_ACCOUNT_INVALID');
+
+  // The failed runs, in the list a supervisor reads.
+  const runs = (await send(admin, 'GET', '/supportAgentRuns?status=failed'))
+    .body.data as unknown as { id: string; failureCode: string }[];
+  expect(
+    Object.fromEntries(runs.map((run) => [run.id, run.failureCode])),
+  ).toEqual(
+    Object.fromEntries(
+      manifest.entities.agentRuns.map((run) => [run.id, run.failureCode]),
+    ),
+  );
+
+  // Two versions of the skill, and going back to the first makes a third.
+  const VERSIONS = '/api/agents/skills/{skillId}/versions';
+  const skillId = { skillId: entity('skills', 'default').id! };
+  const versions = (
+    await operate('administrator', `GET ${VERSIONS}`, undefined, skillId)
+  ).body.data as unknown as { version: number }[];
+  expect(versions.map((row) => row.version)).toEqual([2, 1]);
+  await onlyBy(`POST ${VERSIONS}/{version}/restore`, ['administrator'], {
+    expectedRevision: 2,
+  });
+
   // Deleting reaches only the records kept for it: everyone outside the list is refused, then the last one in it
   // deletes.
   const deletes = entries(
@@ -347,6 +519,10 @@ test('builds the quality dataset at startup, matching what the API enforces', as
       `${last} deleting ${path}`,
     ).toBeLessThan(300);
   }
+
+  await onlyBy(`DELETE ${DOCUMENT}`, ['agent']);
+  await onlyBy('DELETE /api/supportMailboxes/{id}', supervisors);
+  await onlyBy('DELETE /api/agents/skills/{skillId}', ['administrator']);
 
   // A second start on the same database writes nothing new.
   const again = await seedQualityData(app, password);

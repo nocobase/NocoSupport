@@ -69,7 +69,7 @@ import { useFocusOnReturn } from '../use-focus-on-return.js';
 import { useTasksChanged } from '../live.js';
 import { useAnyTask } from './list-data.js';
 import { platformCopyKey, TASK_PLATFORMS } from './platform-copy.js';
-import { QuickCreateTask } from './quick-create.js';
+import { QuickCreateTask } from './quick-create-opener.js';
 import { PlatformMark } from './task-source.js';
 import { TaskMark } from './task-mark.js';
 import { useToggleTask } from './use-toggle-task.js';

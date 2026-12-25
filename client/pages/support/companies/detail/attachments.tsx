@@ -93,6 +93,8 @@ export default function CompanyAttachmentsTab(): ReactElement {
   // A finished upload goes onto the company at once, with its own operation key, kept for a retry of the same ids.
   const keysRef = useRef(new Map<string, string>());
   const attachingRef = useRef(new Set<string>());
+  // The files sent together whose answer was lost, by each file: ↻ on one sends them all again, as the server knows them.
+  const batchesRef = useRef(new Map<string, readonly string[]>());
   const [notAdded, setNotAdded] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
@@ -120,6 +122,7 @@ export default function CompanyAttachmentsTab(): ReactElement {
           json: { fileIds: ids },
         });
         keysRef.current.delete(key);
+        for (const id of ids) batchesRef.current.delete(id);
         setNotAdded((current) => {
           const next = new Set(current);
           for (const id of ids) next.delete(id);
@@ -147,7 +150,10 @@ export default function CompanyAttachmentsTab(): ReactElement {
         else {
           // A 5xx or a lost answer: the chip offers ↻, which repeats the same ids with the same key.
           setNotAdded((current) => new Set([...current, ...ids]));
-          if (isUncertain(error)) reload();
+          if (isUncertain(error)) {
+            for (const id of ids) batchesRef.current.set(id, ids);
+            reload();
+          }
         }
         // Not added: ↻ may send them again.
         for (const id of ids) sentIdsRef.current.delete(id);
@@ -212,7 +218,7 @@ export default function CompanyAttachmentsTab(): ReactElement {
     retry: (key: string) => {
       const item = pending.items.find((candidate) => candidate.key === key);
       if (item?.record && notAdded.has(item.record.id))
-        void attach([item.record.id]);
+        void attach(batchesRef.current.get(item.record.id) ?? [item.record.id]);
       else pending.retry(key);
     },
   };

@@ -212,9 +212,20 @@ function NewTagForm({
       <UnknownOutcome
         outcome={outcome}
         onResend={(input) => void submit(input)}
-        check={async () => {
+        check={async (original) => {
           reload();
-          return 'unclear';
+          if (!original) return 'unclear';
+          const { data } = await api.request<{ data: Tag[] }>({ path: 'tags' });
+          const { input } = original;
+          // Names are unique, whatever their case: another of the name would have refused this one.
+          const same = data.find(
+            (tag) => tag.name.toLowerCase() === input.name.toLowerCase(),
+          );
+          if (!same) return 'notFound';
+          return same.color === input.color &&
+            (same.description ?? null) === input.description
+            ? 'found'
+            : 'unclear';
         }}
         onReleased={(result) => {
           if (result !== 'committed') return;

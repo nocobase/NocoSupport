@@ -194,6 +194,19 @@ describe('reading a page', () => {
     });
   });
 
+  it('reads a group naming no agent as nobody’s', async () => {
+    const robots = await readRobots(
+      {
+        text: () =>
+          Promise.resolve({
+            body: 'User-agent:\nDisallow: /\n\nUser-agent: *\nDisallow: /private\n',
+          }),
+      } as unknown as Parameters<typeof readRobots>[0],
+      'https://x.test',
+    );
+    expect(robots.disallowed).toEqual(['/private']);
+  });
+
   it('keeps the pages under a prefix by whole path segments', () => {
     for (const prefix of ['/zh-CN/guides', '/zh-CN/guides/']) {
       expect(underPrefix('/zh-CN/guides', prefix)).toBe(true);
@@ -628,6 +641,23 @@ test('a source keeps its pages as help articles, follows their changes and archi
     if (row?.status === 'idle') break;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
+
+  // One being synced is kept whole: its pages would come back under a source that is gone.
+  const mark = (status: string) =>
+    deps.database
+      .connection()
+      .query.updateTable('supportKnowledgeSources')
+      .set({ status, updatedAt: new Date() })
+      .where('id', '=', source.id as string)
+      .execute();
+  await mark('syncing');
+  expect(
+    (await send(admin, 'DELETE', `/knowledgeSources/${source.id}`)).status,
+  ).toBe(409);
+  expect(
+    (await send(admin, 'GET', '/knowledgeSources')).body.data,
+  ).toHaveLength(1);
+  await mark('idle');
 
   const removed = await send(admin, 'DELETE', `/knowledgeSources/${source.id}`);
   expect(removed.status).toBe(204);

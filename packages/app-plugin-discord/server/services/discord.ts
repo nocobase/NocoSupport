@@ -179,6 +179,14 @@ export class DefaultDiscordService implements DiscordService {
     }
   >();
 
+  /** Lets go of a deleted connection's channel: closed, and no longer asked for what waits. */
+  removeChannel(connectionId: string): void {
+    this.made.get(connectionId)?.disconnect();
+    this.made.delete(connectionId);
+    this.postable.delete(connectionId);
+    this.deps.messaging().removeChannel?.(DISCORD_PLATFORM, connectionId);
+  }
+
   /** Every channel's Gateway connection closed, as on shutdown. */
   disconnectAll(): void {
     for (const channel of this.made.values()) channel.disconnect();

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Application } from '@nocobase/app-server/application';
-import type { DatabaseManager } from '@nocobase/db';
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import type { ImapSmtpMailProviderConfig } from '@nocobase/app-plugin-mail/server';
 
 import { mailError } from './service.js';
@@ -114,7 +114,7 @@ export class SupportMailServers {
       .where('smtpPort', '=', input.smtpPort)
       .execute();
     if (found) return String(found.key);
-    const key = this.freshKey(input.imapHost);
+    const key = await this.freshKey(connection, input.imapHost);
     const now = new Date();
     await connection.query
       .insertInto('supportMailServers')
@@ -141,11 +141,23 @@ export class SupportMailServers {
     );
   }
 
-  /** A provider name for a new server: readable where it shows beside the server's name, and never one in use. */
-  freshKey(imapHost: string): string {
-    const taken =
-      this.config.get<{ providers?: Record<string, unknown> }>('mail')
-        ?.providers ?? {};
+  /**
+   * A provider name for a new server: readable where it shows beside the server's name, and never one in use, by the
+   * configuration or by a server saved on another node that this one has not read yet.
+   */
+  async freshKey(
+    connection: DatabaseConnection,
+    imapHost: string,
+  ): Promise<string> {
+    const taken: Record<string, unknown> = {
+      ...this.config.get<{ providers?: Record<string, unknown> }>('mail')
+        ?.providers,
+    };
+    for (const row of await connection.query
+      .selectFrom('supportMailServers')
+      .select('key')
+      .execute())
+      taken[String(row.key)] = true;
     const base =
       imapHost
         .toLowerCase()

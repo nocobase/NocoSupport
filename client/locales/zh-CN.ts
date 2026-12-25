@@ -1811,6 +1811,7 @@ const zhCN: AppResource = {
       agentDisabled: 'Agent 已关闭。',
       skillMissing: '技能文件缺失，请检查部署。',
       ticketGone: '工单已删除。',
+      notNeeded: '已不再需要。',
       ticketMerged: '工单已合并到另一张工单。',
       noAccess: '它代为读取的人看不到这张工单，所以没有读取。',
     },

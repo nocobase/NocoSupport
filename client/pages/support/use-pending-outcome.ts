@@ -94,6 +94,26 @@ export function usePendingOutcome<I>(scope: string): PendingOutcome<I> {
 }
 
 /**
+ * Runs a write that a page repeats without asking, because repeating it is harmless: a whole value saved over the one
+ * before, or an action the server takes once whatever the key. An earlier one whose result is unknown would otherwise
+ * refuse every different one until the page is loaded again; here the later one takes its place. The same input again
+ * keeps its key.
+ */
+export async function runLatest<I, R>(
+  submission: Submission,
+  input: I,
+  execute: (key: string, signal: AbortSignal) => Promise<R>,
+): Promise<R | undefined> {
+  try {
+    return await submission.run(input, execute);
+  } catch (error: unknown) {
+    if (!(error instanceof PendingSubmissionError)) throw error;
+    submission.acknowledgeOutcome('not-committed');
+    return submission.run(input, execute);
+  }
+}
+
+/**
  * What a check found: the attempt is there, it is not, or the page cannot tell by itself (it refreshed what it
  * shows and the person looks).
  */

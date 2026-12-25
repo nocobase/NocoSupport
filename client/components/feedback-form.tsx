@@ -9,7 +9,6 @@ import {
 } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
-  createContext,
   useContext,
   useEffect,
   useId,
@@ -24,6 +23,8 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
+
+import { UnsavedValuesContext } from './unsaved-values-context.js';
 
 export interface FeedbackFormProps extends Omit<
   ComponentProps<'form'>,
@@ -55,15 +56,6 @@ export interface FeedbackFormProps extends Omit<
    */
   readonly savedValues?: unknown;
 }
-
-/**
- * Provided by a route overlay so a `FeedbackForm` inside can report unsaved values (`values` and `savedValues`). The
- * overlay reads every registered form when the user tries to leave.
- */
-// eslint-disable-next-line react-refresh/only-export-components -- the overlay provides what this form reads
-export const UnsavedValuesContext = createContext<{
-  readonly register: (unsaved: () => boolean) => () => void;
-} | null>(null);
 
 /**
  * Whether two form values are the same as far as a user can tell: empty strings, `null` and `undefined` are equal,

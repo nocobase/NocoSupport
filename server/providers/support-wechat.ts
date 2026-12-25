@@ -108,7 +108,7 @@ export class SupportWechat extends ImConnection {
         id: randomUUID(),
         connectionId: this.connectionId,
         externalId: null,
-        headers: JSON.stringify({}),
+        headers: {},
         body: '',
         state: 'handled',
         attempts: 1,

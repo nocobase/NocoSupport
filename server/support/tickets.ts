@@ -253,7 +253,7 @@ export async function applyServiceWarnings(
     await connection.query
       .updateTable('tickets')
       .set({
-        slaPolicy: JSON.stringify(next),
+        slaPolicy: next,
         slaWarnAt: slaSchedule(next, slaRecordOf(row)).slaWarnAt,
       })
       .where('id', '=', str(row.id))

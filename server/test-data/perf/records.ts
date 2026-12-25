@@ -67,7 +67,7 @@ export function records(admin: string, channels: Map<string, string>) {
     state = (state * 16807) % 2147483647;
     return state % size;
   };
-  // No sign-in credentials or permission grants for the synthetic staff or service identities.
+  // No sign-in credentials or permission grants for the synthetic staff or service identities, users 1 to 23.
   const user = rows(23, (n) => ({
     id: id('user', n),
     name: `Performance user ${n}`,
@@ -105,6 +105,8 @@ export function records(admin: string, channels: Map<string, string>) {
     companyId: id('company', Math.ceil(n / 4)),
     primary: n % 4 === 1,
     ownerId: admin,
+    portalAccess: false,
+    userId: null as string | null,
     ...timestamps,
   }));
   const tags = rows(20, (n) => ({
@@ -135,6 +137,22 @@ export function records(admin: string, channels: Map<string, string>) {
       customerActivityAt: time(n, 4),
       firstRespondedAt: time(n, 4),
     };
+  });
+  // The first portal ticket's contact may sign in to the portal; which contact that is follows from the random choices.
+  const portalContact = contacts.find(
+    ({ id: contactId }) =>
+      contactId ===
+      tickets.find(({ source }) => source === 'portal')?.contactId,
+  )!;
+  const portalUserId = id('user', 24);
+  portalContact.portalAccess = true;
+  portalContact.userId = portalUserId;
+  user.push({
+    id: portalUserId,
+    name: portalContact.name,
+    email: portalContact.email,
+    kind: 'person',
+    ...timestamps,
   });
   const ticketParticipants = tickets.map(
     ({ id: ticketId, number: n, ownerId }) => ({
@@ -206,6 +224,7 @@ export function records(admin: string, channels: Map<string, string>) {
     companies,
     companyServices,
     contacts,
+    supportCustomerAccounts: [{ userId: portalUserId, createdAt: time(0) }],
     tags,
     tickets,
     ticketEntries,

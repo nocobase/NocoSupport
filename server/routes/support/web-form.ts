@@ -581,21 +581,20 @@ export const supportWebFormRoutes: AppApiRouteContribution<Application> =
           .repository('supportFormRequests')
           .findOne({ filter: { id: c.req.valid('param').id } });
         if (!row) throw notFound();
-        // Two contacts with an address say nothing about which one this is.
-        const contacts = await root()
-          .query.selectFrom('contacts')
-          .select(['id', 'name', 'companyId'])
-          .where((eb) => eb(eb.fn.lower('email'), '=', str(row.email)))
-          .where('employed', '=', true)
-          .limit(2)
-          .execute();
-        const contact = contacts.length === 1 ? contacts[0] : undefined;
+        // The contact the request would become a ticket of by itself, chosen by the same rule.
+        const contactId = await knownContact(root(), str(row.email));
+        const contact = contactId
+          ? await root()
+              .query.selectFrom('contacts')
+              .select(['id', 'name', 'companyId'])
+              .where('id', '=', contactId)
+              .executeTakeFirst()
+          : undefined;
         const company = contact
           ? await root()
               .query.selectFrom('companies')
               .select(['id', 'name'])
               .where('id', '=', str(contact.companyId))
-              .where('status', '=', 'active')
               .executeTakeFirst()
           : undefined;
         const [described] = await summaries([row]);

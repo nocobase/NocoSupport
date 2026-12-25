@@ -17,7 +17,6 @@ import {
   type RefObject,
 } from 'react';
 
-import { UnsavedValuesContext } from '#components/feedback-form';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,6 +27,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '#components/ui/alert-dialog';
+
+import { UnsavedValuesContext } from './unsaved-values-context.js';
 
 /* eslint-disable react-refresh/only-export-components -- the scope, its guard and the form snapshot share one module */
 

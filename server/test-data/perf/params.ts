@@ -1,3 +1,5 @@
+import { SUPPORT_APPROVAL_KEY } from '../../support/approval-flow.js';
+
 export type Entities = Record<
   string,
   Array<Record<string, string | number | null>>
@@ -8,11 +10,21 @@ export function routeParams(
   entities: Entities,
   userId: string,
   skillId: string,
+  /** What the installation numbers or the random choices decide. */
+  installed: { version: string; portalTicketId: string },
 ) {
   const first = (table: string) => String(entities[table][0].id);
   const evalSet = 'ticket-triage';
   const runId = first('supportAgentRuns');
   const ticketId = first('tickets');
+  const approvalId = first('approvalFlowDocuments');
+  // The support approval as its designer opens it: the installed version, on the tab of its form.
+  const designer = {
+    key: SUPPORT_APPROVAL_KEY,
+    version: installed.version,
+    tab: 'fields',
+  };
+  const portal = { scope: 'mine', ticketId: installed.portalTicketId };
   const params = {
     userId,
     skillId,
@@ -48,6 +60,11 @@ export function routeParams(
     c: 'history',
     d: 'runs',
     e: runId,
+    approvalId,
+    version: designer.version,
+    tab: designer.tab,
+    // The page only sends its visitor on to the Plugins page, whatever entry it names.
+    entryId: 'foundation',
   };
   return {
     params,
@@ -66,18 +83,29 @@ export function routeParams(
         c: 'runs',
         d: runId,
       },
+      // `key` is a role on the role editor, `id` a form request: these pages name something else by them.
+      '@nocobase/app-plugin-approvals:approvals-designer-home': {
+        key: designer.key,
+      },
+      '@nocobase/app-plugin-approvals:approvals-designer-version': {
+        key: designer.key,
+        version: designer.version,
+      },
+      '@nocobase/app-plugin-approvals:approvals-designer': designer,
+      '@nocobase/app-plugin-approvals:approvals-admin-item': { id: approvalId },
+      '@nocobase/app-plugin-authz-default-access:settingsDefaultAccessEdit': {
+        key: String(entities.authorizationDefaultAccessRules[0].key),
+      },
+      // Opened as the portal contact, whose ticket is not the staff pages' one.
+      'nocosupport:portal-tickets-view': { scope: portal.scope },
+      'nocosupport:portal-tickets-view-new': { scope: portal.scope },
+      'nocosupport:portal-ticket': portal,
+      'nocosupport:portal-ticket-new': portal,
     },
     missing: {
-      executionId: 'A ticket assistant execution needs a live model session.',
+      executionId:
+        'A ticket assistant execution is read from the conversation a model wrote through the Agents plugin, which keeps it in its own format and offers no way to import one.',
       token: 'An invitation token is a one-time credential.',
-      entryId: 'The legacy Foundation page requires a completed source scan.',
-      approvalId:
-        'Approvals run on the approvals plugin, whose flow must be active; the dataset submits none.',
-      version:
-        "The approvals plugin's designer names a flow version, which the startup import assigns; the dataset creates no approval flow of its own.",
-      tab: "The approvals plugin's designer tab belongs to a flow version, which the dataset does not name.",
-      '@nocobase/app-plugin-authorization:settingsDefaultAccessEdit':
-        'No global default access rule is installed.',
     },
   };
 }

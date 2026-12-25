@@ -1232,6 +1232,8 @@ export function ConnectionDetailPage(): ReactElement {
         missing={missingOf(connection)}
       />
       <ConnectionBody
+        // Another connection starts from its own values, not what was typed for the one before.
+        key={connection.id}
         moreActions={(unsaved) => (
           <>
             <TestButton
@@ -1808,6 +1810,8 @@ function ConnectionEditor({
                   ? t('form.secretsNotConfigured')
                   : reason === 'SECRET_UNAVAILABLE'
                     ? t('form.secretUnavailable')
+                    : reason === 'SECRETS_REQUIRED'
+                      ? t('form.secretsRequired')
                     : statusOf(failure) === 403
                       ? t('form.forbidden')
                       : t('form.saveFailed'),

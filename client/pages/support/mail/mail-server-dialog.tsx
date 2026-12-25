@@ -161,9 +161,24 @@ function ServerForm({
       <UnknownOutcome
         outcome={outcome}
         onResend={(input) => void submit(input)}
-        check={async () => {
+        check={async (original) => {
           reload();
-          return 'unclear';
+          if (!original) return 'unclear';
+          const { data } = await api.request<{ data: MailServer[] }>({
+            path: 'supportMailServers',
+          });
+          const saved = data.find((server) => server.id === row.id);
+          if (!saved) return 'unclear';
+          const { input } = original;
+          return (Object.keys(input) as (keyof MailServerInput)[]).every(
+            // Some databases hand a switch back as 0 or 1.
+            (key) =>
+              typeof input[key] === 'boolean'
+                ? Boolean(saved[key]) === input[key]
+                : saved[key] === input[key],
+          )
+            ? 'found'
+            : 'notFound';
         }}
         onReleased={(result) => {
           if (result !== 'committed') return;

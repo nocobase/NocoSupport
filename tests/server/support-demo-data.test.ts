@@ -1423,7 +1423,7 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     ticketId: groupedId(groupStart.tickets.at(-1)!),
     trigger: 'ticketCreated',
   });
-  expect(JSON.parse(String(groupingRun.result))).toEqual({
+  expect(groupingRun.result).toEqual({
     theme: groupStart.theme,
     tickets: 1,
     added: 2,
@@ -1435,11 +1435,11 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     .where('ticketId', '=', groupedId(grouping.tickets.at(-1)!))
     .executeTakeFirstOrThrow();
   expect(joiningRun).toMatchObject({ status: 'succeeded' });
-  expect(JSON.parse(String(joiningRun.result))).toMatchObject({
+  expect(joiningRun.result).toMatchObject({
     theme: grouping.theme,
     tickets: 2,
   });
-  expect(JSON.parse(String(groupingRun.trace))).toMatchObject({
+  expect(groupingRun.trace).toMatchObject({
     instruction: { skill: 'ticket-grouping', skillVersion: 'v1' },
     steps: [
       { tool: 'read_ticket', status: 'completed' },
@@ -1516,7 +1516,7 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     // It answers the customer's latest message; as a ticket from the portal came in, its description.
     if (runs[0].trigger !== 'ticketCreated')
       expect(runs[0].sourceEntryId).toBeTruthy();
-    const result = JSON.parse(String(runs[0].result));
+    const result = runs[0].result;
     // The reply as recorded, followed by a help center link for each article it cites, in this installation.
     expect(String(result.text).startsWith(reply.text)).toBe(true);
     for (const key of reply.citations)
@@ -2000,7 +2000,7 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     .select('values')
     .where('key', '=', 'webForm')
     .executeTakeFirst();
-  expect(JSON.parse(String(formAfter?.values))).toMatchObject({
+  expect(formAfter?.values).toMatchObject({
     enabled: false,
     mailboxId: null,
   });
@@ -2297,7 +2297,7 @@ test('reimport enables the same demo accounts after removal', async ({
     .updateTable('supportSettings')
     .set({
       values: JSON.stringify({
-        ...JSON.parse(String(agentRow.values)),
+        ...(agentRow.values as object),
         enabled: true,
         model: { modelService: modelService.name, model: 'demo-chat' },
       }),
@@ -2315,7 +2315,7 @@ test('reimport enables the same demo accounts after removal', async ({
     .execute();
   expect(briefRuns).toHaveLength(1);
   expect(briefRuns[0].status).toBe('succeeded');
-  expect(JSON.parse(String(briefRuns[0].result))).toMatchObject({
+  expect(briefRuns[0].result).toMatchObject({
     tickets: joining.tickets.length,
     written: true,
     text: joining.brief!.text,

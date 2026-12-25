@@ -1736,7 +1736,7 @@ async function createDemoApiClients(
           updatedAt: at,
           webhookUrl: sealed ? client.webhookUrl : null,
           webhookSecret: sealed,
-          webhookEvents: sealed ? JSON.stringify([...WEBHOOK_EVENTS]) : null,
+          webhookEvents: sealed ? [...WEBHOOK_EVENTS] : null,
           webhookEnabled: Boolean(sealed),
         })
         .execute();
@@ -2338,8 +2338,8 @@ async function recordTriage(
       attempts: 1,
       nextAttemptAt: at,
       trigger: 'ticketCreated',
-      result: JSON.stringify(result),
-      trace: JSON.stringify(trace),
+      result,
+      trace,
       createdAt: at,
       startedAt: at,
       finishedAt: at,
@@ -2355,7 +2355,7 @@ async function recordTriage(
   );
   await connection.query
     .updateTable('supportAgentRuns')
-    .set({ result: JSON.stringify({ ...result, applied }) })
+    .set({ result: { ...result, applied } })
     .where('id', '=', runId)
     .execute();
 }
@@ -2417,7 +2417,7 @@ async function recordInvestigation(
       attempts: 1,
       nextAttemptAt: at,
       trigger: 'ticketCreated',
-      trace: JSON.stringify(trace),
+      trace,
       createdAt: at,
       startedAt: at,
       finishedAt: at,
@@ -2436,7 +2436,7 @@ async function recordInvestigation(
   await connection.query
     .updateTable('supportAgentRuns')
     .set({
-      result: JSON.stringify({
+      result: {
         // A run of an earlier skill gave its conclusion apart; a current one heads its note with it.
         ...(investigation.summary ? { summary: investigation.summary } : {}),
         avoid: investigation.avoid,
@@ -2444,7 +2444,7 @@ async function recordInvestigation(
         citations: [],
         sources,
         noteEntryId: String(entry.id),
-      }),
+      },
     })
     .where('id', '=', runId)
     .execute();
@@ -2511,8 +2511,8 @@ async function recordBrief(
       attempts: 1,
       nextAttemptAt: at,
       trigger: 'person',
-      result: JSON.stringify({ summary: brief.summary }),
-      trace: JSON.stringify(trace),
+      result: { summary: brief.summary },
+      trace,
       sourceEntryId: readUpTo,
       createdAt: at,
       startedAt: at,
@@ -2632,12 +2632,12 @@ async function recordCustomerReply(
       // The ticket coming in asks for one as its first message does; a message after it asks again.
       trigger: messages.length > 1 ? 'customerMessage' : 'ticketCreated',
       sourceEntryId: messages.length ? str(messages.at(-1)!.id) : null,
-      result: JSON.stringify({
+      result: {
         ...outcome,
         mode: 'suggest',
         ...(reply.held ? { held: reply.held } : {}),
-      }),
-      trace: JSON.stringify(trace),
+      },
+      trace,
       createdAt: at,
       startedAt: at,
       finishedAt: at,
@@ -2694,8 +2694,8 @@ async function recordCustomerReply(
         attempts: 1,
         nextAttemptAt: adviceAt,
         trigger: 'person',
-        result: JSON.stringify(result),
-        trace: JSON.stringify({
+        result,
+        trace: {
           instruction: {
             skill: 'knowledge-gap-advice',
             skillVersion: advice.skillVersion,
@@ -2703,7 +2703,7 @@ async function recordCustomerReply(
             backgroundIncluded: false,
           },
           steps: [],
-        } satisfies AgentTrace),
+        } satisfies AgentTrace,
         createdAt: adviceAt,
         startedAt: adviceAt,
         finishedAt: adviceAt,
@@ -2851,7 +2851,7 @@ async function recordNoSimilar(
       attempts: 1,
       nextAttemptAt: at,
       trigger: 'ticketCreated',
-      result: JSON.stringify({
+      result: {
         theme: null,
         tickets: 0,
         added: 0,
@@ -2865,8 +2865,8 @@ async function recordNoSimilar(
               },
             }
           : {}),
-      }),
-      trace: JSON.stringify(trace),
+      },
+      trace,
       createdAt: at,
       startedAt: at,
       finishedAt: at,
@@ -2952,8 +2952,8 @@ async function recordGrouping(
       attempts: 1,
       nextAttemptAt: at,
       trigger: 'ticketCreated',
-      result: JSON.stringify({ ...result, added: 0 }),
-      trace: JSON.stringify(trace),
+      result: { ...result, added: 0 },
+      trace,
       createdAt: at,
       startedAt: at,
       finishedAt: at,
@@ -2974,7 +2974,7 @@ async function recordGrouping(
   );
   await connection.query
     .updateTable('supportAgentRuns')
-    .set({ result: JSON.stringify({ ...result, added: written?.added ?? 0 }) })
+    .set({ result: { ...result, added: written?.added ?? 0 } })
     .where('id', '=', runId)
     .execute();
   await track(connection, 'supportAgentRuns', [runId]);
@@ -3028,15 +3028,15 @@ async function recordInsight(
       attempts: 1,
       nextAttemptAt: at,
       trigger: 'schedule',
-      result: JSON.stringify({
+      result: {
         tickets: subject.tickets,
         themes: themes.map((theme) => ({
           theme: theme.theme,
           tickets: theme.ticketIds.length,
         })),
         spikes: subject.spikes.length,
-      }),
-      trace: JSON.stringify(trace),
+      },
+      trace,
       createdAt: at,
       startedAt: at,
       finishedAt: at,
@@ -3111,13 +3111,13 @@ async function recordGroupBrief(
       model: grouping.brief.model.slice(slash + 1),
       skillVersion: GROUP_BRIEF_SKILL_VERSION,
       attempts: 1,
-      result: JSON.stringify({
+      result: {
         groupId,
         tickets: ticketIds.length,
         written: true,
         text: grouping.brief.text,
-      }),
-      trace: JSON.stringify(trace),
+      },
+      trace,
       startedAt: at,
       finishedAt: at,
     })

@@ -321,15 +321,26 @@ export async function userNames(
 }
 
 /**
- * Leaves out customer portal accounts: a user linked to a contact is a customer, never a colleague, whatever roles
+ * Leaves out customer portal accounts: a user linked to a contact, or once made for one, is a customer, never a colleague, whatever roles
  * someone may have given it.
  */
 export function notCustomer(eb: ExpressionBuilder): Expression<SqlBool> {
-  return eb(
-    'id',
-    'not in',
-    eb.selectFrom('contacts').select('userId').where('userId', 'is not', null),
-  );
+  return eb.and([
+    eb(
+      'id',
+      'not in',
+      eb
+        .selectFrom('contacts')
+        .select('userId')
+        .where('userId', 'is not', null),
+    ),
+    // The account stays a customer's when its contact is deleted.
+    eb(
+      'id',
+      'not in',
+      eb.selectFrom('supportCustomerAccounts').select('userId'),
+    ),
+  ]);
 }
 
 /** Whether a user exists, is an enabled person and not a customer: who may own a company or a contact. */

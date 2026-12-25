@@ -82,6 +82,7 @@ const enUS = {
       'Secret keys are not configured on the server (SECRETS_KEYS), so credentials cannot be saved.',
     secretUnavailable:
       'The saved credentials cannot be opened with the configured keys. Enter them again.',
+    secretsRequired: 'The saved credentials belong to the previous address. Enter them again for the new one.',
   },
   secret: {
     cleared: 'Will be cleared',

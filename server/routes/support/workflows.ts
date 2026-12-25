@@ -337,7 +337,7 @@ export function workflowRoutes(
       tags,
       summary: 'Get a workflow definition',
       operationId: 'getWorkflow',
-      description: `${description('read')} The definition to draw, and its parameter groups with their current values and revisions. Parameters are read live: a saved value applies to every later transition, records already done included.`,
+      description: `${description('read')} The definition to draw, and its parameter groups with their current values and revisions. A saved value applies to records made after it; a record keeps the parameters it was made with.`,
       responses: {
         '200': dataResponse(WorkflowDetail),
         ...apiErrorResponses,

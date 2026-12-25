@@ -331,7 +331,7 @@ export function githubRoutes(deps: GithubRouteDeps): Hono<SupportEnv> {
           message: 'Connect GitHub first.',
         });
       const agentRepos = await checkAgentRepos(token, repos);
-      await service.updateRow({ agentRepos: JSON.stringify(agentRepos) });
+      await service.updateRow({ agentRepos });
       return c.json({ data: await service.agentRepos() });
     },
   );
@@ -393,7 +393,7 @@ export function githubRoutes(deps: GithubRouteDeps): Hono<SupportEnv> {
       const agentRepos = input.agentRepos
         ? await checkAgentRepos(token, input.agentRepos)
         : await service.agentRepos();
-      await service.updateRow({ agentRepos: JSON.stringify(agentRepos) });
+      await service.updateRow({ agentRepos });
       await saveTrackerConnection(service, {
         settings: {},
         secrets: {

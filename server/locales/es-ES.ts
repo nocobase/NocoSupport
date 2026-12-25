@@ -11,7 +11,7 @@ const esES: AppServerResource = {
     reminders: {
       title: 'Recordatorios de soporte',
       description:
-        'Cada cinco minutos: avisa una sola vez a los responsables de los tickets de las alertas e incumplimientos de SLA, a los responsables de las tareas de las que vencen en 24 horas y a los responsables de las empresas de los servicios que terminan en 30 días; reintenta las notificaciones de la bandeja de entrada que fallaron y publica los tickets con el SLA incumplido y sin asignar en los canales de chat de las reglas de notificación.',
+        'Cada cinco minutos: avisa una sola vez a los responsables de los tickets de las alertas e incumplimientos de SLA y de los tickets cuyo cliente lleva días sin responder; reintenta las notificaciones de la bandeja de entrada que fallaron y publica los tickets con el SLA incumplido y sin asignar en los canales de chat de las reglas de notificación.',
     },
     fileCleanup: {
       title: 'Limpieza de adjuntos',

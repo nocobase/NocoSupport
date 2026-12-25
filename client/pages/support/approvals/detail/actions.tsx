@@ -111,7 +111,7 @@ export function SubmitConfirm({
   const api = useApiClient();
   const approvals = useApprovalApi();
   const format = useApprovalFormat();
-  const { outcome, fire, check } = useApprovalAction(approval);
+  const { outcome, fire, check } = useApprovalAction(approval, 'submit');
   const [fresh, setFresh] = useState<ApprovalDetail>();
   const [version, setVersion] = useState<{
     versionId: string;
@@ -129,9 +129,11 @@ export function SubmitConfirm({
   // when the answer arrives.
   const handlersRef = useRef(handlers);
   const onCloseRef = useRef(onClose);
+  const tRef = useRef(t);
   useEffect(() => {
     handlersRef.current = handlers;
     onCloseRef.current = onClose;
+    tRef.current = t;
   });
   useEffect(() => {
     let current = true;
@@ -146,9 +148,17 @@ export function SubmitConfirm({
         }
         // A draft goes to the definition in force now; one returned continues with the one it was submitted to.
         if (latest.status === 'draft') {
-          const form = await approvals.startForm(SUPPORT_APPROVAL_KEY);
-          if (!current) return;
-          setVersion({ versionId: form.versionId, revision: form.revision });
+          try {
+            const form = await approvals.startForm(SUPPORT_APPROVAL_KEY);
+            if (!current) return;
+            setVersion({ versionId: form.versionId, revision: form.revision });
+          } catch (error: unknown) {
+            // The approval is there; what it would be submitted to is off or gone.
+            const refused = submitRefusal(reasonOf(error) ?? '', tRef.current);
+            if (!refused) throw error;
+            if (!current) return;
+            setRefusal(refused);
+          }
         }
         setFresh(latest);
         setReadState('ready');
@@ -319,7 +329,7 @@ export function TakeBackConfirm({
 }): ReactElement {
   const { t } = useTranslation();
   const format = useApprovalFormat();
-  const { outcome, fire, check } = useApprovalAction(approval);
+  const { outcome, fire, check } = useApprovalAction(approval, action);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<'failed' | 'forbidden' | 'session'>();
   const canceling = action === 'cancel';
@@ -431,7 +441,7 @@ export function DecisionDialog({
 }): ReactElement {
   const { t } = useTranslation();
   const format = useApprovalFormat();
-  const { outcome, fire, check } = useApprovalAction(approval);
+  const { outcome, fire, check } = useApprovalAction(approval, decision);
   const [comment, setComment] = useState('');
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);

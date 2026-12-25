@@ -60,9 +60,13 @@ const reached = (
 
 /**
  * Sends one action through the approvals plugin's own routes. The submission's operation key is the plugin's
- * `requestId`, so Send again after an unknown result is a replay, never a second decision.
+ * `requestId`, so Send again after an unknown result is a replay, never a second decision. Each action holds its own: a
+ * withdrawal whose result is unknown is explained where one withdraws, not in the dialog that approves.
  */
-export function useApprovalAction(approval: ApprovalDetail): {
+export function useApprovalAction(
+  approval: ApprovalDetail,
+  action: ApprovalAction,
+): {
   readonly outcome: PendingOutcome<ActionInput>;
   readonly fire: (input: ActionInput) => Promise<unknown>;
   readonly check: (
@@ -73,7 +77,7 @@ export function useApprovalAction(approval: ApprovalDetail): {
   const approvals = useApprovalApi();
   const { session } = useAuthentication();
   const outcome = usePendingOutcome<ActionInput>(
-    `${session?.user.id}:support:approval-fire:${approval.id}`,
+    `${session?.user.id}:support:approval-fire:${approval.id}:${action}`,
   );
   const send = (input: ActionInput, requestId: string): Promise<unknown> => {
     switch (input.action) {

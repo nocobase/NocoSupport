@@ -54,6 +54,8 @@ function MergeForm({ onBusy }: { onBusy: (v: boolean) => void }) {
   const [target, setTarget] = useState<Named | null>(null);
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false);
+  // Merged: nothing is unsaved any more, whichever way the dialog then closes.
+  const mergedRef = useRef(false);
   const outcome = usePendingOutcome<{ targetId: string }>(
     `merge-ticket:${ticket.id}`,
   );
@@ -94,7 +96,9 @@ function MergeForm({ onBusy }: { onBusy: (v: boolean) => void }) {
     <FeedbackForm
       id={MERGE_FORM_ID}
       className='flex flex-col gap-4'
-      values={() => ({ targetId: target?.id ?? null })}
+      values={() => ({
+        targetId: mergedRef.current ? null : (target?.id ?? null),
+      })}
       savedValues={{ targetId: null }}
       onSubmit={async () => {
         await submit();
@@ -103,11 +107,24 @@ function MergeForm({ onBusy }: { onBusy: (v: boolean) => void }) {
       <UnknownOutcome
         outcome={outcome}
         onResend={(input) => void submit(input)}
-        check={async () => {
+        check={async (original) => {
+          const { data } = await api.request<{
+            data: { mergedIntoId?: string | null };
+          }>({ path: `tickets/${ticket.id}` });
           reload();
-          return 'unclear';
+          if (!data.mergedIntoId) return 'notFound';
+          return data.mergedIntoId === original?.input.targetId
+            ? 'found'
+            : 'unclear';
         }}
-        onReleased={() => undefined}
+        onReleased={(result) => {
+          if (result !== 'committed') return;
+          mergedRef.current = true;
+          void navigate(
+            { pathname: '..', search: location.search },
+            { replace: true },
+          );
+        }}
       />
       {error ? (
         <FormFailure>

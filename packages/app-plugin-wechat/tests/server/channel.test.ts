@@ -373,3 +373,26 @@ test('the platform tests the credentials and refuses a wrong secret', async ({
     service.inspect({ corpId: CORP, appSecret: 'wrong' }),
   ).rejects.toMatchObject({ code: '40001' });
 });
+
+test('a deleted connection leaves none of its cursors behind, and another keeps its own', async ({
+  database,
+}) => {
+  const { service } = setup(database, handled);
+  const root = database.connection();
+  for (const connectionId of ['c-1', 'c-2'])
+    await root.query
+      .insertInto('wechatCursors')
+      .values({
+        id: `row-${connectionId}`,
+        connectionId,
+        openKfId: 'wk_1',
+        cursor: 'next',
+        updatedAt: new Date(),
+      })
+      .execute();
+  service.removeChannel('c-1');
+  await service.forget('c-1');
+  await expect(
+    root.query.selectFrom('wechatCursors').select('connectionId').execute(),
+  ).resolves.toEqual([{ connectionId: 'c-2' }]);
+});

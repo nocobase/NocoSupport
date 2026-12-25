@@ -70,6 +70,7 @@ export function useAttachmentLabels(
       next: t('attachments.labels.next'),
       retry: t('attachments.labels.retry'),
       removing: t('attachments.company.removing'),
+      removeFailed: t('attachments.company.removeFailed'),
       ...(JSON.parse(key) as Partial<AttachmentLabels>),
     }),
     [t, key],

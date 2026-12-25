@@ -86,6 +86,8 @@ export interface AttachmentLabels {
   readonly retry?: string;
   /** The removal confirmation's button while it runs (change g). */
   readonly removing?: string;
+  /** A removal that failed without the consumer saying why. */
+  readonly removeFailed?: string;
 }
 
 const defaultLabels: AttachmentLabels = {
@@ -106,6 +108,7 @@ const defaultLabels: AttachmentLabels = {
   next: 'Next file',
   retry: 'Upload {name} again',
   removing: 'Removing…',
+  removeFailed: 'It was not removed. Try again.',
 };
 
 /** An icon button with its name as a tooltip too (change f). */
@@ -674,7 +677,8 @@ export function AttachmentPanel({
       <AlertDialog
         open={removing !== null}
         onOpenChange={(open) => {
-          if (!open) setRemoving(null);
+          // Not while it is being removed: a failure would have nowhere to show.
+          if (!open && busyId === null) setRemoving(null);
         }}
       >
         <AlertDialogContent>
@@ -705,7 +709,13 @@ export function AttachmentPanel({
                       setRemoveError(result.error);
                     else setRemoving(null);
                   })
-                  .catch(() => undefined)
+                  .catch(() =>
+                    setRemoveError(
+                      <p role='alert' className='text-sm text-destructive'>
+                        {labels.removeFailed ?? defaultLabels.removeFailed}
+                      </p>,
+                    ),
+                  )
                   .finally(() => setBusyId(null));
               }}
             >

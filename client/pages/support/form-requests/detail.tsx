@@ -1,4 +1,5 @@
-import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
+import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { EyeOffIcon, TicketPlusIcon, Undo2Icon } from 'lucide-react';
@@ -35,6 +36,8 @@ import { FormSkeleton } from '../skeletons.js';
 import { useTicketFormat } from '../tickets/format.js';
 import { ContactClaimFields, type ContactChoice } from '../contact-fields.js';
 import type { Named } from '../types.js';
+import { UnknownOutcome } from '../unknown-outcome.js';
+import { usePendingOutcome } from '../use-pending-outcome.js';
 import type { FormRequestDetail } from './types.js';
 import { FormFailure } from '../form-failure.js';
 
@@ -78,6 +81,12 @@ export default function FormRequestDetailPage(): ReactElement {
   );
 }
 
+/** One decision on a request, with everything it sends. */
+interface ActInput {
+  readonly action: 'convert' | 'ignore' | 'restore';
+  readonly json: Record<string, unknown>;
+}
+
 function Body({
   item,
   onBusy,
@@ -102,7 +111,10 @@ function Body({
     resource: { type: 'resource', id: 'support.formRequests' },
     action: 'ignore',
   });
-  const submission = useSubmission();
+  const { session } = useAuthentication();
+  const outcome = usePendingOutcome<ActInput>(
+    `${session?.user.id}:support:form-request:${item.id}`,
+  );
 
   // A request already decided only says how it went: its ticket, or that it was ignored, when and by whom.
   const open = item.state === 'pending';
@@ -124,23 +136,31 @@ function Body({
     return t('formRequests.failed');
   };
 
+  /** Closes the drawer without asking to discard what was filled in, once the request is decided. */
+  function leave(): void {
+    decidedRef.current = true;
+    void navigate(
+      { pathname: '..', search: location.search },
+      { replace: true },
+    );
+  }
+
   async function act(
-    action: 'convert' | 'ignore' | 'restore',
+    action: ActInput['action'],
     json: Record<string, unknown>,
   ): Promise<void> {
     setBusy(true);
     onBusy(true);
     setError(undefined);
     try {
-      const result = await submission.run(
-        { action, id: item.id, json },
-        (key) =>
-          api.request<{ data: { state?: string } }>({
-            path: `formRequests/${encodeURIComponent(item.id)}/${action}`,
-            method: 'POST',
-            json,
-            headers: { 'Idempotency-Key': key },
-          }),
+      const result = await outcome.run({ action, json }, (key, signal) =>
+        api.request<{ data: { state?: string } }>({
+          path: `formRequests/${encodeURIComponent(item.id)}/${action}`,
+          method: 'POST',
+          json,
+          headers: { 'Idempotency-Key': key },
+          signal,
+        }),
       );
       if (result) {
         parent.reload();
@@ -165,16 +185,14 @@ function Body({
           return;
         }
         onBusy(false);
-        // Done: the drawer closes without asking to discard what was filled in. By navigating, as closing does:
-        // `close()` does nothing while the form's save runs.
-        decidedRef.current = true;
-        void navigate(
-          { pathname: '..', search: location.search },
-          { replace: true },
-        );
+        // By navigating, as closing does: `close()` does nothing while the form's save runs.
+        leave();
       }
     } catch (failure: unknown) {
-      setError(failed(failure));
+      const status = statusOf(failure);
+      // No answer, or none that says: explained above the form, not in the confirmation over it.
+      if (status === undefined || status >= 500) setIgnoring(false);
+      else setError(failed(failure));
     } finally {
       setBusy(false);
       onBusy(false);
@@ -185,6 +203,22 @@ function Body({
     // Laid out as a pending mail's drawer: the facts as labels beside their values, then the form to make it a ticket
     // apart below its rule, in the same columns.
     <div className='flex flex-col gap-3'>
+      <UnknownOutcome
+        outcome={outcome}
+        onResend={(input) => void act(input.action, input.json)}
+        check={async (original) => {
+          const { data } = await api.request<{ data: FormRequestDetail }>({
+            path: `formRequests/${encodeURIComponent(item.id)}`,
+          });
+          if (!original) return 'unclear';
+          return data.state === item.state ? 'notFound' : 'found';
+        }}
+        onReleased={(result) => {
+          if (result !== 'committed') return;
+          parent.reload();
+          leave();
+        }}
+      />
       <RequestFacts
         item={item}
         busy={busy}

@@ -308,6 +308,8 @@ export class WechatGateway {
     });
     const response = await this.fetch(
       `${this.base}/media/get?${query.toString()}`,
+      // The address holds the token: it goes to WeCom alone.
+      { redirect: 'error' },
     );
     const mimeType = (response.headers.get('content-type') ?? '')
       .split(';')[0]

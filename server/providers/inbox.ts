@@ -46,7 +46,7 @@ export const REMINDERS_SCHEDULE = 'support.reminders';
 /**
  * Sends the support feature's inbox notifications. Facts are recorded by the business code in its own transactions
  * (`server/support/inbox.ts`); this provider fills the runtime they dispatch through after commit, and registers the
- * scheduled task "Support reminders" that finds SLA warnings and breaches, tasks due soon and expiring services every
+ * scheduled task "Support reminders" that finds SLA warnings and breaches and tickets waiting on their customer every
  * five minutes, and retries sends that failed. Administrators see the task and its runs in the Scheduler.
  */
 export default class InboxProvider extends ServiceProvider<Application> {

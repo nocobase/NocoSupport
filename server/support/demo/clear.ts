@@ -78,6 +78,7 @@ const DEMO_CHAT_CONNECTIONS: readonly {
     platform: 'teams',
     setting: 'appId',
     value: DEMO_TEAMS_APP_ID,
+    kept: 'teamsChannels',
     heard: 'lastActivityAt',
   },
   {
@@ -302,6 +303,16 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
         .where('userId', 'in', part)
         .execute()),
     );
+  // What the approvals plugin told anyone about the demo's approvals, whose pages are going.
+  for (const part of chunks(approvals))
+    items.push(
+      ...(await root.query
+        .selectFrom('notificationInAppItems')
+        .select(['id', 'userId'])
+        .where('sourceType', '=', 'approvalFlows.document')
+        .where('sourceId', 'in', part)
+        .execute()),
+    );
   const seen = new Set<string>();
   for (const item of items) {
     const id = str(item.id);
@@ -486,6 +497,13 @@ export async function clearDemo(context: DemoClearContext): Promise<void> {
       'supportAgentRuns',
     ])
       await deleteWhere(connection, table, 'ticketId', tickets);
+    // Only a maybeSame suggestion on another ticket uses its value as a ticket id.
+    for (const part of chunks(tickets))
+      await connection.query
+        .deleteFrom('supportAgentSuggestions')
+        .where('action', '=', 'maybeSame')
+        .where('value', 'in', part)
+        .execute();
     await deleteWhere(connection, 'tickets', 'id', tickets);
     await deleteWhere(connection, 'companyServices', 'companyId', companies);
     await deleteWhere(

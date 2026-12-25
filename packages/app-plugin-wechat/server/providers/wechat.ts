@@ -75,7 +75,18 @@ export class WechatProvider extends ServiceProvider<AppPluginApplication> {
     this.unsubscribe = connections.onChange((change) => {
       if (change.platform !== WECHAT_PLATFORM) return;
       if (change.type === 'created') service.channel(change.id);
-      if (change.type === 'deleted') service.removeChannel(change.id);
+      if (change.type === 'deleted') {
+        service.removeChannel(change.id);
+        void service.forget(change.id).catch((error: unknown) => {
+          this.app.container
+            .resolve(loggingToken)
+            .getLogger('wechat')
+            .warn(
+              { connectionId: change.id, error: String(error) },
+              'The cursors of a deleted connection could not be removed.',
+            );
+        });
+      }
     });
     if ((this.app.config.get<WechatConfig>('wechat') ?? {}).schedule === false)
       return;

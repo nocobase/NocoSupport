@@ -1779,6 +1779,7 @@ const zhTW: AppResource = {
       agentDisabled: 'Agent 已關閉。',
       skillMissing: '技能檔案遺失，請檢查部署。',
       ticketGone: '工單已刪除。',
+      notNeeded: '已不再需要。',
       ticketMerged: '工單已合併到另一張工單。',
       noAccess: '它代為讀取的人看不到這張工單，所以沒有讀取。',
     },

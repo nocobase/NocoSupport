@@ -1108,6 +1108,23 @@ test('an unknown address with a name makes the contact, and what is refused is k
     name: '新来的',
   });
 
+  // Two requests at once for someone new make one contact, and both tickets.
+  const together = await Promise.all(
+    ['甲', '乙'].map((title) =>
+      w.call(secret, 'POST', '/integration/tickets', {
+        title,
+        description: '同时报。',
+        contactEmail: 'same.time@customer.test',
+        contactName: '同一个人',
+      }),
+    ),
+  );
+  expect(together.map((answer) => answer.status)).toEqual([201, 201]);
+  expect(
+    new Set(together.map((answer) => answer.body.data.contact.id as string))
+      .size,
+  ).toBe(1);
+
   // A name goes with an address, never with an id; and someone who left is neither written for nor made again.
   expect(
     (

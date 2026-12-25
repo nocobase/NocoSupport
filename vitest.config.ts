@@ -62,6 +62,8 @@ export default defineConfig({
           setupFiles: [
             './tests/setup/foundation-scan.ts',
             './tests/setup/sqlite.ts',
+            './tests/setup/migrated-database.ts',
+            './tests/setup/password-hashes.ts',
           ],
         },
       }),
@@ -74,6 +76,8 @@ export default defineConfig({
           setupFiles: [
             './tests/setup/client-config.ts',
             './tests/setup/sqlite.ts',
+            './tests/setup/migrated-database.ts',
+            './tests/setup/password-hashes.ts',
             './tests/setup/foundation-scan.ts',
           ],
           server: {

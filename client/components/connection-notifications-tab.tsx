@@ -16,11 +16,12 @@ import type {
   ConnectionView,
 } from '@nocobase/app-plugin-connections/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Loader2Icon, RotateCwIcon } from 'lucide-react';
+import { RotateCwIcon } from 'lucide-react';
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
 import { Button } from '#components/ui/button';
+import { Spinner } from '#components/ui/spinner';
 
 /** Where a connection posts: the id its deliveries are filed under, and what to call it. */
 interface Target {
@@ -104,6 +105,30 @@ function formatTime(value: string | null, locale: string): string {
     : date.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
+/** How many targets are counted at once: a bot can be in hundreds of channels, each a request of its own. */
+const COUNTED_AT_ONCE = 6;
+
+/** `work` on every item, a few at a time, the results in the items' order. */
+async function inTurns<T, R>(
+  items: readonly T[],
+  work: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results: R[] = [];
+  let next = 0;
+  await Promise.all(
+    Array.from(
+      { length: Math.min(COUNTED_AT_ONCE, items.length) },
+      async () => {
+        while (next < items.length) {
+          const at = next++;
+          results[at] = await work(items[at]);
+        }
+      },
+    ),
+  );
+  return results;
+}
+
 /** The address of a target's rows in the notification log. */
 const logPath = (key: string): string =>
   `/settings/notifications?${new URLSearchParams({ tab: 'deliveries', q: key }).toString()}`;
@@ -131,8 +156,9 @@ export function ConnectionNotificationsTab({
     let active = true;
     (async () => {
       const targets = (await targetsOf(api, connection)) ?? [];
-      const counted = await Promise.all(
-        targets.map(async (target): Promise<TargetState> => {
+      const counted = await inTurns(
+        targets,
+        async (target): Promise<TargetState> => {
           const response = await api.request<DeliveryList>({
             path: DELIVERIES,
             query: { q: target.key, pageSize: '1' },
@@ -146,7 +172,7 @@ export function ConnectionNotificationsTab({
             unknown: counts.unknown,
             lastAt: response.data[0]?.delivery.createdAt ?? null,
           };
-        }),
+        },
       );
       // Only where something was posted, the latest first.
       return counted
@@ -213,7 +239,7 @@ export function ConnectionNotificationsTab({
   };
 
   let body: ReactElement;
-  if (read.isPending) body = <Loader2Icon className='size-4 animate-spin' />;
+  if (read.isPending) body = <Spinner />;
   else if (!read.can)
     body = (
       <p className='text-sm text-muted-foreground'>
@@ -229,8 +255,7 @@ export function ConnectionNotificationsTab({
         </Button>
       </div>
     );
-  else if (!state.targets)
-    body = <Loader2Icon className='size-4 animate-spin' />;
+  else if (!state.targets) body = <Spinner />;
   else if (state.targets.length === 0)
     body = (
       <p className='text-sm text-muted-foreground'>
@@ -279,10 +304,7 @@ export function ConnectionNotificationsTab({
                   onClick={() => void retry(target)}
                 >
                   {retrying === target.key ? (
-                    <Loader2Icon
-                      data-icon='inline-start'
-                      className='animate-spin'
-                    />
+                    <Spinner data-icon='inline-start' />
                   ) : (
                     <RotateCwIcon data-icon='inline-start' />
                   )}

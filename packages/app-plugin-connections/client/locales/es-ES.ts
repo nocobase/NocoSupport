@@ -83,6 +83,7 @@ const esES: ConnectionsResource = {
       'El servidor no tiene claves secretas configuradas (SECRETS_KEYS), así que no se pueden guardar credenciales.',
     secretUnavailable:
       'Las credenciales guardadas no se pueden abrir con las claves configuradas. Vuelve a introducirlas.',
+    secretsRequired: 'Las credenciales guardadas pertenecen a la dirección anterior. Vuelve a introducirlas para la nueva.',
   },
   secret: {
     cleared: 'Se borrará',

@@ -18,6 +18,7 @@ import { z } from 'zod';
 
 import { teamsAppPackage } from '../app-package.js';
 import {
+  TEAMS_CHANNELS_TABLE,
   TEAMS_PLATFORM,
   TeamsChannel,
   type TeamsActivity,
@@ -141,6 +142,15 @@ export class DefaultTeamsService implements TeamsService {
     readonly origin: string;
   }): Uint8Array {
     return teamsAppPackage(input);
+  }
+
+  /** Removes what is kept of a deleted connection's channels. */
+  async forget(connectionId: string): Promise<void> {
+    await this.deps.database
+      .connection()
+      .query.deleteFrom(TEAMS_CHANNELS_TABLE)
+      .where('connectionId', '=', connectionId)
+      .execute();
   }
 
   removeChannel(connectionId: string): void {

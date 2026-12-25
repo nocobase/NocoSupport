@@ -15,7 +15,7 @@ import {
 } from '#components/ui/select';
 
 import { reasonOf, statusOf } from '../errors.js';
-import { QuickCreateFrame, QuickCreateRow } from '../quick-create-row.js';
+import { QuickCreateFrame } from '../quick-create-row.js';
 import type { CompanyService, Named } from '../types.js';
 import { usePendingOutcome } from '../use-pending-outcome.js';
 import { toDateOnly } from '../values.js';
@@ -29,41 +29,8 @@ interface NewServiceInput {
   readonly endDate: string;
 }
 
-/**
- * Add service at the head of a company's Services tab, as New contact heads its Contacts: clicked, the row opens in
- * place for the service and its term, starting today, and Create adds it. No dialog.
- */
-export function QuickCreateService({
-  company,
-  onChanged,
-}: {
-  readonly company: Named;
-  /** A service may have been added: the tab and the company's count read again. */
-  readonly onChanged: () => void;
-}): ReactElement {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  // Each new service starts from a fresh form.
-  const [round, setRound] = useState(0);
-  if (!open)
-    return (
-      <QuickCreateRow
-        label={t('companyServices.add')}
-        onOpen={() => setOpen(true)}
-      />
-    );
-  return (
-    <QuickCreateServiceForm
-      key={round}
-      company={company}
-      onChanged={onChanged}
-      onCreated={() => setRound((current) => current + 1)}
-      onClose={() => setOpen(false)}
-    />
-  );
-}
-
-function QuickCreateServiceForm({
+/** The form of the list's New row (`quick-create-opener.tsx`), which loads this file when it is opened. */
+export function QuickCreateServiceForm({
   company,
   onChanged,
   onCreated,

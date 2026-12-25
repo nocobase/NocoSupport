@@ -21,7 +21,7 @@ export function ApprovalNumberText({
       {text.slice(0, at)}
       <RecordLink
         to={documentPagePath(reference.id)}
-        className='font-normal text-inherit tabular-nums underline decoration-muted-foreground/40 underline-offset-4'
+        className='font-normal text-inherit tabular-nums transition-colors hover:text-primary hover:no-underline'
       >
         {reference.label}
       </RecordLink>

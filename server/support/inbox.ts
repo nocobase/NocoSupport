@@ -166,7 +166,7 @@ export async function recordNotices(
             subjectId: fact.subject?.id ?? null,
             subjectLabel: fact.subject?.label ?? null,
             decisionKey: null,
-            data: JSON.stringify(fact.data),
+            data: fact.data,
             title: text.title.slice(0, 255) || fact.type,
             body: text.body || text.title || fact.type,
             targetPath: fact.targetPath,

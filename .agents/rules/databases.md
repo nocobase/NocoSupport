@@ -22,6 +22,18 @@ What the first run on both found (2026-12-10), and what to keep doing:
 - **An aggregate's time is not decoded.** The query layer turns a selected time column into an instant, but not a `max()` or `min()` of one, and MySQL's driver reads the UTC time stored there as local time. Read such a value with `aggregateInstant(connection, value)` (`server/support/ticket-rows.ts`), and pass it, not the raw value, to a later comparison.
 - **Run the whole suite one database at a time.** On a server each test file starts its application slower than on SQLite, and `vitest.config.ts` gives the node tests five minutes there instead of thirty seconds. A test with a time limit of its own, or one that counts statements on a connection background jobs share, can still fail under the full run; run its file alone before changing anything.
 
+## What a test application starts on
+
+On SQLite the first application a Vitest run starts migrates a template database, and every later one starts on a copy of that file (`tests/setup/migrated-database.ts`): running the whole migration history for each was more than half of the time of a file with one test. Keep these true when changing it; `tests/project/migrated-database.test.ts` checks them:
+
+- **The migrator still runs on the copy.** It loads every source, checks every recorded checksum and applies what is missing. Seeds are never in the template, because they read the configuration each test sets.
+- **Tests of migrations migrate.** Only `latest()` on a disposable database file that does not exist yet gets a copy. `describeMigration()` and `createTestDatabase()` open theirs first, so they are never served.
+- **The key covers what the result depends on**: the migration files' contents and options, the lockfile and package versions, the connection's options and Node.js. A local migration that imports a relative module, or one that reads the configuration or a service, makes every application migrate for itself. That is correct but slow, so keep migrations self-contained.
+- **A template belongs to one run.** It lies under `.application-templates/` in the test database directory, named by the Vitest process, and the next run removes those whose process has ended.
+- **PostgreSQL and MySQL are not served.** Each application migrates its own database there.
+
+`tests/setup/password-hashes.ts` answers a repeated scrypt input from memory within a test file, on every database, so signing in to an existing account costs nothing. Creating an account through `POST /users` still computes two hashes, so a file whose every test creates its own people pays for them: create them once where the tests do not change them.
+
 ## Dropping fields on SQLite
 
 When an upgrade drops a field on a table other tables reference, use `transaction: false` and make the steps safe to retry. Knex rebuilds the table and cannot suspend foreign key checks inside a transaction. Test with a referencing row.

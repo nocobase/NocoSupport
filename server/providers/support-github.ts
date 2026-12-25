@@ -102,9 +102,7 @@ export class SupportGithub extends SupportTracker implements GithubAgentSource {
       secrets: { token: DEMO_GITHUB_TOKEN, webhookSecret: newWebhookSecret() },
       // The agents may read the made-up repository, which the demo's gateway answers.
       row: {
-        agentRepos: JSON.stringify([
-          { fullName: DEMO_GITHUB_REPO, contents: true },
-        ]),
+        agentRepos: [{ fullName: DEMO_GITHUB_REPO, contents: true }],
       },
     };
   }

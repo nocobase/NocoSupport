@@ -59,7 +59,7 @@ import { cn } from 'cn';
 import { DeleteDialog, type DeleteTarget } from '../delete-dialog.js';
 import { InitialAvatar } from '../initial-avatar.js';
 import { CustomersHeader } from '../customers-header.js';
-import { QuickCreateCompany } from './quick-create.js';
+import { QuickCreateCompany } from './quick-create-opener.js';
 import { LoadError } from '../load-error.js';
 import type {
   CompanyListItem,

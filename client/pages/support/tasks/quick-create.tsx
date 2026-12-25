@@ -2,7 +2,6 @@ import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { PlusIcon } from 'lucide-react';
 import {
   type KeyboardEvent,
   type ReactElement,
@@ -47,7 +46,6 @@ import { TaskMark } from './task-mark.js';
 import { ticketOption } from './ticket-option.js';
 import type { TicketOption } from './types.js';
 import { RepoField } from '../github/repo-field.js';
-import { type ExternalMode, FromIntegrationMenu } from './add-task-menu.js';
 import { AssigneeField, type ExternalAssignee } from './assignee-field.js';
 import {
   isContainer,
@@ -59,58 +57,8 @@ import { PlatformMark } from './task-source.js';
 
 const FORM_ID = 'task-quick-create';
 
-/**
- * New task at the head of the list: clicked, the line opens in place for a title, a description, an owner, a due time and
- * tickets, and Enter in the title creates it, ready for the next one. From an integration → GitHub opens it the same way
- * for a link to an issue or a pull request, whose words the task then takes, or for a new issue: a title and a
- * description that go to GitHub, in a repository beside the owner.
- */
-export function QuickCreateTask({
-  onChanged,
-}: {
-  /** A task may have been created: the list reads again. */
-  readonly onChanged: () => void;
-}): ReactElement {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState<
-    | { readonly mode: 'write' }
-    | { readonly mode: ExternalMode; readonly platform: TaskPlatform }
-    | null
-  >(null);
-  // Each new task starts from a fresh form.
-  const [round, setRound] = useState(0);
-  if (!open)
-    return (
-      // New task, and right after it adding one from an integration, the two ways to start one.
-      <div className='-mx-4 sm:-mx-6 flex h-12 shrink-0 items-center gap-1 border-b border-b-border px-4 sm:px-6 md:-mx-8 md:px-8'>
-        <Button
-          variant='ghost'
-          // Drawn as From an integration is; pulled left by its padding so the plus stays on the rows' left edge.
-          className='-ml-2 font-medium text-muted-foreground hover:bg-tint aria-expanded:bg-tint'
-          onClick={() => setOpen({ mode: 'write' })}
-        >
-          <PlusIcon data-icon='inline-start' />
-          {t('tasks.new')}
-        </Button>
-        <FromIntegrationMenu
-          onPick={(platform, mode) => setOpen({ mode, platform })}
-        />
-      </div>
-    );
-  return (
-    <QuickCreateForm
-      key={`${open.mode}-${'platform' in open ? open.platform : ''}-${round}`}
-      following={open.mode === 'follow'}
-      opening={open.mode === 'open'}
-      platform={'platform' in open ? open.platform : 'github'}
-      onChanged={onChanged}
-      onCreated={() => setRound((current) => current + 1)}
-      onClose={() => setOpen(null)}
-    />
-  );
-}
-
-function QuickCreateForm({
+/** The form of the list's New row (`quick-create-opener.tsx`), which loads this file when it is opened. */
+export function QuickCreateForm({
   following,
   opening,
   platform,

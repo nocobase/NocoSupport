@@ -19,11 +19,7 @@ import {
   RECORD_NAME_MAX,
 } from '../name-width.js';
 import { companyMark } from '../option-marks.js';
-import {
-  QUICK_CREATE_TITLE,
-  QuickCreateFrame,
-  QuickCreateRow,
-} from '../quick-create-row.js';
+import { QUICK_CREATE_TITLE, QuickCreateFrame } from '../quick-create-row.js';
 import { RemotePicker } from '../remote-picker.js';
 import type { Named } from '../types.js';
 import { usePendingOutcome } from '../use-pending-outcome.js';
@@ -52,49 +48,8 @@ interface NewContactInput {
   readonly portalAccess: false;
 }
 
-/**
- * New contact at the head of the list, as New task heads the tasks: clicked, the row opens in place for the name, the
- * company, the email, the phone and the job title, and Enter in the name creates it, ready for the next one. The owner
- * is the company's, as the server chooses; portal access and the rest are set on the contact's page.
- */
-export function QuickCreateContact({
-  onChanged,
-  company: fixedCompany,
-}: {
-  /** A contact may have been created: the list reads again. */
-  readonly onChanged: () => void;
-  /** On a company's own page: every new contact is the company's, and the row asks no company. */
-  readonly company?: Named;
-}): ReactElement {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  // Each new contact starts from a fresh form, at the company of the one before.
-  const [round, setRound] = useState<{
-    readonly key: number;
-    readonly company: Named | null;
-  }>({ key: 0, company: fixedCompany ?? null });
-  if (!open)
-    return (
-      <QuickCreateRow
-        label={t('contacts.create.action')}
-        onOpen={() => setOpen(true)}
-      />
-    );
-  return (
-    <QuickCreateContactForm
-      key={round.key}
-      company={round.company}
-      companyFixed={Boolean(fixedCompany)}
-      onChanged={onChanged}
-      onCreated={(company) =>
-        setRound((current) => ({ key: current.key + 1, company }))
-      }
-      onClose={() => setOpen(false)}
-    />
-  );
-}
-
-function QuickCreateContactForm({
+/** The form of the list's New row (`quick-create-opener.tsx`), which loads this file when it is opened. */
+export function QuickCreateContactForm({
   company: initialCompany,
   companyFixed,
   onChanged,

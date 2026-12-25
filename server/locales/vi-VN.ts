@@ -10,7 +10,7 @@ const viVN: AppServerResource = {
     reminders: {
       title: 'Nhắc nhở Support',
       description:
-        'Mỗi năm phút: báo một lần cho người phụ trách ticket về cảnh báo và vi phạm SLA, người phụ trách tác vụ về tác vụ đến hạn trong 24 giờ và người phụ trách công ty về dịch vụ kết thúc trong 30 ngày; thử lại các thông báo hộp thư gửi thất bại và đăng ticket vi phạm SLA cùng ticket chưa được giao lên các kênh chat theo quy tắc thông báo kênh.',
+        'Mỗi năm phút: báo một lần cho người phụ trách ticket về cảnh báo và vi phạm SLA cùng những ticket mà khách hàng nhiều ngày chưa trả lời; thử lại các thông báo hộp thư gửi thất bại và đăng ticket vi phạm SLA cùng ticket chưa được giao lên các kênh chat theo quy tắc thông báo kênh.',
     },
     fileCleanup: {
       title: 'Dọn dẹp tệp đính kèm',

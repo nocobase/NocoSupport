@@ -1914,6 +1914,8 @@ const enUS = {
       agentDisabled: 'The agent was turned off.',
       skillMissing: 'A skill file is missing. Check the deployment.',
       ticketGone: 'The ticket was deleted.',
+      // Nothing was left to do when its turn came: what it was for was settled, or no longer runs.
+      notNeeded: 'It was no longer needed.',
       ticketMerged: 'The ticket was merged into another.',
       noAccess:
         'Whoever it reads as cannot see this ticket, so it was not read.',

@@ -1891,6 +1891,7 @@ const jaJP: AppResource = {
       agentDisabled: 'エージェントがオフになりました。',
       skillMissing: 'スキルファイルがありません。デプロイを確認してください。',
       ticketGone: 'チケットは削除されました。',
+      notNeeded: '必要がなくなりました。',
       ticketMerged: 'チケットは別のチケットに統合されました。',
       noAccess:
         '実行時のユーザーにはこのチケットが見えないため、読み取りませんでした。',

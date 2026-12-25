@@ -35,20 +35,8 @@ import {
   AvatarImage,
 } from '#components/ui/avatar';
 import { Hint } from '#components/hint';
-import { buttonVariants } from '#components/ui/button';
+import { Button, buttonVariants } from '#components/ui/button';
 import { linkHref } from '#lib/link-href';
-import {
-  Combobox,
-  ComboboxChip,
-  ComboboxChips,
-  ComboboxChipsInput,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxItem,
-  ComboboxList,
-  ComboboxValue,
-  useComboboxAnchor,
-} from '#components/ui/combobox';
 import { Input } from '#components/ui/input';
 import {
   Popover,
@@ -64,12 +52,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '#components/ui/select';
+import { Skeleton } from '#components/ui/skeleton';
 import { Textarea } from '#components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '#components/tooltip';
 import { avatarInitials, avatarTextSize, avatarTone } from '#lib/avatar';
 import { cn } from 'cn';
 
 import { FadingText } from './long-text.js';
+import type { PropertyMultiSelectFieldProps } from './property-multi-select.js';
 
 /** The words the fields show; `createNamed` fills `{name}`, and `edit` and `open` fill `{label}`. */
 export interface PropertyFieldLabels {
@@ -87,6 +77,9 @@ export interface PropertyFieldLabels {
   readonly open?: string;
   /** What a field with nothing in it says. */
   readonly empty?: string;
+  /** When a control loaded on first use did not load, and the button that tries again (application addition). */
+  readonly loadFailed?: string;
+  readonly retry?: string;
 }
 
 const defaultPropertyFieldLabels: PropertyFieldLabels = {
@@ -99,6 +92,8 @@ const defaultPropertyFieldLabels: PropertyFieldLabels = {
   edit: 'Edit {label}',
   open: 'Open {label}',
   empty: 'Not set',
+  loadFailed: 'Could not load.',
+  retry: 'Try again',
 };
 
 function fill(text: string, values: Readonly<Record<string, string>>): string {
@@ -328,6 +323,7 @@ function InlineValue({
   editable,
   editOnClick = false,
   onCopy,
+  onApproach,
   onEdit,
   noCopy = false,
   className,
@@ -343,6 +339,8 @@ function InlineValue({
   readonly onCopy?: () => void;
   /** Application addition: opens at one click, for a value people change as often as they read it, with no words to select. */
   readonly editOnClick?: boolean;
+  /** Application addition: the value is pointed at or focused, so an edit may follow. */
+  readonly onApproach?: () => void;
   readonly onEdit: () => void;
   /** A value its row does not offer to copy, such as an option's label (application addition). */
   readonly noCopy?: boolean;
@@ -368,6 +366,8 @@ function InlineValue({
             : editable && (editOnClick ? 'cursor-pointer' : 'cursor-text'),
           className,
         )}
+        onPointerEnter={editable ? onApproach : undefined}
+        onFocus={editable ? onApproach : undefined}
         onClick={onCopy ?? (editable && editOnClick ? onEdit : undefined)}
         onDoubleClick={
           editable && !editOnClick && !onCopy
@@ -630,180 +630,116 @@ function groupOptions(
   return groups;
 }
 
-const CREATE = '\u0000create:';
+type MultiSelectControl =
+  typeof import('./property-multi-select.js').PropertyMultiSelectField;
+
+let loadedMultiSelect: MultiSelectControl | undefined;
+
+const loadMultiSelect = (): Promise<MultiSelectControl> =>
+  import('./property-multi-select.js').then(
+    (module) => (loadedMultiSelect = module.PropertyMultiSelectField),
+  );
+
+/** Starts loading the control as a value is pointed at or focused; a failure is left to the edit, which says so. */
+const preloadMultiSelect = (): void => {
+  if (!loadedMultiSelect) loadMultiSelect().catch(() => undefined);
+};
 
 /**
- * Chips over options, as tall as the other fields while they fit one line; with `onCreate`, typing a new name offers
- * to create it and selects the id it answers. `action` sits inside the field at its end, such as a button that
- * recolours the chosen items.
+ * Chips over options; see `PropertyMultiSelectField`, its control. An inline card shows the values and loads the control
+ * once one is about to be edited, so a page that only shows them does without the combobox (application change). A form
+ * that shows the control at once uses `PropertyMultiSelectField` itself.
  */
 export function PropertyMultiSelect({
-  id,
-  options,
-  value,
-  disabled,
-  placeholder,
-  onCreate,
-  onChange,
-  action,
-  labels = defaultPropertyFieldLabels,
   plain = false,
-  'aria-label': ariaLabel,
-}: {
-  readonly id: string;
-  readonly options: readonly (PropertyOption & {
-    readonly render?: ReactNode;
-  })[];
+  labels = defaultPropertyFieldLabels,
+  ...field
+}: Omit<PropertyMultiSelectFieldProps, 'labels' | 'onDone'> & {
   /** An inline card shows the values' `render` as they are, without a chip behind each (application addition). */
   readonly plain?: boolean;
-  readonly value: readonly string[];
-  readonly disabled?: boolean;
-  readonly placeholder?: string;
-  readonly onCreate?: (name: string) => Promise<string | undefined>;
-  readonly onChange: (value: string[]) => void;
-  readonly action?: ReactNode;
   readonly labels?: PropertyFieldLabels;
-  readonly 'aria-label'?: string;
 }): ReactElement {
+  const { id, options, value, disabled, placeholder } = field;
   const { variant } = useCard();
-  const [editing, setEditing] = useState(false);
-  const anchor = useComboboxAnchor();
-  const [input, setInput] = useState('');
-  const [creating, setCreating] = useState(false);
-  const byValue = new Map(options.map((option) => [option.value, option]));
-  const typed = input.trim();
-  const canCreate =
-    onCreate !== undefined &&
-    typed !== '' &&
-    !options.some(
-      (option) => option.label.toLowerCase() === typed.toLowerCase(),
-    );
-  const items = [
-    ...options.map((option) => option.value),
-    ...(canCreate ? [CREATE + typed] : []),
-  ];
-  const labelOf = (item: string): string =>
-    item.startsWith(CREATE)
-      ? fill(labels.createNamed, { name: item.slice(CREATE.length) })
-      : (byValue.get(item)?.label ?? item);
-  const change = async (next: string[]): Promise<void> => {
-    const created = next.find((item) => item.startsWith(CREATE));
-    const kept = next.filter((item) => !item.startsWith(CREATE));
-    if (!created || !onCreate) {
-      onChange(kept);
-      return;
-    }
-    setCreating(true);
-    try {
-      const newId = await onCreate(created.slice(CREATE.length));
-      onChange(newId ? [...kept, newId] : kept);
-      setInput('');
-    } finally {
-      setCreating(false);
-    }
-  };
   const inline = variant === 'inline';
-  if (inline && !editing)
-    return (
-      <InlineValue
-        id={id}
-        label={ariaLabel}
-        editable={!disabled}
-        onEdit={() => setEditing(true)}
-        className={cn(
-          'flex flex-wrap items-center',
-          plain ? 'gap-x-2.5 gap-y-1' : 'gap-1',
-        )}
-      >
-        {value.length === 0 ? (
-          <Empty placeholder={placeholder} />
-        ) : (
-          value.map((item) => (
-            <span
-              key={item}
-              className={
-                plain
-                  ? 'inline-flex h-5 min-w-0 items-center'
-                  : 'inline-flex h-5 items-center rounded-sm bg-muted px-1.5 text-xs font-medium'
-              }
-            >
-              {byValue.get(item)?.render ?? labelOf(item)}
-            </span>
-          ))
-        )}
-      </InlineValue>
+  const [editing, setEditing] = useState(false);
+  const shown = !inline || editing;
+  const [control, setControl] = useState(() => loadedMultiSelect);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!shown || control || failed) return;
+    let live = true;
+    loadMultiSelect().then(
+      (loaded) => {
+        if (live) setControl(() => loaded);
+      },
+      () => {
+        if (live) setFailed(true);
+      },
     );
-  return (
-    <Combobox
-      multiple
-      autoHighlight
-      items={items}
-      value={[...value]}
-      disabled={disabled || creating}
-      itemToStringLabel={labelOf}
-      inputValue={input}
-      onInputValueChange={setInput}
-      // Escape with the options closed would clear every chosen value (Base UI's default); it only leaves the field
-      // here, so a stray key never empties it (application addition).
-      onValueChange={(next: string[], details) => {
-        if (details.reason === 'escape-key') return;
-        void change(next);
-      }}
-      // Inline, the options open as editing starts, and closing them ends editing.
-      defaultOpen={inline}
-      onOpenChange={(open) => {
-        if (inline && !open && !creating) setEditing(false);
-      }}
-    >
-      <ComboboxChips
-        ref={anchor}
-        data-editing={inline ? '' : undefined}
-        className={cn('relative min-h-7 py-0.5', action ? 'pr-7' : undefined)}
+    return () => {
+      live = false;
+    };
+  }, [shown, control, failed]);
+  const Control = control;
+  if (shown && Control)
+    return (
+      <Control
+        {...field}
+        labels={labels}
+        onDone={inline ? () => setEditing(false) : undefined}
+      />
+    );
+  if (shown && failed)
+    return (
+      <div
+        role='alert'
+        className='flex min-h-7 flex-wrap items-center gap-2 text-sm text-muted-foreground'
       >
-        <ComboboxValue>
-          {value.map((item) => (
-            <ComboboxChip key={item}>
-              {byValue.get(item)?.render ?? labelOf(item)}
-            </ComboboxChip>
-          ))}
-        </ComboboxValue>
-        <ComboboxChipsInput
-          id={id}
-          autoFocus={inline}
-          aria-label={ariaLabel}
-          className='min-w-16'
-          // Typing narrows the options: said beside the chips too, or the field looks as if it only takes a click.
-          placeholder={
-            value.length === 0 && placeholder ? placeholder : labels.search
-          }
-        />
-        {action ? (
-          // Its own control: pressing it neither focuses the search nor opens the options.
+        {labels.loadFailed ?? defaultPropertyFieldLabels.loadFailed}
+        <Button
+          type='button'
+          variant='outline'
+          size='sm'
+          onClick={() => setFailed(false)}
+        >
+          {labels.retry ?? defaultPropertyFieldLabels.retry}
+        </Button>
+      </div>
+    );
+  if (!inline)
+    return <Skeleton aria-hidden className='h-7 w-full rounded-md' />;
+  const byValue = new Map(options.map((option) => [option.value, option]));
+  // Still the value while its control loads, so nothing moves or blinks between the two.
+  return (
+    <InlineValue
+      id={id}
+      label={field['aria-label']}
+      editable={!disabled}
+      onApproach={preloadMultiSelect}
+      onEdit={() => setEditing(true)}
+      className={cn(
+        'flex flex-wrap items-center',
+        plain ? 'gap-x-2.5 gap-y-1' : 'gap-1',
+      )}
+    >
+      {value.length === 0 ? (
+        <Empty placeholder={placeholder} />
+      ) : (
+        value.map((item) => (
           <span
-            className='absolute top-px right-0.5 flex items-center'
-            onPointerDown={(event) => event.stopPropagation()}
-            onMouseDown={(event) => event.stopPropagation()}
-            onClick={(event) => event.stopPropagation()}
+            key={item}
+            className={
+              plain
+                ? 'inline-flex h-5 min-w-0 items-center'
+                : 'inline-flex h-5 items-center rounded-sm bg-muted px-1.5 text-xs font-medium'
+            }
           >
-            {action}
+            {byValue.get(item)?.render ?? byValue.get(item)?.label ?? item}
           </span>
-        ) : null}
-      </ComboboxChips>
-      <ComboboxContent anchor={anchor}>
-        <ComboboxEmpty>{labels.noOptions}</ComboboxEmpty>
-        <ComboboxList>
-          {(item: string) => (
-            <ComboboxItem
-              key={item}
-              value={item}
-              disabled={byValue.get(item)?.disabled}
-            >
-              {byValue.get(item)?.render ?? labelOf(item)}
-            </ComboboxItem>
-          )}
-        </ComboboxList>
-      </ComboboxContent>
-    </Combobox>
+        ))
+      )}
+    </InlineValue>
   );
 }
 

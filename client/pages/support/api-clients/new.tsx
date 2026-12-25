@@ -24,8 +24,12 @@ import { RemotePicker } from '../remote-picker.js';
 import { RequiredMark } from '../required-mark.js';
 import type { Named } from '../types.js';
 import { UnknownOutcome } from '../unknown-outcome.js';
-import { usePendingOutcome } from '../use-pending-outcome.js';
-import type { ApiClientsOutletContext, IssuedApiClient } from './types.js';
+import { recordedSince, usePendingOutcome } from '../use-pending-outcome.js';
+import type {
+  ApiClient,
+  ApiClientsOutletContext,
+  IssuedApiClient,
+} from './types.js';
 
 const FORM_ID = 'api-client-new-form';
 
@@ -181,9 +185,22 @@ function NewApiClientForm({
       <UnknownOutcome
         outcome={outcome}
         onResend={(input) => void submit(input)}
-        check={async () => {
+        check={async (original) => {
           reload();
-          return 'unclear';
+          if (!original) return 'unclear';
+          const { data } = await api.request<{ data: ApiClient[] }>({
+            path: 'supportApiClients',
+          });
+          // One that is there is left to the person: its key was in the answer that was lost, and only sending again
+          // shows it.
+          return data.some(
+            (client) =>
+              client.name === original.input.name &&
+              client.company.id === original.input.companyId &&
+              recordedSince(client.createdAt, original),
+          )
+            ? 'unclear'
+            : 'notFound';
         }}
         onReleased={(result) => {
           if (result !== 'committed') return;

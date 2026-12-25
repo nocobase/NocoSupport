@@ -7,6 +7,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { Link, Navigate, Outlet, useLocation } from 'react-router';
@@ -94,10 +95,13 @@ function IdentityFailed({
   readonly retry: () => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const { client, refresh } = useAuthentication();
+  const { client, signedOut } = useAuthentication();
+  const pendingRef = useRef(false);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutFailed, setSignOutFailed] = useState(false);
   const signOut = (): void => {
+    if (pendingRef.current) return;
+    pendingRef.current = true;
     void (async () => {
       setSigningOut(true);
       setSignOutFailed(false);
@@ -108,10 +112,12 @@ function IdentityFailed({
           setSignOutFailed(true);
           return;
         }
-        await refresh();
+        // Confirmed: nobody is signed in here any more, even if reading the session again would fail.
+        signedOut();
       } catch {
         setSignOutFailed(true);
       } finally {
+        pendingRef.current = false;
         setSigningOut(false);
       }
     })();

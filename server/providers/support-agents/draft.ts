@@ -183,6 +183,8 @@ export async function draftSubject(
         )
         .select('ticketEntries.id as id')
         .where('ticketEntries.ticketId', '=', ticketId)
+        // A deleted note is not the latest look: the one before it still stands.
+        .where('ticketEntries.deletedAt', 'is', null)
         .where('supportAgentRuns.capability', '=', 'investigation')
         .orderBy('ticketEntries.id', 'desc')
         .execute();

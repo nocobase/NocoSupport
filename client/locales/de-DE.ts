@@ -1945,6 +1945,7 @@ const deDE: AppResource = {
       agentDisabled: 'Der Agent wurde ausgeschaltet.',
       skillMissing: 'Eine Skill-Datei fehlt. Prüfen Sie die Bereitstellung.',
       ticketGone: 'Das Ticket wurde gelöscht.',
+      notNeeded: 'Es wurde nicht mehr gebraucht.',
       ticketMerged: 'Das Ticket wurde mit einem anderen zusammengeführt.',
       noAccess:
         'Der Benutzer, als der gelesen wird, kann dieses Ticket nicht sehen, daher wurde es nicht gelesen.',

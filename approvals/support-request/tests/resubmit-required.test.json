@@ -1,0 +1,36 @@
+{
+  "title": "A request taken back is sent again only with what it asks for and why",
+  "steps": [
+    {
+      "action": "submit",
+      "valuesFrom": "refund",
+      "refKey": "ticket:1009"
+    },
+    {
+      "action": "withdraw"
+    },
+    {
+      "action": "resubmit",
+      "values": {
+        "item": "refund",
+        "amount": 1200,
+        "description": ""
+      },
+      "expectError": {
+        "reason": "FIELD_REQUIRED"
+      }
+    },
+    {
+      "action": "resubmit",
+      "values": {
+        "item": "refund",
+        "amount": 1200,
+        "description": "Refund the April fee."
+      }
+    },
+    {
+      "expect": "document",
+      "status": "running"
+    }
+  ]
+}

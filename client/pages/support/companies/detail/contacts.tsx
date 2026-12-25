@@ -24,7 +24,7 @@ import type {
   ListBody,
 } from '../../types.js';
 import { ContactDirectory } from './contact-directory.js';
-import { QuickCreateContact } from '../../contacts/quick-create.js';
+import { QuickCreateContact } from '../../contacts/quick-create-opener.js';
 
 // A company has a handful of contacts: the tab reads them in one request, up to the list's largest page, and links
 // to the full list for a company with more.

@@ -17,6 +17,8 @@ export function usePropertyLabels(): PropertyFieldLabels {
       edit: t('support.property.edit'),
       open: t('support.property.open'),
       empty: t('support.none'),
+      loadFailed: t('support.error.requestFailed'),
+      retry: t('status.retry'),
     }),
     [t],
   );

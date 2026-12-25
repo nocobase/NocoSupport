@@ -10,7 +10,11 @@ import {
   describeRoute,
   emptyResponse,
 } from '@nocobase/app-server/router';
-import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import {
+  isUniqueConstraintViolation,
+  type DatabaseConnection,
+  type DatabaseManager,
+} from '@nocobase/db';
 import { companyLogos } from '../../support/files.js';
 import { CompanySummary } from './schemas.js';
 import { ACK_LANGUAGES } from '../../support/acknowledgements.js';
@@ -539,18 +543,21 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
       const now = new Date();
       const values = {
         ackEnabled: input.ackEnabled,
-        texts: JSON.stringify(ownImReplies(input.texts)),
+        texts: ownImReplies(input.texts),
         updatedAt: now,
       };
-      await root().transaction(async (connection) => {
-        const updated = await connection.query
-          .updateTable('supportImAutoReplies')
+      const update = async (): Promise<boolean> => {
+        const updated = await root()
+          .query.updateTable('supportImAutoReplies')
           .set(values)
           .where('provider', '=', provider())
           .execute();
-        if (!Number(updated.updatedCount ?? 0))
-          await connection.query
-            .insertInto('supportImAutoReplies')
+        return Number(updated.updatedCount ?? 0) > 0;
+      };
+      if (!(await update()))
+        try {
+          await root()
+            .query.insertInto('supportImAutoReplies')
             .values({
               id: randomUUID(),
               provider: provider(),
@@ -558,7 +565,11 @@ export function imGroupRoutes(deps: ImGroupRouteDeps): Hono<SupportEnv> {
               ...values,
             })
             .execute();
-      });
+        } catch (error) {
+          // Someone saved the first one at the same time: this one is the later of the two.
+          if (!isUniqueConstraintViolation(error)) throw error;
+          await update();
+        }
       return c.json({ data: await readImAutoReplies(root(), provider()) });
     },
   );

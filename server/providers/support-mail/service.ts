@@ -229,9 +229,18 @@ export function mailError(
   status:
     | 'FAILED_PRECONDITION'
     | 'NOT_FOUND'
+    | 'ALREADY_EXISTS'
     | 'INVALID_ARGUMENT' = 'FAILED_PRECONDITION',
 ): ApiError {
   return new ApiError({ status, domain: 'support', reason, message: reason });
+}
+
+/** What Mail's service refuses as things stand (a run already over, an inactive account), said as a refusal of ours. */
+function refusedByMail(error: unknown): never {
+  const { status, reason } = (error ?? {}) as Record<string, unknown>;
+  if (status === 'FAILED_PRECONDITION' && typeof reason === 'string')
+    throw mailError(reason);
+  throw error;
 }
 export interface MailboxInput {
   serviceUserId: string;
@@ -633,7 +642,10 @@ export class SupportMailService {
       const completed = new Set(
         known
           .filter(
-            (r) => r.state !== 'retry' && r.reason !== 'MAIL_THREAD_NOT_FOUND',
+            // A reply whose thread was not found is looked at again only while it waits, not once ignored.
+            (r) =>
+              r.state !== 'retry' &&
+              !(r.state === 'pending' && r.reason === 'MAIL_THREAD_NOT_FOUND'),
           )
           .map((r) => str(r.dedupKey)),
       );
@@ -2293,9 +2305,11 @@ export class SupportMailService {
     const run = await this.mail.getSyncRun(ctx, runId).catch(() => null);
     if (!run || run.accountId !== str(mailbox.accountId))
       throw mailError('MAIL_SYNC_RUN_NOT_FOUND', 'NOT_FOUND');
-    return (action === 'retry'
-      ? await this.mail.retrySyncRun(ctx, runId)
-      : await this.mail.cancelSyncRun(ctx, runId)) as unknown as Row;
+    return (await (
+      action === 'retry'
+        ? this.mail.retrySyncRun(ctx, runId)
+        : this.mail.cancelSyncRun(ctx, runId)
+    ).catch(refusedByMail)) as unknown as Row;
   }
 
   /**
@@ -2316,7 +2330,7 @@ export class SupportMailService {
     const entry = own.find((row) => str(row.id) === submissionId);
     if (!entry) throw mailError('MAIL_SUBMISSION_NOT_FOUND', 'NOT_FOUND');
     if (!entry.canRetry) throw mailError('MAIL_RETRY_NOT_ELIGIBLE');
-    await this.mail.retrySubmission(ctx, submissionId);
+    await this.mail.retrySubmission(ctx, submissionId).catch(refusedByMail);
   }
 
   async retry(id: string): Promise<void> {

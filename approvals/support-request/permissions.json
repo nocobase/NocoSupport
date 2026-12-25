@@ -1,10 +1,10 @@
 {
   "fields": {
-    "item": { "start": "req", "resubmit": "edit", "supervisor": "read" },
+    "item": { "start": "req", "resubmit": "req", "supervisor": "read" },
     "amount": { "start": "edit", "resubmit": "edit", "supervisor": "read" },
     "description": {
       "start": "req",
-      "resubmit": "edit",
+      "resubmit": "req",
       "supervisor": "read"
     },
     "attachments": {

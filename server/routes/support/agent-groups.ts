@@ -204,6 +204,8 @@ export function registerGroups({
         await queueGroupBrief(tx, str(place.value), new Date(), me);
         return true;
       });
+      // What the others share is written again now, not at the next check.
+      if (excluded) service().kick();
       return c.json({ data: { excluded } });
     },
   );
@@ -274,6 +276,7 @@ export function registerGroups({
           message: 'This ticket is no longer in the grouping.',
         });
       });
+      service().kick();
       return c.json({ data: { left: true } });
     },
   );
@@ -396,6 +399,7 @@ export function registerGroups({
             });
         }
       });
+      service().kick();
       return c.json({ data: { confirmed: true } });
     },
   );

@@ -128,6 +128,9 @@ function failure(error: unknown): FeishuApiError {
     );
   // The SDK reports a refused token only in its message, as `failed to get tenant_access_token, code: 10014, ...`.
   const message = error instanceof Error ? error.message : '';
+  // What the SDK's HTTP client says of a download it stopped at `maxContentLength`.
+  if (message.startsWith('maxContentLength size of'))
+    return new FeishuApiError('FILE_TOO_LARGE', message);
   const token = /tenant_access_token, code: (\d+)/u.exec(message);
   if (token) return new FeishuApiError(token[1], message);
   return new FeishuApiError(
@@ -455,13 +458,22 @@ export class FeishuGateway {
     readonly messageId: string;
     readonly key: string;
     readonly type: 'image' | 'file';
+    /** A larger one is not read to its end: `FILE_TOO_LARGE`. */
+    readonly maxBytes?: number;
   }): Promise<{ readonly bytes: Buffer; readonly mimeType: string }> {
     const answer = (await this.call(
       'GET',
       `/open-apis/im/v1/messages/${encodeURIComponent(input.messageId)}/resources/${encodeURIComponent(input.key)}`,
       undefined,
       { type: input.type },
-      { responseType: 'arraybuffer', $return_headers: true },
+      {
+        responseType: 'arraybuffer',
+        $return_headers: true,
+        // Never less than Feishu's own answer to a refusal takes, or that would read as a file too large.
+        ...(input.maxBytes
+          ? { maxContentLength: Math.max(input.maxBytes, 64 * 1024) }
+          : {}),
+      },
     )) as { data?: unknown; headers?: Record<string, unknown> };
     const header = answer.headers?.['content-type'];
     return {

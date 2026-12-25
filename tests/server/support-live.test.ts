@@ -79,6 +79,19 @@ describe('what a transaction announces', () => {
       ]),
     ]);
     expect([...found.approvals!]).toEqual(['7']);
+    // Numbered ids come as the driver reads them; one a number cannot hold exactly says only that some changed.
+    for (const [id, expected] of [
+      [7, ['7']],
+      [7n, ['7']],
+      [2 ** 60, []],
+    ] as const) {
+      const { approvals } = changes([
+        event('approvalFlowDocuments', [
+          { collection: 'approvalFlowDocuments', key: { id } },
+        ]),
+      ]);
+      expect([...approvals!]).toEqual(expected);
+    }
     expect(found.tickets).toBeNull();
     expect(found.tasks).toBeNull();
     // A comment writes an event only.

@@ -648,6 +648,8 @@ function PagesDialog({
           <LoadError error={pages.error} onRetry={pages.reload} />
         ) : !pages.data ? (
           <TableSkeleton />
+        ) : searched && found.error ? (
+          <LoadError error={found.error} onRetry={found.reload} />
         ) : searched && found.data && list.length === 0 ? (
           // Nothing to list or read: one message over the whole dialog, not two empty panes.
           <Empty className='flex-1'>

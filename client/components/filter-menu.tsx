@@ -7,6 +7,7 @@ import {
   type ReactNode,
   type Ref,
   useEffect,
+  useImperativeHandle,
   useRef,
   useState,
 } from 'react';
@@ -134,6 +135,8 @@ export function FilterMenu({
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const keywordRef = useRef<HTMLInputElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  useImperativeHandle(triggerRef, () => buttonRef.current!, []);
   const applied = dimensions.filter((dimension) => dimension.value);
   // The effects below follow whether there is a box, not the props object each render passes anew.
   const hasKeyword = Boolean(keyword);
@@ -151,7 +154,10 @@ export function FilterMenu({
       const target = event.target as HTMLElement | null;
       if (
         target?.closest('input,textarea,select,[contenteditable="true"]') ||
-        document.querySelector('[role="dialog"]')
+        document.querySelector('[role="dialog"]') ||
+        // A list kept mounted out of sight, such as another tab's, leaves the key to the one on screen.
+        !buttonRef.current?.isConnected ||
+        buttonRef.current.closest('[inert],[hidden]')
       )
         return;
       event.preventDefault();
@@ -171,7 +177,7 @@ export function FilterMenu({
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger
-        ref={triggerRef}
+        ref={buttonRef}
         render={
           <Button
             variant='ghost'

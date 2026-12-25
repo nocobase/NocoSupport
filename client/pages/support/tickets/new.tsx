@@ -7,7 +7,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import { Link, useLocation, useNavigate, useOutletContext } from 'react-router';
 
 import { FeedbackForm } from '#components/feedback-form';
-import { PropertyMultiSelect } from '#components/property-fields';
+import { PropertyMultiSelectField } from '#components/property-multi-select';
 import { SessionExpiredAlert } from '#components/session-expired-alert';
 import { Button } from '#components/ui/button';
 import { NewTicketDialog } from './new-ticket-dialog.js';
@@ -616,7 +616,7 @@ function NewTicketForm({
                 <FieldLabel htmlFor={`${FORM_ID}-tags`}>
                   {t('tickets.fields.tags')}
                 </FieldLabel>
-                <PropertyMultiSelect
+                <PropertyMultiSelectField
                   id={`${FORM_ID}-tags`}
                   labels={labels}
                   options={(ticketOptions.options?.tags ?? []).map((tag) => ({

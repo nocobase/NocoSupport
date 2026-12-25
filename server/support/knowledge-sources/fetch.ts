@@ -234,7 +234,8 @@ export async function readRobots(
     if (key === 'user-agent') {
       const ours =
         value === '*' ||
-        USER_AGENT.toLowerCase().startsWith(value.toLowerCase());
+        (value !== '' &&
+          USER_AGENT.toLowerCase().startsWith(value.toLowerCase()));
       applies = inAgents ? applies || ours : ours;
       inAgents = true;
     } else {

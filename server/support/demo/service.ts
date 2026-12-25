@@ -482,7 +482,7 @@ export class SupportDemo {
       await this.save({
         status: 'present',
         progress: 100,
-        accounts: JSON.stringify(accounts),
+        accounts,
         importedAt: new Date(),
         heartbeatAt: new Date(),
       });

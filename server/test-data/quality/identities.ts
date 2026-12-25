@@ -6,8 +6,11 @@
  * - A support supervisor works on every record and every settings page.
  * - A support agent sees and handles every ticket, edits every company and contact but deletes none, and handles only
  *   the tasks they own or created (`support.tasksInvolved`); they neither assign nor delete tickets.
- * - Approvals are the approvals plugin's (`approvals/support-request/`), which decides who starts and decides them; the
- *   dataset holds none.
+ * - Approvals are the approvals plugin's (`approvals/support-request/`): an agent or a supervisor starts one and any
+ *   supervisor decides it. Its applicant, its deciders and whoever holds `approvalFlows.documents/view` (supervisors)
+ *   read it, a draft included; another agent does not. Only the applicant edits, submits, withdraws or deletes theirs.
+ * - A request from the web form is any agent's to read and decide; mailboxes and the list of agent runs are the
+ *   supervisors'; the agents' skills are the administrator's.
  * - A person with only Member holds no support access at all.
  * - A customer signs in to the portal with an account of their contact, which holds no role: the portal authorizes by
  *   that link alone (server/routes/support/portal.ts). A contact sees their own tickets, and their company's when the
@@ -19,6 +22,13 @@
  */
 
 export const QUALITY_SEED = 7302;
+
+/**
+ * A record's unique marker. The closing `.` keeps one from being part of another (`CUSTOMER` of `CUSTOMERCOLLEAGUE`),
+ * since a scan searches responses for it as text.
+ */
+export const marker = (entity: string, key: string) =>
+  `QUALITY-${QUALITY_SEED}-${entity.toUpperCase()}-${key.toUpperCase()}.`;
 
 export type StaffKey =
   | 'administrator'
@@ -153,6 +163,16 @@ export function staffReaders(): StaffKey[] {
 /** Who deletes a company, contact, ticket or task: the administrator and every supervisor. */
 export function managers(): StaffKey[] {
   return ['administrator', ...supervisors];
+}
+
+/** Who opens an approval `applicant` started: they themselves, and the managers, who read every one. */
+export function approvalReaders(applicant: StaffKey): StaffKey[] {
+  return [...new Set([...managers(), applicant])];
+}
+
+/** Who holds the unrestricted set, which alone reaches the agents' skills. */
+export function administrators(): StaffKey[] {
+  return keysWith('root');
 }
 
 /** Who handles a task `owner` owns and created: the managers, and its owner. */

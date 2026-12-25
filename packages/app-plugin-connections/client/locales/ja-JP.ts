@@ -82,6 +82,7 @@ const jaJP: ConnectionsResource = {
       'サーバーにシークレットキー（SECRETS_KEYS）が設定されていないため、認証情報を保存できません。',
     secretUnavailable:
       '保存済みの認証情報を現在のキーで開けません。もう一度入力してください。',
+    secretsRequired: '保存されている認証情報は以前のアドレスのものです。新しいアドレス用にもう一度入力してください。',
   },
   secret: {
     cleared: '削除予定',

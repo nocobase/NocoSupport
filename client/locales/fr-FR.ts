@@ -1936,6 +1936,7 @@ const frFR: AppResource = {
       skillMissing:
         'Un fichier de compétence est manquant. Vérifiez le déploiement.',
       ticketGone: 'Le ticket a été supprimé.',
+      notNeeded: 'Elle n’était plus nécessaire.',
       ticketMerged: 'Le ticket a été fusionné avec un autre.',
       noAccess:
         'L’identité sous laquelle il lit ne peut pas voir ce ticket : il n’a donc pas été lu.',

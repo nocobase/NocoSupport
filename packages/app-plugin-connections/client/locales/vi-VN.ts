@@ -82,6 +82,7 @@ const viVN: ConnectionsResource = {
       'Máy chủ chưa cấu hình khóa bí mật (SECRETS_KEYS), nên không thể lưu thông tin xác thực.',
     secretUnavailable:
       'Không thể mở thông tin xác thực đã lưu bằng các khóa đã cấu hình. Hãy nhập lại.',
+    secretsRequired: 'Thông tin đăng nhập đã lưu thuộc về địa chỉ trước đó. Hãy nhập lại cho địa chỉ mới.',
   },
   secret: {
     cleared: 'Sẽ bị xóa',

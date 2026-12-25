@@ -72,7 +72,18 @@ export class TeamsProvider extends ServiceProvider<AppPluginApplication> {
     this.unsubscribe = connections.onChange((change) => {
       if (change.platform !== TEAMS_PLATFORM) return;
       if (change.type === 'created') service.channel(change.id);
-      if (change.type === 'deleted') service.removeChannel(change.id);
+      if (change.type === 'deleted') {
+        service.removeChannel(change.id);
+        void service.forget(change.id).catch((error: unknown) => {
+          this.app.container
+            .resolve(loggingToken)
+            .getLogger('teams')
+            .warn(
+              { connectionId: change.id, error: String(error) },
+              'The channels of a deleted connection could not be removed.',
+            );
+        });
+      }
     });
   }
 

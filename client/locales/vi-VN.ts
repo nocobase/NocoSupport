@@ -1886,6 +1886,7 @@ const viVN: AppResource = {
       agentDisabled: 'Agent đã bị tắt.',
       skillMissing: 'Thiếu một tệp kỹ năng. Hãy kiểm tra bản triển khai.',
       ticketGone: 'Ticket đã bị xóa.',
+      notNeeded: 'Không còn cần thiết.',
       ticketMerged: 'Ticket đã được gộp vào ticket khác.',
       noAccess:
         'Người mà Agent đọc thay không xem được ticket này, nên ticket không được đọc.',

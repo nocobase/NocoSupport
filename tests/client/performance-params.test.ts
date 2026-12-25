@@ -41,11 +41,22 @@ it('covers every dynamic application and plugin page with a parameter or a reaso
     'connections',
     'apikey',
     'apiKeySystemKeys',
+    'approvalFlowDocuments',
+    'authorizationDefaultAccessRules',
   ])
     entities[table] = [{ id: table }];
-  const { params, missing } = routeParams(entities, 'admin', 'skill');
+  entities.messagingChats[0].platform = 'discord';
+  entities.authorizationDefaultAccessRules[0].key = 'rule';
+  const { params, missing, routeBindings } = routeParams(
+    entities,
+    'admin',
+    'skill',
+    { version: '1', portalTicketId: 'portal-ticket' },
+  );
   const names = new Set<string>();
+  const routeNames = new Map<string, string>();
   function visit(route: AppClientRegisteredRoute) {
+    routeNames.set(route.id, route.path);
     for (const [, name] of route.path.matchAll(/:(\w+)/g)) names.add(name);
     route.children?.forEach(visit);
   }
@@ -54,5 +65,18 @@ it('covers every dynamic application and plugin page with a parameter or a reaso
     [...names].filter(
       (name) => !Object.hasOwn(params, name) && !Object.hasOwn(missing, name),
     ),
+  ).toEqual([]);
+  // A binding to a route that is gone, or to a parameter it does not take, would go unnoticed by the collector.
+  for (const [id, bound] of Object.entries(routeBindings)) {
+    const path = routeNames.get(id);
+    expect(path, `${id} is a route`).toBeDefined();
+    const taken = [...path!.matchAll(/:(\w+)/g)].map(([, name]) => name);
+    expect(
+      Object.keys(bound).filter((name) => !taken.includes(name)),
+      `${id} takes them`,
+    ).toEqual([]);
+  }
+  expect(
+    Object.keys(missing).filter((name) => Object.hasOwn(params, name)),
   ).toEqual([]);
 });

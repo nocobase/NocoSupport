@@ -576,10 +576,34 @@ function CompanyServiceForm({
           <UnknownOutcome
             outcome={outcome}
             onResend={(input) => void resend(input)}
-            check={async () => {
+            check={async (original) => {
               reloadServices();
               reloadCompany();
-              return 'unclear';
+              if (!original) return 'unclear';
+              const { input } = original;
+              if (record) {
+                const { data } = await api.request<{ data: CompanyService }>({
+                  path: `companyServices/${encodeURIComponent(record.id)}`,
+                });
+                if (data.version === input.version) return 'notFound';
+                return (input.serviceId ?? data.serviceId) === data.serviceId &&
+                  (input.startDate ?? data.startDate) === data.startDate &&
+                  (input.endDate ?? data.endDate) === data.endDate
+                  ? 'found'
+                  : 'unclear';
+              }
+              const { data } = await api.request<{ data: CompanyService[] }>({
+                path: `companies/${encodeURIComponent(company.id)}/services`,
+              });
+              // Terms of one service never overlap, so this one is there or it is not.
+              return data.some(
+                (term) =>
+                  term.serviceId === input.serviceId &&
+                  term.startDate === input.startDate &&
+                  term.endDate === input.endDate,
+              )
+                ? 'found'
+                : 'notFound';
             }}
             onReleased={(result) => {
               // The person saw it on the company's Services tab: the dialog's work is done.

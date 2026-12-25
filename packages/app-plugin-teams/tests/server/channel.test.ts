@@ -304,3 +304,31 @@ test('a mention is stored under the connection, its channel remembered, and a re
     }),
   ).resolves.toBe(false);
 });
+
+test('a deleted connection leaves none of its channels behind, and another keeps its own', async ({
+  database,
+}) => {
+  const { service } = setup(database);
+  const root = database.connection();
+  const now = new Date();
+  for (const connectionId of ['c-1', 'c-2'])
+    await root.query
+      .insertInto('teamsChannels')
+      .values({
+        id: `row-${connectionId}`,
+        connectionId,
+        chatId: CHANNEL,
+        serviceUrl: microsoft.serviceUrl,
+        teamId: TEAM,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .execute();
+  service.channel('c-1');
+  service.removeChannel('c-1');
+  await service.forget('c-1');
+  expect(service.channels()).toEqual([]);
+  await expect(
+    root.query.selectFrom('teamsChannels').select('connectionId').execute(),
+  ).resolves.toEqual([{ connectionId: 'c-2' }]);
+});

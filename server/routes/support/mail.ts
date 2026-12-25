@@ -77,6 +77,7 @@ import {
   Page,
   PageSize,
   type Condition,
+  onDuplicate,
 } from './shared.js';
 import { IdempotencyHeader } from './ticket-schemas.js';
 import {
@@ -876,7 +877,12 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
                   });
               return saved.record;
             },
-          });
+          }).catch(
+            // Someone set the same account up as a mailbox at the same time.
+            onDuplicate(() =>
+              mailError('MAIL_ADDRESS_TAKEN', 'ALREADY_EXISTS'),
+            ),
+          );
           if (!result.replayed && result.data.enabled)
             await service().syncMailboxIdentity(str(result.data.id));
           return c.json({ data: mailboxView(result.data) });
@@ -1082,9 +1088,12 @@ export const supportMailRoutes: AppApiRouteContribution<Application> =
             action === 'retry'
               ? 'retrySupportMailboxSyncRun'
               : 'cancelSupportMailboxSyncRun',
+          description:
+            'Refused as it stands (400) with Mail’s reason: `MAIL_SYNC_RUN_STATE_INVALID` for a run this does not apply to, `MAIL_ACCOUNT_INACTIVE`, `MAIL_ACCOUNT_REMOVING` or `MAIL_INITIAL_SYNC_REQUIRED`.',
           responses: {
             '204': emptyResponse('Done.'),
             ...apiErrorResponses,
+            '400': apiErrorResponse(400),
             '404': apiErrorResponse(404),
           },
         }),

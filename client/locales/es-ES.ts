@@ -1920,6 +1920,7 @@ const esES: AppResource = {
       agentDisabled: 'El agente se desactivó.',
       skillMissing: 'Falta un archivo de habilidad. Revisa el despliegue.',
       ticketGone: 'El ticket se eliminó.',
+      notNeeded: 'Ya no era necesaria.',
       ticketMerged: 'El ticket se fusionó con otro.',
       noAccess:
         'La identidad con la que lee no puede ver este ticket, así que no se leyó.',

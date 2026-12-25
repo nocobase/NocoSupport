@@ -22,6 +22,7 @@ export { discordInternalToken } from '../internal.js';
 
 export class DiscordProvider extends ServiceProvider<AppPluginApplication> {
   public readonly name: string = '@nocobase/app-plugin-discord';
+  private unsubscribe: (() => void) | undefined;
 
   public override register(): void {
     const { container, config } = this.app;
@@ -65,13 +66,18 @@ export class DiscordProvider extends ServiceProvider<AppPluginApplication> {
   public override async start(): Promise<void> {
     // Every Discord connection's channel is added, so what waits in a disabled one is kept and sent once it is on.
     const service = this.app.container.resolve(discordInternalToken);
-    for (const connection of await this.app.container
-      .resolve(connectionsToken)
-      .list(DISCORD_PLATFORM))
+    const connections = this.app.container.resolve(connectionsToken);
+    for (const connection of await connections.list(DISCORD_PLATFORM))
       service.channel(connection.id);
+    this.unsubscribe = connections.onChange((change) => {
+      if (change.platform === DISCORD_PLATFORM && change.type === 'deleted')
+        service.removeChannel(change.id);
+    });
   }
 
   public override shutdown(): Promise<void> {
+    this.unsubscribe?.();
+    this.unsubscribe = undefined;
     this.app.container.resolveIfCreated(discordInternalToken)?.disconnectAll();
     return Promise.resolve();
   }

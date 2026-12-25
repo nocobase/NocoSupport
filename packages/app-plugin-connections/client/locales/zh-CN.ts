@@ -76,6 +76,7 @@ const zhCN: ConnectionsResource = {
     invalidSettings: '部分设置无效。',
     secretsNotConfigured: '服务器未配置密钥（SECRETS_KEYS），无法保存凭据。',
     secretUnavailable: '已保存的凭据无法用当前密钥解开，请重新填写。',
+    secretsRequired: '已保存的凭据属于原来的地址，请为新地址重新填写。',
   },
   secret: {
     cleared: '将被清除',

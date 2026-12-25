@@ -153,7 +153,7 @@ function EditionBadge({
 }
 
 const FOOTER_LINK =
-  'rounded-sm text-sidebar-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-sidebar-ring';
+  'rounded-sm text-sidebar-foreground outline-none transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-sidebar-ring';
 
 const brandLink = (
   <a

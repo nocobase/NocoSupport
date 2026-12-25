@@ -132,6 +132,27 @@ test('a server works at once, as Mail reads it, and changes apply without a rest
   // A second server on the same host gets its own provider name.
   const second = await send(admin, 'POST', '/supportMailServers', input);
   expect(second.body.data.key).toBe('imap-example-test-2');
+  // So does one saved on another node, which this one's configuration does not hold yet.
+  const connection = testApp.application.container
+    .resolve(databaseManagerToken)
+    .connection();
+  const row = await connection.query
+    .selectFrom('supportMailServers')
+    .selectAll()
+    .where('id', '=', second.body.data.id as string)
+    .executeTakeFirst();
+  await connection.query
+    .insertInto('supportMailServers')
+    .values({ ...row, id: randomUUID(), key: 'imap-example-test-3' })
+    .execute();
+  const third = await send(admin, 'POST', '/supportMailServers', input);
+  expect(third.status).toBe(200);
+  expect(third.body.data.key).toBe('imap-example-test-4');
+  await remove(admin, third.body.data.id);
+  await connection.query
+    .deleteFrom('supportMailServers')
+    .where('key', '=', 'imap-example-test-3')
+    .execute();
 
   const changed = await send(admin, 'PUT', `/supportMailServers/${id}`, {
     ...input,

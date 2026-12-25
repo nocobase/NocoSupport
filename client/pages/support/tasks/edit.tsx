@@ -22,6 +22,8 @@ import {
   TICKET_TITLE_MAX,
 } from '../name-width.js';
 import { changedRecord, statusOf, violatedFields } from '../errors.js';
+import { SessionExpiredAlert } from '#components/session-expired-alert';
+
 import { LoadError } from '../load-error.js';
 import { RequiredMark } from '../required-mark.js';
 import { FormSkeleton } from '../skeletons.js';
@@ -260,9 +262,11 @@ function EditForm({
       } else
         setErrors({
           root:
-            statusOf(error) === 403
-              ? t('support.saveError.forbidden')
-              : t('supportEdit.saveFailed'),
+            statusOf(error) === 401
+              ? 'sessionExpired'
+              : statusOf(error) === 403
+                ? t('support.saveError.forbidden')
+                : t('supportEdit.saveFailed'),
         });
     } finally {
       onSubmittingChange(false);
@@ -312,6 +316,8 @@ function EditForm({
               </Button>
             </AlertAction>
           </Alert>
+        ) : errors.root === 'sessionExpired' ? (
+          <SessionExpiredAlert inline />
         ) : errors.root ? (
           <Alert variant='destructive'>
             <AlertDescription>{errors.root}</AlertDescription>

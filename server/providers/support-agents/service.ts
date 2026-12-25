@@ -8,7 +8,11 @@ import {
 import type { AppAuthorization } from '@nocobase/app-plugin-authorization/server';
 import type { Agents } from '@nocobase/app-plugin-agents/server/tokens';
 import type { Knowledge } from '@nocobase/app-plugin-knowledge/server/tokens';
-import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import {
+  isUniqueConstraintViolation,
+  type DatabaseConnection,
+  type DatabaseManager,
+} from '@nocobase/db';
 
 import {
   answeredByAPerson,
@@ -587,6 +591,8 @@ export class SupportAgentService {
         values.background,
       );
       if (!work) return await this.finish(id, 'skipped', 'ticketGone');
+      if (typeof work === 'string')
+        return await this.finish(id, 'skipped', work);
       await this.root()
         .query.updateTable('supportAgentRuns')
         .set({
@@ -788,26 +794,31 @@ export class SupportAgentService {
     const same = (words: string) => words.replace(/\s+/gu, ' ').trim();
     if (same(translated.text) === same(input.text))
       return { ...translated, kept: false, unchanged: true };
-    await this.root().transaction(async (tx) => {
-      await tx.query
-        .deleteFrom('supportTextTranslations')
-        .where('ticketId', '=', input.ticketId)
-        .where('textHash', '=', textHash)
-        .where('targetLanguage', '=', input.target)
-        .execute();
-      await tx.query
-        .insertInto('supportTextTranslations')
-        .values({
-          id: sortableId(),
-          ticketId: input.ticketId,
-          textHash,
-          targetLanguage: input.target,
-          text: translated.text,
-          runId: translated.runId,
-          createdAt: new Date(),
-        })
-        .execute();
-    });
+    await this.root()
+      .transaction(async (tx) => {
+        await tx.query
+          .deleteFrom('supportTextTranslations')
+          .where('ticketId', '=', input.ticketId)
+          .where('textHash', '=', textHash)
+          .where('targetLanguage', '=', input.target)
+          .execute();
+        await tx.query
+          .insertInto('supportTextTranslations')
+          .values({
+            id: sortableId(),
+            ticketId: input.ticketId,
+            textHash,
+            targetLanguage: input.target,
+            text: translated.text,
+            runId: translated.runId,
+            createdAt: new Date(),
+          })
+          .execute();
+      })
+      .catch((error: unknown) => {
+        // Another reader kept the same words first: theirs stand, and this one has its own to read.
+        if (!isUniqueConstraintViolation(error)) throw error;
+      });
     return { ...translated, kept: false };
   }
 
@@ -1073,22 +1084,33 @@ export class SupportAgentService {
     };
   }
 
-  /** What a capability asks the model, and what it does with the answer. Null when there is nothing left to do. */
+  /**
+   * What a capability asks the model, and what it does with the answer. Null when its ticket is gone; the reason, as the
+   * run keeps it, when there is nothing left to do for another.
+   */
   private async prepare(
     run: Row,
     model: { readonly modelService: string; readonly model: string },
     team: string,
     trace: AgentTrace,
     background: string,
-  ): Promise<{
-    readonly system?: string;
-    readonly prompt: string;
-    readonly skillVersion: string;
-    readonly sourceEntryId?: string | null;
-    readonly finish?: (tx: DatabaseConnection, text: string) => Promise<void>;
-    /** Settled without asking a model. */
-    readonly answered?: (tx: DatabaseConnection) => Promise<void>;
-  } | null> {
+  ): Promise<
+    | {
+        readonly system?: string;
+        readonly prompt: string;
+        readonly skillVersion: string;
+        readonly sourceEntryId?: string | null;
+        readonly finish?: (
+          tx: DatabaseConnection,
+          text: string,
+        ) => Promise<void>;
+        /** Settled without asking a model. */
+        readonly answered?: (tx: DatabaseConnection) => Promise<void>;
+      }
+    | 'agentDisabled'
+    | 'notNeeded'
+    | null
+  > {
     const skillOf = async (name: ShippedSkill) => {
       const skill = await this.skill(name);
       Object.assign(trace.instruction, {
@@ -1136,7 +1158,7 @@ export class SupportAgentService {
       run.capability === 'translateAck' ||
       run.capability === 'gapAdvice'
     )
-      return null;
+      return 'notNeeded';
     if (run.capability === 'translate') {
       // Into the language the colleague chose, else the team's.
       const target = str(run.targetLanguage) || team;
@@ -1225,12 +1247,12 @@ export class SupportAgentService {
     }
     // A summary no longer has a run of its own: the next step writes where the ticket stands in the same answer. One
     // still queued from before is not carried out.
-    if (run.capability === 'summary') return null;
+    if (run.capability === 'summary') return 'notNeeded';
     if (run.capability === 'reply') {
       const { customerAgent: mode, customerTrust } = (
         await readSetting(this.root(), 'agent')
       ).values;
-      if (mode === 'off') return null;
+      if (mode === 'off') return 'agentDisabled';
       const skill = await skillOf('auto-reply');
       const subject = await customerSubject(this.root(), ticketId);
       if (!subject) return null;
@@ -1460,7 +1482,7 @@ export class SupportAgentService {
     }
     if (run.capability === 'grouping') {
       // A run over every open ticket at once, queued before each ticket looked for its own: not carried out.
-      if (!ticketId) return null;
+      if (!ticketId) return 'notNeeded';
       const skill = await skillOf('ticket-grouping');
       const subject = await similarSubject(this.root(), ticketId, new Date());
       const finish =
@@ -1771,7 +1793,7 @@ export class SupportAgentService {
       const occasion = prepared
         ? await settledFor(this.root(), ticketId)
         : null;
-      if (prepared && !occasion) return null;
+      if (prepared && !occasion) return 'notNeeded';
       const looked = await this.gateway().generate({
         ...queryRequest(subject.ticket, {
           background,
@@ -1915,7 +1937,8 @@ export class SupportAgentService {
         },
       };
     }
-    return null;
+    // A capability this version does not know.
+    return 'notNeeded';
   }
 
   /**

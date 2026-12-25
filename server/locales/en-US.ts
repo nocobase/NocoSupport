@@ -13,7 +13,7 @@ const enUS = {
     reminders: {
       title: 'Support reminders',
       description:
-        'Every five minutes: tells ticket owners of SLA warnings and breaches, task owners of tasks due within 24 hours and company owners of services ending within 30 days, each once, retries inbox notifications that failed, and posts SLA breaches and unassigned tickets to the chat channels of the channel notification rules.',
+        'Every five minutes: tells ticket owners once of SLA warnings and breaches and of tickets whose customer has not answered for days, retries inbox notifications that failed, and posts SLA breaches and unassigned tickets to the chat channels of the channel notification rules.',
     },
     fileCleanup: {
       title: 'Attachment cleanup',

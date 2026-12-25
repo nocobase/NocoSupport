@@ -1151,7 +1151,7 @@ function ComposerBox({ model }: { model: ReturnType<typeof useComposer> }) {
       {/* Said before sending, rather than told the customer afterwards: what a chat does not take stays here, and the
               customer sees the words and a count of what did not come. */}
       {mode === 'reply' && pending.items.length > 0 ? (
-        <ChatFileHints source={ticket.source} items={pending.items} />
+        <ChatFileHints source={throughSource} items={pending.items} />
       ) : null}
     </div>
   );

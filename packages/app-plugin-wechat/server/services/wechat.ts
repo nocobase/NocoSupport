@@ -15,6 +15,7 @@ import { z } from 'zod';
 import {
   openCallback,
   verifyAddress,
+  WECHAT_CURSORS,
   WECHAT_PLATFORM,
   WechatChannel,
   type WechatSignedQuery,
@@ -96,6 +97,15 @@ export class DefaultWechatService implements WechatService {
     readonly appSecret: string;
   }): Promise<void> {
     await this.gatewayFor({ connectionId: null, ...input }).signIn(true);
+  }
+
+  /** Removes what is kept of a deleted connection's cursors. */
+  async forget(connectionId: string): Promise<void> {
+    await this.deps.database
+      .connection()
+      .query.deleteFrom(WECHAT_CURSORS)
+      .where('connectionId', '=', connectionId)
+      .execute();
   }
 
   removeChannel(connectionId: string): void {

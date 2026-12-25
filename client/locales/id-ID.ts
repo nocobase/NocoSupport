@@ -1905,6 +1905,7 @@ const idID: AppResource = {
       agentDisabled: 'Agent dinonaktifkan.',
       skillMissing: 'Berkas keterampilan tidak ada. Periksa deployment.',
       ticketGone: 'Tiket sudah dihapus.',
+      notNeeded: 'Sudah tidak diperlukan.',
       ticketMerged: 'Tiket digabungkan ke tiket lain.',
       noAccess:
         'Akun yang dipakai untuk membaca tidak dapat melihat tiket ini, jadi tiket tidak dibaca.',

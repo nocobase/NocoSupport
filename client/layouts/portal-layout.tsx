@@ -14,6 +14,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { Outlet, useNavigate } from 'react-router';
@@ -194,14 +195,17 @@ function PortalAccountMenu({
   );
 }
 
-/** Signing out as the staff account menu does: a failure is a toast, success refreshes the session. */
+/** Signing out as the staff account menu does: a failure is a toast; once confirmed, nobody is signed in here. */
 function useSignOut(): { readonly pending: boolean; readonly run: () => void } {
   const { t } = useTranslation();
   const toaster = useToaster();
-  const { client, refresh } = useAuthentication();
+  const { client, signedOut } = useAuthentication();
+  const pendingRef = useRef(false);
   const resolveError = useAuthenticationErrorResolver();
   const [pending, setPending] = useState(false);
   const run = (): void => {
+    if (pendingRef.current) return;
+    pendingRef.current = true;
     void (async () => {
       setPending(true);
       try {
@@ -216,7 +220,7 @@ function useSignOut(): { readonly pending: boolean; readonly run: () => void } {
           });
           return;
         }
-        await refresh();
+        signedOut();
       } catch (error) {
         toaster.show({
           type: 'error',
@@ -224,6 +228,7 @@ function useSignOut(): { readonly pending: boolean; readonly run: () => void } {
             resolveError(error)?.message ?? t('portal.account.signOutFailed'),
         });
       } finally {
+        pendingRef.current = false;
         setPending(false);
       }
     })();

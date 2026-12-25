@@ -76,6 +76,7 @@ const zhTW: ConnectionsResource = {
     invalidSettings: '部分設定無效。',
     secretsNotConfigured: '伺服器未設定金鑰（SECRETS_KEYS），無法儲存憑證。',
     secretUnavailable: '已儲存的憑證無法以目前金鑰解開，請重新輸入。',
+    secretsRequired: '已儲存的憑證屬於原來的位址，請為新位址重新輸入。',
   },
   secret: {
     cleared: '將被清除',

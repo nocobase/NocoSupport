@@ -83,6 +83,7 @@ const koKR: ConnectionsResource = {
       '서버에 비밀 키(SECRETS_KEYS)가 설정되지 않아 자격 증명을 저장할 수 없습니다.',
     secretUnavailable:
       '저장된 자격 증명을 현재 설정된 키로 열 수 없습니다. 다시 입력하세요.',
+    secretsRequired: '저장된 자격 증명은 이전 주소의 것입니다. 새 주소용으로 다시 입력하세요.',
   },
   secret: {
     cleared: '삭제 예정',

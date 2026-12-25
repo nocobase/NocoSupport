@@ -7,7 +7,7 @@ import { Link, Outlet, useLocation, useOutletContext } from 'react-router';
 
 import { DataTable } from '#components/data-table';
 import { cn } from 'cn';
-import { QuickCreateService } from '../../company-services/quick-create.js';
+import { QuickCreateService } from '../../company-services/quick-create-opener.js';
 import { DataTableColumnHeader } from '#components/data-table/column-header';
 import { RowActions } from '#components/row-actions';
 import {

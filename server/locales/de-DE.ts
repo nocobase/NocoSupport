@@ -11,7 +11,7 @@ const deDE: AppServerResource = {
     reminders: {
       title: 'Support-Erinnerungen',
       description:
-        'Alle fünf Minuten: informiert je einmal die Zuständigen der Tickets über SLA-Warnungen und -Verletzungen, die Zuständigen der Aufgaben über solche, die innerhalb von 24 Stunden fällig sind, und die Zuständigen der Unternehmen über Leistungen, die innerhalb von 30 Tagen enden; versucht fehlgeschlagene Posteingangsbenachrichtigungen erneut und postet Tickets mit SLA-Verletzung und nicht zugewiesene Tickets in die Chatkanäle der Benachrichtigungsregeln.',
+        'Alle fünf Minuten: informiert die Zuständigen der Tickets je einmal über SLA-Warnungen und -Verletzungen sowie über Tickets, deren Kunde seit Tagen nicht geantwortet hat; versucht fehlgeschlagene Posteingangsbenachrichtigungen erneut und postet Tickets mit SLA-Verletzung und nicht zugewiesene Tickets in die Chatkanäle der Benachrichtigungsregeln.',
     },
     fileCleanup: {
       title: 'Anhänge bereinigen',

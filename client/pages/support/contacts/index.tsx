@@ -45,7 +45,7 @@ import { cn } from 'cn';
 
 import { DeleteDialog, type DeleteTarget } from '../delete-dialog.js';
 import { CustomersHeader } from '../customers-header.js';
-import { QuickCreateContact } from './quick-create.js';
+import { QuickCreateContact } from './quick-create-opener.js';
 import { LoadError } from '../load-error.js';
 import { companyMark } from '../option-marks.js';
 import { ROW_STACK } from '../list-row-styles.js';

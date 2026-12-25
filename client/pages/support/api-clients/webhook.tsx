@@ -3,7 +3,7 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
 import { RefreshCwIcon } from 'lucide-react';
-import { type ReactElement, useEffect, useState } from 'react';
+import { type ReactElement, useEffect, useRef, useState } from 'react';
 import { useOutletContext, useParams } from 'react-router';
 
 import { DataTable } from '#components/data-table';
@@ -87,8 +87,9 @@ const ERROR_KEYS = new Set([
 export default function ApiClientWebhookPage(): ReactElement {
   const { t } = useTranslation();
   const { clientId = '' } = useParams();
-  const { clients } = useOutletContext<ApiClientsOutletContext>();
+  const { clients, reload } = useOutletContext<ApiClientsOutletContext>();
   const client = clients?.find(({ id }) => id === clientId);
+  const busyRef = useRef(false);
   return (
     <RouteDialog
       title={
@@ -97,9 +98,22 @@ export default function ApiClientWebhookPage(): ReactElement {
           : t('apiClients.webhook.menu')
       }
       className='sm:max-w-3xl'
+      // A new secret shows here once: the dialog stays until the save answered.
+      beforeClose={() => !busyRef.current}
       footer={<CloseButton />}
     >
-      {client ? <WebhookPanel client={client} /> : <TableSkeleton />}
+      {client ? (
+        <WebhookPanel
+          client={client}
+          onBusy={(busy) => {
+            busyRef.current = busy;
+          }}
+        />
+      ) : clients ? (
+        <LoadError error={undefined} notFound onRetry={reload} />
+      ) : (
+        <TableSkeleton />
+      )}
     </RouteDialog>
   );
 }
@@ -116,8 +130,10 @@ function CloseButton(): ReactElement {
 
 function WebhookPanel({
   client,
+  onBusy,
 }: {
   readonly client: ApiClient;
+  readonly onBusy: (busy: boolean) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -150,6 +166,10 @@ function WebhookPanel({
   }>({});
   const [secret, setSecret] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const markBusy = (value: boolean): void => {
+    setBusy(value);
+    onBusy(value);
+  };
   const [confirming, setConfirming] = useState<'rotate' | 'remove' | null>(
     null,
   );
@@ -167,7 +187,7 @@ function WebhookPanel({
       return;
     }
     setErrors({});
-    setBusy(true);
+    markBusy(true);
     try {
       const result = await api.request<{ data: IssuedApiClient }>({
         path: `${path}/webhook`,
@@ -193,12 +213,12 @@ function WebhookPanel({
                 : t('supportEdit.saveFailed'),
         });
     } finally {
-      setBusy(false);
+      markBusy(false);
     }
   }
 
   async function sendTest(): Promise<void> {
-    setBusy(true);
+    markBusy(true);
     try {
       const { data } = await api.request<{
         data: {
@@ -227,14 +247,14 @@ function WebhookPanel({
     } catch {
       toaster.show({ type: 'error', title: t('supportEdit.saveFailed') });
     } finally {
-      setBusy(false);
+      markBusy(false);
       setLogRevision((current) => current + 1);
       reload();
     }
   }
 
   async function confirm(kind: 'rotate' | 'remove'): Promise<void> {
-    setBusy(true);
+    markBusy(true);
     try {
       if (kind === 'rotate') {
         const result = await api.request<{ data: IssuedApiClient }>({
@@ -258,7 +278,7 @@ function WebhookPanel({
     } catch {
       toaster.show({ type: 'error', title: t('supportEdit.saveFailed') });
     } finally {
-      setBusy(false);
+      markBusy(false);
       setLogRevision((current) => current + 1);
       reload();
     }
