@@ -355,9 +355,8 @@ export interface DemoImportContext {
   readonly issueConnectionId?: (platform: string) => string | null;
   /**
    * The version this installation runs of the summary skill (`ticket-brief`) when nobody has edited it, else null. The
-   * story's summaries were written by runs of the shipped skill, so they are recorded as of this version: under the
-   * number they were recorded with, an installation whose library has moved on would read them all as out of date
-   * and write each again when it is opened. Absent or null, the recorded number stands.
+   * story's summaries were written by runs of the shipped skill, so they are recorded as of this version, one the
+   * installation's library has. Absent or null, the recorded number stands.
    */
   readonly briefSkillVersion?: () => Promise<string | null>;
   /**

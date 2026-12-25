@@ -334,11 +334,6 @@ export class SupportAgentService {
     for (const announce of this.announcers) announce(ticketId);
   }
 
-  /** The version of a skill a run would follow now, to tell what an older one wrote. */
-  async skillVersion(name: ShippedSkill): Promise<string> {
-    return (await this.skill(name)).version;
-  }
-
   /** The version this installation runs of a shipped skill when nobody has edited it (`shippedVersion`), else null. */
   shippedSkillVersion(name: ShippedSkill): Promise<string | null> {
     return shippedVersion(name, {
@@ -876,12 +871,7 @@ export class SupportAgentService {
       })
       .execute();
     try {
-      const subject = await draftSubject(
-        this.root(),
-        str(gap.ticketId),
-        true,
-        this.skills(),
-      );
+      const subject = await draftSubject(this.root(), str(gap.ticketId), true);
       // The ticket is gone: the gap is still a question, answered from the sources alone.
       const ticket = subject?.ticket ?? JSON.stringify(null);
       const question = str(gap.question);
@@ -1600,12 +1590,7 @@ export class SupportAgentService {
         if (!exists) return null;
         throw new ReaderCannotSee();
       }
-      const subject = await draftSubject(
-        this.root(),
-        ticketId,
-        true,
-        this.skills(),
-      );
+      const subject = await draftSubject(this.root(), ticketId, true);
       if (!subject) return null;
       readEntries(subject.traceEntries, subject.traceEntryCharacters);
       let material = await investigationMaterial(
@@ -1775,12 +1760,7 @@ export class SupportAgentService {
     }
     if (run.capability === 'draft') {
       const skill = await skillOf('reply-draft');
-      const subject = await draftSubject(
-        this.root(),
-        ticketId,
-        true,
-        this.skills(),
-      );
+      const subject = await draftSubject(this.root(), ticketId, true);
       if (!subject) return null;
       if ('traceEntries' in subject && Array.isArray(subject.traceEntries))
         readEntries(

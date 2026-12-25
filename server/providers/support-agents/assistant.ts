@@ -184,7 +184,6 @@ export function configureAssistant(
                 content: entry.content,
                 action: entry.action,
               })),
-              skills(),
             ),
             number: ticket.number,
             title: ticket.title,

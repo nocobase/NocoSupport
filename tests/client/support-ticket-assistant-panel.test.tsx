@@ -14,7 +14,16 @@ import type { TicketDetail } from '../../client/pages/support/tickets/types.js';
 import { renderSupport } from '../helpers/support-client.js';
 import { hintOf } from '../helpers/hint.js';
 
-afterEach(cleanup);
+const demoMode = vi.hoisted(() => ({ on: false }));
+vi.mock('@nocobase/app-plugin-demo-mode/client', async (original) => ({
+  ...(await original<object>()),
+  useDemoMode: () => demoMode.on,
+}));
+
+afterEach(() => {
+  cleanup();
+  demoMode.on = false;
+});
 
 const copy = enUS.ticketAgent;
 
@@ -270,6 +279,30 @@ it('shows the summary and asks once for it and the next step together when eithe
   const done = apiFor({ summary: { state: 'needed', text: null } });
   render(done);
   await waitFor(() => expect(asks(done)).toHaveLength(1));
+});
+
+it('asks for nothing by itself on a public demo, which would refuse it, and still asks by hand', async () => {
+  demoMode.on = true;
+  const api = apiFor({
+    summary: { state: 'needed', text: 'Old summary.' },
+    nextStep: { state: 'needed', at: null, actions: [] },
+  });
+  render(api);
+  expect(await screen.findByText('Old summary.')).toBeTruthy();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(asks(api)).toHaveLength(0);
+  // Nothing is on its way, so nothing says it is being written.
+  expect(
+    screen.queryByRole('button', { name: copy.summaryUpdating }),
+  ).toBeNull();
+  expect(screen.getByRole('button', { name: copy.summaryAgain })).toBeTruthy();
+  cleanup();
+  const failed = apiFor({ summary: { state: 'failed', text: null } });
+  render(failed);
+  await userEvent
+    .setup()
+    .click(await screen.findByRole('button', { name: copy.retry }));
+  await waitFor(() => expect(asks(failed)).toHaveLength(1));
 });
 
 it('says the next step in the summary alone, showing none of the actions an earlier run left', async () => {

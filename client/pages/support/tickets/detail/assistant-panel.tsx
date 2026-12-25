@@ -1,5 +1,6 @@
 import { useTicketInsights } from './ticket-insights.js';
 import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useDemoMode } from '@nocobase/app-plugin-demo-mode/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { RefreshCwIcon, SparklesIcon } from 'lucide-react';
 import {
@@ -294,8 +295,11 @@ export function TicketAssistantPanel({
   // Merged into another, it is worked on there: what the agents said of it stays to read, and nothing more is asked of
   // them here (the server starts no run on it either).
   const merged = Boolean(ticket.mergedIntoId);
+  // Nor by itself on a public demo (Demo Mode), which refuses the run and tells the visitor a change was refused when
+  // they only opened the page: a wide queue opens its first ticket at once. Asking by hand still says so.
+  const demo = useDemoMode();
   const wanting =
-    !merged && (summaryState === 'needed' || stepState === 'needed');
+    !merged && !demo && (summaryState === 'needed' || stepState === 'needed');
   useEffect(() => {
     if (!wanting || askedRef.current === askKey) return;
     askedRef.current = askKey;
@@ -406,7 +410,10 @@ function SummaryCard({
   const { t } = useTranslation();
   const format = useTicketFormat();
   const summaryState = insights.summary.state;
-  const updating = summaryState === 'pending' || summaryState === 'needed';
+  // Wanted, it is asked for the moment the page reads it, but not on a public demo, where nothing is on its way.
+  const demo = useDemoMode();
+  const updating =
+    summaryState === 'pending' || (summaryState === 'needed' && !demo);
 
   const renderRefresh = () => (
     <>
@@ -416,6 +423,7 @@ function SummaryCard({
       !merged &&
       (summaryState === 'ready' ||
         summaryState === 'failed' ||
+        summaryState === 'needed' ||
         updating ||
         insights.summary.stale) ? (
         <Tooltip>

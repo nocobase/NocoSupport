@@ -340,7 +340,6 @@ export function registerInsights({
   root,
   authenticate,
   authorization,
-  service,
 }: AgentContext) {
   const { groupsOf, maybeSameOf } = ticketGroups(root);
   routes.get(
@@ -370,16 +369,7 @@ export function registerInsights({
       const works = await agentWorking(root(), values);
       const [summary, triage, reply, investigation] = await Promise.all([
         // The next step's run writes the summary too: one skill, under one switch.
-        service()
-          .skillVersion('ticket-brief')
-          .then((version) =>
-            summaryOf(
-              root(),
-              ticket,
-              works && values.nextStep === 'on',
-              version,
-            ),
-          ),
+        summaryOf(root(), ticket, works && values.nextStep === 'on'),
         root()
           .query.selectFrom('supportAgentRuns')
           .select('id')
@@ -413,7 +403,6 @@ export function registerInsights({
         root(),
         ticket,
         works && values.nextStep === 'on',
-        await service().skillVersion('ticket-brief'),
       );
       const readReply = async () => {
         const replyResult = agentRunResult(reply?.result);

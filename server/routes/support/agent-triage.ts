@@ -189,10 +189,9 @@ export function registerTriage({
       const on =
         (await agentWorking(root(), setting.values)) &&
         setting.values.nextStep === 'on';
-      const version = await service().skillVersion('ticket-brief');
       const [step, summary] = await Promise.all([
-        nextStepOf(root(), ticket, on, version),
-        summaryOf(root(), ticket, on, version),
+        nextStepOf(root(), ticket, on),
+        summaryOf(root(), ticket, on),
       ]);
       // An unfinished ticket is asked for by its next step, which brings the summary with it. A finished one has no
       // next step: it is asked for by its summary alone.

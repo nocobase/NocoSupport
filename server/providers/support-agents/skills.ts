@@ -283,7 +283,7 @@ export async function readSkills(
 /**
  * The version an installation runs of a shipped skill when what it runs is what shipped, as a run's `skillVersion`
  * names it; null when somebody has edited it. For what was recorded from a run of the shipped skill elsewhere (the demo's
- * summaries), so it reads as written with the method this installation follows rather than out of date by its number.
+ * summaries), so its process names a version this installation has.
  */
 export async function shippedVersion(
   name: ShippedSkill,

@@ -30,7 +30,6 @@ import {
 } from '../../support/ai-state.js';
 import { languageName } from '../../support/languages.js';
 import { AI_STATE_RULES, backgroundContext } from './request-system.js';
-import type { SkillLibrary } from './skills.js';
 import type { SolvedTicket } from './solved-before.js';
 import { conversationOf, exchangeOf, settledText } from './summary.js';
 import { InvalidModelOutput, jsonOf } from './triage.js';
@@ -134,7 +133,6 @@ export async function draftSubject(
   connection: DatabaseConnection,
   ticketId: string,
   withState = false,
-  skills?: SkillLibrary,
   forCustomer = false,
 ): Promise<{
   readonly ticket: string;
@@ -168,7 +166,7 @@ export async function draftSubject(
     ? await exchangeOf(connection, ticketId)
     : await conversationOf(connection, ticketId, withState);
   const aiState = withState
-    ? await ticketAiStateOf(connection, ticket, entries, skills)
+    ? await ticketAiStateOf(connection, ticket, entries)
     : undefined;
   // Of the notes earlier investigations left, only the latest is read: it is the look a new one builds on, and the
   // older ones would take the room of what was said and carry over what it already dropped.
@@ -259,7 +257,7 @@ export async function draftSubject(
 export const customerSubject = (
   connection: DatabaseConnection,
   ticketId: string,
-) => draftSubject(connection, ticketId, false, undefined, true);
+) => draftSubject(connection, ticketId, false, true);
 
 export function queryRequest(
   ticket: string,

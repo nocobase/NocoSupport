@@ -1064,7 +1064,7 @@ test('a linked task done makes the summary out of date, and the next one reads w
   expect(read).toContain('was done');
 });
 
-test('a summary written to an older skill is out of date, and anyone may have it written again', async ({
+test('a changed skill leaves a summary up to date until the ticket moves, and anyone may have it written again', async ({
   app,
   testApp,
 }) => {
@@ -1094,7 +1094,7 @@ test('a summary written to an older skill is out of date, and anyone may have it
     }),
   );
 
-  // Someone changes how it is written: what is there is out of date, and still shows meanwhile.
+  // Someone changes how it is written: what is there stands, since the ticket has not moved.
   const library = app.container.resolve(agentsToken).skills;
   const skill = (await library.list()).find(
     (one) => one.slug === 'ticket-brief',
@@ -1106,7 +1106,26 @@ test('a summary written to an older skill is out of date, and anyone may have it
     expectedRevision: current.version,
   });
   expect(await insightsOf(agent, ticketId)).toMatchObject({
-    summary: { state: 'needed', text: '配置待恢复。' },
+    summary: { state: 'ready', stale: false, text: '配置待恢复。' },
+    nextStep: { state: 'ready' },
+  });
+  expect((await send(agent, 'POST', path)).body.data).toEqual({
+    queued: false,
+  });
+  // The customer writes: out of date, and still shown meanwhile.
+  await app.container.resolve(databaseManagerToken).transaction((tx) =>
+    appendEntry(tx, {
+      ticketId,
+      at: new Date(),
+      type: 'customerMessage',
+      actorType: 'customer',
+      actorId: null,
+      content: '配置恢复了吗？',
+      customerVisible: true,
+    }),
+  );
+  expect(await insightsOf(agent, ticketId)).toMatchObject({
+    summary: { state: 'needed', stale: true, text: '配置待恢复。' },
     nextStep: { state: 'needed' },
   });
 });
@@ -5922,8 +5941,6 @@ test('AI state adds at most nine database reads to drafting and marks new timeli
   await setAsideOtherRuns(app);
   const database = app.container.resolve(databaseManagerToken);
   const connection = database.connection();
-  const agents = app.container.resolve(agentsToken);
-  const service = app.container.resolve(supportAgentsToken);
   const now = new Date();
   const latestEntry = await connection.query
     .selectFrom('ticketEntries')
@@ -5958,7 +5975,7 @@ test('AI state adds at most nine database reads to drafting and marks new timeli
       nextAttemptAt: now,
       createdAt: now,
       finishedAt: now,
-      skillVersion: await service.skillVersion('ticket-brief'),
+      skillVersion: 'v1',
     })
     .execute();
   await connection.query
@@ -5974,10 +5991,9 @@ test('AI state adds at most nine database reads to drafting and marks new timeli
       createdAt: now,
     })
     .execute();
-  await draftSubject(connection, ticketId, true, agents.skills);
+  await draftSubject(connection, ticketId, true);
   const client = await connection.client<any>();
   let queries = 0;
-  let readRows = 0;
   // Only drafting's own reads: on MySQL a Repository looks up a table's constraints, indexes and collection metadata
   // when it first reads it, and the notification jobs run meanwhile; none of that is drafting's.
   const counted = (sql: string) =>
@@ -5986,23 +6002,13 @@ test('AI state adds at most nine database reads to drafting and marks new timeli
   const onQuery = (query: { sql: string }) => {
     if (counted(query.sql)) queries++;
   };
-  const onResponse = (response: unknown, query: { sql: string }) => {
-    if (counted(query.sql) && Array.isArray(response))
-      readRows += response.length;
-  };
   client.on('query', onQuery);
-  client.on('query-response', onResponse);
   try {
     queries = 0;
     await draftSubject(connection, ticketId);
     const original = queries;
     queries = 0;
-    const subject = await draftSubject(
-      connection,
-      ticketId,
-      true,
-      agents.skills,
-    );
+    const subject = await draftSubject(connection, ticketId, true);
     const enriched = queries;
     const state = JSON.parse(subject!.ticket).aiState;
     expect(state.summary).toMatchObject({
@@ -6025,99 +6031,13 @@ test('AI state adds at most nine database reads to drafting and marks new timeli
       }),
     );
     const newer = JSON.parse(
-      (await draftSubject(connection, ticketId, true, agents.skills))!.ticket,
+      (await draftSubject(connection, ticketId, true))!.ticket,
     ).aiState;
     expect(newer.summary.stale).toBe(true);
     expect(newer.nextStep.stale).toBe(true);
-    const mappings = await connection.query
-      .selectFrom('supportAgentSkills')
-      .select('skillId')
-      .where('slug', '=', 'ticket-brief')
-      .execute();
-    for (const mapping of mappings) {
-      const current = await agents.skills.get(String(mapping.skillId));
-      await agents.skills.save(current.id, agent.user.id, {
-        content: current.content,
-        files: current.files.map((file) => ({
-          path: file.path,
-          hash: file.hash,
-        })),
-        expectedRevision: current.version,
-      });
-    }
-    queries = 0;
-    await draftSubject(connection, ticketId);
-    const humanOriginal = queries;
-    queries = 0;
-    await draftSubject(connection, ticketId, true, agents.skills);
-    const humanEnriched = queries;
-    // A growing library history must not increase either statements or returned rows.
-    // The fewest of three: background jobs share the connection and only ever add to a count.
-    const fewest = async (draft: () => Promise<unknown>) => {
-      let best = { queries: Infinity, rows: Infinity };
-      for (let i = 0; i < 3; i++) {
-        readRows = 0;
-        queries = 0;
-        await draft();
-        best = {
-          queries: Math.min(best.queries, queries),
-          rows: Math.min(best.rows, readRows),
-        };
-      }
-      return best;
-    };
-    const beforeHistory = await fewest(() =>
-      draftSubject(connection, ticketId, true, agents.skills),
-    );
-    for (const mapping of mappings) {
-      for (let i = 0; i < 12; i++) {
-        const current = await agents.skills.get(String(mapping.skillId));
-        await agents.skills.save(current.id, agent.user.id, {
-          content: current.content,
-          files: current.files.map((file) => ({
-            path: file.path,
-            hash: file.hash,
-          })),
-          expectedRevision: current.version,
-        });
-      }
-    }
-    const get = vi.fn((id: string) => agents.skills.get(id));
-    let updated: Awaited<ReturnType<typeof draftSubject>> | undefined;
-    const afterHistory = await fewest(async () => {
-      updated = await draftSubject(connection, ticketId, true, {
-        ...agents.skills,
-        get,
-      });
-    });
-    // One skill writes both, so one current version is read each time.
-    expect(get).toHaveBeenCalledTimes(3);
-    expect(JSON.parse(updated!.ticket).aiState.summary.stale).toBe(true);
-    expect(JSON.parse(updated!.ticket).aiState.nextStep.stale).toBe(true);
-    expect(afterHistory).toEqual(beforeHistory);
-    console.info(
-      'SNAPSHOT_QUERY_EVIDENCE',
-      JSON.stringify({
-        original,
-        enriched,
-        added: enriched - original,
-        humanOriginal,
-        humanEnriched,
-        humanAdded: humanEnriched - humanOriginal,
-        historyVersionsAddedPerSkill: 12,
-        beforeHistory,
-        afterHistory,
-      }),
-    );
-    expect
-      .soft(enriched - original, 'system-authored skill metadata')
-      .toBeLessThanOrEqual(9);
-    expect
-      .soft(humanEnriched - humanOriginal, 'human-authored skill metadata')
-      .toBeLessThanOrEqual(9);
+    expect(enriched - original).toBeLessThanOrEqual(9);
   } finally {
     client.off('query', onQuery);
-    client.off('query-response', onResponse);
   }
 });
 
@@ -6215,24 +6135,14 @@ test('draft evidence covers only the conversation actually sent and labels a par
     ids.push(String(row.id));
   }
   // 6000 newest + 6000 middle exactly fill the budget.
-  const full = await draftSubject(
-    connection,
-    ticketId,
-    true,
-    app.container.resolve(agentsToken).skills,
-  );
+  const full = await draftSubject(connection, ticketId, true);
   expect(full!.traceEntries).toEqual(ids.slice(1));
   await connection.query
     .updateTable('ticketEntries')
     .set({ content: 'MIDDLE'.repeat(1200) })
     .where('id', '=', ids[1])
     .execute();
-  const partial = await draftSubject(
-    connection,
-    ticketId,
-    true,
-    app.container.resolve(agentsToken).skills,
-  );
+  const partial = await draftSubject(connection, ticketId, true);
   expect(partial!.traceEntries).toEqual(ids.slice(1));
   expect(partial!.traceEntryCharacters).toEqual({ [ids[1]]: 6000 });
   expect(JSON.parse(partial!.ticket).conversation).toEqual([
