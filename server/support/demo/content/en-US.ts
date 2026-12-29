@@ -14208,6 +14208,28 @@ const content: DemoContent = {
       },
     },
     {
+      key: 'photoUploadAgain',
+      company: 'zhongjian',
+      contact: 'yuanlijun',
+      title: 'Site photo uploads are failing again with "Network error"',
+      description:
+        'This morning colleagues on section 2 had inspection photos fail in the Perchwood App again, still with "Network error". I asked about this before but can\'t find that email, so I\'m sending a new one.',
+      priority: 'normal',
+      source: 'email',
+      tags: ['studio'],
+      owner: 'agentB',
+      createdBy: 'agentB',
+      createdHoursAgo: 235,
+      steps: [
+        {
+          at: 0.6,
+          kind: 'reply',
+          text: "Hi Ms. Carter, thanks, we've got this. It's the same problem as the failed photo uploads you reported earlier, and the cause and what to adjust are already in our reply on that ticket. I'm merging this one into it and we'll follow up there; replying to this email works too.",
+        },
+      ],
+      mergedInto: { ticket: 'photoUpload', at: 0.7, by: 'agentB' },
+    },
+    {
       key: 'pdfHeader',
       company: 'tongda',
       contact: 'wanghuilan',

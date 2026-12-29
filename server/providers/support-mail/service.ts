@@ -2364,111 +2364,133 @@ export class SupportMailService {
     targetId: string,
     actorId: string,
   ) {
-    if (sourceId === targetId)
-      throw mailError('MAIL_MERGE_SELF', 'INVALID_ARGUMENT');
-    const source = await connection
-      .repository('tickets')
-      .findOne({ filter: { id: sourceId } });
-    const target = await connection
-      .repository('tickets')
-      .findOne({ filter: { id: targetId } });
-    if (!source || !target) throw mailError('TICKET_NOT_FOUND', 'NOT_FOUND');
-    if (source.mergedIntoId || target.mergedIntoId)
-      throw mailError('MAIL_ALREADY_MERGED');
-    if (
-      source.companyId !== target.companyId ||
-      source.contactId !== target.contactId
-    )
-      throw mailError('MAIL_MERGE_CUSTOMER_MISMATCH');
-    // Updating both versioned records in ID order serializes opposite merges through the existing ticket CAS.
-    for (const row of [source, target].sort((a, b) =>
-      str(a.id).localeCompare(str(b.id)),
-    ))
-      if (
-        !(await updateTicketIf(
-          connection,
-          str(row.id),
-          Number(row.lifecycleVersion),
-          {
-            ...(row.id === source.id ? { mergedIntoId: targetId } : {}),
-            updatedAt: new Date(),
-          },
-        ))
-      )
-        throw mailError('RECORD_CHANGED');
-    // The conversation stays where it was written: the source keeps its messages, notes, files, tags and participants,
-    // and is read there (Zendesk, Freshdesk and Plain keep the merged ticket's history the same way). What later mail
-    // needs to reach the target is copied to it: the mail thread of each mailbox the source wrote through, so the
-    // target can answer by mail too, and the people copied on it, so their replies are taken there
-    // (`target`, which follows a merged ticket to the one it went into).
-    for (const thread of await connection
-      .repository('supportMailThreads')
-      .findMany({ filter: { ticketId: sourceId } }))
-      if (
-        !(await connection.repository('supportMailThreads').exists({
-          filter: { ticketId: targetId, mailboxId: str(thread.mailboxId) },
-        }))
-      ) {
-        const { id: _id, ticketId: _ticket, ...values } = thread;
-        await connection.repository('supportMailThreads').createOne({
-          values: { ...values, id: randomUUID(), ticketId: targetId },
-        });
-      }
-    for (const follower of await connection
-      .repository('supportMailFollowers')
-      .findMany({ filter: { ticketId: sourceId } }))
-      if (
-        follower.contactId !== target.contactId &&
-        !(await connection.repository('supportMailFollowers').exists({
-          filter: { ticketId: targetId, contactId: str(follower.contactId) },
-        }))
-      )
-        await connection.repository('supportMailFollowers').createOne({
-          values: {
-            id: randomUUID(),
-            ticketId: targetId,
-            contactId: str(follower.contactId),
-          },
-        });
-    const closed = await connection
-      .repository('ticketSubstatuses')
-      .findOne({ filter: { key: 'closed', status: 'done' } });
-    // Closed straight away, not by way of the default Resolved: it was not resolved here, it went on in the target.
-    // The timeline shows this change as part of the merge's line (`foldMergeClosing`), not as a change of its own.
-    if (source.status !== 'done')
-      await this.runtime().fire(TICKET_LIFECYCLE, sourceId, 'complete', {
-        actor: { id: actorId },
-        requestId: `merge:${sourceId}`,
-        ...(closed ? { input: { substatusId: str(closed.id) } } : {}),
-        transaction: connection,
-      });
-    await connection.repository('tickets').updateOne({
-      filter: { id: sourceId },
-      values: {
-        mergedIntoId: targetId,
-        ...(closed ? { substatusId: closed.id } : {}),
-      },
+    return await mergeTicket(connection, this.runtime(), {
+      sourceId,
+      targetId,
+      actorId,
+      at: new Date(),
     });
-    const now = new Date();
-    // It goes on in the target: it no longer reports a problem with other tickets on its own.
-    await leaveGroups(connection, sourceId, now, actorId);
-    // Each side says the other by number: the source the ticket it went into, the target the ticket that came in.
-    for (const [ticketId, other, otherNumber] of [
-      [sourceId, targetId, target.number],
-      [targetId, sourceId, source.number],
-    ] as const)
-      await appendEntry(connection, {
-        ticketId,
-        at: now,
-        type: 'activity',
-        actorType: 'person',
-        actorId,
-        action: 'merged',
-        changes: [
-          { field: 'mergedIntoId', from: sourceId, to: other },
-          { field: 'otherNumber', from: null, to: Number(otherNumber) },
-        ],
-      });
-    return { sourceId, targetId };
   }
+}
+
+/** Merges a ticket into another of the same contact, as of `at`: now, or a moment of the demo's story. */
+export async function mergeTicket(
+  connection: DatabaseConnection,
+  runtime: LifecycleRuntime,
+  input: {
+    readonly sourceId: string;
+    readonly targetId: string;
+    readonly actorId: string;
+    readonly at: Date;
+  },
+) {
+  const { sourceId, targetId, actorId, at } = input;
+  if (sourceId === targetId)
+    throw mailError('MAIL_MERGE_SELF', 'INVALID_ARGUMENT');
+  const source = await connection
+    .repository('tickets')
+    .findOne({ filter: { id: sourceId } });
+  const target = await connection
+    .repository('tickets')
+    .findOne({ filter: { id: targetId } });
+  if (!source || !target) throw mailError('TICKET_NOT_FOUND', 'NOT_FOUND');
+  if (source.mergedIntoId || target.mergedIntoId)
+    throw mailError('MAIL_ALREADY_MERGED');
+  if (
+    source.companyId !== target.companyId ||
+    source.contactId !== target.contactId
+  )
+    throw mailError('MAIL_MERGE_CUSTOMER_MISMATCH');
+  // Updating both versioned records in ID order serializes opposite merges through the existing ticket CAS.
+  for (const row of [source, target].sort((a, b) =>
+    str(a.id).localeCompare(str(b.id)),
+  ))
+    if (
+      !(await updateTicketIf(
+        connection,
+        str(row.id),
+        Number(row.lifecycleVersion),
+        {
+          ...(row.id === source.id ? { mergedIntoId: targetId } : {}),
+          // The target may have moved on since `at`, when the merge is one of the past.
+          updatedAt: new Date(
+            Math.max(at.getTime(), new Date(row.updatedAt as string).getTime()),
+          ),
+        },
+      ))
+    )
+      throw mailError('RECORD_CHANGED');
+  // The conversation stays where it was written: the source keeps its messages, notes, files, tags and participants,
+  // and is read there (Zendesk, Freshdesk and Plain keep the merged ticket's history the same way). What later mail
+  // needs to reach the target is copied to it: the mail thread of each mailbox the source wrote through, so the
+  // target can answer by mail too, and the people copied on it, so their replies are taken there
+  // (`target`, which follows a merged ticket to the one it went into).
+  for (const thread of await connection
+    .repository('supportMailThreads')
+    .findMany({ filter: { ticketId: sourceId } }))
+    if (
+      !(await connection.repository('supportMailThreads').exists({
+        filter: { ticketId: targetId, mailboxId: str(thread.mailboxId) },
+      }))
+    ) {
+      const { id: _id, ticketId: _ticket, ...values } = thread;
+      await connection.repository('supportMailThreads').createOne({
+        values: { ...values, id: randomUUID(), ticketId: targetId },
+      });
+    }
+  for (const follower of await connection
+    .repository('supportMailFollowers')
+    .findMany({ filter: { ticketId: sourceId } }))
+    if (
+      follower.contactId !== target.contactId &&
+      !(await connection.repository('supportMailFollowers').exists({
+        filter: { ticketId: targetId, contactId: str(follower.contactId) },
+      }))
+    )
+      await connection.repository('supportMailFollowers').createOne({
+        values: {
+          id: randomUUID(),
+          ticketId: targetId,
+          contactId: str(follower.contactId),
+        },
+      });
+  const closed = await connection
+    .repository('ticketSubstatuses')
+    .findOne({ filter: { key: 'closed', status: 'done' } });
+  // Closed straight away, not by way of the default Resolved: it was not resolved here, it went on in the target.
+  // The timeline shows this change as part of the merge's line (`foldMergeClosing`), not as a change of its own.
+  if (source.status !== 'done')
+    await runtime.fire(TICKET_LIFECYCLE, sourceId, 'complete', {
+      actor: { id: actorId },
+      requestId: `merge:${sourceId}`,
+      ...(closed ? { input: { substatusId: str(closed.id) } } : {}),
+      transaction: connection,
+    });
+  await connection.repository('tickets').updateOne({
+    filter: { id: sourceId },
+    values: {
+      mergedIntoId: targetId,
+      ...(closed ? { substatusId: closed.id } : {}),
+    },
+  });
+  // It goes on in the target: it no longer reports a problem with other tickets on its own.
+  await leaveGroups(connection, sourceId, at, actorId);
+  // Each side says the other by number: the source the ticket it went into, the target the ticket that came in.
+  for (const [ticketId, other, otherNumber] of [
+    [sourceId, targetId, target.number],
+    [targetId, sourceId, source.number],
+  ] as const)
+    await appendEntry(connection, {
+      ticketId,
+      at,
+      type: 'activity',
+      actorType: 'person',
+      actorId,
+      action: 'merged',
+      changes: [
+        { field: 'mergedIntoId', from: sourceId, to: other },
+        { field: 'otherNumber', from: null, to: Number(otherNumber) },
+      ],
+    });
+  return { sourceId, targetId };
 }

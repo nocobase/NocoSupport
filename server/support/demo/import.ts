@@ -45,6 +45,7 @@ const GITHUB_NOT_FOUND = 'GITHUB_NOT_FOUND';
 const LINEAR_NOT_FOUND = 'LINEAR_NOT_FOUND';
 const JIRA_NOT_FOUND = 'JIRA_NOT_FOUND';
 const STUDIO_NOT_FOUND = 'STUDIO_NOT_FOUND';
+import { mergeTicket } from '../../providers/support-mail/service.js';
 import { TASK_LIFECYCLE } from '../../lifecycles/tasks.js';
 import { TICKET_LIFECYCLE } from '../../lifecycles/tickets.js';
 import type { DemoApprovals } from './approvals.js';
@@ -694,6 +695,27 @@ export async function importDemo(
       }),
     );
     tickets.set(ticket.key, id);
+    const { mergedInto } = ticket;
+    if (mergedInto) {
+      // Tickets are written oldest first, so the one it goes into is there.
+      const targetId = tickets.get(mergedInto.ticket);
+      if (!targetId)
+        throw new Error(`Demo ticket ${ticket.key} is merged into no ticket.`);
+      const at = after(
+        context,
+        hoursAgo(context, ticket.createdHoursAgo),
+        mergedInto.at,
+      );
+      context.setClock(at);
+      await database.transaction((connection) =>
+        mergeTicket(connection, context.runtime, {
+          sourceId: id,
+          targetId,
+          actorId: staff.get(mergedInto.by)!.userId,
+          at,
+        }),
+      );
+    }
     await context.progress(
       25 + Math.round(((index + 1) / content.tickets.length) * 50),
     );

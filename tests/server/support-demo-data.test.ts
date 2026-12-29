@@ -830,6 +830,16 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
   const listed = await send(demoLead, 'GET', '/tickets?pageSize=100');
   expect(listed.status).toBe(200);
   expect(listed.body.meta.total).toBeGreaterThanOrEqual(zhCN.tickets.length);
+  // The dataset with the real tickets is more than the largest page.
+  for (let page = 2; listed.body.data.length < listed.body.meta.total; page++) {
+    const more = await send(
+      demoLead,
+      'GET',
+      `/tickets?pageSize=100&page=${page}`,
+    );
+    expect(more.body.data.length).toBeGreaterThan(0);
+    listed.body.data.push(...more.body.data);
+  }
   // One portal account can see every state a customer finds their ticket in.
   const customer = await signIn(testApp, {
     email: 'gaofeng@dingxin.demo.example',
@@ -916,7 +926,9 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
     const written = ticket.steps.filter((step) =>
       ['customer', 'reply', 'note'].includes(step.kind),
     );
-    expect([ticket.key, written.length >= 3]).toEqual([ticket.key, true]);
+    // A merged ticket's conversation goes on in the one it went into.
+    const least = ticket.mergedInto ? 1 : 3;
+    expect([ticket.key, written.length >= least]).toEqual([ticket.key, true]);
   }
   // Every way a timer stands is there to look at, whenever it is imported: these run on the 24×7 service, or none.
   const timersOf = async (key: string) => {
@@ -1468,6 +1480,40 @@ test('imports the demo dataset and removes exactly it, leaving real records alon
         name: zhCN.companies.find((one) => one.key === 'hengtong')!.name,
       }),
     }),
+  );
+  // One ticket was merged into another of the same contact, on the story's clock: each names the other, the one merged is
+  // closed, and what its customer wrote on the other since still counts as that ticket's latest change.
+  const again = zhCN.tickets.find((one) => one.mergedInto)!;
+  const [againId, intoId] = [again.key, again.mergedInto!.ticket].map(
+    groupedId,
+  );
+  const rowOf = (id: string) =>
+    query()
+      .selectFrom('tickets')
+      .select(['number', 'status', 'mergedIntoId', 'createdAt', 'updatedAt'])
+      .where('id', '=', id)
+      .executeTakeFirstOrThrow();
+  const [mergedRow, intoRow] = [await rowOf(againId), await rowOf(intoId)];
+  expect(mergedRow).toMatchObject({ status: 'done', mergedIntoId: intoId });
+  expect(intoRow).toMatchObject({ status: 'open', mergedIntoId: null });
+  const merges = await query()
+    .selectFrom('ticketEntries')
+    .select(['ticketId', 'at'])
+    .where('action', '=', 'merged')
+    .where('ticketId', 'in', [againId, intoId])
+    .execute();
+  expect(merges.map((one) => one.ticketId).sort()).toEqual(
+    [againId, intoId].sort(),
+  );
+  const mergedAt =
+    new Date(mergedRow.createdAt as string).getTime() +
+    again.mergedInto!.at * 3_600_000;
+  for (const one of merges)
+    expect(
+      Math.abs(new Date(one.at as string).getTime() - mergedAt),
+    ).toBeLessThan(60_000);
+  expect(new Date(intoRow.updatedAt as string).getTime()).toBeGreaterThan(
+    mergedAt,
   );
   // The supervisor finds what they were brought into under their own tickets.
   const following = await send(

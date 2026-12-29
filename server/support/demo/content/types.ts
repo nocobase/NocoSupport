@@ -197,6 +197,15 @@ export interface DemoTicket {
   readonly createdHoursAgo: number;
   readonly steps: readonly DemoStep[];
   /**
+   * Merged into another ticket of the same contact, by key, after its steps: `at` is hours after this one was created.
+   * The other must have come in earlier. Nothing the agents found is recorded on it, as they leave a merged ticket.
+   */
+  readonly mergedInto?: {
+    readonly ticket: string;
+    readonly at: number;
+    readonly by: StaffKey;
+  };
+  /**
    * An email ticket's first mail opened it by itself; with this, it waited in pending mail until this colleague made
    * it a ticket by hand. A `form` ticket always has one.
    */

@@ -12750,6 +12750,29 @@ const content: DemoContent = {
       },
     },
     {
+      // The same contact writing about photoUpload again, in a mail of its own: a colleague merged it into that one.
+      key: 'photoUploadAgain',
+      company: 'zhongjian',
+      contact: 'yuanlijun',
+      title: '现场照片又上传失败了，提示“网络错误”',
+      description:
+        '今天上午二标段又有同事用栖木 App 传巡检照片失败，还是提示“网络错误”。之前问过一次，找不到那封邮件了，所以重新发一封。',
+      priority: 'normal',
+      source: 'email',
+      tags: ['studio'],
+      owner: 'agentB',
+      createdBy: 'agentB',
+      createdHoursAgo: 235,
+      steps: [
+        {
+          at: 0.6,
+          kind: 'reply',
+          text: '袁工您好，收到。这和您之前反馈的照片上传失败是同一个问题，原因和调整办法已经在那张工单里回复您了。我把这封合并过去，后续都在那边跟进，您直接回复这封邮件也可以。',
+        },
+      ],
+      mergedInto: { ticket: 'photoUpload', at: 0.7, by: 'agentB' },
+    },
+    {
       key: 'pdfHeader',
       company: 'tongda',
       contact: 'wanghuilan',
