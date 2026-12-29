@@ -317,9 +317,12 @@ export function TicketAssistantPanel({
   // the automatic reply sent by itself is marked wrong from its More menu on the timeline (decided 2026-11-30).
   // The summary, with the next step it ends with, and what is on its way to the ticket (a triage). Switched off (the
   // ticket summary's switch, or the agents'), nothing of it shows, not even one written before (decided 2026-11-30).
+  // Merged before one was written, none is coming: no empty card stands in its place.
   const showsSummary =
     summaryState !== 'off' &&
-    (hasSummary || Boolean(insights.triagePending) || insights.enabled);
+    (hasSummary ||
+      Boolean(insights.triagePending) ||
+      (insights.enabled && !merged));
 
   // A look into the ticket on its way, or the last that did not finish, said at the timeline's foot over the summary,
   // where its note will come: what it found is that note, which offers looking again. Not while it is switched off.

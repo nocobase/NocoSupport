@@ -281,6 +281,31 @@ it('shows the summary and asks once for it and the next step together when eithe
   await waitFor(() => expect(asks(done)).toHaveLength(1));
 });
 
+it('shows a merged ticket the summary written before the merge, and no empty card without one', async () => {
+  const merged = { ...ticket(), mergedIntoId: 't-2' } as TicketDetail;
+  const show = (text: string | null) => {
+    const api = apiFor({ summary: { state: 'needed', text } });
+    const onSettled = vi.fn();
+    renderSupport(
+      <TicketAssistantPanel
+        ticket={merged}
+        revision={0}
+        onSettled={onSettled}
+      />,
+      { api, grants: {} },
+    );
+    return { api, onSettled };
+  };
+  const without = show(null);
+  await waitFor(() => expect(without.onSettled).toHaveBeenCalled());
+  expect(screen.queryByRole('region', { name: copy.summary })).toBeNull();
+  expect(asks(without.api)).toHaveLength(0);
+  cleanup();
+  show('Written before the merge.');
+  expect(await screen.findByText('Written before the merge.')).toBeTruthy();
+  expect(screen.getByRole('region', { name: copy.summary })).toBeTruthy();
+});
+
 it('asks for nothing by itself on a public demo, which would refuse it, and still asks by hand', async () => {
   demoMode.on = true;
   const api = apiFor({
