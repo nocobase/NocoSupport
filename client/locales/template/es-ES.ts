@@ -89,7 +89,6 @@ const system: SystemResource = {
       noConnections: 'No hay conexiones de base de datos configuradas',
       noTables: 'Esta conexión no tiene tablas',
       noFields: 'Esta tabla no tiene campos',
-      noResults: 'Sin resultados',
       unresolvable:
         'La definición guardada de esta tabla no coincide con la base de datos, por lo que no se puede mostrar. Pide a un administrador que las concilie.',
       nameConflict:
@@ -100,6 +99,13 @@ const system: SystemResource = {
         'La cuenta de base de datos no tiene permiso para leer este esquema',
       invalidRequest: 'La base de datos rechazó esta solicitud',
       timeout: 'La base de datos no respondió a tiempo',
+    },
+    hint: {
+      noConnections:
+        'Añada una en database.connections de config.yml y reinicie la aplicación.',
+      noTables:
+        'Las tablas aparecerán aquí cuando se creen en esta base de datos.',
+      noFields: 'Los campos aparecerán aquí cuando se añadan a esta tabla.',
     },
     refresh: 'Actualizar',
     tableComment: 'Comentario:',
@@ -176,11 +182,8 @@ const system: SystemResource = {
   },
   listFeedback: {
     loading: 'Cargando',
-    empty: 'Aún no hay datos',
-    noResults: 'Sin resultados',
     forbidden: 'Acceso denegado',
     unauthenticated: 'La sesión ha caducado',
-    failed: 'No se ha podido cargar la lista',
     refreshFailed:
       'No se ha podido actualizar; se muestran los datos anteriores',
     retry: 'Reintentar',

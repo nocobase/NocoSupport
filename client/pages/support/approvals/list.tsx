@@ -1,3 +1,4 @@
+import { ListNoResults } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   type ColumnSort,
@@ -475,14 +476,7 @@ function ApprovalList({
     } else if (unfilteredEmpty) {
       content = renderEmpty();
     } else if ((rows ?? []).length === 0) {
-      content = (
-        <div className='flex min-h-32 flex-col items-center justify-center gap-2 rounded-lg border border-dashed text-sm text-muted-foreground'>
-          <span>{t('listFeedback.noResults')}</span>
-          <Button variant='link' size='sm' onClick={clearFilters}>
-            {t('listFeedback.clear')}
-          </Button>
-        </div>
-      );
+      content = <ListNoResults onClear={clearFilters} />;
     } else {
       standsClear = false;
       content = (

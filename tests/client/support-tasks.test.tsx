@@ -1464,9 +1464,7 @@ describe('tasks list', () => {
     );
 
     await userEvent.keyboard('{Escape}');
-    expect(
-      await screen.findByText(enUS.listFeedback.noResults),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('No matching results')).toBeInTheDocument();
     await userEvent.click(
       screen.getByRole('button', { name: enUS.listFeedback.clear }),
     );

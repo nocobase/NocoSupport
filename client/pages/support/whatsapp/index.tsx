@@ -289,6 +289,7 @@ function TemplatesSection({
           data={request.data?.data ?? []}
           pagination={false}
           emptyMessage={t('whatsapp.templates.empty')}
+          placeholder={{ density: 'inline' }}
         />
       )}
     </section>

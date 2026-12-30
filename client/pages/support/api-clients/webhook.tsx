@@ -613,6 +613,7 @@ function DeliveryLog({
           onPaginationChange={setPagination}
           pageSizeOptions={[20, 50, 100]}
           emptyMessage={t('apiClients.webhook.logEmpty')}
+          placeholder={{ density: 'inline' }}
           // Nothing here is selected: the pager says nothing of a selection.
           showSelectedCount={false}
         />

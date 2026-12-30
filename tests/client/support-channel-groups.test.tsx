@@ -379,7 +379,7 @@ it('filters a channel’s groups by words, company and messages, and says when n
   );
   await userEvent.keyboard('{Escape}');
   // Unbound and failed together: nothing, with Clear beside the list.
-  expect(await screen.findByText('No results')).toBeTruthy();
+  expect(await screen.findByText('No matching results')).toBeTruthy();
 });
 
 it('counts each group’s tickets, the ones not yet done first', async () => {

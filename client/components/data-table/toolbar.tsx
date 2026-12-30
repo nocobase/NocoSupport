@@ -6,6 +6,7 @@ import { DataTableConditionFilter } from './conditions.js';
 import { DataTableSearch } from './search.js';
 import { DataTableFilterSheet, DataTableInlineFilters } from './filters.js';
 import { DataTableSortMenu } from './sort-menu.js';
+import { clearFiltersOf } from './clear-filters.js';
 
 export function DataTableToolbar<TData, TValue>({
   options,
@@ -29,18 +30,22 @@ export function DataTableToolbar<TData, TValue>({
     searchBox,
     conditions,
   } = options;
-  const phoneSort = cards ? sortMenu(table, options) : null;
+  // Nothing to search in a list its host reports as truly empty. A state the table derived itself may hide a search
+  // the host never declared, so the controls stay then.
+  const hideControls = state === 'empty' && options.listState === 'empty';
+  const phoneSort = cards && !hideControls ? sortMenu(table, options) : null;
   const actions = feedbackActions(table, state, options, phone);
   const extension = views?.renderToolbar({ phone });
-  const searchNode =
-    search ?? (searchBox ? <DataTableSearch {...searchBox} /> : undefined);
+  const searchNode = hideControls
+    ? undefined
+    : (search ?? (searchBox ? <DataTableSearch {...searchBox} /> : undefined));
 
   const visible =
     toolbar ||
     actions ||
     searchNode !== undefined ||
-    filters !== undefined ||
-    conditions !== undefined ||
+    (filters !== undefined && !hideControls) ||
+    (conditions !== undefined && !hideControls) ||
     extension?.start != null ||
     extension?.end != null ||
     phoneSort;
@@ -57,11 +62,11 @@ export function DataTableToolbar<TData, TValue>({
           {searchNode}
         </div>
       ) : null}
-      {conditions ? (
+      {conditions && !hideControls ? (
         <DataTableConditionFilter conditions={conditions} compact={phone} />
       ) : null}
       {extension?.start}
-      {filters === undefined ? null : phone ? (
+      {filters === undefined || hideControls ? null : phone ? (
         <DataTableFilterSheet
           count={filterCount}
           onClear={clearFiltersOf(table, options)}
@@ -92,20 +97,6 @@ export function DataTableToolbar<TData, TValue>({
   );
 }
 
-/** Clears the table's own filters and the host's; undefined while there is nothing it could clear. */
-function clearFiltersOf<TData, TValue>(
-  table: TableInstance<TData>,
-  { onClearFilters }: DataTableProps<TData, TValue>,
-): (() => void) | undefined {
-  if (!table.getState().columnFilters.length && !onClearFilters)
-    return undefined;
-  return () => {
-    table.resetColumnFilters();
-    table.setPageIndex(0);
-    onClearFilters?.();
-  };
-}
-
 function feedbackActions<TData, TValue>(
   table: TableInstance<TData>,
   state: ListState,
@@ -119,7 +110,6 @@ function feedbackActions<TData, TValue>(
     onRetry,
     loading,
   } = options;
-  const { columnFilters } = table.getState();
   // The host's applied search or filters keep "Clear filters" beside its controls while rows show; on a phone the
   // filter sheet has it instead.
   const inSheet =
@@ -128,21 +118,20 @@ function feedbackActions<TData, TValue>(
     (state === 'ready' || state === 'refresh-failed');
   const clearsWithResults =
     filtered && onClearFilters !== undefined && !inSheet;
+  // With no matching rows or a failed first load, the message that replaces the table has the button itself.
   const hasStateActions =
-    (state === 'no-results' &&
-      (columnFilters.length > 0 || onClearFilters !== undefined)) ||
     (clearsWithResults &&
+      state !== 'no-results' &&
       state !== 'forbidden' &&
       state !== 'unauthenticated') ||
-    ((state === 'failed' || state === 'refresh-failed') &&
-      onRetry !== undefined) ||
+    (state === 'refresh-failed' && onRetry !== undefined) ||
     state === 'unauthenticated';
   return hasStateActions ? (
     <ListFeedbackActions
       state={state}
       onClear={clearFiltersOf(table, options)}
       filtered={clearsWithResults}
-      onRetry={onRetry}
+      onRetry={state === 'failed' ? undefined : onRetry}
       busy={loading}
     />
   ) : null;

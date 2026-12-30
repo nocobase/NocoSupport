@@ -223,6 +223,7 @@ export default function MailboxesPage({
             data={request.data?.data ?? []}
             pagination={false}
             emptyMessage={t('mail.noMailboxes')}
+            placeholder={{ density: inDrawer ? 'inline' : 'page' }}
             getRowProps={() => ({ className: 'relative' })}
           />
         )}
