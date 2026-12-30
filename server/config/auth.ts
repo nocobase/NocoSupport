@@ -39,6 +39,14 @@ const auth: AppConfigFactory<AuthConfig> = defineAuthConfig({
       // Never `apiKey()` in `plugins`: the configuration copies it, which drops what ties Better Auth's own
       // `/api-key/create` to the key rules, so it would make keys the rules refuse (tests/server/api-key-rules.test.ts).
       'api-key': { type: 'api-key', enabled: true },
+      // A code from an authenticator app after the password, for the people who set it up in Account and security. Off
+      // until an administrator turns it on in System settings › Authentication.
+      'two-factor': {
+        type: 'two-factor',
+        enabled: false,
+        issuer: 'NocoSupport',
+        trustDeviceDays: 30,
+      },
       // A CLI signs in through the browser (RFC 8628): it shows a code the person approves on `/device`, below the
       // application's base path, and receives a session token it sends as `Authorization: Bearer` (`bearer`).
       device: {

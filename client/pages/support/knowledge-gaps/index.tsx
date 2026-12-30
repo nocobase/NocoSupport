@@ -266,6 +266,7 @@ export default function KnowledgeGapsPage(): ReactElement {
               ? 'knowledgeGaps.emptyResolved'
               : 'knowledgeGaps.empty',
           )}
+          placeholder={{ density: 'inline' }}
           // Nothing here is selected: the pager says nothing of a selection.
           showSelectedCount={false}
           // On a phone each gap is a card rather than a table squeezed to a word a line: the question, then its ticket

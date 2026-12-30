@@ -2,6 +2,7 @@ import { pageAccess } from '@nocobase/app-client/plugins';
 import { resolveAppRuntime } from '@nocobase/app-client/runtime';
 import { describe, expect, it } from 'vitest';
 
+import { appEdition } from '../../client/lib/edition.js';
 import appRuntime from '../../client/runtime.js';
 import { permissionPageCatalog } from '../../client/pages/settings/permission-catalog.js';
 import cliPlugins from '../../cli/plugins.js';
@@ -33,7 +34,8 @@ describe('plugins page integration', () => {
       authz: pageAccess('settings.plugins'),
     });
     // Application change: the application's own categories come first, Business ahead of the built-in ones, and the
-    // plugins page joins the System category after the application's own modules.
+    // plugins page joins the System category after the application's own modules, followed only by Edition and support
+    // in Community.
     expect(
       buildSettingsCatalog(runtime.routes, new Set()).map(
         ({ route }) => route.name,
@@ -49,7 +51,10 @@ describe('plugins page integration', () => {
       'systemSettings.application',
       'systemSettings.system',
     ]);
-    expect(system?.modules.at(-1)?.route.name).toBe('plugins');
+    expect(
+      system?.modules.filter(({ route }) => route.name !== 'edition').at(-1)
+        ?.route.name,
+    ).toBe('plugins');
     // A settings page, not a business menu entry.
     expect(
       buildRouteNavigation(runtime.routes, new Set()).some(
@@ -85,13 +90,34 @@ describe('plugins page integration', () => {
     );
   });
 
+  it('registers Edition and support only for Community applications', async () => {
+    const runtime = await resolveAppRuntime(appRuntime);
+    const system = buildSettingsCatalog(runtime.routes, new Set()).find(
+      ({ route }) => route.name === 'systemSettings.system',
+    );
+    const edition = system?.modules.find(
+      ({ route }) => route.name === 'edition',
+    );
+    if (appEdition === 'ce') {
+      expect(edition?.target.path).toBe('/settings/edition');
+      expect(edition?.route).toMatchObject({
+        id: '@nocobase/app-plugin-foundation:edition',
+        auth: 'required',
+        authz: pageAccess('settings.edition'),
+      });
+    } else {
+      expect(edition).toBeUndefined();
+    }
+  });
+
   it('sends the earlier Foundation and capability guide addresses to the plugins page', async () => {
     const runtime = await resolveAppRuntime(appRuntime);
     const paths = flatten(runtime.routes)
       .filter(
         (route) =>
           route.packageName === '@nocobase/app-plugin-foundation' &&
-          route.name !== 'plugins',
+          route.name !== 'plugins' &&
+          route.name !== 'edition',
       )
       .map((route) => [route.path, route.navigation]);
     expect(paths).toEqual([

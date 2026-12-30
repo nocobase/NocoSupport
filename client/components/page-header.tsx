@@ -85,7 +85,7 @@ export function PageHeader({
     <h1
       className={cn(
         'min-w-0 font-heading font-semibold tracking-[-0.035em] break-words',
-        compact ? 'text-xl leading-8' : 'text-2xl',
+        compact ? 'text-xl leading-8' : 'text-2xl max-md:py-0.5 max-md:text-xl',
       )}
     >
       {title}

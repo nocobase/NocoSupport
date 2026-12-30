@@ -313,6 +313,7 @@ export function ImGroupsSection({
           showSelectedCount={false}
           // On its page it is the page's list, ruled as the mail list is; in a settings card it keeps its frame.
           variant={bare ? 'ruled' : 'framed'}
+          placeholder={{ density: bare ? 'page' : 'inline' }}
           listState={filtered && rows?.length === 0 ? 'no-results' : undefined}
           onClearFilters={onClearFilters}
           // A group opens its binding from anywhere on its row, as the mailbox and pending mail lists open.

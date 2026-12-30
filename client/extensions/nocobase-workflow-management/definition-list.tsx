@@ -75,7 +75,7 @@ export function WorkflowDefinitionList({
         )}
         {status}
         {(listState !== undefined || loaded || loading) && (
-          <div className='bg-card'>
+          <div>
             <DataTable
               data={rows}
               loading={loading}

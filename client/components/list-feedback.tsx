@@ -1,42 +1,44 @@
-import type { ListState } from '@nocobase/app-client';
-import { useTranslation } from '@nocobase/i18n/client';
 import {
-  CircleAlert,
-  Inbox,
-  LockKeyhole,
-  LogIn,
-  RefreshCw,
-  SearchX,
-  X,
-} from 'lucide-react';
+  ListEmpty,
+  ListError,
+  ListNoResults,
+  type ListPlaceholderOptions,
+  type ListState,
+} from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { CircleAlert, LockKeyhole, LogIn, RefreshCw, X } from 'lucide-react';
 import { Fragment, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Button } from '#components/ui/button';
 import { Alert } from '#components/ui/alert';
 import { Loading } from '#components/loading';
 import { PendingButton } from '#components/pending-button';
-import {
-  Empty,
-  EmptyContent,
-  EmptyMedia,
-  EmptyTitle,
-} from '#components/ui/empty';
+import { Empty, EmptyMedia, EmptyTitle } from '#components/ui/empty';
 
-const feedback = {
-  empty: ['listFeedback.empty', 'No data yet', Inbox],
-  'no-results': ['listFeedback.noResults', 'No results', SearchX],
+/** The states that deny the list; `ListEmpty`, `ListNoResults` and `ListError` render the others. */
+const denied = {
   forbidden: ['listFeedback.forbidden', 'Access denied', LockKeyhole],
   unauthenticated: ['listFeedback.unauthenticated', 'Session expired', LogIn],
-  failed: ['listFeedback.failed', 'Unable to load list', CircleAlert],
 } as const;
 
 export interface ListFeedbackProps {
   readonly state: ListState;
   readonly children?: ReactNode;
-  /** Business empty content applies only after a successful unfiltered read. */
+  /** The list's own message for `empty`, shown only after a successful unfiltered read. */
   readonly empty?: ReactNode;
   /** Optional business-specific action; the standard create action belongs in the page header. */
   readonly emptyAction?: ReactNode;
+  /**
+   * The density (`page`, the default, or `inline` inside a card, drawer or panel) and the page's own icon, title and
+   * description for `empty`, `noResults` and `error`.
+   */
+  readonly placeholder?: ListPlaceholderOptions;
+  /** Shows "Clear filters" under `no-results`. Leave it out when the host's toolbar offers it. */
+  readonly onClear?: () => void;
+  /** Shows "Retry" under `failed`. Leave it out when the host's toolbar offers it. */
+  readonly onRetry?: () => void;
+  /** The retry is in flight. */
+  readonly busy?: boolean;
   /**
    * The current query's stable identity, such as its request path. A new
    * query restarts the display delay without remounting the list.
@@ -118,6 +120,10 @@ export function ListFeedback({
   children,
   empty,
   emptyAction,
+  placeholder,
+  onClear,
+  onRetry,
+  busy,
   identity,
 }: ListFeedbackProps): ReactElement {
   const { t } = useTranslation();
@@ -159,36 +165,51 @@ export function ListFeedback({
     );
   }
 
-  const [key, fallback, Icon] = feedback[state];
-  const isError =
-    state === 'failed' || state === 'forbidden' || state === 'unauthenticated';
-  // Departure from the template, which draws a list's own empty message under "No data yet": the two said the same
-  // thing twice, so a list's own message stands in the title's place and only its action follows.
-  const ownEmpty = state === 'empty' && empty ? empty : null;
-  const showEmptyAction = state === 'empty' && emptyAction !== undefined;
+  const density = placeholder?.density;
+  if (state === 'empty') {
+    return (
+      <ListEmpty
+        // Departure from the template, which puts a list's own message under "No data yet": the two said the same thing
+        // twice, so the message stands in the title's place.
+        title={empty || undefined}
+        {...placeholder?.empty}
+        density={density}
+        action={emptyAction}
+      />
+    );
+  }
+  if (state === 'no-results') {
+    return (
+      <ListNoResults
+        {...placeholder?.noResults}
+        density={density}
+        onClear={onClear}
+      />
+    );
+  }
+  if (state === 'failed') {
+    return (
+      <ListError
+        {...placeholder?.error}
+        density={density}
+        onRetry={onRetry}
+        retrying={busy}
+      />
+    );
+  }
 
-  const status = (
+  const [key, fallback, Icon] = denied[state];
+  return (
     <Empty
-      role={isError ? 'alert' : 'status'}
+      role='alert'
       className='min-h-24 flex-row flex-none gap-2 rounded-none border-0 px-4 py-6 text-pretty text-card-foreground'
     >
       <EmptyMedia className='mb-0 size-4 text-muted-foreground'>
         <Icon aria-hidden='true' className='size-4' />
       </EmptyMedia>
       <EmptyTitle className='text-sm font-medium text-muted-foreground'>
-        {ownEmpty ?? t(key, { defaultValue: fallback })}
+        {t(key, { defaultValue: fallback })}
       </EmptyTitle>
     </Empty>
-  );
-  if (!showEmptyAction) return status;
-
-  // One element, so a host's `space-y-*` or `gap-*` spacing does not open a gap between the status and its content.
-  return (
-    <div className='min-w-0'>
-      {status}
-      <EmptyContent className='max-w-full px-4 pb-4 text-center'>
-        {emptyAction}
-      </EmptyContent>
-    </div>
   );
 }

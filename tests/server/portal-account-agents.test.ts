@@ -104,6 +104,26 @@ test('keeps customer portal accounts to the portal, and out of the sharing direc
   const listed = new Set((await people.list(connection)).map((p) => p.id));
   for (const { key, id, role } of manifest.identities)
     expect(listed.has(id), `${key} listed`).toBe(role !== 'customer');
+  // Nor does searching them by name or id find a customer.
+  for (const { key, id, role } of manifest.identities) {
+    const found = await people.search(connection, { id, offset: 0, limit: 5 });
+    expect(
+      found.map((person) => person.id),
+      `${key} by id`,
+    ).toEqual(role === 'customer' ? [] : [id]);
+  }
+  const everyone = await people.list(connection);
+  const named = everyone[0]!;
+  const byName = await people.search(connection, {
+    q: named.name.toUpperCase(),
+    offset: 0,
+    limit: everyone.length,
+  });
+  expect(byName.map((person) => person.id)).toContain(named.id);
+  expect(byName.every((person) => listed.has(person.id))).toBe(true);
+  expect(await people.search(connection, { offset: 1, limit: 1 })).toEqual(
+    everyone.slice(1, 2),
+  );
   expect((await people.names(connection, [])).size).toBe(0);
   expect((await people.inactive(connection, [])).size).toBe(0);
 }, 120_000);

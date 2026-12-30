@@ -1,6 +1,7 @@
-import type { ListState } from '@nocobase/app-client';
+import type { ListPlaceholderOptions, ListState } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ListFeedback } from '#components/list-feedback';
+import { clearFiltersOf } from './clear-filters.js';
 import { DataTableToolbar } from './toolbar.js';
 import { useColumnLayout } from './column-layout.js';
 import type { DataTableConditions } from './conditions.js';
@@ -84,6 +85,12 @@ export interface DataTableProps<TData, TValue = unknown> {
    */
   readonly filtered?: boolean;
   readonly emptyAction?: ReactNode;
+  /**
+   * How the table looks with no records, no matching records or a failed first load. Those states replace the whole
+   * frame, header and pagination: `density` is `page` by default, or `inline` for a table inside a card, drawer or
+   * panel, and `empty`, `noResults` and `error` take the page's own icon, title and description.
+   */
+  readonly placeholder?: ListPlaceholderOptions;
   readonly className?: string;
   /**
    * `ruled` draws the table as the ruled-row lists are (`list-row-styles.ts`), for a table that is a page's own list:
@@ -122,7 +129,7 @@ export interface DataTableProps<TData, TValue = unknown> {
    * list controls such as `DataTableViewOptions`, an export, or bulk actions while rows are selected.
    */
   readonly toolbar?: (table: TableInstance<TData>) => ReactNode;
-  /** Shown in the table body when no row survives filtering. */
+  /** One sentence shown when the list has no records at all. */
   readonly emptyMessage?: ReactNode;
   /** Set to `false` to render every row and hide the pagination footer. */
   readonly pagination?: boolean;
@@ -484,11 +491,17 @@ function resolveState<TData, TValue>(
     data,
     manualPagination = false,
     rowCount,
+    filtered = false,
+    conditions,
   }: DataTableProps<TData, TValue>,
 ): ListState {
   const { columnFilters } = table.getState();
   const rows = table.getRowModel().rows;
-  const empty = columnFilters.length ? 'no-results' : 'empty';
+  // Zero rows under any applied condition mean nothing matched, never that the collection is empty.
+  const noRows =
+    columnFilters.length || filtered || conditions?.value.length
+      ? 'no-results'
+      : 'empty';
   if (listState === undefined && loading && !data.length) return 'loading';
   const requestedState = listState ?? 'ready';
   if (requestedState === 'ready' && rows.length) return 'ready';
@@ -498,7 +511,7 @@ function resolveState<TData, TValue>(
     ? !columnFilters.length && (rowCount ?? 0) > 0
     : table.getPrePaginationRowModel().rows.length > 0;
   if (hasResults) return 'loading';
-  return requestedState === 'ready' ? empty : requestedState;
+  return requestedState === 'no-results' ? 'no-results' : noRows;
 }
 
 function useReservedSpace(
@@ -867,6 +880,8 @@ export function DataTable<TData, TValue = unknown>(
     loadingIdentity,
     emptyMessage,
     emptyAction,
+    placeholder,
+    onRetry,
     pagination = true,
     pageSizeOptions,
     summary,
@@ -880,6 +895,9 @@ export function DataTable<TData, TValue = unknown>(
   const showRows =
     rows.length > 0 && (state === 'ready' || state === 'refresh-failed');
   const showFeedback = !showRows || state === 'refresh-failed';
+  // These states replace the table and carry their own Clear filters or Retry.
+  const replaced =
+    state === 'empty' || state === 'no-results' || state === 'failed';
 
   const showPagination =
     pagination &&
@@ -889,12 +907,7 @@ export function DataTable<TData, TValue = unknown>(
     useReservedSpace(showRows, showPagination, Boolean(cards), state);
   const feedback =
     state !== 'loading' || loading !== false ? (
-      <ListFeedback
-        state={state}
-        identity={loadingIdentity}
-        empty={emptyMessage}
-        emptyAction={emptyAction}
-      />
+      <ListFeedback state={state} identity={loadingIdentity} />
     ) : null;
   const indicator = (
     <RefreshIndicator
@@ -911,7 +924,17 @@ export function DataTable<TData, TValue = unknown>(
         cards={Boolean(cards)}
         state={state}
       />
-      {cards ? (
+      {replaced ? (
+        <ListFeedback
+          state={state}
+          empty={emptyMessage}
+          emptyAction={emptyAction}
+          placeholder={placeholder}
+          onClear={clearFiltersOf(table, options)}
+          onRetry={onRetry}
+          busy={loading}
+        />
+      ) : cards ? (
         <div className='relative'>
           {indicator}
           {showFeedback ? (

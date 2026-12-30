@@ -1,4 +1,4 @@
-// Ejected from @nocobase/app-plugin-users@3.0.0-beta.3: client/pages/users/users.tsx (sha256:5e06ba1984cb) units: settingsUsers
+// Ejected from @nocobase/app-plugin-users@3.0.0-beta.6: client/pages/users/users.tsx (sha256:9d90a16a9580) units: settingsUsers
 import {
   InviteUsersButton,
   NewUserButton,
@@ -177,7 +177,7 @@ function UsersPageContent(): ReactElement {
           actions={
             <>
               {/* Application change: a customer's account comes from its contact, so it is not created or invited here. */}
-              {view === 'staff' && invitations.canInvite ? (
+              {view === 'staff' && invitations.canInvite && list.loaded ? (
                 <InviteUsersButton
                   invitations={invitations}
                   options={assignable}

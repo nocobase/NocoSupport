@@ -807,6 +807,8 @@ export function AgentRunsTable({
       onPaginationChange={setPagination}
       pageSizeOptions={[20, 50, 100]}
       emptyMessage={empty ?? t('agentRuns.empty')}
+      // The runs stand under a page's other parts, never as its only list.
+      placeholder={{ density: 'inline' }}
       // No run is selected for anything: the pager says nothing of a selection.
       showSelectedCount={false}
     />

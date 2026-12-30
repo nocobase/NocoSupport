@@ -12,6 +12,8 @@ vi.mock('@nocobase/app-plugin-authentication/client', () => ({
   useAuthenticatorSignInButtons: () => [],
   useAuthenticatorSignInMethods: (methods: readonly unknown[]) => methods,
   useSignUpAvailable: () => true,
+  usePasswordSignInAvailable: () => true,
+  useTwoFactorChallenge: () => null,
   usePasswordResetCapability: () => ({
     data: { passwordResetAvailable: true },
     isPending: false,

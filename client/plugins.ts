@@ -1,3 +1,4 @@
+import { appEdition } from '#lib/edition';
 import agentSettings from '@nocobase/app-plugin-agents/client/settings';
 import config from '@nocobase/app-plugin-config/client';
 import foundation from '@nocobase/app-plugin-foundation/client';
@@ -73,7 +74,8 @@ const clientPlugins: AppClientPlugins = defineClientPlugins([
   agentSettings(),
   // The application routes its page itself, over its two spaces.
   knowledge({ routes: false }),
-  foundation(),
+  // System settings › Plugins, and in Community applications, Edition and support.
+  foundation({ edition: appEdition }),
   // The application routes its page itself, inside Connections, so System settings has one Connections entry.
   connections({ routes: false }),
   // The chat platforms in the order the Connections page and every list of channels show them.
